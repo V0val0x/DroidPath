@@ -8,9 +8,16 @@
 [![CI](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml/badge.svg)](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml)
 [![V0val0x/DroidPath MCP server](https://glama.ai/mcp/servers/V0val0x/DroidPath/badges/score.svg)](https://glama.ai/mcp/servers/V0val0x/DroidPath)
 
-[English Version](README.md) | **Русская версия** · [Политика безопасности](SECURITY.md) · [История изменений](CHANGELOG.md)
+[English Version](README.md) | **Русская версия** · [Статья о запуске на Хабре](docs/habr_article.md) · [Политика безопасности](SECURITY.md) · [История изменений](CHANGELOG.md)
+
+![Демо персистентного A* UI-роутера DroidPath](./assets/thumbnail.png)
+
+<details>
+<summary>Демо в движении (GIF)</summary>
 
 ![Демо персистентного A* UI-роутера DroidPath](./assets/demo-droidpath-presentation.gif)
+
+</details>
 
 **DroidPath** избавляет ИИ-агентов от медленных и дорогих циклов *«скриншот → рассуждение VLM → клик»* при автоматизации Android. Вместо анализа скриншотов на каждом шаге DroidPath стримит живой **Shadow DOM** напрямую из Accessibility/Window API, компилирует переходы между экранами в **персистентный Spatial Graph** и проходит многошаговые маршруты детерминированным **алгоритмом A\*** за миллисекунды — с **нулём промежуточных вызовов LLM**.
 
