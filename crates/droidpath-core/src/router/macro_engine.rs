@@ -1046,16 +1046,12 @@ impl MacroExecutionEngine {
             return false;
         }
         let rid_lower = node.resource_id.to_lowercase();
-        if rid_lower.ends_with(":id/workspace")
-            || rid_lower.ends_with("/workspace")
-            || rid_lower.ends_with(":id/hotseat")
-            || rid_lower.ends_with("/hotseat")
-            || rid_lower.ends_with(":id/smartspace_card_pager")
-            || rid_lower.ends_with("/smartspace_card_pager")
-        {
-            return false;
-        }
-        true
+        !rid_lower.ends_with(":id/workspace")
+            && !rid_lower.ends_with("/workspace")
+            && !rid_lower.ends_with(":id/hotseat")
+            && !rid_lower.ends_with("/hotseat")
+            && !rid_lower.ends_with(":id/smartspace_card_pager")
+            && !rid_lower.ends_with("/smartspace_card_pager")
     }
 
     /// Finds the largest visible non-system `scrollable` container bounds on screen.
