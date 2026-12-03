@@ -50,15 +50,7 @@ const EXACT_DISMISS_PHRASES: &[(&str, i32)] = &[
     ("deny", 96),
 ];
 
-const COMPACT_CLOSE_GLYPHS: &[&str] = &[
-    "x",
-    "×",
-    "✕",
-    "✖",
-    "╳",
-    "close ad",
-    "закрыть рекламу",
-];
+const COMPACT_CLOSE_GLYPHS: &[&str] = &["x", "×", "✕", "✖", "╳", "close ad", "закрыть рекламу"];
 
 const DISMISS_RESOURCE_ID_SUFFIXES: &[(&str, i32)] = &[
     ("interstitial_close", 120),
@@ -177,8 +169,8 @@ impl UniversalDismissDetector {
         }
 
         if !node.resource_id.is_empty() {
-            let short_id = ShadowTreeIndex::extract_short_resource_id(&node.resource_id)
-                .to_lowercase();
+            let short_id =
+                ShadowTreeIndex::extract_short_resource_id(&node.resource_id).to_lowercase();
             if let Some(&(_, rid_score)) = DISMISS_RESOURCE_ID_SUFFIXES
                 .iter()
                 .find(|&&(s, _)| s == short_id)
@@ -201,7 +193,10 @@ impl UniversalDismissDetector {
         None
     }
 
-    fn clickable_target<'a>(node: &'a ShadowUINode, index: &'a ShadowTreeIndex) -> &'a ShadowUINode {
+    fn clickable_target<'a>(
+        node: &'a ShadowUINode,
+        index: &'a ShadowTreeIndex,
+    ) -> &'a ShadowUINode {
         if node.clickable {
             return node;
         }

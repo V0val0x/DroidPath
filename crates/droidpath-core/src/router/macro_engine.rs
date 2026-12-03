@@ -362,9 +362,9 @@ impl MacroExecutionEngine {
                 } else if !edge_reason.is_empty() {
                     edge_reason
                 } else {
-                    edge.hazard_reason
-                        .clone()
-                        .unwrap_or_else(|| "Irreversible action requires human approval".to_string())
+                    edge.hazard_reason.clone().unwrap_or_else(|| {
+                        "Irreversible action requires human approval".to_string()
+                    })
                 };
                 let current_live_hash = match self.dom_state.current_index().await {
                     Some(idx) => self.hasher.fingerprint(&idx).layout_hash,
@@ -621,7 +621,11 @@ impl MacroExecutionEngine {
                 let quiescence_ms = if resolved_action.kind == UIActionKind::Swipe {
                     let zero_fling = self.executor.supports_zero_fling_swipes(serial).await;
                     let min_wait = if zero_fling {
-                        if next_is_swipe { 60 } else { 85 }
+                        if next_is_swipe {
+                            60
+                        } else {
+                            85
+                        }
                     } else if next_is_swipe {
                         280
                     } else {
@@ -1113,7 +1117,9 @@ impl MacroExecutionEngine {
                         } else {
                             0
                         };
-                        if node.center_y > rect.max_y - margin || node.center_y < rect.min_y + margin {
+                        if node.center_y > rect.max_y - margin
+                            || node.center_y < rect.min_y + margin
+                        {
                             return true;
                         }
                     }
@@ -1282,7 +1288,10 @@ impl MacroExecutionEngine {
         };
 
         let swipe_action = AttributedUIAction::swipe(
-            format!("Smart scroll {dir_label} for '{}'", raw_action.target_description),
+            format!(
+                "Smart scroll {dir_label} for '{}'",
+                raw_action.target_description
+            ),
             cx,
             start_y,
             cx,
@@ -1467,7 +1476,8 @@ impl MacroExecutionEngine {
                 })
                 .collect();
             if !joint.is_empty() {
-                matched_node = Self::best_live_candidate(&joint, text_lower.as_deref(), desc_lower.as_deref());
+                matched_node =
+                    Self::best_live_candidate(&joint, text_lower.as_deref(), desc_lower.as_deref());
             }
 
             // 2. Text / contentDesc fallback

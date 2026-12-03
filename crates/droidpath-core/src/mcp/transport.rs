@@ -445,8 +445,14 @@ impl DroidPathHttpServer {
         let allowed_origin = origin_headers.first().map(String::as_str);
 
         if method == "OPTIONS" {
-            Self::send_http_response(&mut stream, "204 No Content", "text/plain", b"", allowed_origin)
-                .await;
+            Self::send_http_response(
+                &mut stream,
+                "204 No Content",
+                "text/plain",
+                b"",
+                allowed_origin,
+            )
+            .await;
             return;
         }
 
@@ -455,21 +461,20 @@ impl DroidPathHttpServer {
                 .get("authorization")
                 .map(String::as_str)
                 .unwrap_or("");
-            let provided = if auth_header.len() >= 7
-                && auth_header[..7].eq_ignore_ascii_case("bearer ")
-            {
-                auth_header[7..].trim()
-            } else {
-                Self::send_http_response(
-                    &mut stream,
-                    "401 Unauthorized",
-                    "text/plain",
-                    b"Unauthorized",
-                    allowed_origin,
-                )
-                .await;
-                return;
-            };
+            let provided =
+                if auth_header.len() >= 7 && auth_header[..7].eq_ignore_ascii_case("bearer ") {
+                    auth_header[7..].trim()
+                } else {
+                    Self::send_http_response(
+                        &mut stream,
+                        "401 Unauthorized",
+                        "text/plain",
+                        b"Unauthorized",
+                        allowed_origin,
+                    )
+                    .await;
+                    return;
+                };
             if !Self::constant_time_equals(provided, &auth_token) {
                 Self::send_http_response(
                     &mut stream,
@@ -658,9 +663,7 @@ impl DroidPathHttpServer {
             let header = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nX-Content-Type-Options: nosniff\r\n{cors_headers}Connection: keep-alive\r\n\r\nevent: endpoint\ndata: /message?sessionId={session_id}\n\n"
             );
-            if stream.write_all(header.as_bytes()).await.is_err()
-                || stream.flush().await.is_err()
-            {
+            if stream.write_all(header.as_bytes()).await.is_err() || stream.flush().await.is_err() {
                 return;
             }
             let (tx, mut rx) = mpsc::channel::<Vec<u8>>(32);
@@ -707,7 +710,10 @@ impl DroidPathHttpServer {
         if method == "GET"
             && matches!(
                 target_path.as_str(),
-                "/schemas" | "/schemas/openai.json" | "/schemas/anthropic.json" | "/schemas/mcp.json"
+                "/schemas"
+                    | "/schemas/openai.json"
+                    | "/schemas/anthropic.json"
+                    | "/schemas/mcp.json"
             )
         {
             let format = match target_path.as_str() {
@@ -785,9 +791,7 @@ impl DroidPathHttpServer {
 
     fn loopback_cors_headers(allowed_origin: Option<&str>) -> String {
         match allowed_origin {
-            Some(origin)
-                if !origin.is_empty() && !origin.chars().any(|c| c.is_control()) =>
-            {
+            Some(origin) if !origin.is_empty() && !origin.chars().any(|c| c.is_control()) => {
                 format!(
                     "Access-Control-Allow-Origin: {origin}\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, Authorization\r\nVary: Origin\r\n"
                 )

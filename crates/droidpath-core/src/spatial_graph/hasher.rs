@@ -516,7 +516,14 @@ impl ScreenLayoutHasher {
         if label.is_empty()
             || matches!(
                 label,
-                "<TEXT>" | "<CLOCK>" | "<DATE>" | "<PRICE>" | "<ETA>" | "<WEIGHT>" | "<CARD>" | "<OTP>"
+                "<TEXT>"
+                    | "<CLOCK>"
+                    | "<DATE>"
+                    | "<PRICE>"
+                    | "<ETA>"
+                    | "<WEIGHT>"
+                    | "<CARD>"
+                    | "<OTP>"
             )
         {
             return token.to_string();

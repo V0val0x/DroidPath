@@ -5,10 +5,10 @@ use base64::Engine as _;
 use chrono::Utc;
 use droidpath_core::{
     AttributedUIAction, DroidPathAdbRunner, DroidPathDevice, DroidPathGraphStats,
-    DroidPathHttpServer, DroidPathManager, DroidPathMcpServerCore,
-    DroidPathPersistenceCoordinator, HazardousConfirmationRequest, MacroExecutionEvent,
-    ScrcpyBridge, ScrcpySessionInfo, ScrcpyStartConfig, ScreenLayoutHasher, ShadowCompactNode,
-    ShadowNavigationOutcome, SpatialGraphSnapshot,
+    DroidPathHttpServer, DroidPathManager, DroidPathMcpServerCore, DroidPathPersistenceCoordinator,
+    HazardousConfirmationRequest, MacroExecutionEvent, ScrcpyBridge, ScrcpySessionInfo,
+    ScrcpyStartConfig, ScreenLayoutHasher, ShadowCompactNode, ShadowNavigationOutcome,
+    SpatialGraphSnapshot,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -325,10 +325,10 @@ async fn disconnect_device(state: State<'_, Arc<AppState>>) -> Result<(), String
 }
 
 #[tauri::command]
-async fn get_graph_stats(
-    state: State<'_, Arc<AppState>>,
-) -> Result<DesktopGraphStatsDto, String> {
-    Ok(DesktopGraphStatsDto::from(state.manager.graph_stats().await))
+async fn get_graph_stats(state: State<'_, Arc<AppState>>) -> Result<DesktopGraphStatsDto, String> {
+    Ok(DesktopGraphStatsDto::from(
+        state.manager.graph_stats().await,
+    ))
 }
 
 #[tauri::command]
@@ -410,21 +410,21 @@ async fn navigate_to_node(
             let formatted = DroidPathMcpServerCore::format_navigation_outcome(
                 &ShadowNavigationOutcome::RequiresConfirmation(req.clone()),
             );
-            let val: Value =
-                serde_json::from_str(&formatted.text).unwrap_or_else(|_| json!({ "raw": formatted.text }));
+            let val: Value = serde_json::from_str(&formatted.text)
+                .unwrap_or_else(|_| json!({ "raw": formatted.text }));
             Ok(val)
         }
         Ok(other) => {
             *state.pending_hitl.lock().await = None;
             let formatted = DroidPathMcpServerCore::format_navigation_outcome(&other);
-            let val: Value =
-                serde_json::from_str(&formatted.text).unwrap_or_else(|_| json!({ "raw": formatted.text }));
+            let val: Value = serde_json::from_str(&formatted.text)
+                .unwrap_or_else(|_| json!({ "raw": formatted.text }));
             Ok(val)
         }
         Err(deviation) => {
             let formatted = DroidPathMcpServerCore::format_path_deviation_result(&deviation);
-            let val: Value =
-                serde_json::from_str(&formatted.text).unwrap_or_else(|_| json!({ "raw": formatted.text }));
+            let val: Value = serde_json::from_str(&formatted.text)
+                .unwrap_or_else(|_| json!({ "raw": formatted.text }));
             Ok(val)
         }
     }
@@ -525,7 +525,13 @@ async fn inject_touch(
         let _ = app.emit("passive-learning", &event);
     }
 
-    if state.scrcpy.send_touch(action, 0, norm_x, norm_y).await.is_err() && action == 1 {
+    if state
+        .scrcpy
+        .send_touch(action, 0, norm_x, norm_y)
+        .await
+        .is_err()
+        && action == 1
+    {
         // Fallback: dispatch tap via fast native daemon TCP (with automatic ADB fallback)
         if let Some(serial) = state.active_serial.lock().await.clone() {
             let _ = state
@@ -715,7 +721,16 @@ async fn inject_text(
             state
                 .adb
                 .execute(
-                    &["-s", &serial, "shell", "cmd", "clipboard", "set", "text", &quoted],
+                    &[
+                        "-s",
+                        &serial,
+                        "shell",
+                        "cmd",
+                        "clipboard",
+                        "set",
+                        "text",
+                        &quoted,
+                    ],
                     4.0,
                 )
                 .await
@@ -800,7 +815,10 @@ async fn get_mcp_status(state: State<'_, Arc<AppState>>) -> Result<McpServerStat
     })
 }
 
-async fn query_device_wm_size(adb: &DroidPathAdbRunner, serial: &str) -> Result<(u32, u32), String> {
+async fn query_device_wm_size(
+    adb: &DroidPathAdbRunner,
+    serial: &str,
+) -> Result<(u32, u32), String> {
     let out = adb
         .execute(&["-s", serial, "shell", "wm", "size"], 2.0)
         .await
@@ -820,10 +838,7 @@ async fn query_device_wm_size(adb: &DroidPathAdbRunner, serial: &str) -> Result<
 
 /// Captures or clears `pending_hitl` from `MacroExecutionEvent` streams so hazardous confirmations
 /// triggered by external MCP agents (over embedded HTTP/SSE) can be Approved/Cancelled in the HUD.
-pub(crate) async fn sync_pending_hitl_from_event(
-    state: &AppState,
-    ev: &MacroExecutionEvent,
-) {
+pub(crate) async fn sync_pending_hitl_from_event(state: &AppState, ev: &MacroExecutionEvent) {
     match ev {
         MacroExecutionEvent::AwaitingConfirmation { request, .. } => {
             let mut guard = state.pending_hitl.lock().await;
@@ -983,9 +998,15 @@ mod tests {
     #[test]
     fn test_orient_display_dimensions_handles_downscaled_portrait_and_landscape_rotation() {
         // Pixel 10a physical 1080x2424, scrcpy max_size=1280 -> video 576x1280 (portrait)
-        assert_eq!(orient_display_dimensions((1080, 2424), (576, 1280)), (1080, 2424));
+        assert_eq!(
+            orient_display_dimensions((1080, 2424), (576, 1280)),
+            (1080, 2424)
+        );
         // After rotating phone to landscape, video becomes 1280x576 -> physical flips to 2424x1080
-        assert_eq!(orient_display_dimensions((1080, 2424), (1280, 576)), (2424, 1080));
+        assert_eq!(
+            orient_display_dimensions((1080, 2424), (1280, 576)),
+            (2424, 1080)
+        );
 
         // Clicking 90%, 90% on downscaled 576x1280 video must resolve to physical ~972, 2182 (NOT 518, 1152!)
         let (px, py) = normalized_to_physical_display(0.9, 0.9, (1080, 2424), (576, 1280));
@@ -1045,8 +1066,14 @@ mod tests {
         };
 
         let dto = DesktopGraphSnapshotDto::from(snap);
-        assert_eq!(dto.root_state_hash_hex.as_deref(), Some("0xfedcba9876543211"));
-        assert_eq!(dto.current_state_hash_hex.as_deref(), Some("0x8000000000000001"));
+        assert_eq!(
+            dto.root_state_hash_hex.as_deref(),
+            Some("0xfedcba9876543211")
+        );
+        assert_eq!(
+            dto.current_state_hash_hex.as_deref(),
+            Some("0x8000000000000001")
+        );
         assert_eq!(dto.vertices[0].layout_hash_hex, "0xfedcba9876543211");
         assert_eq!(dto.edges[0].from_hash_hex, "0xfedcba9876543211");
         assert_eq!(dto.edges[0].to_hash_hex, "0x8000000000000001");

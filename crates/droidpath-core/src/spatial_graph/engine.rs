@@ -195,7 +195,10 @@ impl SpatialGraphEngine {
             };
 
             let (new_count, pruned, was_spanning) = {
-                let edges = g.outgoing_edges.get_mut(&from_hash).expect("from_hash present");
+                let edges = g
+                    .outgoing_edges
+                    .get_mut(&from_hash)
+                    .expect("from_hash present");
                 edges[idx].consecutive_failures = edges[idx].consecutive_failures.saturating_add(1);
                 let count = edges[idx].consecutive_failures;
                 if count >= Self::EDGE_PRUNE_FAILURE_THRESHOLD {
@@ -353,8 +356,11 @@ impl SpatialGraphEngine {
                 .filter(|v| !v.is_seed && v.active_package == sv.active_package)
                 .filter_map(|v| {
                     let score = SeedGraphCatalog::seed_match_score_for_vertex(v, &sv);
-                    (score >= SeedGraphCatalog::SEED_MATCH_THRESHOLD)
-                        .then_some((v.layout_hash, score, v.visit_count))
+                    (score >= SeedGraphCatalog::SEED_MATCH_THRESHOLD).then_some((
+                        v.layout_hash,
+                        score,
+                        v.visit_count,
+                    ))
                 })
                 .max_by(|a, b| {
                     a.1.total_cmp(&b.1)
@@ -448,8 +454,7 @@ impl SpatialGraphEngine {
             let replace = match best {
                 None => true,
                 Some((cur_v, cur_score)) => {
-                    score > cur_score
-                        || (score == cur_score && v.layout_hash < cur_v.layout_hash)
+                    score > cur_score || (score == cur_score && v.layout_hash < cur_v.layout_hash)
                 }
             };
             if replace {
@@ -709,9 +714,9 @@ impl SpatialGraphEngine {
                 if !just_recorded_by_live_pump {
                     let old_count = existing.traversal_count.max(0) as f64;
                     existing.traversal_count = existing.traversal_count.max(0) + 1;
-                    existing.average_transition_ms =
-                        ((existing.average_transition_ms * old_count) + transition_ms)
-                            / (existing.traversal_count as f64);
+                    existing.average_transition_ms = ((existing.average_transition_ms * old_count)
+                        + transition_ms)
+                        / (existing.traversal_count as f64);
                 }
                 existing.last_traversed_at = now;
                 existing.action = Some(redacted);
@@ -789,8 +794,10 @@ impl SpatialGraphEngine {
                         g.root_state_hash = Some(exact_clone.layout_hash);
                     }
                     g.current_state_hash = Some(exact_clone.layout_hash);
-                    g.current_fingerprint =
-                        Some(Self::canonical_fingerprint(&exact_clone, fp.active_window_id));
+                    g.current_fingerprint = Some(Self::canonical_fingerprint(
+                        &exact_clone,
+                        fp.active_window_id,
+                    ));
                     g.last_state_transition_at = Some(now);
                     g.pending_action = None;
                     let handler = if was_seed {
@@ -1003,8 +1010,12 @@ impl SpatialGraphEngine {
                 .as_ref()
                 .map(|a| a.signature())
                 .unwrap_or_else(|| "implicit".to_string());
-            let hazard =
-                HazardousActionClassifier::assess(attributed_action.as_ref(), &action_sig, None, None);
+            let hazard = HazardousActionClassifier::assess(
+                attributed_action.as_ref(),
+                &action_sig,
+                None,
+                None,
+            );
 
             let edges = g.outgoing_edges.entry(prev_hash).or_default();
             if attributed_action.is_some() {
@@ -1019,9 +1030,9 @@ impl SpatialGraphEngine {
             {
                 let prev_count = existing.traversal_count as f64;
                 existing.traversal_count += 1;
-                existing.average_transition_ms =
-                    ((existing.average_transition_ms * prev_count) + transition_ms)
-                        / (existing.traversal_count as f64);
+                existing.average_transition_ms = ((existing.average_transition_ms * prev_count)
+                    + transition_ms)
+                    / (existing.traversal_count as f64);
                 existing.last_traversed_at = now;
                 existing.consecutive_failures = 0;
                 existing.is_seed = false;
@@ -1211,9 +1222,7 @@ impl SpatialGraphEngine {
                 if !seen.insert(current) {
                     return false;
                 }
-                cursor = vertices
-                    .get(&current)
-                    .and_then(|v| v.discovery_parent_hash);
+                cursor = vertices.get(&current).and_then(|v| v.discovery_parent_hash);
             }
         }
         true
@@ -1248,7 +1257,10 @@ impl SpatialGraphEngine {
         }
     }
 
-    pub async fn export_graph_json(&self, pretty_printed: bool) -> Result<Vec<u8>, serde_json::Error> {
+    pub async fn export_graph_json(
+        &self,
+        pretty_printed: bool,
+    ) -> Result<Vec<u8>, serde_json::Error> {
         let snap = self.snapshot().await;
         if pretty_printed {
             serde_json::to_vec_pretty(&snap)
@@ -1383,7 +1395,10 @@ impl SpatialGraphEngine {
                             &leader.semantic_tokens,
                             &vertex.semantic_tokens,
                         );
-                        let is_eligible = (leader.semantic_tokens.len().min(vertex.semantic_tokens.len())
+                        let is_eligible = (leader
+                            .semantic_tokens
+                            .len()
+                            .min(vertex.semantic_tokens.len())
                             >= Self::MINIMUM_CANONICAL_TOKEN_COUNT
                             && sim >= threshold)
                             || sim == 1.0;
@@ -1445,9 +1460,10 @@ impl SpatialGraphEngine {
             edge.action = edge.action.map(|a| a.redacted_for_storage());
             edge.action_signature = ScreenLayoutHasher::redact_pii(&edge.action_signature);
 
-            let (Some(&mapped_from), Some(&mapped_to)) =
-                (canonical_map.get(&edge.from_hash), canonical_map.get(&edge.to_hash))
-            else {
+            let (Some(&mapped_from), Some(&mapped_to)) = (
+                canonical_map.get(&edge.from_hash),
+                canonical_map.get(&edge.to_hash),
+            ) else {
                 dropped_or_merged_edge_count += 1;
                 continue;
             };
@@ -1460,7 +1476,8 @@ impl SpatialGraphEngine {
                 continue;
             }
 
-            let was_endpoint_merged = (mapped_from != edge.from_hash) || (mapped_to != edge.to_hash);
+            let was_endpoint_merged =
+                (mapped_from != edge.from_hash) || (mapped_to != edge.to_hash);
             if edge.action.is_none() && was_endpoint_merged {
                 dropped_or_merged_edge_count += 1;
                 continue;
@@ -1522,7 +1539,11 @@ impl SpatialGraphEngine {
                             || edge.is_spanning_tree_edge,
                         last_traversed_at: existing.last_traversed_at.max(edge.last_traversed_at),
                         is_hazardous: merged_hazardous,
-                        hazard_reason: if merged_hazardous { merged_reason } else { None },
+                        hazard_reason: if merged_hazardous {
+                            merged_reason
+                        } else {
+                            None
+                        },
                         consecutive_failures: merged_failures,
                         is_seed: existing.is_seed && edge.is_seed,
                     },
@@ -1700,52 +1721,92 @@ impl SpatialGraphEngine {
             sorted_outgoing.insert(from_hash, sorted);
         }
 
-        let bfs_from_component_root = |start_hash: u64,
-                                       vertices: &mut HashMap<u64, ScreenStateVertex>,
-                                       visited: &mut HashSet<u64>,
-                                       new_spanning_children: &mut BTreeMap<u64, Vec<u64>>,
-                                       spanning_edge_ids: &mut HashSet<Uuid>| {
-            if !vertices.contains_key(&start_hash) || !visited.insert(start_hash) {
-                return;
-            }
-            if let Some(sv) = vertices.get_mut(&start_hash) {
-                sv.discovery_parent_hash = None;
-                sv.discovery_depth = 0;
-            }
-
-            let mut component_visited_order = vec![start_hash];
-            let mut executable_queue = VecDeque::new();
-            executable_queue.push_back(start_hash);
-
-            let visit_child = |v: u64,
-                               u: u64,
-                               edge_id: Uuid,
-                               vertices: &mut HashMap<u64, ScreenStateVertex>,
-                               new_spanning_children: &mut BTreeMap<u64, Vec<u64>>,
-                               spanning_edge_ids: &mut HashSet<Uuid>,
-                               component_visited_order: &mut Vec<u64>,
-                               executable_queue: &mut VecDeque<u64>| {
-                let u_depth = vertices.get(&u).map(|x| x.discovery_depth).unwrap_or(0);
-                if let Some(vv) = vertices.get_mut(&v) {
-                    vv.discovery_parent_hash = Some(u);
-                    vv.discovery_depth = u_depth + 1;
-                    new_spanning_children.entry(u).or_default().push(v);
-                    spanning_edge_ids.insert(edge_id);
-                    component_visited_order.push(v);
-                    executable_queue.push_back(v);
+        let bfs_from_component_root =
+            |start_hash: u64,
+             vertices: &mut HashMap<u64, ScreenStateVertex>,
+             visited: &mut HashSet<u64>,
+             new_spanning_children: &mut BTreeMap<u64, Vec<u64>>,
+             spanning_edge_ids: &mut HashSet<Uuid>| {
+                if !vertices.contains_key(&start_hash) || !visited.insert(start_hash) {
+                    return;
                 }
-            };
+                if let Some(sv) = vertices.get_mut(&start_hash) {
+                    sv.discovery_parent_hash = None;
+                    sv.discovery_depth = 0;
+                }
 
-            let drain_executable_bfs = |vertices: &mut HashMap<u64, ScreenStateVertex>,
-                                        visited: &mut HashSet<u64>,
-                                        new_spanning_children: &mut BTreeMap<u64, Vec<u64>>,
-                                        spanning_edge_ids: &mut HashSet<Uuid>,
-                                        component_visited_order: &mut Vec<u64>,
-                                        executable_queue: &mut VecDeque<u64>| {
-                while let Some(u) = executable_queue.pop_front() {
+                let mut component_visited_order = vec![start_hash];
+                let mut executable_queue = VecDeque::new();
+                executable_queue.push_back(start_hash);
+
+                let visit_child =
+                    |v: u64,
+                     u: u64,
+                     edge_id: Uuid,
+                     vertices: &mut HashMap<u64, ScreenStateVertex>,
+                     new_spanning_children: &mut BTreeMap<u64, Vec<u64>>,
+                     spanning_edge_ids: &mut HashSet<Uuid>,
+                     component_visited_order: &mut Vec<u64>,
+                     executable_queue: &mut VecDeque<u64>| {
+                        let u_depth = vertices.get(&u).map(|x| x.discovery_depth).unwrap_or(0);
+                        if let Some(vv) = vertices.get_mut(&v) {
+                            vv.discovery_parent_hash = Some(u);
+                            vv.discovery_depth = u_depth + 1;
+                            new_spanning_children.entry(u).or_default().push(v);
+                            spanning_edge_ids.insert(edge_id);
+                            component_visited_order.push(v);
+                            executable_queue.push_back(v);
+                        }
+                    };
+
+                let drain_executable_bfs =
+                    |vertices: &mut HashMap<u64, ScreenStateVertex>,
+                     visited: &mut HashSet<u64>,
+                     new_spanning_children: &mut BTreeMap<u64, Vec<u64>>,
+                     spanning_edge_ids: &mut HashSet<Uuid>,
+                     component_visited_order: &mut Vec<u64>,
+                     executable_queue: &mut VecDeque<u64>| {
+                        while let Some(u) = executable_queue.pop_front() {
+                            if let Some(edges) = sorted_outgoing.get(&u) {
+                                for edge in edges {
+                                    if edge.action.is_none() {
+                                        continue;
+                                    }
+                                    let v = edge.to_hash;
+                                    if v == u || !vertices.contains_key(&v) || !visited.insert(v) {
+                                        continue;
+                                    }
+                                    visit_child(
+                                        v,
+                                        u,
+                                        edge.id,
+                                        vertices,
+                                        new_spanning_children,
+                                        spanning_edge_ids,
+                                        component_visited_order,
+                                        executable_queue,
+                                    );
+                                }
+                            }
+                        }
+                    };
+
+                drain_executable_bfs(
+                    vertices,
+                    visited,
+                    new_spanning_children,
+                    spanning_edge_ids,
+                    &mut component_visited_order,
+                    &mut executable_queue,
+                );
+
+                let mut implicit_scan_index = 0usize;
+                while implicit_scan_index < component_visited_order.len() {
+                    let u = component_visited_order[implicit_scan_index];
+                    implicit_scan_index += 1;
                     if let Some(edges) = sorted_outgoing.get(&u) {
                         for edge in edges {
-                            if edge.action.is_none() {
+                            if edge.action.is_some() {
                                 continue;
                             }
                             let v = edge.to_hash;
@@ -1759,58 +1820,21 @@ impl SpatialGraphEngine {
                                 vertices,
                                 new_spanning_children,
                                 spanning_edge_ids,
-                                component_visited_order,
-                                executable_queue,
+                                &mut component_visited_order,
+                                &mut executable_queue,
+                            );
+                            drain_executable_bfs(
+                                vertices,
+                                visited,
+                                new_spanning_children,
+                                spanning_edge_ids,
+                                &mut component_visited_order,
+                                &mut executable_queue,
                             );
                         }
                     }
                 }
             };
-
-            drain_executable_bfs(
-                vertices,
-                visited,
-                new_spanning_children,
-                spanning_edge_ids,
-                &mut component_visited_order,
-                &mut executable_queue,
-            );
-
-            let mut implicit_scan_index = 0usize;
-            while implicit_scan_index < component_visited_order.len() {
-                let u = component_visited_order[implicit_scan_index];
-                implicit_scan_index += 1;
-                if let Some(edges) = sorted_outgoing.get(&u) {
-                    for edge in edges {
-                        if edge.action.is_some() {
-                            continue;
-                        }
-                        let v = edge.to_hash;
-                        if v == u || !vertices.contains_key(&v) || !visited.insert(v) {
-                            continue;
-                        }
-                        visit_child(
-                            v,
-                            u,
-                            edge.id,
-                            vertices,
-                            new_spanning_children,
-                            spanning_edge_ids,
-                            &mut component_visited_order,
-                            &mut executable_queue,
-                        );
-                        drain_executable_bfs(
-                            vertices,
-                            visited,
-                            new_spanning_children,
-                            spanning_edge_ids,
-                            &mut component_visited_order,
-                            &mut executable_queue,
-                        );
-                    }
-                }
-            }
-        };
 
         if let Some(root) = g.root_state_hash {
             if g.vertices.contains_key(&root) {
@@ -1842,21 +1866,18 @@ impl SpatialGraphEngine {
                 }
             }
 
-            let next_root = remaining_in_degree
-                .keys()
-                .copied()
-                .min_by(|&lhs, &rhs| {
-                    let lhs_zero = remaining_in_degree.get(&lhs).copied().unwrap_or(0) == 0;
-                    let rhs_zero = remaining_in_degree.get(&rhs).copied().unwrap_or(0) == 0;
-                    rhs_zero
-                        .cmp(&lhs_zero)
-                        .then_with(|| {
-                            let lv = &g.vertices[&lhs];
-                            let rv = &g.vertices[&rhs];
-                            lv.first_seen_at.cmp(&rv.first_seen_at)
-                        })
-                        .then_with(|| lhs.cmp(&rhs))
-                });
+            let next_root = remaining_in_degree.keys().copied().min_by(|&lhs, &rhs| {
+                let lhs_zero = remaining_in_degree.get(&lhs).copied().unwrap_or(0) == 0;
+                let rhs_zero = remaining_in_degree.get(&rhs).copied().unwrap_or(0) == 0;
+                rhs_zero
+                    .cmp(&lhs_zero)
+                    .then_with(|| {
+                        let lv = &g.vertices[&lhs];
+                        let rv = &g.vertices[&rhs];
+                        lv.first_seen_at.cmp(&rv.first_seen_at)
+                    })
+                    .then_with(|| lhs.cmp(&rhs))
+            });
 
             let Some(next_root) = next_root else {
                 break;
@@ -1885,11 +1906,8 @@ impl SpatialGraphEngine {
         limit: usize,
     ) -> Vec<RankedVertexMatch> {
         let g = self.inner.lock().await;
-        let edges: Vec<&ScreenTransitionEdge> = g
-            .outgoing_edges
-            .values()
-            .flat_map(|es| es.iter())
-            .collect();
+        let edges: Vec<&ScreenTransitionEdge> =
+            g.outgoing_edges.values().flat_map(|es| es.iter()).collect();
         Self::resolve_target_vertices_in(query, g.vertices.values(), edges, limit)
     }
 
@@ -1994,9 +2012,9 @@ impl SpatialGraphEngine {
                 let class_name = parts.next().unwrap_or("");
                 let res_id = parts.next().unwrap_or("").to_lowercase();
                 let tok_label = parts.next().unwrap_or("").to_lowercase();
-                let is_textview_title =
-                    (class_name == "TextView" || class_name.ends_with(".TextView"))
-                        && res_id.is_empty();
+                let is_textview_title = (class_name == "TextView"
+                    || class_name.ends_with(".TextView"))
+                    && res_id.is_empty();
                 let title_bonus = if is_textview_title { 60 } else { 0 };
 
                 if !tok_label.is_empty() {

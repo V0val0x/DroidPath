@@ -282,7 +282,10 @@ impl DroidPathAdbRunner {
         let deadline = tokio::time::Instant::now() + Duration::from_secs_f64(timeout_secs.max(1.0));
         loop {
             if let Ok(out) = self
-                .execute(&["-s", serial, "shell", "getprop", "sys.boot_completed"], 3.0)
+                .execute(
+                    &["-s", serial, "shell", "getprop", "sys.boot_completed"],
+                    3.0,
+                )
                 .await
             {
                 if out.trim() == "1" {
@@ -344,14 +347,12 @@ impl DroidPathAdbRunner {
             return Ok(req.to_string());
         }
         let devices = self.list_devices().await?;
-        devices
-            .into_iter()
-            .next()
-            .map(|d| d.serial)
-            .ok_or_else(|| DroidPathAdbError::CommandFailed {
+        devices.into_iter().next().map(|d| d.serial).ok_or_else(|| {
+            DroidPathAdbError::CommandFailed {
                 exit_code: 1,
                 stderr: "No authorized Android devices found via adb devices.".to_string(),
-            })
+            }
+        })
     }
 
     pub fn build_safe_type_text_command(raw_text: &str) -> (bool, String) {
@@ -628,7 +629,16 @@ impl MacroActionExecutor for DroidPathActionExecutor {
                 } else {
                     self.adb_runner
                         .execute(
-                            &["-s", serial, "shell", "cmd", "clipboard", "set", "text", &quoted],
+                            &[
+                                "-s",
+                                serial,
+                                "shell",
+                                "cmd",
+                                "clipboard",
+                                "set",
+                                "text",
+                                &quoted,
+                            ],
                             4.0,
                         )
                         .await

@@ -49,11 +49,7 @@ impl DroidPathUITreeFallbackParser {
                         }
                     }
 
-                    let class_name = class_raw
-                        .rsplit('.')
-                        .next()
-                        .unwrap_or("")
-                        .to_string();
+                    let class_name = class_raw.rsplit('.').next().unwrap_or("").to_string();
 
                     let is_meaningful = clickable
                         || scrollable

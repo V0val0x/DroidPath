@@ -290,10 +290,7 @@ impl DaemonTcpClient {
     }
 
     pub fn pending_input_count(&self) -> usize {
-        self.pending_inputs
-            .lock()
-            .map(|g| g.len())
-            .unwrap_or(0)
+        self.pending_inputs.lock().map(|g| g.len()).unwrap_or(0)
     }
 
     pub async fn inject_tap(
@@ -302,8 +299,12 @@ impl DaemonTcpClient {
         y: i32,
     ) -> Result<WireInputResultPayload, DaemonClientError> {
         let id = self.next_input_id.fetch_add(1, Ordering::Relaxed);
-        self.send_input_and_await(id, DaemonCommand::Tap { id, x, y }, Duration::from_millis(1500))
-            .await
+        self.send_input_and_await(
+            id,
+            DaemonCommand::Tap { id, x, y },
+            Duration::from_millis(1500),
+        )
+        .await
     }
 
     pub async fn inject_swipe(
@@ -442,11 +443,9 @@ impl DaemonTcpClient {
                 if result.ok {
                     Ok(result)
                 } else {
-                    Err(DaemonClientError::InputFailed(
-                        result
-                            .error
-                            .unwrap_or_else(|| "daemon_input_returned_false".to_string()),
-                    ))
+                    Err(DaemonClientError::InputFailed(result.error.unwrap_or_else(
+                        || "daemon_input_returned_false".to_string(),
+                    )))
                 }
             }
             Ok(Ok(Err(err))) => Err(err),
@@ -526,27 +525,18 @@ impl DaemonTcpClient {
                 continue;
             }
 
-            if !self
-                .set_state(gen, DaemonConnectionState::Connecting)
-                .await
-            {
+            if !self.set_state(gen, DaemonConnectionState::Connecting).await {
                 return;
             }
 
             let addr = format!("{}:{}", self.config.host, self.config.port);
-            let connect_res = tokio::time::timeout(
-                Duration::from_secs(4),
-                TcpStream::connect(&addr),
-            )
-            .await;
+            let connect_res =
+                tokio::time::timeout(Duration::from_secs(4), TcpStream::connect(&addr)).await;
 
             let stream = match connect_res {
                 Ok(Ok(stream)) => stream,
                 Ok(Err(err)) => {
-                    if !self
-                        .wait_before_reconnect(gen, Some(err.to_string()))
-                        .await
-                    {
+                    if !self.wait_before_reconnect(gen, Some(err.to_string())).await {
                         return;
                     }
                     continue;
@@ -619,7 +609,8 @@ impl DaemonTcpClient {
     ) -> Option<String> {
         let mut framer = LineFramer::new(self.config.max_frame_bytes);
         let mut buf = vec![0u8; 65_536];
-        let heartbeat_timeout = Duration::from_secs_f64(self.config.heartbeat_timeout_secs.max(0.5));
+        let heartbeat_timeout =
+            Duration::from_secs_f64(self.config.heartbeat_timeout_secs.max(0.5));
         let mut last_activity = Instant::now();
 
         loop {
@@ -667,7 +658,8 @@ impl DaemonTcpClient {
                     return None;
                 }
                 inner.metrics.bytes_received = inner.metrics.bytes_received.wrapping_add(n as u64);
-                inner.metrics.decode_errors = inner.metrics.decode_errors.wrapping_add(decode_errors);
+                inner.metrics.decode_errors =
+                    inner.metrics.decode_errors.wrapping_add(decode_errors);
                 if !decoded_msgs.is_empty() {
                     inner.reconnect_attempt = 0;
                     inner.metrics.frames_received = inner
@@ -710,10 +702,7 @@ impl DaemonTcpClient {
 
             if let Some(hello) = hello_update {
                 let _ = self
-                    .set_state(
-                        gen,
-                        DaemonConnectionState::Connected { hello: Some(hello) },
-                    )
+                    .set_state(gen, DaemonConnectionState::Connected { hello: Some(hello) })
                     .await;
             }
         }
@@ -732,8 +721,8 @@ impl DaemonTcpClient {
                 * 2.0_f64.powi((attempt.saturating_sub(1)).min(10) as i32);
             let capped = self.config.max_reconnect_delay_secs.min(exp_delay);
             let jitter: f64 = rand::rng().random_range(0.85..=1.15);
-            let delay = (capped * jitter)
-                .clamp(0.02, self.config.max_reconnect_delay_secs.max(0.02));
+            let delay =
+                (capped * jitter).clamp(0.02, self.config.max_reconnect_delay_secs.max(0.02));
             (attempt, delay, inner.before_reconnect.clone())
         };
 

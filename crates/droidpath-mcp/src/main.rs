@@ -458,14 +458,17 @@ async fn main() -> ExitCode {
             manager.load_persisted_graph_if_needed().await;
             let server_core = Arc::new(DroidPathMcpServerCore::new(Arc::clone(&manager)));
             let http = DroidPathHttpServer::new(server_core);
-            if let Err(err) = http.start_on(&cfg.bind_host, cfg.port, cfg.auth_token).await {
+            if let Err(err) = http
+                .start_on(&cfg.bind_host, cfg.port, cfg.auth_token)
+                .await
+            {
                 DroidPathManager::log_stderr(&format!("Failed to start HTTP server: {err}"));
                 return ExitCode::FAILURE;
             }
             wait_for_shutdown_signal().await;
             http.stop().await;
-            let _ = tokio::time::timeout(std::time::Duration::from_millis(2500), manager.stop())
-                .await;
+            let _ =
+                tokio::time::timeout(std::time::Duration::from_millis(2500), manager.stop()).await;
             ExitCode::SUCCESS
         }
 

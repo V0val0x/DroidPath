@@ -60,10 +60,7 @@ pub mod swift_uuid {
 pub mod swift_spanning_children {
     use super::*;
 
-    pub fn serialize<S>(
-        map: &BTreeMap<u64, Vec<u64>>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    pub fn serialize<S>(map: &BTreeMap<u64, Vec<u64>>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -85,7 +82,9 @@ pub mod swift_spanning_children {
             type Value = BTreeMap<u64, Vec<u64>>;
 
             fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("an alternating array [key, [children...], ...] or map {key: [children...]}")
+                formatter.write_str(
+                    "an alternating array [key, [children...], ...] or map {key: [children...]}",
+                )
             }
 
             fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>

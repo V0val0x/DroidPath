@@ -23,8 +23,14 @@ fn make_node(
     let bounds = if scrollable {
         "[0,180][1080,2200]".to_string()
     } else {
-        format!("[{},{},][{},{}]", (cx - 200).max(0), (cy - 50).max(0), cx + 200, cy + 50)
-            .replace(",]", "]")
+        format!(
+            "[{},{},][{},{}]",
+            (cx - 200).max(0),
+            (cy - 50).max(0),
+            cx + 200,
+            cy + 50
+        )
+        .replace(",]", "]")
     };
     ShadowUINode {
         index: id as i32,
@@ -107,29 +113,60 @@ fn test_seed_graph_zero_pii_non_hazardous_deterministic_and_disjoint_matching() 
 
     // 1. Strict Zero-PII, coordinate-free, non-hazardous audit
     for v in &seed.vertices {
-        assert!(v.is_seed, "Vertex {:?} must be marked is_seed", v.sample_interactive_labels);
+        assert!(
+            v.is_seed,
+            "Vertex {:?} must be marked is_seed",
+            v.sample_interactive_labels
+        );
         assert_eq!(v.visit_count, 0);
         assert_eq!(v.active_package, "com.android.settings");
         for lbl in &v.sample_interactive_labels {
-            assert_eq!(ScreenLayoutHasher::redact_pii(lbl), *lbl, "PII trigger in label: {lbl}");
+            assert_eq!(
+                ScreenLayoutHasher::redact_pii(lbl),
+                *lbl,
+                "PII trigger in label: {lbl}"
+            );
         }
         for alias in &v.semantic_aliases {
-            assert_eq!(ScreenLayoutHasher::redact_pii(alias), *alias, "PII trigger in alias: {alias}");
+            assert_eq!(
+                ScreenLayoutHasher::redact_pii(alias),
+                *alias,
+                "PII trigger in alias: {alias}"
+            );
         }
         for tok in &v.semantic_tokens {
-            assert_eq!(ScreenLayoutHasher::redact_pii(tok), *tok, "PII trigger in token: {tok}");
+            assert_eq!(
+                ScreenLayoutHasher::redact_pii(tok),
+                *tok,
+                "PII trigger in token: {tok}"
+            );
         }
     }
 
     for e in &seed.edges {
         assert!(e.is_seed);
-        assert!(!e.is_hazardous, "Seed edge {} must not be hazardous", e.action_signature);
-        let act = e.action.as_ref().expect("seed edge must have semantic action");
+        assert!(
+            !e.is_hazardous,
+            "Seed edge {} must not be hazardous",
+            e.action_signature
+        );
+        let act = e
+            .action
+            .as_ref()
+            .expect("seed edge must have semantic action");
         assert_eq!(act.kind, UIActionKind::Tap);
-        assert!(act.x.is_none() && act.y.is_none(), "Seed edge {} must be coordinate-free", e.action_signature);
+        assert!(
+            act.x.is_none() && act.y.is_none(),
+            "Seed edge {} must be coordinate-free",
+            e.action_signature
+        );
         assert!(act.selector_text.is_some());
         let haz = HazardousActionClassifier::assess(Some(act), &e.action_signature, None, None);
-        assert!(!haz.is_hazardous, "Seed action {} triggered hazard classifier", e.action_signature);
+        assert!(
+            !haz.is_hazardous,
+            "Seed action {} triggered hazard classifier",
+            e.action_signature
+        );
     }
 
     // 2. Pairwise disjointness: every seed vertex matches ITSELF (>= 0.60) and NEVER falsely matches another seed vertex!
@@ -173,13 +210,10 @@ fn test_seed_graph_zero_pii_non_hazardous_deterministic_and_disjoint_matching() 
         .vertices
         .iter()
         .any(|v| v.semantic_aliases.iter().any(|a| a == "Экран")));
-    assert!(decoded
-        .edges
-        .iter()
-        .any(|e| e
-            .action
-            .as_ref()
-            .is_some_and(|a| a.selector_aliases.iter().any(|s| s == "Экран"))));
+    assert!(decoded.edges.iter().any(|e| e
+        .action
+        .as_ref()
+        .is_some_and(|a| a.selector_aliases.iter().any(|s| s == "Экран"))));
 }
 
 #[tokio::test]
@@ -196,26 +230,186 @@ async fn test_seed_graph_cross_oem_and_multilingual_navigation_with_hydration_an
 
     // Real Russian Android phone screens (completely different hashes, OEM class/resource_ids, localized labels!)
     let ru_settings_root = vec![
-        make_node(1, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/search", "Поиск настроек", 540, 220, true, false),
-        make_node(2, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/row_net", "Сеть и интернет", 540, 420, true, false),
-        make_node(3, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/row_bt", "Подключённые устройства", 540, 620, true, false),
-        make_node(4, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/row_apps", "Приложения", 540, 820, true, false),
-        make_node(5, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/row_disp", "Экран", 540, 1120, true, false),
-        make_node(6, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/row_sys", "Система", 540, 1420, true, false),
-        make_node(7, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/row_about", "О телефоне", 540, 1620, true, false),
+        make_node(
+            1,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/search",
+            "Поиск настроек",
+            540,
+            220,
+            true,
+            false,
+        ),
+        make_node(
+            2,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/row_net",
+            "Сеть и интернет",
+            540,
+            420,
+            true,
+            false,
+        ),
+        make_node(
+            3,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/row_bt",
+            "Подключённые устройства",
+            540,
+            620,
+            true,
+            false,
+        ),
+        make_node(
+            4,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/row_apps",
+            "Приложения",
+            540,
+            820,
+            true,
+            false,
+        ),
+        make_node(
+            5,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/row_disp",
+            "Экран",
+            540,
+            1120,
+            true,
+            false,
+        ),
+        make_node(
+            6,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/row_sys",
+            "Система",
+            540,
+            1420,
+            true,
+            false,
+        ),
+        make_node(
+            7,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/row_about",
+            "О телефоне",
+            540,
+            1620,
+            true,
+            false,
+        ),
     ];
     let ru_display = vec![
-        make_node(10, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/toolbar_title", "Экран", 240, 180, false, false),
-        make_node(11, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/row_bright", "Яркость", 540, 460, true, false),
-        make_node(12, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/row_dark", "Тёмная тема", 540, 680, true, false),
-        make_node(13, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/row_night", "Ночная подсветка", 540, 880, true, false),
-        make_node(14, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/row_timeout", "Тайм-аут экрана", 540, 1080, true, false),
+        make_node(
+            10,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/toolbar_title",
+            "Экран",
+            240,
+            180,
+            false,
+            false,
+        ),
+        make_node(
+            11,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/row_bright",
+            "Яркость",
+            540,
+            460,
+            true,
+            false,
+        ),
+        make_node(
+            12,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/row_dark",
+            "Тёмная тема",
+            540,
+            680,
+            true,
+            false,
+        ),
+        make_node(
+            13,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/row_night",
+            "Ночная подсветка",
+            540,
+            880,
+            true,
+            false,
+        ),
+        make_node(
+            14,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/row_timeout",
+            "Тайм-аут экрана",
+            540,
+            1080,
+            true,
+            false,
+        ),
     ];
     let ru_night_light = vec![
-        make_node(20, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/toolbar_title", "Ночная подсветка", 300, 180, false, false),
-        make_node(21, "com.android.settings", "android.widget.Switch", "com.oem.settings:id/switch_nl", "Включить ночную подсветку", 540, 440, true, false),
-        make_node(22, "com.android.settings", "android.widget.TextView", "com.oem.settings:id/row_sched", "Расписание", 540, 660, true, false),
-        make_node(23, "com.android.settings", "android.widget.SeekBar", "com.oem.settings:id/seek_int", "Интенсивность", 540, 900, true, false),
+        make_node(
+            20,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/toolbar_title",
+            "Ночная подсветка",
+            300,
+            180,
+            false,
+            false,
+        ),
+        make_node(
+            21,
+            "com.android.settings",
+            "android.widget.Switch",
+            "com.oem.settings:id/switch_nl",
+            "Включить ночную подсветку",
+            540,
+            440,
+            true,
+            false,
+        ),
+        make_node(
+            22,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem.settings:id/row_sched",
+            "Расписание",
+            540,
+            660,
+            true,
+            false,
+        ),
+        make_node(
+            23,
+            "com.android.settings",
+            "android.widget.SeekBar",
+            "com.oem.settings:id/seek_int",
+            "Интенсивность",
+            540,
+            900,
+            true,
+            false,
+        ),
     ];
 
     feed_screen(&bridge, 1, "com.android.settings", ru_settings_root.clone()).await;
@@ -313,10 +507,7 @@ async fn test_seed_graph_cross_oem_and_multilingual_navigation_with_hydration_an
     // Unvisited seed branches (e.g. System, Battery, Apps) must have been rewired onto real_root_hash!
     assert!(
         root_edges.iter().any(|e| e.is_seed
-            && e.action
-                .as_ref()
-                .and_then(|a| a.selector_text.as_deref())
-                == Some("System")),
+            && e.action.as_ref().and_then(|a| a.selector_text.as_deref()) == Some("System")),
         "Remaining unvisited seed branches must stay wired to hydrated real root"
     );
 
@@ -359,7 +550,8 @@ async fn test_seed_graph_cross_oem_and_multilingual_navigation_with_hydration_an
 }
 
 #[tokio::test]
-async fn test_seed_graph_cross_package_launch_app_entry_from_home_with_smart_scroll_and_hydration() {
+async fn test_seed_graph_cross_package_launch_app_entry_from_home_with_smart_scroll_and_hydration()
+{
     let bridge = Arc::new(ShadowGraphBridge::with_default_config());
     let _ = bridge
         .graph_engine
@@ -367,40 +559,256 @@ async fn test_seed_graph_cross_package_launch_app_entry_from_home_with_smart_scr
         .await;
 
     let home_nodes = vec![
-        make_node(1, "com.google.android.apps.nexuslauncher", "android.widget.TextView", "com.launcher:id/clock", "10:42", 540, 220, false, false),
-        make_node(2, "com.google.android.apps.nexuslauncher", "android.widget.TextView", "com.launcher:id/chrome", "Chrome", 240, 1800, true, false),
+        make_node(
+            1,
+            "com.google.android.apps.nexuslauncher",
+            "android.widget.TextView",
+            "com.launcher:id/clock",
+            "10:42",
+            540,
+            220,
+            false,
+            false,
+        ),
+        make_node(
+            2,
+            "com.google.android.apps.nexuslauncher",
+            "android.widget.TextView",
+            "com.launcher:id/chrome",
+            "Chrome",
+            240,
+            1800,
+            true,
+            false,
+        ),
     ];
     // Settings Root viewport BEFORE scrolling: "System" is below the fold!
     let settings_top_nodes = vec![
-        make_node(10, "com.android.settings", "androidx.recyclerview.widget.RecyclerView", "com.android.settings:id/recycler_view", "", 540, 1200, false, true),
-        make_node(11, "com.android.settings", "android.widget.TextView", "android:id/title", "Search settings", 540, 260, true, false),
-        make_node(12, "com.android.settings", "android.widget.TextView", "android:id/title", "Network & internet", 540, 480, true, false),
-        make_node(13, "com.android.settings", "android.widget.TextView", "android:id/title", "Connected devices", 540, 700, true, false),
-        make_node(14, "com.android.settings", "android.widget.TextView", "android:id/title", "Apps", 540, 920, true, false),
-        make_node(15, "com.android.settings", "android.widget.TextView", "android:id/title", "Battery", 540, 1140, true, false),
+        make_node(
+            10,
+            "com.android.settings",
+            "androidx.recyclerview.widget.RecyclerView",
+            "com.android.settings:id/recycler_view",
+            "",
+            540,
+            1200,
+            false,
+            true,
+        ),
+        make_node(
+            11,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Search settings",
+            540,
+            260,
+            true,
+            false,
+        ),
+        make_node(
+            12,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Network & internet",
+            540,
+            480,
+            true,
+            false,
+        ),
+        make_node(
+            13,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Connected devices",
+            540,
+            700,
+            true,
+            false,
+        ),
+        make_node(
+            14,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Apps",
+            540,
+            920,
+            true,
+            false,
+        ),
+        make_node(
+            15,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Battery",
+            540,
+            1140,
+            true,
+            false,
+        ),
     ];
     // Settings Root viewport AFTER scrolling down: "System" is revealed!
     let settings_bottom_nodes = vec![
-        make_node(20, "com.android.settings", "androidx.recyclerview.widget.RecyclerView", "com.android.settings:id/recycler_view", "", 540, 1200, false, true),
-        make_node(21, "com.android.settings", "android.widget.TextView", "android:id/title", "Location", 540, 500, true, false),
-        make_node(22, "com.android.settings", "android.widget.TextView", "android:id/title", "Accessibility", 540, 740, true, false),
-        make_node(23, "com.android.settings", "android.widget.TextView", "android:id/title", "System", 540, 1020, true, false),
-        make_node(24, "com.android.settings", "android.widget.TextView", "android:id/title", "About phone", 540, 1260, true, false),
+        make_node(
+            20,
+            "com.android.settings",
+            "androidx.recyclerview.widget.RecyclerView",
+            "com.android.settings:id/recycler_view",
+            "",
+            540,
+            1200,
+            false,
+            true,
+        ),
+        make_node(
+            21,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Location",
+            540,
+            500,
+            true,
+            false,
+        ),
+        make_node(
+            22,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Accessibility",
+            540,
+            740,
+            true,
+            false,
+        ),
+        make_node(
+            23,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "System",
+            540,
+            1020,
+            true,
+            false,
+        ),
+        make_node(
+            24,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "About phone",
+            540,
+            1260,
+            true,
+            false,
+        ),
     ];
     let system_nodes = vec![
-        make_node(30, "com.android.settings", "android.widget.TextView", "", "System", 240, 180, false, false),
-        make_node(31, "com.android.settings", "android.widget.TextView", "android:id/title", "Languages", 540, 480, true, false),
-        make_node(32, "com.android.settings", "android.widget.TextView", "android:id/title", "Date & time", 540, 720, true, false),
-        make_node(33, "com.android.settings", "android.widget.TextView", "android:id/title", "Developer options", 540, 1060, true, false),
+        make_node(
+            30,
+            "com.android.settings",
+            "android.widget.TextView",
+            "",
+            "System",
+            240,
+            180,
+            false,
+            false,
+        ),
+        make_node(
+            31,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Languages",
+            540,
+            480,
+            true,
+            false,
+        ),
+        make_node(
+            32,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Date & time",
+            540,
+            720,
+            true,
+            false,
+        ),
+        make_node(
+            33,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Developer options",
+            540,
+            1060,
+            true,
+            false,
+        ),
     ];
     let dev_options_nodes = vec![
-        make_node(40, "com.android.settings", "android.widget.TextView", "", "Developer options", 300, 180, false, false),
-        make_node(41, "com.android.settings", "android.widget.Switch", "android:id/title", "Use developer options", 540, 420, true, false),
-        make_node(42, "com.android.settings", "android.widget.TextView", "android:id/title", "USB debugging", 540, 700, true, false),
-        make_node(43, "com.android.settings", "android.widget.TextView", "android:id/title", "Show layout bounds", 540, 960, true, false),
+        make_node(
+            40,
+            "com.android.settings",
+            "android.widget.TextView",
+            "",
+            "Developer options",
+            300,
+            180,
+            false,
+            false,
+        ),
+        make_node(
+            41,
+            "com.android.settings",
+            "android.widget.Switch",
+            "android:id/title",
+            "Use developer options",
+            540,
+            420,
+            true,
+            false,
+        ),
+        make_node(
+            42,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "USB debugging",
+            540,
+            700,
+            true,
+            false,
+        ),
+        make_node(
+            43,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Show layout bounds",
+            540,
+            960,
+            true,
+            false,
+        ),
     ];
 
-    feed_screen(&bridge, 1, "com.google.android.apps.nexuslauncher", home_nodes).await;
+    feed_screen(
+        &bridge,
+        1,
+        "com.google.android.apps.nexuslauncher",
+        home_nodes,
+    )
+    .await;
 
     let recorded = Arc::new(Mutex::new(Vec::new()));
     let b_cb = Arc::clone(&bridge);
@@ -594,7 +1002,9 @@ fn test_seed_graph_golden_fnv1a_hashes_for_swift_parity() {
     let display = seed
         .vertices
         .iter()
-        .find(|v| v.sample_interactive_labels.first().map(String::as_str) == Some("Display & touch"))
+        .find(|v| {
+            v.sample_interactive_labels.first().map(String::as_str) == Some("Display & touch")
+        })
         .unwrap();
     let night_light = seed
         .vertices
@@ -604,7 +1014,9 @@ fn test_seed_graph_golden_fnv1a_hashes_for_swift_parity() {
     let dev_opts = seed
         .vertices
         .iter()
-        .find(|v| v.sample_interactive_labels.first().map(String::as_str) == Some("Developer options"))
+        .find(|v| {
+            v.sample_interactive_labels.first().map(String::as_str) == Some("Developer options")
+        })
         .unwrap();
 
     // Ensure every vertex hash is unique, deterministic, and matches Swift AndroidShadowGraphKit bit-for-bit
@@ -621,7 +1033,8 @@ fn test_seed_graph_golden_fnv1a_hashes_for_swift_parity() {
 }
 
 #[tokio::test]
-async fn test_live_pump_hydration_zero_duplicates_smart_scroll_run2_post_hydration_chrome_and_http_injection() {
+async fn test_live_pump_hydration_zero_duplicates_smart_scroll_run2_post_hydration_chrome_and_http_injection(
+) {
     // 1. Live graph_engine.process() race during Russian Seed-to-Real hydration:
     //    MUST NOT create duplicate edges or double-count visits/traversals!
     let bridge = Arc::new(ShadowGraphBridge::with_default_config());
@@ -631,24 +1044,129 @@ async fn test_live_pump_hydration_zero_duplicates_smart_scroll_run2_post_hydrati
         .await;
 
     let ru_root = vec![
-        make_node(1, "com.android.settings", "android.widget.TextView", "com.oem:id/s", "Поиск настроек", 540, 200, true, false),
-        make_node(2, "com.android.settings", "android.widget.TextView", "com.oem:id/n", "Сеть и интернет", 540, 420, true, false),
-        make_node(3, "com.android.settings", "android.widget.TextView", "com.oem:id/a", "Приложения", 540, 640, true, false),
-        make_node(4, "com.android.settings", "android.widget.TextView", "com.oem:id/d", "Экран", 540, 1120, true, false),
+        make_node(
+            1,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem:id/s",
+            "Поиск настроек",
+            540,
+            200,
+            true,
+            false,
+        ),
+        make_node(
+            2,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem:id/n",
+            "Сеть и интернет",
+            540,
+            420,
+            true,
+            false,
+        ),
+        make_node(
+            3,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem:id/a",
+            "Приложения",
+            540,
+            640,
+            true,
+            false,
+        ),
+        make_node(
+            4,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem:id/d",
+            "Экран",
+            540,
+            1120,
+            true,
+            false,
+        ),
     ];
     let ru_disp = vec![
-        make_node(10, "com.android.settings", "android.widget.TextView", "com.oem:id/t", "Экран", 240, 180, false, false),
-        make_node(11, "com.android.settings", "android.widget.TextView", "com.oem:id/b", "Яркость", 540, 440, true, false),
-        make_node(12, "com.android.settings", "android.widget.TextView", "com.oem:id/nl", "Ночная подсветка", 540, 880, true, false),
+        make_node(
+            10,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem:id/t",
+            "Экран",
+            240,
+            180,
+            false,
+            false,
+        ),
+        make_node(
+            11,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem:id/b",
+            "Яркость",
+            540,
+            440,
+            true,
+            false,
+        ),
+        make_node(
+            12,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem:id/nl",
+            "Ночная подсветка",
+            540,
+            880,
+            true,
+            false,
+        ),
     ];
     let ru_nl = vec![
-        make_node(20, "com.android.settings", "android.widget.TextView", "com.oem:id/t", "Ночная подсветка", 240, 180, false, false),
-        make_node(21, "com.android.settings", "android.widget.Switch", "com.oem:id/sw", "Включить ночную подсветку", 540, 440, true, false),
-        make_node(22, "com.android.settings", "android.widget.TextView", "com.oem:id/sc", "Расписание", 540, 680, true, false),
+        make_node(
+            20,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem:id/t",
+            "Ночная подсветка",
+            240,
+            180,
+            false,
+            false,
+        ),
+        make_node(
+            21,
+            "com.android.settings",
+            "android.widget.Switch",
+            "com.oem:id/sw",
+            "Включить ночную подсветку",
+            540,
+            440,
+            true,
+            false,
+        ),
+        make_node(
+            22,
+            "com.android.settings",
+            "android.widget.TextView",
+            "com.oem:id/sc",
+            "Расписание",
+            540,
+            680,
+            true,
+            false,
+        ),
     ];
 
     // Helper simulating ShadowGraphBridge::start() live pump calling graph_engine.process() on every DOM update
-    async fn feed_with_live_pump(bridge: &ShadowGraphBridge, seq: u64, pkg: &str, nodes: Vec<ShadowUINode>) {
+    async fn feed_with_live_pump(
+        bridge: &ShadowGraphBridge,
+        seq: u64,
+        pkg: &str,
+        nodes: Vec<ShadowUINode>,
+    ) {
         feed_screen(bridge, seq, pkg, nodes).await;
         if let Some(idx) = bridge.dom_state.current_index().await {
             let upd = ShadowDOMUpdate {
@@ -687,7 +1205,9 @@ async fn test_live_pump_hydration_zero_duplicates_smart_scroll_run2_post_hydrati
             let rnl = ru_nl_c.clone();
             Box::pin(async move {
                 let s = sc.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                if act.kind == UIActionKind::LaunchApp && act.target_description == "com.android.settings" {
+                if act.kind == UIActionKind::LaunchApp
+                    && act.target_description == "com.android.settings"
+                {
                     feed_with_live_pump(&b, s, "com.android.settings", rr).await;
                 } else if act.y == Some(1120) {
                     feed_with_live_pump(&b, s, "com.android.settings", rd).await;
@@ -739,16 +1259,30 @@ async fn test_live_pump_hydration_zero_duplicates_smart_scroll_run2_post_hydrati
     assert!(!edges_to_disp[0].is_seed);
     assert_eq!(edges_to_disp[0].traversal_count, 1);
     assert_eq!(
-        edges_to_disp[0].action.as_ref().and_then(|a| a.selector_text.as_deref()),
+        edges_to_disp[0]
+            .action
+            .as_ref()
+            .and_then(|a| a.selector_text.as_deref()),
         Some("Экран")
     );
     let disp_vertex = bridge.graph_engine.vertex(disp_hash).await.unwrap();
-    assert_eq!(disp_vertex.visit_count, 1, "Must not double-count visit_count during live hydration");
+    assert_eq!(
+        disp_vertex.visit_count, 1,
+        "Must not double-count visit_count during live hydration"
+    );
 
     // 2. Post-hydration cross-app entry from Chrome -> ALREADY HYDRATED Night Light!
-    let chrome_nodes = vec![
-        make_node(99, "com.android.chrome", "android.widget.EditText", "com.android.chrome:id/url_bar", "example.com", 540, 140, true, false),
-    ];
+    let chrome_nodes = vec![make_node(
+        99,
+        "com.android.chrome",
+        "android.widget.EditText",
+        "com.android.chrome:id/url_bar",
+        "example.com",
+        540,
+        140,
+        true,
+        false,
+    )];
     feed_with_live_pump(&bridge, 100, "com.android.chrome", chrome_nodes).await;
     let from_chrome = bridge
         .route_and_execute(
@@ -766,7 +1300,9 @@ async fn test_live_pump_hydration_zero_duplicates_smart_scroll_run2_post_hydrati
         .expect("Cross-app Settings entry must keep working AFTER hydration");
     match from_chrome {
         ShadowNavigationOutcome::Arrived(rep) => assert_eq!(rep.steps.len(), 3),
-        other => panic!("Expected Arrived from Chrome to already-hydrated Night Light, got {other:?}"),
+        other => {
+            panic!("Expected Arrived from Chrome to already-hydrated Night Light, got {other:?}")
+        }
     }
 
     // 3. Smart-scroll 3x down on Run 1 + Run 2 MUST keep hydrated edge coordinate-free and re-scroll 3x without stale tap!
@@ -776,35 +1312,245 @@ async fn test_live_pump_hydration_zero_duplicates_smart_scroll_run2_post_hydrati
         .merge_seed_graph(SeedGraphCatalog::android_settings_seed_graph())
         .await;
     let s_p0 = vec![
-        make_node(10, "com.android.settings", "androidx.recyclerview.widget.RecyclerView", "rv", "", 540, 1200, false, true),
-        make_node(11, "com.android.settings", "android.widget.TextView", "android:id/title", "Search settings", 540, 260, true, false),
-        make_node(12, "com.android.settings", "android.widget.TextView", "android:id/title", "Network & internet", 540, 500, true, false),
-        make_node(13, "com.android.settings", "android.widget.TextView", "android:id/title", "Connected devices", 540, 740, true, false),
-        make_node(14, "com.android.settings", "android.widget.TextView", "android:id/title", "Apps", 540, 1020, true, false),
+        make_node(
+            10,
+            "com.android.settings",
+            "androidx.recyclerview.widget.RecyclerView",
+            "rv",
+            "",
+            540,
+            1200,
+            false,
+            true,
+        ),
+        make_node(
+            11,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Search settings",
+            540,
+            260,
+            true,
+            false,
+        ),
+        make_node(
+            12,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Network & internet",
+            540,
+            500,
+            true,
+            false,
+        ),
+        make_node(
+            13,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Connected devices",
+            540,
+            740,
+            true,
+            false,
+        ),
+        make_node(
+            14,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Apps",
+            540,
+            1020,
+            true,
+            false,
+        ),
     ];
     let s_p1 = vec![
-        make_node(20, "com.android.settings", "androidx.recyclerview.widget.RecyclerView", "rv", "", 540, 1200, false, true),
-        make_node(21, "com.android.settings", "android.widget.TextView", "android:id/title", "Notifications", 540, 400, true, false),
-        make_node(22, "com.android.settings", "android.widget.TextView", "android:id/title", "Battery", 540, 700, true, false),
-        make_node(23, "com.android.settings", "android.widget.TextView", "android:id/title", "Storage", 540, 1020, true, false),
+        make_node(
+            20,
+            "com.android.settings",
+            "androidx.recyclerview.widget.RecyclerView",
+            "rv",
+            "",
+            540,
+            1200,
+            false,
+            true,
+        ),
+        make_node(
+            21,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Notifications",
+            540,
+            400,
+            true,
+            false,
+        ),
+        make_node(
+            22,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Battery",
+            540,
+            700,
+            true,
+            false,
+        ),
+        make_node(
+            23,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Storage",
+            540,
+            1020,
+            true,
+            false,
+        ),
     ];
     let s_p2 = vec![
-        make_node(30, "com.android.settings", "androidx.recyclerview.widget.RecyclerView", "rv", "", 540, 1200, false, true),
-        make_node(31, "com.android.settings", "android.widget.TextView", "android:id/title", "Sound & vibration", 540, 400, true, false),
-        make_node(32, "com.android.settings", "android.widget.TextView", "android:id/title", "Display & touch", 540, 700, true, false),
-        make_node(33, "com.android.settings", "android.widget.TextView", "android:id/title", "Security & privacy", 540, 1020, true, false),
+        make_node(
+            30,
+            "com.android.settings",
+            "androidx.recyclerview.widget.RecyclerView",
+            "rv",
+            "",
+            540,
+            1200,
+            false,
+            true,
+        ),
+        make_node(
+            31,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Sound & vibration",
+            540,
+            400,
+            true,
+            false,
+        ),
+        make_node(
+            32,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Display & touch",
+            540,
+            700,
+            true,
+            false,
+        ),
+        make_node(
+            33,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Security & privacy",
+            540,
+            1020,
+            true,
+            false,
+        ),
     ];
     let s_p3 = vec![
-        make_node(40, "com.android.settings", "androidx.recyclerview.widget.RecyclerView", "rv", "", 540, 1200, false, true),
-        make_node(41, "com.android.settings", "android.widget.TextView", "android:id/title", "Location", 540, 400, true, false),
-        make_node(42, "com.android.settings", "android.widget.TextView", "android:id/title", "Accessibility", 540, 700, true, false),
-        make_node(43, "com.android.settings", "android.widget.TextView", "android:id/title", "System", 540, 1020, true, false),
+        make_node(
+            40,
+            "com.android.settings",
+            "androidx.recyclerview.widget.RecyclerView",
+            "rv",
+            "",
+            540,
+            1200,
+            false,
+            true,
+        ),
+        make_node(
+            41,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Location",
+            540,
+            400,
+            true,
+            false,
+        ),
+        make_node(
+            42,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Accessibility",
+            540,
+            700,
+            true,
+            false,
+        ),
+        make_node(
+            43,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "System",
+            540,
+            1020,
+            true,
+            false,
+        ),
     ];
     let sys_screen = vec![
-        make_node(50, "com.android.settings", "android.widget.TextView", "", "System", 240, 180, false, false),
-        make_node(51, "com.android.settings", "android.widget.TextView", "android:id/title", "Languages", 540, 480, true, false),
-        make_node(52, "com.android.settings", "android.widget.TextView", "android:id/title", "Date & time", 540, 720, true, false),
-        make_node(53, "com.android.settings", "android.widget.TextView", "android:id/title", "Developer options", 540, 1060, true, false),
+        make_node(
+            50,
+            "com.android.settings",
+            "android.widget.TextView",
+            "",
+            "System",
+            240,
+            180,
+            false,
+            false,
+        ),
+        make_node(
+            51,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Languages",
+            540,
+            480,
+            true,
+            false,
+        ),
+        make_node(
+            52,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Date & time",
+            540,
+            720,
+            true,
+            false,
+        ),
+        make_node(
+            53,
+            "com.android.settings",
+            "android.widget.TextView",
+            "android:id/title",
+            "Developer options",
+            540,
+            1060,
+            true,
+            false,
+        ),
     ];
 
     let scroll_page = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -828,7 +1574,10 @@ async fn test_live_pump_hydration_zero_duplicates_smart_scroll_run2_post_hydrati
                     let cur = pg.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
                     let idx = cur.min(pages.len() - 1);
                     feed_screen(&b, s, "com.android.settings", pages[idx].clone()).await;
-                } else if act.kind == UIActionKind::Tap && act.y == Some(1020) && pg.load(std::sync::atomic::Ordering::SeqCst) == 3 {
+                } else if act.kind == UIActionKind::Tap
+                    && act.y == Some(1020)
+                    && pg.load(std::sync::atomic::Ordering::SeqCst) == 3
+                {
                     // ONLY transition if we actually scrolled to page 3 (never on stale y=1020 from page 0/1/2!)
                     feed_screen(&b, s, "com.android.settings", sys_c).await;
                 }
@@ -838,7 +1587,10 @@ async fn test_live_pump_hydration_zero_duplicates_smart_scroll_run2_post_hydrati
 
     // Run 1 (seed edge -> 3 scrolls down -> tap System)
     feed_screen(&bridge2, 1, "com.android.settings", s_p0.clone()).await;
-    let p0_hash = bridge2.hasher.fingerprint(&bridge2.dom_state.current_index().await.unwrap()).layout_hash;
+    let p0_hash = bridge2
+        .hasher
+        .fingerprint(&bridge2.dom_state.current_index().await.unwrap())
+        .layout_hash;
     let r1 = bridge2
         .route_and_execute(
             "SER",
@@ -864,7 +1616,10 @@ async fn test_live_pump_hydration_zero_duplicates_smart_scroll_run2_post_hydrati
         .find(|e| !e.is_seed)
         .expect("hydrated real edge to System");
     assert!(
-        hydrated_sys_edge.action.as_ref().is_some_and(|a| a.x.is_none() && a.y.is_none()),
+        hydrated_sys_edge
+            .action
+            .as_ref()
+            .is_some_and(|a| a.x.is_none() && a.y.is_none()),
         "Smart-scrolled hydrated edge must remain coordinate-free: {:?}",
         hydrated_sys_edge.action
     );
@@ -889,9 +1644,15 @@ async fn test_live_pump_hydration_zero_duplicates_smart_scroll_run2_post_hydrati
     assert!(matches!(r2, ShadowNavigationOutcome::Arrived(_)));
 
     // 4. HTTP Security Hardening: Origin CRLF / path / userinfo injection + duplicate Host/Origin + conflicting Content-Length
-    assert!(!DroidPathHttpServer::is_allowed_origin(Some("http://localhost/evil\nSet-Cookie: pwned=1")));
-    assert!(!DroidPathHttpServer::is_allowed_origin(Some("http://localhost:6274/path")));
-    assert!(!DroidPathHttpServer::is_allowed_origin(Some("http://evil.com@localhost:6274")));
+    assert!(!DroidPathHttpServer::is_allowed_origin(Some(
+        "http://localhost/evil\nSet-Cookie: pwned=1"
+    )));
+    assert!(!DroidPathHttpServer::is_allowed_origin(Some(
+        "http://localhost:6274/path"
+    )));
+    assert!(!DroidPathHttpServer::is_allowed_origin(Some(
+        "http://evil.com@localhost:6274"
+    )));
     assert!(!DroidPathHttpServer::is_allowed_origin(Some("")));
 
     let tmp_dir = std::env::temp_dir().join(format!("droidpath-http-sec-{}", Uuid::new_v4()));
@@ -920,29 +1681,46 @@ async fn test_live_pump_hydration_zero_duplicates_smart_scroll_run2_post_hydrati
         &format!("OPTIONS /sse HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://localhost/x\nSet-Cookie: a=1\r\n\r\n"),
     )
     .await;
-    assert!(crlf_resp.contains("400 Bad Request") || crlf_resp.contains("403 Forbidden"), "Got: {crlf_resp}");
-    assert!(!crlf_resp.contains("Set-Cookie"), "Header injection must be blocked: {crlf_resp}");
+    assert!(
+        crlf_resp.contains("400 Bad Request") || crlf_resp.contains("403 Forbidden"),
+        "Got: {crlf_resp}"
+    );
+    assert!(
+        !crlf_resp.contains("Set-Cookie"),
+        "Header injection must be blocked: {crlf_resp}"
+    );
 
     let dup_origin = send_raw(
         port,
         &format!("OPTIONS /sse HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://evil.com\r\nOrigin: http://localhost:6274\r\n\r\n"),
     )
     .await;
-    assert!(dup_origin.contains("403 Forbidden"), "Duplicate Origin must be rejected: {dup_origin}");
+    assert!(
+        dup_origin.contains("403 Forbidden"),
+        "Duplicate Origin must be rejected: {dup_origin}"
+    );
 
     let dup_cl = send_raw(
         port,
         &format!("POST /message HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: 5\r\nContent-Length: 10\r\n\r\n12345"),
     )
     .await;
-    assert!(dup_cl.contains("400 Bad Request"), "Conflicting duplicate Content-Length must be 400: {dup_cl}");
+    assert!(
+        dup_cl.contains("400 Bad Request"),
+        "Conflicting duplicate Content-Length must be 400: {dup_cl}"
+    );
 
     let plus_cl = send_raw(
         port,
-        &format!("POST /message HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: +5\r\n\r\n12345"),
+        &format!(
+            "POST /message HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: +5\r\n\r\n12345"
+        ),
     )
     .await;
-    assert!(plus_cl.contains("400 Bad Request"), "Signed Content-Length '+5' must be 400: {plus_cl}");
+    assert!(
+        plus_cl.contains("400 Bad Request"),
+        "Signed Content-Length '+5' must be 400: {plus_cl}"
+    );
 
     http.stop().await;
     let _ = tokio::fs::remove_dir_all(&tmp_dir).await;

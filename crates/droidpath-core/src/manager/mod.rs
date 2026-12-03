@@ -220,10 +220,7 @@ impl DroidPathPersistenceCoordinator {
         }
 
         // Cross-platform atomic write: temp file in same directory + rename
-        let tmp_name = format!(
-            ".shadow_graph.{}.tmp",
-            Uuid::new_v4().simple()
-        );
+        let tmp_name = format!(".shadow_graph.{}.tmp", Uuid::new_v4().simple());
         let tmp_path = self
             .storage_path
             .parent()
@@ -524,7 +521,11 @@ impl DroidPathManager {
             return None;
         }
         self.bridge
-            .find_node_by_text(query, ShadowTreeMatchMode::ContainsCaseInsensitive, prefer_clickable)
+            .find_node_by_text(
+                query,
+                ShadowTreeMatchMode::ContainsCaseInsensitive,
+                prefer_clickable,
+            )
             .await
     }
 
@@ -760,7 +761,9 @@ impl DroidPathManager {
         }
         #[cfg(not(windows))]
         {
-            candidates.push(PathBuf::from("/usr/local/share/droidpath/android-daemon.jar"));
+            candidates.push(PathBuf::from(
+                "/usr/local/share/droidpath/android-daemon.jar",
+            ));
             candidates.push(PathBuf::from(
                 "/opt/homebrew/share/droidpath/android-daemon.jar",
             ));
@@ -799,7 +802,10 @@ impl DroidPathManager {
                 .await
                 .map_err(|e| format!("Failed to read {}: {e}", jar_path.display()))?;
             let digest = Sha256::digest(&jar_data);
-            let local_sha = digest.iter().map(|b| format!("{b:02x}")).collect::<String>();
+            let local_sha = digest
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>();
             sha_hex = Some(local_sha.clone());
 
             let sha_cmd = format!(
@@ -898,7 +904,12 @@ impl DroidPathManager {
                 let err_log = self
                     .adb_runner
                     .execute(
-                        &["-s", serial, "shell", &format!("cat '{remote_log}' 2>/dev/null")],
+                        &[
+                            "-s",
+                            serial,
+                            "shell",
+                            &format!("cat '{remote_log}' 2>/dev/null"),
+                        ],
                         2.0,
                     )
                     .await
@@ -911,7 +922,12 @@ impl DroidPathManager {
         let tail_log = self
             .adb_runner
             .execute(
-                &["-s", serial, "shell", &format!("cat '{remote_log}' 2>/dev/null")],
+                &[
+                    "-s",
+                    serial,
+                    "shell",
+                    &format!("cat '{remote_log}' 2>/dev/null"),
+                ],
                 2.0,
             )
             .await

@@ -9,7 +9,9 @@ use uuid::Uuid;
 fn test_adb_validation_quoting_device_parsing_and_keycodes() {
     assert!(DroidPathAdbRunner::validate_serial("61061JEA307110"));
     assert!(DroidPathAdbRunner::validate_serial("192.168.1.42:5555"));
-    assert!(DroidPathAdbRunner::validate_serial("adb-61061JEA307110-abc._tls-connect"));
+    assert!(DroidPathAdbRunner::validate_serial(
+        "adb-61061JEA307110-abc._tls-connect"
+    ));
     assert!(!DroidPathAdbRunner::validate_serial(""));
     assert!(!DroidPathAdbRunner::validate_serial("-s"));
     assert!(!DroidPathAdbRunner::validate_serial("6106; rm -rf /"));
@@ -43,14 +45,28 @@ offline_serial         offline transport_id:6
         (true, "'Привет мир'".to_string())
     );
 
-    assert!(DroidPathAdbRunner::validate_package_name("com.android.settings"));
+    assert!(DroidPathAdbRunner::validate_package_name(
+        "com.android.settings"
+    ));
     assert!(!DroidPathAdbRunner::validate_package_name("com.foo;id"));
     assert!(!DroidPathAdbRunner::validate_package_name("-flag"));
 
-    assert_eq!(DroidPathAdbRunner::resolve_key_code("HOME").as_deref(), Some("3"));
-    assert_eq!(DroidPathAdbRunner::resolve_key_code("KEYCODE_APP_SWITCH").as_deref(), Some("187"));
-    assert_eq!(DroidPathAdbRunner::resolve_key_code("power").as_deref(), Some("26"));
-    assert_eq!(DroidPathAdbRunner::resolve_key_code("66").as_deref(), Some("66"));
+    assert_eq!(
+        DroidPathAdbRunner::resolve_key_code("HOME").as_deref(),
+        Some("3")
+    );
+    assert_eq!(
+        DroidPathAdbRunner::resolve_key_code("KEYCODE_APP_SWITCH").as_deref(),
+        Some("187")
+    );
+    assert_eq!(
+        DroidPathAdbRunner::resolve_key_code("power").as_deref(),
+        Some("26")
+    );
+    assert_eq!(
+        DroidPathAdbRunner::resolve_key_code("66").as_deref(),
+        Some("66")
+    );
     assert!(DroidPathAdbRunner::resolve_key_code("4;id").is_none());
 }
 
@@ -324,13 +340,25 @@ async fn test_mcp_server_initialize_tools_list_stats_and_persistence_roundtrip()
     assert_eq!(tools.len(), 9);
     for tool in tools {
         let name = tool["name"].as_str().unwrap();
-        let ann = tool["annotations"].as_object().expect("missing annotations");
+        let ann = tool["annotations"]
+            .as_object()
+            .expect("missing annotations");
         assert!(
-            ann.get("title").and_then(|v| v.as_str()).is_some_and(|s| !s.is_empty()),
+            ann.get("title")
+                .and_then(|v| v.as_str())
+                .is_some_and(|s| !s.is_empty()),
             "tool {name} missing annotations.title"
         );
-        for hint in ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] {
-            assert!(ann.get(hint).and_then(|v| v.as_bool()).is_some(), "tool {name} missing {hint}");
+        for hint in [
+            "readOnlyHint",
+            "destructiveHint",
+            "idempotentHint",
+            "openWorldHint",
+        ] {
+            assert!(
+                ann.get(hint).and_then(|v| v.as_bool()).is_some(),
+                "tool {name} missing {hint}"
+            );
         }
         let props = tool["inputSchema"]["properties"].as_object().unwrap();
         for (prop_name, prop_schema) in props {
@@ -465,18 +493,34 @@ async fn raw_http_exchange(port: u16, request: &str) -> String {
 
 #[tokio::test]
 async fn test_live_http_sse_server_auth_ipv6_host_negative_cl_and_sse_roundtrip() {
-    assert!(DroidPathHttpServer::is_allowed_loopback_host(Some("127.0.0.1:8766")));
-    assert!(DroidPathHttpServer::is_allowed_loopback_host(Some("localhost")));
-    assert!(DroidPathHttpServer::is_allowed_loopback_host(Some("[::1]:8766")));
+    assert!(DroidPathHttpServer::is_allowed_loopback_host(Some(
+        "127.0.0.1:8766"
+    )));
+    assert!(DroidPathHttpServer::is_allowed_loopback_host(Some(
+        "localhost"
+    )));
+    assert!(DroidPathHttpServer::is_allowed_loopback_host(Some(
+        "[::1]:8766"
+    )));
     assert!(DroidPathHttpServer::is_allowed_loopback_host(Some("[::1]")));
-    assert!(!DroidPathHttpServer::is_allowed_loopback_host(Some("evil.com")));
+    assert!(!DroidPathHttpServer::is_allowed_loopback_host(Some(
+        "evil.com"
+    )));
     assert!(!DroidPathHttpServer::is_allowed_loopback_host(None));
 
     assert!(DroidPathHttpServer::is_allowed_origin(None));
-    assert!(DroidPathHttpServer::is_allowed_origin(Some("http://127.0.0.1:3000")));
-    assert!(DroidPathHttpServer::is_allowed_origin(Some("http://[::1]:3000")));
-    assert!(!DroidPathHttpServer::is_allowed_origin(Some("https://evil.example.com")));
-    assert!(!DroidPathHttpServer::is_allowed_origin(Some("javascript:alert(1)")));
+    assert!(DroidPathHttpServer::is_allowed_origin(Some(
+        "http://127.0.0.1:3000"
+    )));
+    assert!(DroidPathHttpServer::is_allowed_origin(Some(
+        "http://[::1]:3000"
+    )));
+    assert!(!DroidPathHttpServer::is_allowed_origin(Some(
+        "https://evil.example.com"
+    )));
+    assert!(!DroidPathHttpServer::is_allowed_origin(Some(
+        "javascript:alert(1)"
+    )));
 
     let tmp_dir = std::env::temp_dir().join(format!("droidpath-http-{}", Uuid::new_v4()));
     tokio::fs::create_dir_all(&tmp_dir).await.unwrap();
@@ -490,7 +534,10 @@ async fn test_live_http_sse_server_auth_ipv6_host_negative_cl_and_sse_roundtrip(
     );
     let core = Arc::new(DroidPathMcpServerCore::new(mgr));
     let http = DroidPathHttpServer::new(core);
-    let port = http.start(0, Some("secret-token".to_string())).await.unwrap();
+    let port = http
+        .start(0, Some("secret-token".to_string()))
+        .await
+        .unwrap();
     assert!(port > 0);
 
     // 1. Unauthorized -> 401

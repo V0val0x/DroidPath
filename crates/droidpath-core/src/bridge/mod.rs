@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::{broadcast, Mutex};
 use tokio::task::JoinHandle;
 
-use crate::protocol::{ShadowCompactNode, ShadowTreeMatchMode, ShadowUINode, WireSecureScreenPayload};
+use crate::protocol::{
+    ShadowCompactNode, ShadowTreeMatchMode, ShadowUINode, WireSecureScreenPayload,
+};
 use crate::router::{
     AStarCostConfiguration, AStarPathfinder, DismissCandidate, HazardousConfirmationRequest,
     MacroActionExecutor, MacroExecutionConfiguration, MacroExecutionEngine, MacroExecutionEvent,
@@ -340,11 +342,7 @@ impl ShadowGraphBridge {
         self.dom_state.get_compact_tree().await
     }
 
-    pub async fn ensure_shadow_stream_ready(
-        &self,
-        max_wait_secs: f64,
-        max_age_secs: f64,
-    ) -> bool {
+    pub async fn ensure_shadow_stream_ready(&self, max_wait_secs: f64, max_age_secs: f64) -> bool {
         let is_started = self.lifecycle.lock().await.is_started;
         let conn_state = self.client.state().await;
         if is_started {
@@ -426,9 +424,7 @@ impl ShadowGraphBridge {
         query: &str,
         mode: ShadowTreeMatchMode,
     ) -> Option<ShadowUINode> {
-        self.dom_state
-            .find_node_by_content_desc(query, mode)
-            .await
+        self.dom_state.find_node_by_content_desc(query, mode).await
     }
 
     pub async fn record_action(&self, action: AttributedUIAction) {
@@ -971,10 +967,8 @@ impl ShadowGraphBridge {
                                     self.graph_engine.record_edge_success(failed_edge.id).await;
                                 }
                                 recovery_attempt += 1;
-                                accumulated_recovery.push(format!(
-                                    "replan_from:0x{:016x}",
-                                    live_fp.layout_hash
-                                ));
+                                accumulated_recovery
+                                    .push(format!("replan_from:0x{:016x}", live_fp.layout_hash));
                                 self.emit_macro_event(MacroExecutionEvent::RecoveryAction {
                                     kind: "replan".to_string(),
                                     detail: "Re-planning A* from live screen".to_string(),
@@ -1009,9 +1003,7 @@ impl ShadowGraphBridge {
                                         backs_used,
                                         final_hash,
                                     } => {
-                                        self.graph_engine
-                                            .record_edge_success(failed_edge.id)
-                                            .await;
+                                        self.graph_engine.record_edge_success(failed_edge.id).await;
                                         let mut rec = accumulated_recovery;
                                         rec.push(format!("back_to_root:{backs_used}"));
                                         let report = MacroExecutionReport {
@@ -1030,9 +1022,7 @@ impl ShadowGraphBridge {
                                         return Ok(ShadowNavigationOutcome::Arrived(report));
                                     }
                                     BackToRootResult::FoundRoute { backs_used } => {
-                                        self.graph_engine
-                                            .record_edge_success(failed_edge.id)
-                                            .await;
+                                        self.graph_engine.record_edge_success(failed_edge.id).await;
                                         recovery_attempt += 1;
                                         accumulated_recovery
                                             .push(format!("back_to_root:{backs_used}"));
@@ -1117,10 +1107,7 @@ impl ShadowGraphBridge {
         }
 
         if let Some(trimmed) = target_hint.map(str::trim).filter(|s| !s.is_empty()) {
-            let ranked = self
-                .graph_engine
-                .resolve_target_vertices(trimmed, 12)
-                .await;
+            let ranked = self.graph_engine.resolve_target_vertices(trimmed, 12).await;
             let Some(best) = ranked.first() else {
                 let count = snapshot.vertices.len();
                 self.emit_macro_event(MacroExecutionEvent::Failed {
@@ -1233,7 +1220,8 @@ impl ShadowGraphBridge {
             })?;
 
         let remaining_steps = max_steps.saturating_sub(1);
-        let launch_action = AttributedUIAction::launch_app(SeedGraphCatalog::ANDROID_SETTINGS_PACKAGE);
+        let launch_action =
+            AttributedUIAction::launch_app(SeedGraphCatalog::ANDROID_SETTINGS_PACKAGE);
         let launch_sig = launch_action.signature();
         let entry_edge = ScreenTransitionEdge {
             id: uuid::Uuid::new_v4(),
@@ -1264,7 +1252,8 @@ impl ShadowGraphBridge {
             return None;
         }
 
-        let inner_pf = AStarPathfinder::new(AStarCostConfiguration::with_max_steps(remaining_steps));
+        let inner_pf =
+            AStarPathfinder::new(AStarCostConfiguration::with_max_steps(remaining_steps));
         let inner_route = inner_pf
             .find_shortest_path_to_any(settings_root.layout_hash, top_goals, snapshot)
             .or_else(|| {
@@ -1305,8 +1294,11 @@ impl ShadowGraphBridge {
                 }
                 if v.is_seed {
                     let seed_score = SeedGraphCatalog::seed_match_score(current_fp, v);
-                    return (seed_score >= SeedGraphCatalog::SEED_MATCH_THRESHOLD)
-                        .then_some((v.layout_hash, seed_score, true));
+                    return (seed_score >= SeedGraphCatalog::SEED_MATCH_THRESHOLD).then_some((
+                        v.layout_hash,
+                        seed_score,
+                        true,
+                    ));
                 }
                 if v.semantic_tokens.is_empty() {
                     return None;
@@ -1493,7 +1485,8 @@ impl ShadowGraphBridge {
                 // root with only `Search Settings`) so we inspect the fully rendered parent screen
                 // before deciding whether to press BACK again.
                 let quiet_ms = post_settle_quiescence_ms.max(220);
-                let max_cap = tokio::time::sleep(Duration::from_millis(quiet_ms.saturating_mul(3).max(650)));
+                let max_cap =
+                    tokio::time::sleep(Duration::from_millis(quiet_ms.saturating_mul(3).max(650)));
                 tokio::pin!(max_cap);
                 let quiet_timer = tokio::time::sleep(Duration::from_millis(quiet_ms));
                 tokio::pin!(quiet_timer);
@@ -1835,20 +1828,19 @@ impl ShadowGraphBridge {
                         // Only treat as already-at-target if there is NO clickable live element
                         // matching the query on the current screen (e.g. cold-start vertex whose
                         // sampleInteractiveLabels included the button we actually want to click).
-                        let has_clickable_match = if let Some(idx) =
-                            self.dom_state.current_index().await
-                        {
-                            let scored = Self::score_live_candidates(
-                                &idx,
-                                &active_query,
-                                &self.hasher.ignored_packages,
-                            );
-                            scored
-                                .first()
-                                .is_some_and(|c| c.score >= 500 && c.clickable)
-                        } else {
-                            false
-                        };
+                        let has_clickable_match =
+                            if let Some(idx) = self.dom_state.current_index().await {
+                                let scored = Self::score_live_candidates(
+                                    &idx,
+                                    &active_query,
+                                    &self.hasher.ignored_packages,
+                                );
+                                scored
+                                    .first()
+                                    .is_some_and(|c| c.score >= 500 && c.clickable)
+                            } else {
+                                false
+                            };
                         if !has_clickable_match {
                             return Ok(ExploreOutcome::ArrivedViaGraph {
                                 report: MacroExecutionReport {
@@ -1889,12 +1881,18 @@ impl ShadowGraphBridge {
         // phrase whose prefix maps to a reachable known graph vertex, ride A* to that prefix first.
         if allow_prefix_route && !active_query.is_empty() {
             let prefix_pairs = Self::extract_prefix_and_leaf_candidates(&active_query);
-            let has_explicit_breadcrumb = prefix_pairs.first().is_some_and(|(_, _, explicit)| *explicit);
+            let has_explicit_breadcrumb = prefix_pairs
+                .first()
+                .is_some_and(|(_, _, explicit)| *explicit);
             let already_has_confident_live_match = if !has_explicit_breadcrumb {
                 if let Some(cur_idx) = self.dom_state.current_index().await {
-                    Self::score_live_candidates(&cur_idx, &active_query, &self.hasher.ignored_packages)
-                        .first()
-                        .is_some_and(|c| c.score >= 500)
+                    Self::score_live_candidates(
+                        &cur_idx,
+                        &active_query,
+                        &self.hasher.ignored_packages,
+                    )
+                    .first()
+                    .is_some_and(|c| c.score >= 500)
                 } else {
                     false
                 }
@@ -2191,7 +2189,10 @@ impl ShadowGraphBridge {
                 // If a swipe accidentally pulled down a system overlay (e.g. notification shade),
                 // abort scrolling without poisoning the DAG with a systemui transition edge.
                 if after_fp.active_package != before_fp.active_package
-                    && self.hasher.ignored_packages.contains(&after_fp.active_package)
+                    && self
+                        .hasher
+                        .ignored_packages
+                        .contains(&after_fp.active_package)
                 {
                     scrolls_performed += 1;
                     break;
@@ -2307,10 +2308,10 @@ impl ShadowGraphBridge {
             } else {
                 format!("({},{})", cand.center_x, cand.center_y)
             };
-            let mut act =
-                AttributedUIAction::tap(desc, Some(cand.center_x), Some(cand.center_y));
+            let mut act = AttributedUIAction::tap(desc, Some(cand.center_x), Some(cand.center_y));
             if let Some(n) = node_opt {
-                act.selector_resource_id = (!n.resource_id.is_empty()).then(|| n.resource_id.clone());
+                act.selector_resource_id =
+                    (!n.resource_id.is_empty()).then(|| n.resource_id.clone());
                 act.selector_text = (!n.text.is_empty()).then(|| n.text.clone());
                 act.selector_content_desc =
                     (!n.content_desc.is_empty()).then(|| n.content_desc.clone());
@@ -2487,7 +2488,9 @@ impl ShadowGraphBridge {
         // Race-free subscribe + record pending action BEFORE tap
         let mut update_rx = self.dom_state.subscribe_updates();
         let mut secure_rx = self.dom_state.subscribe_secure_screen();
-        self.graph_engine.record_pending_action(action.clone()).await;
+        self.graph_engine
+            .record_pending_action(action.clone())
+            .await;
 
         self.emit_macro_event(MacroExecutionEvent::WillExecuteAction {
             step_index: 0,
@@ -2558,7 +2561,8 @@ impl ShadowGraphBridge {
             // Debounce async multi-frame inflation (e.g. Android Settings header inflating 200-400ms
             // after window creation) so the final settled vertex is captured cleanly.
             let quiet_ms = opts.post_settle_quiescence_ms.max(220);
-            let max_cap = tokio::time::sleep(Duration::from_millis(quiet_ms.saturating_mul(3).max(750)));
+            let max_cap =
+                tokio::time::sleep(Duration::from_millis(quiet_ms.saturating_mul(3).max(750)));
             tokio::pin!(max_cap);
             let quiet_timer = tokio::time::sleep(Duration::from_millis(quiet_ms));
             tokio::pin!(quiet_timer);
@@ -2772,8 +2776,7 @@ impl ShadowGraphBridge {
             if base_score <= 0 {
                 continue;
             }
-            let effective_clickable =
-                node.clickable || Self::has_clickable_ancestor(index, node);
+            let effective_clickable = node.clickable || Self::has_clickable_ancestor(index, node);
             let total_score = base_score + if effective_clickable { 100 } else { 0 };
 
             let raw_label = if !node.text.is_empty() {
@@ -2843,8 +2846,7 @@ impl ShadowGraphBridge {
             ) {
                 continue;
             }
-            let effective_clickable =
-                node.clickable || Self::has_clickable_ancestor(index, node);
+            let effective_clickable = node.clickable || Self::has_clickable_ancestor(index, node);
             let raw_label = if !node.text.is_empty() {
                 node.text.as_str()
             } else if !node.content_desc.is_empty() {
@@ -2902,15 +2904,17 @@ impl ShadowGraphBridge {
                 .score
                 .cmp(&lhs.0.score)
                 .then_with(|| rhs.0.clickable.cmp(&lhs.0.clickable))
-                .then_with(|| rhs.0.label.is_empty().cmp(&lhs.0.label.is_empty()).reverse())
+                .then_with(|| {
+                    rhs.0
+                        .label
+                        .is_empty()
+                        .cmp(&lhs.0.label.is_empty())
+                        .reverse()
+                })
                 .then_with(|| lhs.1.cmp(&rhs.1))
         });
 
-        raw_list
-            .into_iter()
-            .take(limit)
-            .map(|(c, _)| c)
-            .collect()
+        raw_list.into_iter().take(limit).map(|(c, _)| c).collect()
     }
 
     fn node_match_base_score(node: &ShadowUINode, q_lower: &str, q_tokens: &[String]) -> i32 {

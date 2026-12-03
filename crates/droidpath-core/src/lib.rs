@@ -49,8 +49,8 @@ pub use spatial_graph::{
     AgenticFeedback, AgenticFeedbackBuilder, AttributedUIAction, ChangedNodeSummary,
     FeedbackCandidate, HazardCategory, HazardousActionAssessment, HazardousActionClassifier,
     RankedVertexMatch, ScreenDeltaSummary, ScreenLayoutHasher, ScreenSemanticFingerprint,
-    ScreenStateVertex, ScreenTransitionEdge, SeedGraphCatalog, SeedMergeReport,
-    SpatialGraphEngine, SpatialGraphSnapshot, TopologyChangedHandler, UIActionKind,
+    ScreenStateVertex, ScreenTransitionEdge, SeedGraphCatalog, SeedMergeReport, SpatialGraphEngine,
+    SpatialGraphSnapshot, TopologyChangedHandler, UIActionKind,
 };
 pub use transport::{
     BeforeReconnectHook, DaemonClientError, DaemonClientMetrics, DaemonConnectionState,

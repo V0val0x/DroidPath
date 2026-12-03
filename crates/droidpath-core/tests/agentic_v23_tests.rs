@@ -62,7 +62,10 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
 
     for item in oa_arr {
         assert_eq!(item["type"], "function");
-        assert!(item["function"]["name"].as_str().unwrap().starts_with("android_"));
+        assert!(item["function"]["name"]
+            .as_str()
+            .unwrap()
+            .starts_with("android_"));
         assert_eq!(item["function"]["parameters"]["type"], "object");
     }
     for item in an_arr {
@@ -209,7 +212,13 @@ async fn test_hybrid_vision_wire_codec_and_flag_secure_blocking() {
     ));
     let manager = DroidPathManager::new(port, tmp, None, DroidPathAdbRunner::default(), None, None);
     manager.ensure_started(Some("mock-serial"), false).await;
-    assert!(manager.bridge.client.wait_for_hello(Duration::from_secs(2)).await);
+    assert!(
+        manager
+            .bridge
+            .client
+            .wait_for_hello(Duration::from_secs(2))
+            .await
+    );
     assert!(manager.bridge.ensure_shadow_stream_ready(2.0, 15.0).await);
 
     let core = DroidPathMcpServerCore::new(Arc::clone(&manager));
@@ -259,7 +268,10 @@ async fn test_hybrid_vision_wire_codec_and_flag_secure_blocking() {
     assert_eq!(sec_json["content"].as_array().unwrap().len(), 1);
     let sec_payload: Value = serde_json::from_str(&res_sec.text).unwrap();
     assert_eq!(sec_payload["vision"]["included"], json!(false));
-    assert_eq!(sec_payload["vision"]["blocked_reason"], json!("FLAG_SECURE"));
+    assert_eq!(
+        sec_payload["vision"]["blocked_reason"],
+        json!("FLAG_SECURE")
+    );
     // Still 1 — never sent capture_vision to daemon while FLAG_SECURE!
     assert_eq!(capture_calls.load(std::sync::atomic::Ordering::SeqCst), 1);
 
@@ -275,8 +287,24 @@ fn test_agentic_feedback_delta_ranking_pii_redaction_and_secure_masking() {
         "com.android.settings".to_string(),
         1,
         vec![
-            sample_node(1, "Network & internet", "com.android.settings:id/net", true, false, 540, 300),
-            sample_node(2, "Display", "com.android.settings:id/display", true, false, 540, 500),
+            sample_node(
+                1,
+                "Network & internet",
+                "com.android.settings:id/net",
+                true,
+                false,
+                540,
+                300,
+            ),
+            sample_node(
+                2,
+                "Display",
+                "com.android.settings:id/display",
+                true,
+                false,
+                540,
+                500,
+            ),
         ],
     );
     let curr = ShadowTreeIndex::new(
@@ -285,9 +313,33 @@ fn test_agentic_feedback_delta_ranking_pii_redaction_and_secure_masking() {
         "com.android.settings".to_string(),
         1,
         vec![
-            sample_node(2, "Display & brightness", "com.android.settings:id/display", true, true, 540, 500),
-            sample_node(3, "Night Light", "com.android.settings:id/night_light", true, false, 540, 700),
-            sample_node(4, "OTP code 482910 for card 4532 0151 1283 0366", "com.android.settings:id/banner", false, false, 540, 900),
+            sample_node(
+                2,
+                "Display & brightness",
+                "com.android.settings:id/display",
+                true,
+                true,
+                540,
+                500,
+            ),
+            sample_node(
+                3,
+                "Night Light",
+                "com.android.settings:id/night_light",
+                true,
+                false,
+                540,
+                700,
+            ),
+            sample_node(
+                4,
+                "OTP code 482910 for card 4532 0151 1283 0366",
+                "com.android.settings:id/banner",
+                false,
+                false,
+                540,
+                900,
+            ),
         ],
     );
 
@@ -310,8 +362,14 @@ fn test_agentic_feedback_delta_ranking_pii_redaction_and_secure_masking() {
 
     // Ensure zero PII leakage in candidates and changed_nodes
     let serialized = serde_json::to_string(&fb).unwrap();
-    assert!(!serialized.contains("482910"), "OTP leaked in feedback: {serialized}");
-    assert!(!serialized.contains("4532 0151"), "Card PAN leaked in feedback: {serialized}");
+    assert!(
+        !serialized.contains("482910"),
+        "OTP leaked in feedback: {serialized}"
+    );
+    assert!(
+        !serialized.contains("4532 0151"),
+        "Card PAN leaked in feedback: {serialized}"
+    );
 
     // Ensure FLAG_SECURE suppresses all candidates & delta
     let sec_fb = AgenticFeedbackBuilder::build(
@@ -395,7 +453,10 @@ async fn test_http_bind_host_loopback_default_and_auth_gated_container_bind() {
     // 1. Default start() binds strict 127.0.0.1 loopback without requiring an auth token.
     let loopback_port = http.start(0, None).await.expect("default loopback start");
     let bound = http.bound_addr().await.expect("bound addr");
-    assert_eq!(bound.ip(), std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+    assert_eq!(
+        bound.ip(),
+        std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)
+    );
     assert_eq!(bound.port(), loopback_port);
 
     // 2. Non-loopback bind without auth token (or whitespace-only token) is refused.

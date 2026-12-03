@@ -67,13 +67,7 @@ fn make_snapshot_msg(seq: u64, pkg: &str, nodes: Vec<ShadowUINode>) -> WireMessa
 fn make_update(seq: u64, pkg: &str, nodes: Vec<ShadowUINode>) -> ShadowDOMUpdate {
     let count = nodes.len();
     ShadowDOMUpdate {
-        index: Arc::new(ShadowTreeIndex::new(
-            seq,
-            (seq * 100) as i64,
-            pkg,
-            1,
-            nodes,
-        )),
+        index: Arc::new(ShadowTreeIndex::new(seq, (seq * 100) as i64, pkg, 1, nodes)),
         is_full_snapshot: true,
         inserted_count: count,
         updated_count: 0,
@@ -198,7 +192,17 @@ async fn test_hazardous_hitl_pauses_before_payment_and_resumes_when_confirmed() 
         1, 0, "com.shop", "Button", "", "Checkout", 300, 400, true,
     )];
     let checkout = vec![
-        make_node(2, 0, "com.shop", "TextView", "", "Order Summary", 300, 200, false),
+        make_node(
+            2,
+            0,
+            "com.shop",
+            "TextView",
+            "",
+            "Order Summary",
+            300,
+            200,
+            false,
+        ),
         make_node(
             3,
             1,
@@ -212,7 +216,15 @@ async fn test_hazardous_hitl_pauses_before_payment_and_resumes_when_confirmed() 
         ),
     ];
     let receipt = vec![make_node(
-        4, 0, "com.shop", "TextView", "", "Receipt Confirmed", 300, 400, false,
+        4,
+        0,
+        "com.shop",
+        "TextView",
+        "",
+        "Receipt Confirmed",
+        300,
+        400,
+        false,
     )];
 
     let hasher = ScreenLayoutHasher::default();
@@ -221,17 +233,26 @@ async fn test_hazardous_hitl_pauses_before_payment_and_resumes_when_confirmed() 
     let hash_checkout = hasher.fingerprint(&idx_checkout).layout_hash;
     let hash_receipt = hasher.fingerprint(&idx_receipt).layout_hash;
 
-    bridge.graph_engine.process(&make_update(1, "com.shop", home.clone())).await;
+    bridge
+        .graph_engine
+        .process(&make_update(1, "com.shop", home.clone()))
+        .await;
     let mut act1 = AttributedUIAction::tap("Checkout", Some(300), Some(400));
     act1.selector_text = Some("Checkout".into());
     bridge.graph_engine.record_pending_action(act1).await;
-    bridge.graph_engine.process(&make_update(2, "com.shop", checkout.clone())).await;
+    bridge
+        .graph_engine
+        .process(&make_update(2, "com.shop", checkout.clone()))
+        .await;
 
     let mut act2 = AttributedUIAction::tap("Оплатить 15.99€", Some(540), Some(2100));
     act2.selector_resource_id = Some("com.shop:id/btn_pay".into());
     act2.selector_text = Some("Оплатить 15.99€".into());
     bridge.graph_engine.record_pending_action(act2).await;
-    bridge.graph_engine.process(&make_update(3, "com.shop", receipt.clone())).await;
+    bridge
+        .graph_engine
+        .process(&make_update(3, "com.shop", receipt.clone()))
+        .await;
 
     // Export & re-import must classify hazardous edges
     let exported = bridge.graph_engine.export_graph_json(false).await.unwrap();
@@ -239,7 +260,10 @@ async fn test_hazardous_hitl_pauses_before_payment_and_resumes_when_confirmed() 
     reimported.import_graph_json(&exported).await.unwrap();
     assert!(reimported.neighbors(hash_checkout).await[0].is_hazardous);
 
-    bridge.dom_state.handle_message(make_snapshot_msg(10, "com.shop", home)).await;
+    bridge
+        .dom_state
+        .handle_message(make_snapshot_msg(10, "com.shop", home))
+        .await;
 
     let mut ev_rx = bridge.subscribe_macro_events();
 
@@ -373,17 +397,30 @@ async fn test_reflexive_swipe_dismisses_occluding_banner_without_poisoning_graph
     )];
     let start_with_banner = vec![start_clean[0].clone(), banner];
     let target = vec![make_node(
-        2, 0, "com.app", "TextView", "", "New Draft", 300, 300, false,
+        2,
+        0,
+        "com.app",
+        "TextView",
+        "",
+        "New Draft",
+        300,
+        300,
+        false,
     )];
 
     let idx_target = ShadowTreeIndex::new(2, 200, "com.app", 1, target.clone());
     let h_target = hasher.fingerprint(&idx_target).layout_hash;
 
-    graph.process(&make_update(1, "com.app", start_clean.clone())).await;
+    graph
+        .process(&make_update(1, "com.app", start_clean.clone()))
+        .await;
     let mut act = AttributedUIAction::tap("Compose", Some(500), Some(200));
     act.selector_text = Some("Compose".into());
     graph.record_pending_action(act).await;
-    let edge = graph.process(&make_update(2, "com.app", target.clone())).await.unwrap();
+    let edge = graph
+        .process(&make_update(2, "com.app", target.clone()))
+        .await
+        .unwrap();
     let edges_before = graph.edge_count().await;
 
     dom.handle_message(make_snapshot_msg(10, "com.app", start_with_banner))
@@ -457,8 +494,28 @@ async fn test_universal_dismiss_closes_promo_popup_and_refuses_hazardous_buttons
         "com.app",
         1,
         vec![
-            make_node(1, 0, "com.app", "Button", "", "Close account", 500, 1200, true),
-            make_node(2, 1, "com.app", "Button", "", "Удалить профиль", 500, 1400, true),
+            make_node(
+                1,
+                0,
+                "com.app",
+                "Button",
+                "",
+                "Close account",
+                500,
+                1200,
+                true,
+            ),
+            make_node(
+                2,
+                1,
+                "com.app",
+                "Button",
+                "",
+                "Удалить профиль",
+                500,
+                1400,
+                true,
+            ),
         ],
     );
     assert!(UniversalDismissDetector::find_dismiss_candidate(
@@ -470,13 +527,39 @@ async fn test_universal_dismiss_closes_promo_popup_and_refuses_hazardous_buttons
 
     let bridge = Arc::new(ShadowGraphBridge::with_default_config());
     let catalog = vec![make_node(
-        1, 0, "com.shop", "Button", "", "Open Profile", 300, 400, true,
+        1,
+        0,
+        "com.shop",
+        "Button",
+        "",
+        "Open Profile",
+        300,
+        400,
+        true,
     )];
     let profile = vec![make_node(
-        2, 0, "com.shop", "TextView", "", "Profile Ready", 300, 300, false,
+        2,
+        0,
+        "com.shop",
+        "TextView",
+        "",
+        "Profile Ready",
+        300,
+        300,
+        false,
     )];
     let promo = vec![
-        make_node(10, 0, "com.shop", "TextView", "", "Subscribe 50% OFF!", 540, 800, false),
+        make_node(
+            10,
+            0,
+            "com.shop",
+            "TextView",
+            "",
+            "Subscribe 50% OFF!",
+            540,
+            800,
+            false,
+        ),
         make_node(
             11,
             1,
@@ -491,16 +574,27 @@ async fn test_universal_dismiss_closes_promo_popup_and_refuses_hazardous_buttons
     ];
 
     let idx_profile = ShadowTreeIndex::new(2, 200, "com.shop", 1, profile.clone());
-    let h_profile = ScreenLayoutHasher::default().fingerprint(&idx_profile).layout_hash;
+    let h_profile = ScreenLayoutHasher::default()
+        .fingerprint(&idx_profile)
+        .layout_hash;
 
-    bridge.graph_engine.process(&make_update(1, "com.shop", catalog.clone())).await;
+    bridge
+        .graph_engine
+        .process(&make_update(1, "com.shop", catalog.clone()))
+        .await;
     let mut act = AttributedUIAction::tap("Open Profile", Some(300), Some(400));
     act.selector_text = Some("Open Profile".into());
     bridge.graph_engine.record_pending_action(act).await;
-    bridge.graph_engine.process(&make_update(2, "com.shop", profile.clone())).await;
+    bridge
+        .graph_engine
+        .process(&make_update(2, "com.shop", profile.clone()))
+        .await;
 
     // Live device lands on unknown promo popup
-    bridge.dom_state.handle_message(make_snapshot_msg(10, "com.shop", promo)).await;
+    bridge
+        .dom_state
+        .handle_message(make_snapshot_msg(10, "com.shop", promo))
+        .await;
 
     struct PromoExec {
         bridge: Arc<ShadowGraphBridge>,
@@ -559,7 +653,9 @@ async fn test_universal_dismiss_closes_promo_popup_and_refuses_hazardous_buttons
     assert_eq!(taps.len(), 2);
     assert_eq!(taps[0], (540, 1800));
     assert_eq!(report.final_hash, h_profile);
-    assert!(report.recovered_steps.contains(&"universal_dismiss:Не сейчас".to_string()));
+    assert!(report
+        .recovered_steps
+        .contains(&"universal_dismiss:Не сейчас".to_string()));
 }
 
 #[tokio::test]
@@ -572,19 +668,33 @@ async fn test_macro_execution_pauses_on_flag_secure_and_resumes_on_clear() {
         1, 0, "com.bank", "Button", "", "Transfer", 300, 400, true,
     )];
     let vault = vec![make_node(
-        2, 0, "com.bank", "TextView", "", "Vault Unlocked", 300, 400, false,
+        2,
+        0,
+        "com.bank",
+        "TextView",
+        "",
+        "Vault Unlocked",
+        300,
+        400,
+        false,
     )];
     let h_vault = hasher
         .fingerprint(&ShadowTreeIndex::new(2, 200, "com.bank", 1, vault.clone()))
         .layout_hash;
 
-    graph.process(&make_update(1, "com.bank", start.clone())).await;
+    graph
+        .process(&make_update(1, "com.bank", start.clone()))
+        .await;
     let mut act = AttributedUIAction::tap("Transfer", Some(300), Some(400));
     act.selector_text = Some("Transfer".into());
     graph.record_pending_action(act).await;
-    let edge = graph.process(&make_update(2, "com.bank", vault.clone())).await.unwrap();
+    let edge = graph
+        .process(&make_update(2, "com.bank", vault.clone()))
+        .await
+        .unwrap();
 
-    dom.handle_message(make_snapshot_msg(10, "com.bank", start)).await;
+    dom.handle_message(make_snapshot_msg(10, "com.bank", start))
+        .await;
 
     struct BioExec {
         dom: Arc<ShadowDomState>,
@@ -654,7 +764,9 @@ async fn test_macro_execution_pauses_on_flag_secure_and_resumes_on_clear() {
 
     let report = engine.execute(&[edge], "61061JEA307110").await.unwrap();
     assert_eq!(report.final_hash, h_vault);
-    assert!(report.recovered_steps.contains(&"secure_handoff".to_string()));
+    assert!(report
+        .recovered_steps
+        .contains(&"secure_handoff".to_string()));
 
     let mut saw_bio = false;
     let mut saw_cleared = false;
@@ -741,7 +853,11 @@ async fn test_suppressed_frame_between_significance_and_settle_threshold_and_for
 
     bridge
         .dom_state
-        .handle_message(make_snapshot_msg(10, "com.android.settings", scrolled_nodes))
+        .handle_message(make_snapshot_msg(
+            10,
+            "com.android.settings",
+            scrolled_nodes,
+        ))
         .await;
 
     struct NoOpExec;
@@ -778,37 +894,135 @@ async fn test_macro_execution_forward_skip_live_selector_retargeting_and_pre_sub
     let bridge = Arc::new(ShadowGraphBridge::with_default_config());
     let hasher = ScreenLayoutHasher::default();
 
-    let n0 = vec![make_node(1, 0, "com.settings", "Button", "id/open", "Open List", 200, 300, true)];
-    let n1 = vec![make_node(2, 0, "com.settings", "Button", "id/s1", "Scroll 1", 200, 400, true)];
-    let n2 = vec![make_node(3, 0, "com.settings", "Button", "id/s2", "Scroll 2", 200, 500, true)];
-    let n3_recorded = vec![make_node(4, 0, "com.settings", "Button", "id/deep", "Deep Option", 300, 700, true)];
+    let n0 = vec![make_node(
+        1,
+        0,
+        "com.settings",
+        "Button",
+        "id/open",
+        "Open List",
+        200,
+        300,
+        true,
+    )];
+    let n1 = vec![make_node(
+        2,
+        0,
+        "com.settings",
+        "Button",
+        "id/s1",
+        "Scroll 1",
+        200,
+        400,
+        true,
+    )];
+    let n2 = vec![make_node(
+        3,
+        0,
+        "com.settings",
+        "Button",
+        "id/s2",
+        "Scroll 2",
+        200,
+        500,
+        true,
+    )];
+    let n3_recorded = vec![make_node(
+        4,
+        0,
+        "com.settings",
+        "Button",
+        "id/deep",
+        "Deep Option",
+        300,
+        700,
+        true,
+    )];
     // Live version has "Deep Option" shifted from (300,700) to (340,920)
-    let n3_moved = vec![make_node(4, 0, "com.settings", "Button", "id/deep", "Deep Option", 340, 920, true)];
-    let n4 = vec![make_node(5, 0, "com.settings", "TextView", "id/done", "Deep Target", 300, 400, false)];
+    let n3_moved = vec![make_node(
+        4,
+        0,
+        "com.settings",
+        "Button",
+        "id/deep",
+        "Deep Option",
+        340,
+        920,
+        true,
+    )];
+    let n4 = vec![make_node(
+        5,
+        0,
+        "com.settings",
+        "TextView",
+        "id/done",
+        "Deep Target",
+        300,
+        400,
+        false,
+    )];
 
     let h4 = hasher
         .fingerprint(&ShadowTreeIndex::new(5, 500, "com.settings", 1, n4.clone()))
         .layout_hash;
 
-    bridge.graph_engine.process(&make_update(1, "com.settings", n0.clone())).await;
+    bridge
+        .graph_engine
+        .process(&make_update(1, "com.settings", n0.clone()))
+        .await;
     let mut a0 = AttributedUIAction::tap("Open List", Some(200), Some(300));
     a0.selector_text = Some("Open List".into());
     bridge.graph_engine.record_pending_action(a0).await;
-    bridge.graph_engine.process(&make_update(2, "com.settings", n1)).await;
+    bridge
+        .graph_engine
+        .process(&make_update(2, "com.settings", n1))
+        .await;
 
-    bridge.graph_engine.record_pending_action(AttributedUIAction::swipe("down1", 500, 1500, 500, 600, Some(250))).await;
-    bridge.graph_engine.process(&make_update(3, "com.settings", n2)).await;
+    bridge
+        .graph_engine
+        .record_pending_action(AttributedUIAction::swipe(
+            "down1",
+            500,
+            1500,
+            500,
+            600,
+            Some(250),
+        ))
+        .await;
+    bridge
+        .graph_engine
+        .process(&make_update(3, "com.settings", n2))
+        .await;
 
-    bridge.graph_engine.record_pending_action(AttributedUIAction::swipe("down2", 500, 1500, 500, 600, Some(250))).await;
-    bridge.graph_engine.process(&make_update(4, "com.settings", n3_recorded)).await;
+    bridge
+        .graph_engine
+        .record_pending_action(AttributedUIAction::swipe(
+            "down2",
+            500,
+            1500,
+            500,
+            600,
+            Some(250),
+        ))
+        .await;
+    bridge
+        .graph_engine
+        .process(&make_update(4, "com.settings", n3_recorded))
+        .await;
 
     let mut a3 = AttributedUIAction::tap("Deep Option", Some(300), Some(700));
     a3.selector_resource_id = Some("id/deep".into());
     a3.selector_text = Some("Deep Option".into());
     bridge.graph_engine.record_pending_action(a3).await;
-    bridge.graph_engine.process(&make_update(5, "com.settings", n4.clone())).await;
+    bridge
+        .graph_engine
+        .process(&make_update(5, "com.settings", n4.clone()))
+        .await;
 
-    bridge.dom_state.handle_message(make_snapshot_msg(10, "com.settings", n0)).await;
+    bridge
+        .dom_state
+        .handle_message(make_snapshot_msg(10, "com.settings", n0))
+        .await;
 
     type DispatchedActionLog = Vec<(String, Option<i32>, Option<i32>)>;
 
@@ -873,36 +1087,75 @@ async fn test_macro_execution_forward_skip_live_selector_retargeting_and_pre_sub
     assert!(report.steps[1].was_skipped);
     assert!(report.steps[2].was_skipped);
     assert!(!report.steps[3].was_skipped);
-    assert!(report.recovered_steps.iter().any(|s| s.starts_with("forward_skip:")));
+    assert!(report
+        .recovered_steps
+        .iter()
+        .any(|s| s.starts_with("forward_skip:")));
 
     // Verify MCP Arrived payload includes step_index, step, and recovered_steps
-    let formatted =
-        DroidPathMcpServerCore::format_navigation_outcome(&ShadowNavigationOutcome::Arrived(report.clone()));
+    let formatted = DroidPathMcpServerCore::format_navigation_outcome(
+        &ShadowNavigationOutcome::Arrived(report.clone()),
+    );
     let json_val: serde_json::Value = serde_json::from_str(&formatted.text).unwrap();
     assert_eq!(json_val["status"], "arrived");
     assert_eq!(json_val["path_summary"][0]["step_index"], 0);
     assert_eq!(json_val["path_summary"][0]["step"], 0);
     assert_eq!(json_val["path_summary"][1]["step_index"], 1);
     assert_eq!(json_val["path_summary"][1]["skipped"], true);
-    assert!(json_val["recovered_steps"].as_array().is_some_and(|arr| !arr.is_empty()));
+    assert!(json_val["recovered_steps"]
+        .as_array()
+        .is_some_and(|arr| !arr.is_empty()));
 
     let calls = exec.dispatched.lock().await;
     assert_eq!(calls.len(), 2);
     assert_eq!(calls[0].0, "tap:Open List");
-    assert_eq!(calls[1], ("tap:Deep Option".to_string(), Some(340), Some(920)));
+    assert_eq!(
+        calls[1],
+        ("tap:Deep Option".to_string(), Some(340), Some(920))
+    );
 }
 
 #[test]
 fn test_shadow_tree_index_passive_learning_click_resolves_descendant_title() {
-    let mut row = make_node(10, 0, "com.android.settings", "LinearLayout", "com.android.settings:id/row", "", 540, 400, true);
+    let mut row = make_node(
+        10,
+        0,
+        "com.android.settings",
+        "LinearLayout",
+        "com.android.settings:id/row",
+        "",
+        540,
+        400,
+        true,
+    );
     row.bounds = "[0,300][1080,500]".into();
 
-    let mut title = make_node(11, 1, "com.android.settings", "TextView", "android:id/title", "Display & touch", 300, 380, false);
+    let mut title = make_node(
+        11,
+        1,
+        "com.android.settings",
+        "TextView",
+        "android:id/title",
+        "Display & touch",
+        300,
+        380,
+        false,
+    );
     title.parent_id = Some(10);
     title.bounds = "[100,340][500,420]".into();
     title.depth = 2;
 
-    let mut summary = make_node(12, 2, "com.android.settings", "TextView", "android:id/summary", "Dark theme, Night Light", 300, 450, false);
+    let mut summary = make_node(
+        12,
+        2,
+        "com.android.settings",
+        "TextView",
+        "android:id/summary",
+        "Dark theme, Night Light",
+        300,
+        450,
+        false,
+    );
     summary.parent_id = Some(10);
     summary.bounds = "[100,425][700,480]".into();
     summary.depth = 2;
@@ -913,5 +1166,8 @@ fn test_shadow_tree_index_passive_learning_click_resolves_descendant_title() {
     let action = idx.attributed_tap_action(900, 400, Utc::now());
     assert_eq!(action.target_description, "Display & touch");
     assert_eq!(action.selector_text.as_deref(), Some("Display & touch"));
-    assert_eq!(action.selector_resource_id.as_deref(), Some("android:id/title"));
+    assert_eq!(
+        action.selector_resource_id.as_deref(),
+        Some("android:id/title")
+    );
 }

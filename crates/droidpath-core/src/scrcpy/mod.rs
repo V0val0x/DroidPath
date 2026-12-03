@@ -254,7 +254,11 @@ impl ScrcpyBridge {
         }
 
         // Try invoking `scrcpy --version` if on PATH
-        let scrcpy_bin = if cfg!(windows) { "scrcpy.exe" } else { "scrcpy" };
+        let scrcpy_bin = if cfg!(windows) {
+            "scrcpy.exe"
+        } else {
+            "scrcpy"
+        };
         if let Ok(out) = std::process::Command::new(scrcpy_bin)
             .arg("--version")
             .output()
@@ -302,8 +306,10 @@ impl ScrcpyBridge {
         }
         self.stop().await;
 
-        let server_path = Self::resolve_scrcpy_server_path()
-            .ok_or_else(|| "scrcpy-server binary not found. Install scrcpy or set DROIDPATH_SCRCPY_SERVER.".to_string())?;
+        let server_path = Self::resolve_scrcpy_server_path().ok_or_else(|| {
+            "scrcpy-server binary not found. Install scrcpy or set DROIDPATH_SCRCPY_SERVER."
+                .to_string()
+        })?;
 
         // Wake device screen
         let _ = self
@@ -612,25 +618,26 @@ impl ScrcpyBridge {
                 let key_cache = Arc::clone(&ws_latest_key);
                 let tok = expected_token.clone();
                 tokio::spawn(async move {
-                    let callback = |req: &Request, resp: Response| -> Result<Response, ErrorResponse> {
-                        let query = req.uri().query().unwrap_or("");
-                        let authorized = query.split('&').any(|kv| {
-                            kv.strip_prefix("token=")
-                                .map(|provided| constant_time_eq(provided, tok.as_str()))
-                                .unwrap_or(false)
-                        });
-                        if authorized {
-                            Ok(resp)
-                        } else {
-                            let err_resp = tokio_tungstenite::tungstenite::http::Response::builder()
-                                .status(403)
-                                .body(Some("Forbidden".to_string()))
-                                .unwrap();
-                            Err(err_resp)
-                        }
-                    };
-                    let Ok(mut ws) =
-                        tokio_tungstenite::accept_hdr_async(tcp, callback).await
+                    let callback =
+                        |req: &Request, resp: Response| -> Result<Response, ErrorResponse> {
+                            let query = req.uri().query().unwrap_or("");
+                            let authorized = query.split('&').any(|kv| {
+                                kv.strip_prefix("token=")
+                                    .map(|provided| constant_time_eq(provided, tok.as_str()))
+                                    .unwrap_or(false)
+                            });
+                            if authorized {
+                                Ok(resp)
+                            } else {
+                                let err_resp =
+                                    tokio_tungstenite::tungstenite::http::Response::builder()
+                                        .status(403)
+                                        .body(Some("Forbidden".to_string()))
+                                        .unwrap();
+                                Err(err_resp)
+                            }
+                        };
+                    let Ok(mut ws) = tokio_tungstenite::accept_hdr_async(tcp, callback).await
                     else {
                         return;
                     };
@@ -660,9 +667,10 @@ impl ScrcpyBridge {
 
                     let mut rx = tx_sub;
                     let (mut ws_sink, mut ws_stream) = ws.split();
-                    let read_drain = tokio::spawn(async move {
-                        while let Some(Ok(_)) = ws_stream.next().await {}
-                    });
+                    let read_drain =
+                        tokio::spawn(
+                            async move { while let Some(Ok(_)) = ws_stream.next().await {} },
+                        );
 
                     loop {
                         match rx.recv().await {
@@ -681,12 +689,11 @@ impl ScrcpyBridge {
         });
 
         // Wait briefly for the first H.264 SPS frame so returned dimensions match the live stream
-        let (width, height) = match tokio::time::timeout(Duration::from_millis(1500), initial_dims_rx)
-            .await
-        {
-            Ok(Ok(dims)) => dims,
-            _ => *self.dimensions.read().await,
-        };
+        let (width, height) =
+            match tokio::time::timeout(Duration::from_millis(1500), initial_dims_rx).await {
+                Ok(Ok(dims)) => dims,
+                _ => *self.dimensions.read().await,
+            };
 
         if config.turn_screen_off {
             let _ = control_tx.try_send(vec![10, 0]);
@@ -710,7 +717,12 @@ impl ScrcpyBridge {
             scrcpy_version: version,
             server_child: Some(child),
             control_tx,
-            tasks: vec![ctrl_write_task, ctrl_read_task, video_read_task, ws_accept_task],
+            tasks: vec![
+                ctrl_write_task,
+                ctrl_read_task,
+                video_read_task,
+                ws_accept_task,
+            ],
             did_turn_screen_off: config.turn_screen_off,
         });
 
@@ -818,13 +830,7 @@ impl ScrcpyBridge {
         let clamped_x = x.clamp(0, w.saturating_sub(1) as i32);
         let clamped_y = y.clamp(0, h.saturating_sub(1) as i32);
         let msg = Self::encode_touch_event(
-            action,
-            pointer_id,
-            clamped_x,
-            clamped_y,
-            w as u16,
-            h as u16,
-            1.0,
+            action, pointer_id, clamped_x, clamped_y, w as u16, h as u16, 1.0,
         );
         self.send_control_raw(msg).await?;
         Ok((clamped_x, clamped_y))
@@ -1006,27 +1012,18 @@ fn extract_zip_entry(zip: &[u8], target_name: &str, max_uncompressed: usize) -> 
             return None;
         }
         let method = u16::from_le_bytes([zip[pos + 10], zip[pos + 11]]);
-        let comp_size = u32::from_le_bytes([
-            zip[pos + 20],
-            zip[pos + 21],
-            zip[pos + 22],
-            zip[pos + 23],
-        ]) as usize;
-        let uncomp_size = u32::from_le_bytes([
-            zip[pos + 24],
-            zip[pos + 25],
-            zip[pos + 26],
-            zip[pos + 27],
-        ]) as usize;
+        let comp_size =
+            u32::from_le_bytes([zip[pos + 20], zip[pos + 21], zip[pos + 22], zip[pos + 23]])
+                as usize;
+        let uncomp_size =
+            u32::from_le_bytes([zip[pos + 24], zip[pos + 25], zip[pos + 26], zip[pos + 27]])
+                as usize;
         let name_len = u16::from_le_bytes([zip[pos + 28], zip[pos + 29]]) as usize;
         let extra_len = u16::from_le_bytes([zip[pos + 30], zip[pos + 31]]) as usize;
         let comment_len = u16::from_le_bytes([zip[pos + 32], zip[pos + 33]]) as usize;
-        let local_hdr_offset = u32::from_le_bytes([
-            zip[pos + 42],
-            zip[pos + 43],
-            zip[pos + 44],
-            zip[pos + 45],
-        ]) as usize;
+        let local_hdr_offset =
+            u32::from_le_bytes([zip[pos + 42], zip[pos + 43], zip[pos + 44], zip[pos + 45]])
+                as usize;
 
         let name_start = pos + 46;
         let name_end = name_start.checked_add(name_len)?;
@@ -1320,8 +1317,12 @@ fn parse_sps_nal_payload(payload_after_header: &[u8]) -> Option<(u32, u32)> {
     let raw_h = (2 - frame_mbs_only_flag)
         .checked_mul(pic_height_in_map_units_minus1.checked_add(1)?)?
         .checked_mul(16)?;
-    let crop_w = crop_left.checked_add(crop_right)?.checked_mul(crop_unit_x)?;
-    let crop_h = crop_top.checked_add(crop_bottom)?.checked_mul(crop_unit_y)?;
+    let crop_w = crop_left
+        .checked_add(crop_right)?
+        .checked_mul(crop_unit_x)?;
+    let crop_h = crop_top
+        .checked_add(crop_bottom)?
+        .checked_mul(crop_unit_y)?;
 
     let width = raw_w.checked_sub(crop_w)?;
     let height = raw_h.checked_sub(crop_h)?;

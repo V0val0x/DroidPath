@@ -132,8 +132,7 @@ impl AgenticFeedbackBuilder {
         let scrollable_available = visible_nodes.iter().any(|n| n.scrollable);
 
         let screen_delta = previous_index.map(|prev| Self::compute_delta(prev, curr));
-        let closest_candidates =
-            Self::rank_candidates(&visible_nodes, redacted_target.as_deref());
+        let closest_candidates = Self::rank_candidates(&visible_nodes, redacted_target.as_deref());
         let suggested_next_actions = Self::build_suggestions(
             failure_code,
             redacted_target.as_deref(),

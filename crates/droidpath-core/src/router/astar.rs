@@ -157,7 +157,10 @@ impl AStarPathfinder {
             {
                 continue;
             }
-            outgoing.entry(edge.from_hash).or_default().push(edge.to_hash);
+            outgoing
+                .entry(edge.from_hash)
+                .or_default()
+                .push(edge.to_hash);
         }
         let mut visited: HashSet<u64> = HashSet::new();
         visited.insert(start_hash);
@@ -245,8 +248,7 @@ impl AStarPathfinder {
             })
             .collect();
 
-        let mut h_cache: HashMap<u64, f64> =
-            HashMap::with_capacity(vertices_by_hash.len().min(64));
+        let mut h_cache: HashMap<u64, f64> = HashMap::with_capacity(vertices_by_hash.len().min(64));
         let mut heuristic = |vertex_hash: u64| -> f64 {
             if valid_targets.contains(&vertex_hash) {
                 return 0.0;
@@ -369,7 +371,10 @@ impl AStarPathfinder {
                 let tentative_g = current.g_score + step_cost;
 
                 let front = pareto_front.entry(next_hash).or_default();
-                if front.iter().any(|&(g, hop)| g <= tentative_g && hop <= next_hop) {
+                if front
+                    .iter()
+                    .any(|&(g, hop)| g <= tentative_g && hop <= next_hop)
+                {
                     continue;
                 }
                 front.retain(|&(g, hop)| !(tentative_g <= g && next_hop <= hop));
@@ -420,7 +425,10 @@ impl AStarPathfinder {
         }
         for label in &vertex.sample_interactive_labels {
             if !label.is_empty() {
-                fallback.insert(format!("lbl|{}", ScreenLayoutHasher::normalize_label(label)));
+                fallback.insert(format!(
+                    "lbl|{}",
+                    ScreenLayoutHasher::normalize_label(label)
+                ));
             }
         }
         fallback
@@ -434,8 +442,7 @@ impl AStarPathfinder {
         let mut reversed = Vec::new();
         let mut visited = HashSet::new();
         let mut cursor = target_key;
-        while !(cursor.vertex_hash == start_hash && cursor.hop_count == 0)
-            && visited.insert(cursor)
+        while !(cursor.vertex_hash == start_hash && cursor.hop_count == 0) && visited.insert(cursor)
         {
             let Some(&edge) = came_from.get(&cursor) else {
                 break;

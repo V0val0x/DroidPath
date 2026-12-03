@@ -6,8 +6,7 @@ use uuid::Uuid;
 
 use super::hasher::{ScreenLayoutHasher, ScreenSemanticFingerprint};
 use super::models::{
-    AttributedUIAction, ScreenStateVertex, ScreenTransitionEdge, SpatialGraphSnapshot,
-    UIActionKind,
+    AttributedUIAction, ScreenStateVertex, ScreenTransitionEdge, SpatialGraphSnapshot, UIActionKind,
 };
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -175,7 +174,12 @@ impl SeedGraphCatalog {
         );
         let internet = Self::build_seed_vertex(
             "Internet",
-            &["Wi-Fi", "Add network", "Network preferences", "Saved networks"],
+            &[
+                "Wi-Fi",
+                "Add network",
+                "Network preferences",
+                "Saved networks",
+            ],
             &["Wi-Fi", "WLAN", "Интернет", "Wi‑Fi"],
             Some(network.layout_hash),
             2,
@@ -407,11 +411,7 @@ impl SeedGraphCatalog {
         );
         let date_time = Self::build_seed_vertex(
             "Date & time",
-            &[
-                "Set time automatically",
-                "Time zone",
-                "Use 24-hour format",
-            ],
+            &["Set time automatically", "Time zone", "Use 24-hour format"],
             &["Date and time", "Дата и время"],
             Some(system.layout_hash),
             2,
@@ -442,7 +442,12 @@ impl SeedGraphCatalog {
                 "Build number",
                 "IP address",
             ],
-            &["About device", "About tablet", "О телефоне", "Об устройстве"],
+            &[
+                "About device",
+                "About tablet",
+                "О телефоне",
+                "Об устройстве",
+            ],
             Some(root_hash),
             1,
         );
@@ -628,7 +633,12 @@ impl SeedGraphCatalog {
                 root_hash,
                 about_phone.layout_hash,
                 "About phone",
-                &["About device", "About tablet", "О телефоне", "Об устройстве"],
+                &[
+                    "About device",
+                    "About tablet",
+                    "О телефоне",
+                    "Об устройстве",
+                ],
             ),
         ];
 
@@ -698,13 +708,18 @@ impl SeedGraphCatalog {
             | "wi-fi and network"
             | "сеть и интернет"
             | "подключения" => "network_internet".to_string(),
-            "internet" | "wi-fi" | "wifi" | "wlan" | "интернет" => "internet_wifi".to_string(),
+            "internet" | "wi-fi" | "wifi" | "wlan" | "интернет" => {
+                "internet_wifi".to_string()
+            }
             "connected devices"
             | "bluetooth"
             | "bluetooth and devices"
             | "подключённые устройства"
             | "подключенные устройства" => "connected_devices".to_string(),
-            "apps" | "apps and notifications" | "applications" | "app management"
+            "apps"
+            | "apps and notifications"
+            | "applications"
+            | "app management"
             | "приложения" => "apps".to_string(),
             "notifications" | "notifications and status bar" | "уведомления" => {
                 "notifications".to_string()
@@ -712,7 +727,9 @@ impl SeedGraphCatalog {
             "battery" | "battery and device care" | "power" | "батарея" | "питание" => {
                 "battery".to_string()
             }
-            "storage" | "memory and storage" | "хранилище" | "память" => "storage".to_string(),
+            "storage" | "memory and storage" | "хранилище" | "память" => {
+                "storage".to_string()
+            }
             "sound and vibration"
             | "sound"
             | "sounds and vibration"
@@ -730,9 +747,16 @@ impl SeedGraphCatalog {
             | "biometrics and security"
             | "безопасность и конфиденциальность"
             | "безопасность" => "security_privacy".to_string(),
-            "location" | "местоположение" | "геолокация" => "location".to_string(),
-            "accessibility" | "специальные возможности" => "accessibility".to_string(),
-            "system" | "general management" | "additional settings" | "система"
+            "location" | "местоположение" | "геолокация" => {
+                "location".to_string()
+            }
+            "accessibility" | "специальные возможности" => {
+                "accessibility".to_string()
+            }
+            "system"
+            | "general management"
+            | "additional settings"
+            | "система"
             | "расширенные настройки" => "system".to_string(),
             "about phone" | "about device" | "about tablet" | "о телефоне" | "об устройстве" => {
                 "about_phone".to_string()
@@ -748,7 +772,9 @@ impl SeedGraphCatalog {
             "screen timeout" | "тайм-аут экрана" | "спящий режим" => {
                 "screen_timeout".to_string()
             }
-            "dark theme" | "dark mode" | "тёмная тема" | "темная тема" => "dark_theme".to_string(),
+            "dark theme" | "dark mode" | "тёмная тема" | "темная тема" => {
+                "dark_theme".to_string()
+            }
             "use dark theme" | "использовать тёмную тему" | "использовать темную тему" => {
                 "use_dark_theme".to_string()
             }
@@ -763,7 +789,9 @@ impl SeedGraphCatalog {
             }
             "schedule" | "расписание" => "schedule".to_string(),
             "intensity" | "интенсивность" => "intensity".to_string(),
-            "auto-rotate screen" | "автоповорот экрана" => "auto_rotate".to_string(),
+            "auto-rotate screen" | "автоповорот экрана" => {
+                "auto_rotate".to_string()
+            }
             // System & Developer sub-items
             "languages"
             | "languages and input"
@@ -785,16 +813,26 @@ impl SeedGraphCatalog {
                 "use_developer_options".to_string()
             }
             "usb debugging" | "отладка по usb" => "usb_debugging".to_string(),
-            "wireless debugging" | "беспроводная отладка" => "wireless_debugging".to_string(),
+            "wireless debugging" | "беспроводная отладка" => {
+                "wireless_debugging".to_string()
+            }
             "show layout bounds" | "показывать границы элементов" | "границы элементов" => {
                 "show_layout_bounds".to_string()
             }
             "stay awake" | "не выключать экран" => "stay_awake".to_string(),
             // Network / Battery / About sub-items
-            "airplane mode" | "режим полёта" | "режим полета" => "airplane_mode".to_string(),
-            "hotspot and tethering" | "точка доступа и модем" => "hotspot_tethering".to_string(),
-            "private dns" | "персональный dns-сервер" => "private_dns".to_string(),
-            "battery usage" | "использование батареи" => "battery_usage".to_string(),
+            "airplane mode" | "режим полёта" | "режим полета" => {
+                "airplane_mode".to_string()
+            }
+            "hotspot and tethering" | "точка доступа и модем" => {
+                "hotspot_tethering".to_string()
+            }
+            "private dns" | "персональный dns-сервер" => {
+                "private_dns".to_string()
+            }
+            "battery usage" | "использование батареи" => {
+                "battery_usage".to_string()
+            }
             "battery saver" | "экономия заряда" => "battery_saver".to_string(),
             "battery percentage" | "заряд батареи в процентах" => {
                 "battery_percentage".to_string()
@@ -805,19 +843,24 @@ impl SeedGraphCatalog {
             "pair new device" | "подключить новое устройство" => {
                 "pair_new_device".to_string()
             }
-            "app notifications" | "уведомления приложений" => "app_notifications".to_string(),
+            "app notifications" | "уведомления приложений" => {
+                "app_notifications".to_string()
+            }
             "do not disturb" | "не беспокоить" => "do_not_disturb".to_string(),
-            "see all apps" | "показать все приложения" => "see_all_apps".to_string(),
-            "default apps" | "приложения по умолчанию" => "default_apps".to_string(),
-            "use location" | "использовать геолокацию" => "use_location".to_string(),
+            "see all apps" | "показать все приложения" => {
+                "see_all_apps".to_string()
+            }
+            "default apps" | "приложения по умолчанию" => {
+                "default_apps".to_string()
+            }
+            "use location" | "использовать геолокацию" => {
+                "use_location".to_string()
+            }
             _ => cleaned,
         }
     }
 
-    fn extract_live_concept_keys(
-        labels: &[String],
-        tokens: &BTreeSet<String>,
-    ) -> HashSet<String> {
+    fn extract_live_concept_keys(labels: &[String], tokens: &BTreeSet<String>) -> HashSet<String> {
         let mut keys = HashSet::new();
         for raw in labels {
             let trimmed = raw.trim();

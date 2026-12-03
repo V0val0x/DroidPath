@@ -102,24 +102,24 @@ impl NdjsonWireCodec {
 
     fn decode_payload(msg_type: &str, data: &[u8]) -> Result<WireMessage, WireCodecError> {
         match msg_type {
-            "diff" => Ok(WireMessage::Diff(serde_json::from_slice::<WireDiffPayload>(
-                data,
-            )?)),
+            "diff" => Ok(WireMessage::Diff(
+                serde_json::from_slice::<WireDiffPayload>(data)?,
+            )),
             "snapshot" => Ok(WireMessage::Snapshot(serde_json::from_slice::<
                 WireSnapshotPayload,
             >(data)?)),
             "heartbeat" => Ok(WireMessage::Heartbeat(serde_json::from_slice::<
                 WireHeartbeatPayload,
             >(data)?)),
-            "pong" => Ok(WireMessage::Pong(serde_json::from_slice::<WirePongPayload>(
-                data,
-            )?)),
-            "hello" => Ok(WireMessage::Hello(
-                serde_json::from_slice::<WireHelloPayload>(data)?,
+            "pong" => Ok(WireMessage::Pong(
+                serde_json::from_slice::<WirePongPayload>(data)?,
             )),
-            "error" => Ok(WireMessage::Error(
-                serde_json::from_slice::<WireErrorPayload>(data)?,
-            )),
+            "hello" => Ok(WireMessage::Hello(serde_json::from_slice::<
+                WireHelloPayload,
+            >(data)?)),
+            "error" => Ok(WireMessage::Error(serde_json::from_slice::<
+                WireErrorPayload,
+            >(data)?)),
             "secure_screen" => Ok(WireMessage::SecureScreen(serde_json::from_slice::<
                 WireSecureScreenPayload,
             >(data)?)),

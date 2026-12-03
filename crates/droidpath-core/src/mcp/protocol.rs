@@ -163,11 +163,8 @@ impl DroidPathMcpServerCore {
         let request: McpJsonRpcRequest = match serde_json::from_slice(data) {
             Ok(req) => req,
             Err(err) => {
-                let resp = McpJsonRpcResponse::err(
-                    Value::Null,
-                    -32700,
-                    format!("Parse error: {err}"),
-                );
+                let resp =
+                    McpJsonRpcResponse::err(Value::Null, -32700, format!("Parse error: {err}"));
                 return serde_json::to_vec(&resp).ok();
             }
         };
@@ -643,7 +640,13 @@ impl DroidPathMcpServerCore {
                 }
 
                 // Opt-in hybrid mode: strictly block vision capture when FLAG_SECURE is active.
-                if self.manager.bridge.dom_state.is_secure_screen_active().await {
+                if self
+                    .manager
+                    .bridge
+                    .dom_state
+                    .is_secure_screen_active()
+                    .await
+                {
                     let payload = json!({
                         "nodes": nodes,
                         "vision": {
@@ -675,10 +678,7 @@ impl DroidPathMcpServerCore {
                 {
                     Ok(frame)
                         if frame.ok
-                            && frame
-                                .data_base64
-                                .as_deref()
-                                .is_some_and(|s| !s.is_empty()) =>
+                            && frame.data_base64.as_deref().is_some_and(|s| !s.is_empty()) =>
                     {
                         let b64 = frame.data_base64.unwrap_or_default();
                         let payload = json!({
@@ -744,8 +744,9 @@ impl DroidPathMcpServerCore {
                     .await
                     .map_err(|e| e.to_string())?;
                 let max_steps = get_i32("max_steps").unwrap_or(12).clamp(1, 30) as usize;
-                let step_timeout_ms =
-                    get_i32("step_timeout_ms").unwrap_or(2000).clamp(250, 10_000) as u64;
+                let step_timeout_ms = get_i32("step_timeout_ms")
+                    .unwrap_or(2000)
+                    .clamp(250, 10_000) as u64;
                 let confirmed = get_bool("confirmed").unwrap_or(false);
                 let auto_explore = get_bool("auto_explore").unwrap_or(false);
 
@@ -773,9 +774,9 @@ impl DroidPathMcpServerCore {
                             ShadowNavigationOutcome::TargetNotFound { .. } => {
                                 Some("target_not_found")
                             }
-                            ShadowNavigationOutcome::Explored(
-                                ExploreOutcome::NeedsSelection { .. },
-                            ) => Some("element_not_found"),
+                            ShadowNavigationOutcome::Explored(ExploreOutcome::NeedsSelection {
+                                ..
+                            }) => Some("element_not_found"),
                             _ => None,
                         };
                         if let Some(code) = fb_code {
@@ -805,8 +806,12 @@ impl DroidPathMcpServerCore {
             }
 
             "android_explore_and_click" => {
-                let Some(target) = get_str("target").map(str::trim).filter(|s| !s.is_empty()) else {
-                    return Ok(McpToolResult::text("Missing required 'target' parameter.", true));
+                let Some(target) = get_str("target").map(str::trim).filter(|s| !s.is_empty())
+                else {
+                    return Ok(McpToolResult::text(
+                        "Missing required 'target' parameter.",
+                        true,
+                    ));
                 };
                 let serial = self
                     .adb_runner
@@ -814,8 +819,9 @@ impl DroidPathMcpServerCore {
                     .await
                     .map_err(|e| e.to_string())?;
                 let max_scrolls = get_i32("max_scrolls").unwrap_or(3).clamp(0, 10) as usize;
-                let step_timeout_ms =
-                    get_i32("step_timeout_ms").unwrap_or(2000).clamp(250, 10_000) as u64;
+                let step_timeout_ms = get_i32("step_timeout_ms")
+                    .unwrap_or(2000)
+                    .clamp(250, 10_000) as u64;
                 let confirmed = get_bool("confirmed").unwrap_or(false);
                 let prefer_graph_route = get_bool("prefer_graph_route").unwrap_or(true);
                 let pre_index = self.manager.bridge.dom_state.current_index().await;
@@ -911,7 +917,11 @@ impl DroidPathMcpServerCore {
 
                 self.manager.ensure_started(Some(&serial), false).await;
                 let pre_index = self.manager.bridge.dom_state.current_index().await;
-                let mut shadow_ready = self.manager.bridge.ensure_shadow_stream_ready(0.8, 15.0).await;
+                let mut shadow_ready = self
+                    .manager
+                    .bridge
+                    .ensure_shadow_stream_ready(0.8, 15.0)
+                    .await;
                 if !shadow_ready {
                     let port = self.manager.bridge.client.configuration().port;
                     if port > 0
@@ -975,7 +985,8 @@ impl DroidPathMcpServerCore {
 
                 let mut act =
                     AttributedUIAction::tap(target_desc, Some(m.center_x), Some(m.center_y));
-                act.selector_resource_id = (!m.resource_id.is_empty()).then(|| m.resource_id.clone());
+                act.selector_resource_id =
+                    (!m.resource_id.is_empty()).then(|| m.resource_id.clone());
                 act.selector_text = (!m.text.is_empty()).then(|| m.text.clone());
                 act.selector_content_desc =
                     (!m.content_desc.is_empty()).then(|| m.content_desc.clone());
@@ -992,7 +1003,10 @@ impl DroidPathMcpServerCore {
                     &m.resource_id
                 };
                 Ok(McpToolResult::text(
-                    format!("Tapped '{display_name}' at ({}, {}).", m.center_x, m.center_y),
+                    format!(
+                        "Tapped '{display_name}' at ({}, {}).",
+                        m.center_x, m.center_y
+                    ),
                     false,
                 ))
             }
@@ -1020,13 +1034,12 @@ impl DroidPathMcpServerCore {
                     .wait_for_hello(std::time::Duration::from_millis(150))
                     .await;
                 let executor = self.manager.action_executor();
-                let effective_dur = duration_opt.unwrap_or(
-                    if executor.supports_zero_fling_swipes(&serial).await {
+                let effective_dur =
+                    duration_opt.unwrap_or(if executor.supports_zero_fling_swipes(&serial).await {
                         crate::adb::DroidPathActionExecutor::DEFAULT_DAEMON_SWIPE_DURATION_MS
                     } else {
                         300
-                    },
-                );
+                    });
                 self.manager
                     .record_action(AttributedUIAction::swipe(
                         format!("swipe ({x1},{y1})->({x2},{y2})"),
@@ -1079,7 +1092,16 @@ impl DroidPathMcpServerCore {
                 } else {
                     self.adb_runner
                         .execute(
-                            &["-s", &serial, "shell", "cmd", "clipboard", "set", "text", &quoted],
+                            &[
+                                "-s",
+                                &serial,
+                                "shell",
+                                "cmd",
+                                "clipboard",
+                                "set",
+                                "text",
+                                &quoted,
+                            ],
                             4.0,
                         )
                         .await
@@ -1147,7 +1169,10 @@ impl DroidPathMcpServerCore {
                 ))
             }
 
-            other => Ok(McpToolResult::text(format!("Unknown tool '{other}'."), true)),
+            other => Ok(McpToolResult::text(
+                format!("Unknown tool '{other}'."),
+                true,
+            )),
         }
     }
 
@@ -1158,7 +1183,12 @@ impl DroidPathMcpServerCore {
         previous_index: Option<&crate::shadow_dom::ShadowTreeIndex>,
     ) -> AgenticFeedback {
         let current_index = self.manager.bridge.dom_state.current_index().await;
-        let is_secure = self.manager.bridge.dom_state.is_secure_screen_active().await;
+        let is_secure = self
+            .manager
+            .bridge
+            .dom_state
+            .is_secure_screen_active()
+            .await;
         AgenticFeedbackBuilder::build(
             failure_code,
             requested_target,
@@ -1168,7 +1198,10 @@ impl DroidPathMcpServerCore {
         )
     }
 
-    fn attach_feedback_to_result(mut result: McpToolResult, feedback: &AgenticFeedback) -> McpToolResult {
+    fn attach_feedback_to_result(
+        mut result: McpToolResult,
+        feedback: &AgenticFeedback,
+    ) -> McpToolResult {
         if let Ok(mut val) = serde_json::from_str::<Value>(&result.text) {
             if let Some(obj) = val.as_object_mut() {
                 if let Ok(fb_val) = serde_json::to_value(feedback) {
@@ -1224,7 +1257,10 @@ impl DroidPathMcpServerCore {
         if !xml.contains("<hierarchy") {
             let remote_dump = "/sdcard/droidpath_dump.xml";
             self.adb_runner
-                .execute(&["-s", serial, "shell", "uiautomator", "dump", remote_dump], 8.0)
+                .execute(
+                    &["-s", serial, "shell", "uiautomator", "dump", remote_dump],
+                    8.0,
+                )
                 .await
                 .map_err(|e| e.to_string())?;
             xml = self
@@ -1531,7 +1567,10 @@ impl DroidPathMcpServerCore {
         obj.insert("message".to_string(), json!(error.to_string()));
         match error {
             PathDeviationError::ExecutionAlreadyInProgress => {
-                obj.insert("error_type".to_string(), json!("execution_already_in_progress"));
+                obj.insert(
+                    "error_type".to_string(),
+                    json!("execution_already_in_progress"),
+                );
             }
             PathDeviationError::ShadowStreamUnavailable => {
                 obj.insert("error_type".to_string(), json!("shadow_stream_unavailable"));
@@ -1542,7 +1581,10 @@ impl DroidPathMcpServerCore {
             } => {
                 obj.insert("error_type".to_string(), json!("missing_action_payload"));
                 obj.insert("step_index".to_string(), json!(step_index));
-                obj.insert("edge_id".to_string(), json!(edge_id.to_string().to_uppercase()));
+                obj.insert(
+                    "edge_id".to_string(),
+                    json!(edge_id.to_string().to_uppercase()),
+                );
             }
             PathDeviationError::UnexpectedStartState {
                 expected_hash,
@@ -1550,10 +1592,16 @@ impl DroidPathMcpServerCore {
                 actual_package,
             } => {
                 obj.insert("error_type".to_string(), json!("unexpected_start_state"));
-                obj.insert("expected_hash".to_string(), json!(Self::hex(*expected_hash)));
+                obj.insert(
+                    "expected_hash".to_string(),
+                    json!(Self::hex(*expected_hash)),
+                );
                 obj.insert(
                     "last_observed_hash".to_string(),
-                    actual_hash.map(Self::hex).map(Value::String).unwrap_or(Value::Null),
+                    actual_hash
+                        .map(Self::hex)
+                        .map(Value::String)
+                        .unwrap_or(Value::Null),
                 );
                 obj.insert("last_observed_package".to_string(), json!(actual_package));
             }
@@ -1596,7 +1644,10 @@ impl DroidPathMcpServerCore {
             PathDeviationError::RequiresConfirmation(req) => {
                 obj.insert("status".to_string(), json!("requires_confirmation"));
                 obj.insert("error_type".to_string(), json!("requires_confirmation"));
-                obj.insert("hazard_category".to_string(), json!(req.hazard_category.as_str()));
+                obj.insert(
+                    "hazard_category".to_string(),
+                    json!(req.hazard_category.as_str()),
+                );
                 obj.insert("hazard_reason".to_string(), json!(req.hazard_reason));
                 obj.insert("blocked_action".to_string(), json!(req.action_signature));
                 obj.insert("blocked_step_index".to_string(), json!(req.step_index));

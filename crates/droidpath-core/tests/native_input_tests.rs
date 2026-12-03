@@ -93,7 +93,11 @@ fn codec_encodes_input_commands_and_decodes_capabilities_and_input_result() {
 
     // Invalid bounds rejected
     assert!(codec
-        .encode_command(DaemonCommand::Tap { id: 1, x: -1, y: 10 })
+        .encode_command(DaemonCommand::Tap {
+            id: 1,
+            x: -1,
+            y: 10
+        })
         .is_err());
     assert!(codec
         .encode_command(DaemonCommand::Swipe {
@@ -193,9 +197,9 @@ async fn wait_connected_hello(client: &DaemonTcpClient) {
 async fn tcp_client_routes_native_input_handles_errors_legacy_daemons_and_disconnects() {
     // 1. Happy path + fail_swipe + disconnect on keyevent
     let (port, received) = spawn_mock_daemon(vec!["input"], true, true).await;
-    let client = Arc::new(DaemonTcpClient::new(DaemonEndpointConfiguration::with_port(
-        port,
-    )));
+    let client = Arc::new(DaemonTcpClient::new(
+        DaemonEndpointConfiguration::with_port(port),
+    ));
     client.start().await;
     wait_connected_hello(&client).await;
     assert!(client.supports_native_input().await);
@@ -230,9 +234,9 @@ async fn tcp_client_routes_native_input_handles_errors_legacy_daemons_and_discon
 
     // 2. Legacy daemon without capabilities -> NotSupported immediately
     let (legacy_port, legacy_rx) = spawn_mock_daemon(vec![], false, false).await;
-    let legacy_client = Arc::new(DaemonTcpClient::new(DaemonEndpointConfiguration::with_port(
-        legacy_port,
-    )));
+    let legacy_client = Arc::new(DaemonTcpClient::new(
+        DaemonEndpointConfiguration::with_port(legacy_port),
+    ));
     legacy_client.start().await;
     wait_connected_hello(&legacy_client).await;
     assert!(!legacy_client.supports_native_input().await);
@@ -251,9 +255,9 @@ async fn tcp_client_routes_native_input_handles_errors_legacy_daemons_and_discon
 #[tokio::test]
 async fn action_executor_uses_daemon_for_matching_serial_and_compresses_recorded_scrolls() {
     let (port, received) = spawn_mock_daemon(vec!["input"], false, false).await;
-    let client = Arc::new(DaemonTcpClient::new(DaemonEndpointConfiguration::with_port(
-        port,
-    )));
+    let client = Arc::new(DaemonTcpClient::new(
+        DaemonEndpointConfiguration::with_port(port),
+    ));
     client.start().await;
     wait_connected_hello(&client).await;
 
@@ -328,7 +332,10 @@ async fn action_executor_uses_daemon_for_matching_serial_and_compresses_recorded
 
     // Mismatched serial bypasses daemon and attempts ADB fallback (which fails cleanly with bogus binary)
     let fallback_err = exec
-        .execute(&AttributedUIAction::tap("Settings", Some(180), Some(1150)), "SER_OTHER")
+        .execute(
+            &AttributedUIAction::tap("Settings", Some(180), Some(1150)),
+            "SER_OTHER",
+        )
         .await
         .expect_err("mismatched serial should bypass daemon and attempt ADB");
     assert!(matches!(
@@ -440,7 +447,9 @@ async fn explore_and_macro_use_wide_fast_zero_fling_scroll_and_tight_quiescence(
             nodes,
             secure_screen_active: Some(false),
         };
-        b.dom_state.handle_message(WireMessage::Snapshot(snap)).await;
+        b.dom_state
+            .handle_message(WireMessage::Snapshot(snap))
+            .await;
     };
 
     feed(Arc::clone(&bridge), 1, before_nodes.clone()).await;
@@ -459,7 +468,11 @@ async fn explore_and_macro_use_wide_fast_zero_fling_scroll_and_tight_quiescence(
                 UIActionKind::Tap => sys_s.clone(),
                 _ => return,
             };
-            let seq = if act.kind == UIActionKind::Swipe { 2 } else { 3 };
+            let seq = if act.kind == UIActionKind::Swipe {
+                2
+            } else {
+                3
+            };
             tokio::spawn(async move {
                 let snap = WireSnapshotPayload {
                     seq,
@@ -471,7 +484,9 @@ async fn explore_and_macro_use_wide_fast_zero_fling_scroll_and_tight_quiescence(
                     nodes,
                     secure_screen_active: Some(false),
                 };
-                b.dom_state.handle_message(WireMessage::Snapshot(snap)).await;
+                b.dom_state
+                    .handle_message(WireMessage::Snapshot(snap))
+                    .await;
             });
         }),
     });
@@ -590,7 +605,9 @@ async fn explore_and_macro_use_wide_fast_zero_fling_scroll_and_tight_quiescence(
                     nodes,
                     secure_screen_active: Some(false),
                 };
-                b.dom_state.handle_message(WireMessage::Snapshot(snap)).await;
+                b.dom_state
+                    .handle_message(WireMessage::Snapshot(snap))
+                    .await;
             });
         }),
     });
@@ -609,7 +626,10 @@ async fn explore_and_macro_use_wide_fast_zero_fling_scroll_and_tight_quiescence(
     );
 
     let t0 = Instant::now();
-    let report = engine.execute(&path, "SER1").await.expect("macro should arrive");
+    let report = engine
+        .execute(&path, "SER1")
+        .await
+        .expect("macro should arrive");
     let elapsed = t0.elapsed();
     assert_eq!(report.steps.len(), 2);
     assert!(
@@ -631,7 +651,9 @@ async fn intermediate_scroll_settles_on_one_row_shift_and_explore_drains_mid_swi
             nodes,
             secure_screen_active: Some(false),
         };
-        b.dom_state.handle_message(WireMessage::Snapshot(snap)).await;
+        b.dom_state
+            .handle_message(WireMessage::Snapshot(snap))
+            .await;
     };
 
     // Part 1: Explore scroll emits an early mid-swipe frame during execute, then a final settled
@@ -644,7 +666,14 @@ async fn intermediate_scroll_settles_on_one_row_shift_and_explore_drains_mid_swi
     ];
     let mid_swipe_nodes = vec![
         make_node(1, None, "", "[0,400][1080,2400]", false, true),
-        make_node(4, Some(1), "Notifications", "[40,500][1000,620]", true, false),
+        make_node(
+            4,
+            Some(1),
+            "Notifications",
+            "[40,500][1000,620]",
+            true,
+            false,
+        ),
     ];
     let settled_scroll_nodes = vec![
         make_node(1, None, "", "[0,400][1080,2400]", false, true),
@@ -685,7 +714,9 @@ async fn intermediate_scroll_settles_on_one_row_shift_and_explore_drains_mid_swi
                         nodes: mid,
                         secure_screen_active: Some(false),
                     };
-                    b.dom_state.handle_message(WireMessage::Snapshot(snap_mid)).await;
+                    b.dom_state
+                        .handle_message(WireMessage::Snapshot(snap_mid))
+                        .await;
                     tokio::time::sleep(Duration::from_millis(65)).await;
                     let snap_fin = WireSnapshotPayload {
                         seq: 3,
@@ -697,7 +728,9 @@ async fn intermediate_scroll_settles_on_one_row_shift_and_explore_drains_mid_swi
                         nodes: fin,
                         secure_screen_active: Some(false),
                     };
-                    b.dom_state.handle_message(WireMessage::Snapshot(snap_fin)).await;
+                    b.dom_state
+                        .handle_message(WireMessage::Snapshot(snap_fin))
+                        .await;
                 });
             } else if act.kind == UIActionKind::Tap {
                 let sys = sys_s.clone();
@@ -712,7 +745,9 @@ async fn intermediate_scroll_settles_on_one_row_shift_and_explore_drains_mid_swi
                         nodes: sys,
                         secure_screen_active: Some(false),
                     };
-                    b.dom_state.handle_message(WireMessage::Snapshot(snap)).await;
+                    b.dom_state
+                        .handle_message(WireMessage::Snapshot(snap))
+                        .await;
                 });
             }
         }),
@@ -744,8 +779,14 @@ async fn intermediate_scroll_settles_on_one_row_shift_and_explore_drains_mid_swi
     // Part 2: Intermediate scroll landing 1 row off (Jaccard 7/9 = 0.7778 in [0.65, 0.80))
     // must still settle cleanly and allow the following Tap step to complete the macro.
     let shared = ["RowB", "RowC", "RowD", "RowE", "RowF", "RowG", "System"];
-    let recorded_scroll_labels: Vec<&str> = std::iter::once("RowA").chain(shared.iter().copied()).collect();
-    let shifted_scroll_labels: Vec<&str> = shared.iter().copied().chain(std::iter::once("RowH")).collect();
+    let recorded_scroll_labels: Vec<&str> = std::iter::once("RowA")
+        .chain(shared.iter().copied())
+        .collect();
+    let shifted_scroll_labels: Vec<&str> = shared
+        .iter()
+        .copied()
+        .chain(std::iter::once("RowH"))
+        .collect();
 
     let mk_list = |base_id: i64, labels: &[&str]| -> Vec<ShadowUINode> {
         let mut out = vec![make_node(1, None, "", "[0,400][1080,2400]", false, true)];
@@ -768,11 +809,21 @@ async fn intermediate_scroll_settles_on_one_row_shift_and_explore_drains_mid_swi
     let start_nodes = mk_list(10, &["Header1", "Header2", "Header3"]);
     let rec_scroll_nodes = mk_list(30, &recorded_scroll_labels);
     let shifted_scroll_nodes = mk_list(50, &shifted_scroll_labels);
-    let goal_nodes = vec![make_node(99, None, "GoalScreen", "[40,500][1000,620]", true, false)];
+    let goal_nodes = vec![make_node(
+        99,
+        None,
+        "GoalScreen",
+        "[40,500][1000,620]",
+        true,
+        false,
+    )];
 
     let bridge2 = Arc::new(ShadowGraphBridge::with_default_config());
     feed(Arc::clone(&bridge2), 10, start_nodes.clone()).await;
-    let h_start = bridge2.hasher.fingerprint(&bridge2.dom_state.current_index().await.unwrap()).layout_hash;
+    let h_start = bridge2
+        .hasher
+        .fingerprint(&bridge2.dom_state.current_index().await.unwrap())
+        .layout_hash;
     // Register recorded scrolled vertex inside SpatialGraphEngine so MacroExecutionEngine can look up its tokens
     let rec_idx = {
         feed(Arc::clone(&bridge2), 11, rec_scroll_nodes.clone()).await;
@@ -793,7 +844,10 @@ async fn intermediate_scroll_settles_on_one_row_shift_and_explore_drains_mid_swi
         })
         .await;
     feed(Arc::clone(&bridge2), 12, goal_nodes.clone()).await;
-    let h_goal = bridge2.hasher.fingerprint(&bridge2.dom_state.current_index().await.unwrap()).layout_hash;
+    let h_goal = bridge2
+        .hasher
+        .fingerprint(&bridge2.dom_state.current_index().await.unwrap())
+        .layout_hash;
     feed(Arc::clone(&bridge2), 13, start_nodes).await;
 
     let path = vec![
@@ -801,7 +855,14 @@ async fn intermediate_scroll_settles_on_one_row_shift_and_explore_drains_mid_swi
             id: uuid::Uuid::new_v4(),
             from_hash: h_start,
             to_hash: h_rec_scroll,
-            action: Some(AttributedUIAction::swipe("explore_scroll_down", 540, 2000, 540, 760, Some(145))),
+            action: Some(AttributedUIAction::swipe(
+                "explore_scroll_down",
+                540,
+                2000,
+                540,
+                760,
+                Some(145),
+            )),
             action_signature: "swipe:scroll".to_string(),
             traversal_count: 1,
             average_transition_ms: 180.0,
@@ -851,7 +912,9 @@ async fn intermediate_scroll_settles_on_one_row_shift_and_explore_drains_mid_swi
                     nodes,
                     secure_screen_active: Some(false),
                 };
-                b.dom_state.handle_message(WireMessage::Snapshot(snap)).await;
+                b.dom_state
+                    .handle_message(WireMessage::Snapshot(snap))
+                    .await;
             });
         }),
     });
@@ -878,7 +941,8 @@ async fn intermediate_scroll_settles_on_one_row_shift_and_explore_drains_mid_swi
 }
 
 #[tokio::test]
-async fn tcp_client_drop_cleans_pending_waiter_and_wait_for_hello_enables_cold_start_native_input() {
+async fn tcp_client_drop_cleans_pending_waiter_and_wait_for_hello_enables_cold_start_native_input()
+{
     // 1. Server sends hello, holds first tap reply indefinitely so dropping the caller future
     //    must clean up pending_inputs via PendingInputGuard, and still answers the second tap.
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
@@ -920,18 +984,24 @@ async fn tcp_client_drop_cleans_pending_waiter_and_wait_for_hello_enables_cold_s
         }
     });
 
-    let client = Arc::new(DaemonTcpClient::new(DaemonEndpointConfiguration::with_port(
-        port,
-    )));
+    let client = Arc::new(DaemonTcpClient::new(
+        DaemonEndpointConfiguration::with_port(port),
+    ));
     client.start().await;
     // Cold-start wait_for_hello must observe hello promptly (<500ms) and unlock supports_native_input.
     let got_hello = client.wait_for_hello(Duration::from_millis(500)).await;
-    assert!(got_hello, "wait_for_hello should succeed on live loopback daemon");
+    assert!(
+        got_hello,
+        "wait_for_hello should succeed on live loopback daemon"
+    );
     assert!(client.supports_native_input().await);
 
     // Abort/drop in-flight inject_tap -> PendingInputGuard must remove the waiter immediately.
     let timed = tokio::time::timeout(Duration::from_millis(40), client.inject_tap(100, 200)).await;
-    assert!(timed.is_err(), "outer timeout should drop un-replied inject_tap");
+    assert!(
+        timed.is_err(),
+        "outer timeout should drop un-replied inject_tap"
+    );
     assert_eq!(
         client.pending_input_count(),
         0,
@@ -950,13 +1020,16 @@ async fn tcp_client_drop_cleans_pending_waiter_and_wait_for_hello_enables_cold_s
     let closed_port = closed_listener.local_addr().unwrap().port();
     drop(closed_listener);
 
-    let dead_client = Arc::new(DaemonTcpClient::new(DaemonEndpointConfiguration::with_port(
-        closed_port,
-    )));
+    let dead_client = Arc::new(DaemonTcpClient::new(
+        DaemonEndpointConfiguration::with_port(closed_port),
+    ));
     dead_client.start().await;
     let t0 = Instant::now();
     let dead_hello = dead_client.wait_for_hello(Duration::from_millis(500)).await;
-    assert!(!dead_hello, "wait_for_hello must return false on closed port");
+    assert!(
+        !dead_hello,
+        "wait_for_hello must return false on closed port"
+    );
     #[cfg(not(windows))]
     assert!(
         t0.elapsed() < Duration::from_millis(350),
@@ -976,13 +1049,16 @@ async fn tcp_client_drop_cleans_pending_waiter_and_wait_for_hello_enables_cold_s
         }
     });
 
-    let eof_client = Arc::new(DaemonTcpClient::new(DaemonEndpointConfiguration::with_port(
-        eof_port,
-    )));
+    let eof_client = Arc::new(DaemonTcpClient::new(
+        DaemonEndpointConfiguration::with_port(eof_port),
+    ));
     eof_client.start().await;
     let t1 = Instant::now();
     let eof_hello = eof_client.wait_for_hello(Duration::from_millis(500)).await;
-    assert!(!eof_hello, "wait_for_hello must return false on immediate EOF");
+    assert!(
+        !eof_hello,
+        "wait_for_hello must return false on immediate EOF"
+    );
     assert!(
         t1.elapsed() < Duration::from_millis(350),
         "wait_for_hello should fail fast on immediate EOF, took {:?}",

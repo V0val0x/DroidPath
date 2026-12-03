@@ -51,7 +51,11 @@ impl ShadowTreeIndex {
         active_window_id: i32,
         mut nodes: Vec<ShadowUINode>,
     ) -> Self {
-        nodes.sort_by(|a, b| a.index.cmp(&b.index).then_with(|| a.node_id.cmp(&b.node_id)));
+        nodes.sort_by(|a, b| {
+            a.index
+                .cmp(&b.index)
+                .then_with(|| a.node_id.cmp(&b.node_id))
+        });
 
         let count = nodes.len();
         let mut compact_nodes = Vec::with_capacity(count);
@@ -296,8 +300,7 @@ impl ShadowTreeIndex {
             duration_ms: None,
             text_input: None,
             press_enter: None,
-            selector_resource_id: (!node.resource_id.is_empty())
-                .then(|| node.resource_id.clone()),
+            selector_resource_id: (!node.resource_id.is_empty()).then(|| node.resource_id.clone()),
             selector_text: (!node.text.is_empty()).then(|| node.text.clone()),
             selector_content_desc: (!node.content_desc.is_empty())
                 .then(|| node.content_desc.clone()),
