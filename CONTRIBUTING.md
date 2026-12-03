@@ -65,6 +65,31 @@ To keep **DroidPath** (Windows/Linux/macOS) and its native macOS companion [**An
 
 ---
 
+## Release Process (Maintainers)
+
+Releases are cut with [`scripts/release.sh`](./scripts/release.sh), which keeps every version location in sync and is enforced fail-closed by `crates/droidpath-core/tests/version_consistency_tests.rs`:
+
+```bash
+# 1. Bump every version location (Cargo workspace, package.json files, tauri.conf.json,
+#    server.json version + checksumsUrl, android-daemon Gradle version)
+scripts/release.sh bump 2.4.0
+
+# 2. Rebuild the bundled daemon JAR if android-daemon/ changed (see invariant #1 below)
+./android-daemon/scripts/build-dex.sh
+npm --prefix packages/droidpath-cli run sync-daemon
+
+# 3. Write the '## [2.4.0] - YYYY-MM-DD' entry in CHANGELOG.md, then verify
+scripts/release.sh verify
+
+# 4. Commit, tag, and publish (pushing the tag triggers .github/workflows/release.yml)
+scripts/release.sh tag 2.4.0
+scripts/release.sh publish 2.4.0
+```
+
+`verify` fails closed if any of the seven version locations, the `server.json` `checksumsUrl` tag pin, or the `CHANGELOG.md` entry drift from the compiled release version. Never edit version strings by hand — always use the script.
+
+---
+
 ## Reporting Bugs & Suggesting Features
 
 - For security vulnerabilities, please **do not** open a public issue — use [GitHub Security Advisories](https://github.com/V0val0x/DroidPath/security/advisories/new) as described in [SECURITY.md](./SECURITY.md).
