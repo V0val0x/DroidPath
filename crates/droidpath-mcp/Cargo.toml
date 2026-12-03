@@ -3,6 +3,8 @@ name = "droidpath-mcp"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+authors.workspace = true
 description = "Standalone cross-platform DroidPath MCP CLI server (stdio + loopback HTTP/SSE) and zero-friction Android daemon deployer"
 
 [[bin]]

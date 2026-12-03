@@ -3,6 +3,8 @@ name = "droidpath-desktop"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+authors.workspace = true
 description = "Cross-platform Tauri v2 Desktop Client with embedded Android mirror, WebCodecs H.264 decoder, Agentic HUD, HITL confirmation, and Spatial Graph explorer"
 
 [lib]
