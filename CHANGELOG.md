@@ -4,6 +4,20 @@ All notable changes to **DroidPath** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-03
+
+### Added
+- **Daemon Build Version in `hello` Handshake (`daemon_version`):** The Kotlin daemon now reports its build version (generated single-source-of-truth from the Gradle project version) in the TCP `hello` frame; the Rust client parses it backward-compatibly (`None` for pre-2.4.0 daemons) and surfaces it through `android_graph_stats` `connection_state` so agents can assert daemon/client compatibility. The stale `android-daemon` Gradle version (previously pinned at `1.0.0`) now tracks the workspace release.
+- **Release Automation (`scripts/release.sh`):** One-command fail-closed release tooling — `bump <version>` rewrites every version location (Cargo workspace, both `package.json`, `tauri.conf.json`, `server.json` version + `checksumsUrl`, `android-daemon` Gradle), `verify` runs the drift guard, `tag` requires a clean tree, and `publish` pushes `main` + tag to trigger the Release workflow.
+- **Pre-Release Version Consistency Drift Guard:** New `version_consistency_tests` fail the build when any of the seven version locations, the `server.json` `checksumsUrl` release tag pin, or the `CHANGELOG.md` entry drift from the compiled release version.
+- **CodeQL Security Scanning for Real Code:** Expanded weekly CodeQL analysis beyond workflow files to the full stack — Rust (`droidpath-core` + `droidpath-mcp` manual build extraction), buildless Java/Kotlin (`android-daemon`), and JavaScript/TypeScript (`packages/droidpath-cli`, Desktop HUD frontend).
+- **aarch64 Linux Desktop HUD Bundles:** Release workflow now builds `.deb`/`.AppImage` Desktop HUD bundles on `ubuntu-24.04-arm` in addition to x86_64, matching the existing aarch64 MCP binary coverage.
+- **Rust Lint Gates in CI:** `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets -- -D warnings` now run on every push/PR, and the workspace was reformatted to pass them.
+- **Launch Content:** Added the Habr launch article (`docs/habr_article.md`, RU), GitHub social preview and thumbnail assets wired into both READMEs.
+
+### Fixed
+- **Kotlin Daemon Version Drift:** `android-daemon` reported `1.0.0` while the rest of the stack shipped `2.3.x`; the Gradle version is now generated into the daemon binary and enforced in sync by the drift guard.
+
 ## [2.3.0] - 2026-11-22
 
 ### Added
