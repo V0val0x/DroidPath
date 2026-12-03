@@ -21,7 +21,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: ['actions']
+        include:
+          - language: 'actions'
+          - language: 'java-kotlin'
+            build-mode: 'none'
+          - language: 'javascript-typescript'
+          - language: 'rust'
+            build-mode: 'manual'
 
     steps:
       - name: Checkout repository
@@ -31,6 +37,11 @@ jobs:
         uses: github/codeql-action/init@v3
         with:
           languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Build Rust core & MCP for CodeQL extraction
+        if: matrix.language == 'rust'
+        run: cargo build -p droidpath-core -p droidpath-mcp
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3

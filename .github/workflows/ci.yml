@@ -7,6 +7,18 @@ on:
     branches: [ main ]
 
 jobs:
+  lint-rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Enforce rustfmt formatting
+        run: cargo fmt --all -- --check
+      - name: Enforce clippy with warnings as errors
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
   test-rust-core-and-mcp:
     strategy:
       fail-fast: false
