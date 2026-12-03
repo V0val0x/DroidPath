@@ -18,6 +18,7 @@ import com.shadowgraph.daemon.transport.WireSnapshot
 import java.nio.charset.StandardCharsets
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -227,6 +228,18 @@ class WireEncoderTest {
         encoder.encodeHello(WireHello(1, "ndjson/1", 37, "Pixel 10a", 999L, listOf("input")), buf)
         val helloJson = decode(buf)
         assertTrue(helloJson.contains("\"capabilities\":[\"input\"]"))
+        assertFalse(helloJson.contains("daemon_version"))
+
+        encoder.encodeHello(
+            WireHello(1, "ndjson/1", 37, "Pixel 10a", 999L, listOf("input"), daemonVersion = "2.4.0"),
+            buf
+        )
+        val versionedHello = decode(buf)
+        assertEquals(
+            "{\"type\":\"hello\",\"protocol_version\":1,\"format\":\"ndjson/1\",\"sdk_int\":37," +
+                "\"device_model\":\"Pixel 10a\",\"pid\":999,\"capabilities\":[\"input\"],\"daemon_version\":\"2.4.0\"}\n",
+            versionedHello
+        )
 
         encoder.encodeInputResult(
             WireInputResult(id = 7L, cmd = "tap", ok = true, error = null, elapsedMs = 6L, timestampMs = 5555L),

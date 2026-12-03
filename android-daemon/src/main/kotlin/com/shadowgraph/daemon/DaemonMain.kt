@@ -278,7 +278,8 @@ object DaemonMain {
                         sdkInt = Build.VERSION.SDK_INT,
                         deviceModel = Build.MODEL ?: "Android",
                         daemonPid = Process.myPid().toLong(),
-                        capabilities = listOf("input", "hybrid_vision")
+                        capabilities = listOf("input", "hybrid_vision"),
+                        daemonVersion = DaemonVersion.VERSION
                     )
                     server.sendHello(session, hello)
                     submitWorker {

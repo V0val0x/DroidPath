@@ -30,6 +30,10 @@ class NdjsonWireEncoder : WireEncoder {
             }
             out.appendByte(']'.code)
         }
+        if (hello.daemonVersion.isNotEmpty()) {
+            out.appendAscii(",\"daemon_version\":")
+            out.appendJsonString(hello.daemonVersion)
+        }
         out.appendAscii("}\n")
     }
 

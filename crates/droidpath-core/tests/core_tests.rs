@@ -59,6 +59,20 @@ fn test_ndjson_wire_codec_decodes_all_messages_and_encodes_commands() {
             assert_eq!(h.sdk_int, 36);
             assert_eq!(h.device_model, "Pixel 10a");
             assert_eq!(h.pid, 4242);
+            assert_eq!(h.daemon_version, None, "legacy daemon omits daemon_version");
+        }
+        other => panic!("Expected Hello, got {other:?}"),
+    }
+
+    // 1b. hello from a v2.4.0+ daemon reporting its build version
+    let versioned_hello_line = br#"{"type":"hello","protocol_version":1,"format":"ndjson/1","sdk_int":37,"device_model":"Pixel 10a","pid":4242,"capabilities":["input","hybrid_vision"],"daemon_version":"2.4.0"}"#;
+    match codec.decode_frame(versioned_hello_line).unwrap() {
+        WireMessage::Hello(h) => {
+            assert_eq!(h.protocol_version, 1);
+            assert_eq!(h.sdk_int, 37);
+            assert_eq!(h.daemon_version.as_deref(), Some("2.4.0"));
+            assert!(h.supports_native_input());
+            assert!(h.supports_hybrid_vision());
         }
         other => panic!("Expected Hello, got {other:?}"),
     }
@@ -72,7 +86,10 @@ fn test_ndjson_wire_codec_decodes_all_messages_and_encodes_commands() {
             assert_eq!(s.nodes.len(), 1);
             assert_eq!(s.nodes[0].node_id, 999);
             assert_eq!(s.nodes[0].parent_id, None);
-            assert_eq!(s.nodes[0].to_compact_node().resource_id, "com.android.settings:id/title");
+            assert_eq!(
+                s.nodes[0].to_compact_node().resource_id,
+                "com.android.settings:id/title"
+            );
         }
         other => panic!("Expected Snapshot, got {other:?}"),
     }
@@ -117,15 +134,30 @@ fn test_ndjson_wire_codec_decodes_all_messages_and_encodes_commands() {
     assert!(codec.decode_frame(br#"{"type":"unknown_msg"}"#).is_err());
 
     // Command encoding
-    assert_eq!(codec.encode_command(DaemonCommand::Snapshot).unwrap(), b"{\"cmd\":\"snapshot\"}\n");
-    assert_eq!(codec.encode_command(DaemonCommand::Ping).unwrap(), b"{\"cmd\":\"ping\"}\n");
-    assert_eq!(codec.encode_command(DaemonCommand::Shutdown).unwrap(), b"{\"cmd\":\"shutdown\"}\n");
     assert_eq!(
-        codec.encode_command(DaemonCommand::SetDebounce { ms: 30 }).unwrap(),
+        codec.encode_command(DaemonCommand::Snapshot).unwrap(),
+        b"{\"cmd\":\"snapshot\"}\n"
+    );
+    assert_eq!(
+        codec.encode_command(DaemonCommand::Ping).unwrap(),
+        b"{\"cmd\":\"ping\"}\n"
+    );
+    assert_eq!(
+        codec.encode_command(DaemonCommand::Shutdown).unwrap(),
+        b"{\"cmd\":\"shutdown\"}\n"
+    );
+    assert_eq!(
+        codec
+            .encode_command(DaemonCommand::SetDebounce { ms: 30 })
+            .unwrap(),
         b"{\"cmd\":\"set_debounce\",\"ms\":30}\n"
     );
-    assert!(codec.encode_command(DaemonCommand::SetDebounce { ms: -1 }).is_err());
-    assert!(codec.encode_command(DaemonCommand::SetDebounce { ms: 9999 }).is_err());
+    assert!(codec
+        .encode_command(DaemonCommand::SetDebounce { ms: -1 })
+        .is_err());
+    assert!(codec
+        .encode_command(DaemonCommand::SetDebounce { ms: 9999 })
+        .is_err());
 }
 
 #[test]
@@ -202,10 +234,50 @@ async fn test_shadow_dom_state_snapshot_diff_queries_and_gap_resync() {
     .await;
     assert_eq!(resync_count.load(Ordering::SeqCst), 1);
 
-    let root = make_node(1, None, 0, "com.test", "FrameLayout", "com.test:id/root", "", "", false);
-    let label = make_node(2, Some(1), 1, "com.test", "TextView", "com.test:id/label_confirm", "Confirm", "", false);
-    let btn = make_node(3, Some(1), 2, "com.test", "Button", "com.test:id/btn_confirm", "Confirm", "", true);
-    let banner = make_node(4, Some(1), 3, "com.test", "TextView", "com.test:id/banner", "Old Banner", "", false);
+    let root = make_node(
+        1,
+        None,
+        0,
+        "com.test",
+        "FrameLayout",
+        "com.test:id/root",
+        "",
+        "",
+        false,
+    );
+    let label = make_node(
+        2,
+        Some(1),
+        1,
+        "com.test",
+        "TextView",
+        "com.test:id/label_confirm",
+        "Confirm",
+        "",
+        false,
+    );
+    let btn = make_node(
+        3,
+        Some(1),
+        2,
+        "com.test",
+        "Button",
+        "com.test:id/btn_confirm",
+        "Confirm",
+        "",
+        true,
+    );
+    let banner = make_node(
+        4,
+        Some(1),
+        3,
+        "com.test",
+        "TextView",
+        "com.test:id/banner",
+        "Old Banner",
+        "",
+        false,
+    );
 
     dom.handle_message(WireMessage::Snapshot(WireSnapshotPayload {
         seq: 10,
@@ -223,7 +295,11 @@ async fn test_shadow_dom_state_snapshot_diff_queries_and_gap_resync() {
     assert_eq!(dom.get_compact_tree().await.len(), 4);
 
     let found_confirm = dom
-        .find_node_by_text("Confirm", ShadowTreeMatchMode::ContainsCaseInsensitive, true)
+        .find_node_by_text(
+            "Confirm",
+            ShadowTreeMatchMode::ContainsCaseInsensitive,
+            true,
+        )
         .await;
     assert_eq!(found_confirm.map(|n| n.node_id), Some(3));
 
@@ -232,7 +308,12 @@ async fn test_shadow_dom_state_snapshot_diff_queries_and_gap_resync() {
         .await;
     assert_eq!(found_short.map(|n| n.node_id), Some(3));
 
-    let child_ids: Vec<i64> = dom.children_of_id(1).await.into_iter().map(|n| n.node_id).collect();
+    let child_ids: Vec<i64> = dom
+        .children_of_id(1)
+        .await
+        .into_iter()
+        .map(|n| n.node_id)
+        .collect();
     assert_eq!(child_ids, vec![2, 3, 4]);
 
     let new_node = make_node(
@@ -349,7 +430,10 @@ fn test_screen_layout_hasher_golden_fnv1a_ecommerce_banner_and_overlay_masking()
     assert_eq!(ScreenLayoutHasher::normalize_label("500 г"), "<WEIGHT>");
     assert_eq!(ScreenLayoutHasher::normalize_label("330 ml"), "<WEIGHT>");
     assert_eq!(ScreenLayoutHasher::normalize_label("5G"), "#G");
-    assert_eq!(ScreenLayoutHasher::normalize_label("15 нояб. 2026 г."), "<DATE>");
+    assert_eq!(
+        ScreenLayoutHasher::normalize_label("15 нояб. 2026 г."),
+        "<DATE>"
+    );
     assert_eq!(
         ScreenLayoutHasher::normalize_label("Sun, May 15"),
         "<DAY>, <DATE>"
@@ -363,10 +447,50 @@ fn test_screen_layout_hasher_golden_fnv1a_ecommerce_banner_and_overlay_masking()
         "com.shop.app",
         1,
         vec![
-            make_node(1, None, 0, "com.shop.app", "TextView", "id/title", "Artisan Coffee Beans", "", false),
-            make_node(2, None, 1, "com.shop.app", "TextView", "id/weight", "250g", "", false),
-            make_node(3, None, 2, "com.shop.app", "TextView", "id/eta", "15-25 min", "", false),
-            make_node(4, None, 3, "com.shop.app", "Button", "id/buy_btn", "Add · 15.99€", "", true),
+            make_node(
+                1,
+                None,
+                0,
+                "com.shop.app",
+                "TextView",
+                "id/title",
+                "Artisan Coffee Beans",
+                "",
+                false,
+            ),
+            make_node(
+                2,
+                None,
+                1,
+                "com.shop.app",
+                "TextView",
+                "id/weight",
+                "250g",
+                "",
+                false,
+            ),
+            make_node(
+                3,
+                None,
+                2,
+                "com.shop.app",
+                "TextView",
+                "id/eta",
+                "15-25 min",
+                "",
+                false,
+            ),
+            make_node(
+                4,
+                None,
+                3,
+                "com.shop.app",
+                "Button",
+                "id/buy_btn",
+                "Add · 15.99€",
+                "",
+                true,
+            ),
         ],
     );
     let idx_b = ShadowTreeIndex::new(
@@ -375,10 +499,50 @@ fn test_screen_layout_hasher_golden_fnv1a_ecommerce_banner_and_overlay_masking()
         "com.shop.app",
         1,
         vec![
-            make_node(1, None, 0, "com.shop.app", "TextView", "id/title", "Artisan Coffee Beans", "", false),
-            make_node(2, None, 1, "com.shop.app", "TextView", "id/weight", "1.2 kg", "", false),
-            make_node(3, None, 2, "com.shop.app", "TextView", "id/eta", "~40 мин", "", false),
-            make_node(4, None, 3, "com.shop.app", "Button", "id/buy_btn", "Add · 1 490 руб.", "", true),
+            make_node(
+                1,
+                None,
+                0,
+                "com.shop.app",
+                "TextView",
+                "id/title",
+                "Artisan Coffee Beans",
+                "",
+                false,
+            ),
+            make_node(
+                2,
+                None,
+                1,
+                "com.shop.app",
+                "TextView",
+                "id/weight",
+                "1.2 kg",
+                "",
+                false,
+            ),
+            make_node(
+                3,
+                None,
+                2,
+                "com.shop.app",
+                "TextView",
+                "id/eta",
+                "~40 мин",
+                "",
+                false,
+            ),
+            make_node(
+                4,
+                None,
+                3,
+                "com.shop.app",
+                "Button",
+                "id/buy_btn",
+                "Add · 1 490 руб.",
+                "",
+                true,
+            ),
         ],
     );
     assert_eq!(
@@ -388,11 +552,61 @@ fn test_screen_layout_hasher_golden_fnv1a_ecommerce_banner_and_overlay_masking()
 
     // 4. Visual noise reduction (#6) & Overlay masking (#3)
     let base_nodes = vec![
-        make_node(1, None, 0, "com.shop.app", "TextView", "id/header", "Catalog", "", false),
-        make_node(2, None, 1, "com.shop.app", "Button", "id/cart", "Cart", "", true),
-        make_node(3, None, 2, "com.shop.app", "ImageView", "id/logo", "", "Brand", false),
-        make_node(4, None, 3, "com.shop.app", "AppCompatImageView", "", "", "Search", true),
-        make_node(5, None, 4, "com.shop.app", "ImageView", "", "", "Winter Sale 50%", false),
+        make_node(
+            1,
+            None,
+            0,
+            "com.shop.app",
+            "TextView",
+            "id/header",
+            "Catalog",
+            "",
+            false,
+        ),
+        make_node(
+            2,
+            None,
+            1,
+            "com.shop.app",
+            "Button",
+            "id/cart",
+            "Cart",
+            "",
+            true,
+        ),
+        make_node(
+            3,
+            None,
+            2,
+            "com.shop.app",
+            "ImageView",
+            "id/logo",
+            "",
+            "Brand",
+            false,
+        ),
+        make_node(
+            4,
+            None,
+            3,
+            "com.shop.app",
+            "AppCompatImageView",
+            "",
+            "",
+            "Search",
+            true,
+        ),
+        make_node(
+            5,
+            None,
+            4,
+            "com.shop.app",
+            "ImageView",
+            "",
+            "",
+            "Winter Sale 50%",
+            false,
+        ),
     ];
     let mut overlay_nodes = base_nodes[..4].to_vec();
     overlay_nodes.push(make_node(

@@ -31,6 +31,10 @@ pub struct WireHelloPayload {
     pub pid: i64,
     #[serde(default)]
     pub capabilities: Vec<String>,
+    /// Daemon build version, reported by android-daemon v2.4.0+.
+    /// `None` for older daemons that omit the `daemon_version` field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub daemon_version: Option<String>,
 }
 
 impl WireHelloPayload {

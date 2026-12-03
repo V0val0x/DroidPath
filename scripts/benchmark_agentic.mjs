@@ -221,6 +221,7 @@ async function startMockDaemon() {
       device_model: "BenchmarkMock",
       pid: process.pid,
       capabilities: ["input", "hybrid_vision"],
+      daemon_version: "2.4.0",
     };
     socket.write(`${JSON.stringify(hello)}\n`);
 

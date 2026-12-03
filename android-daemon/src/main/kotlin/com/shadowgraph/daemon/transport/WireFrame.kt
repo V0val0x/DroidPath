@@ -9,7 +9,8 @@ data class WireHello(
     val sdkInt: Int,
     val deviceModel: String,
     val daemonPid: Long,
-    val capabilities: List<String> = emptyList()
+    val capabilities: List<String> = emptyList(),
+    val daemonVersion: String = ""
 )
 
 data class WireSnapshot(
