@@ -22,6 +22,19 @@ object NativeRouter {
     fun add(a: Int, b: Int): Int =
         if (loaded) runCatching { nativeAdd(a, b) }.getOrDefault(a + b) else a + b
 
+    /**
+     * A* over a persisted Spatial Graph snapshot, computed on the device.
+     * Returns the core's compact JSON result, or null when the native core is
+     * unavailable.
+     */
+    fun shortestPath(graphJson: String, startHash: Long, targetHash: Long): String? =
+        if (loaded) {
+            runCatching { nativeShortestPath(graphJson, startHash, targetHash) }.getOrNull()
+        } else {
+            null
+        }
+
     private external fun nativeVersion(): String
     private external fun nativeAdd(a: Int, b: Int): Int
+    private external fun nativeShortestPath(graphJson: String, startHash: Long, targetHash: Long): String
 }
