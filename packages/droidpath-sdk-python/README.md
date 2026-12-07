@@ -75,6 +75,48 @@ elif result.status == "needs_selection":
         print(candidate)
 ```
 
+## Agent memory and macro-aware agent
+
+`AgentMemory` stores episodes and facts in local SQLite, and `DroidPathAgent`
+runs a goal through a planner while reusing the same macro model:
+
+```python
+from droidpath import AgentMemory, DroidPathAgent, DroidPathClient, RulePlanner
+
+memory = AgentMemory()
+with DroidPathClient() as client:
+    agent = DroidPathAgent(client, planner=RulePlanner(), memory=memory)
+    run = agent.run("open Display and touch")
+    print(run.success, run.summary)
+
+    for episode in memory.recall("display"):
+        print(episode.goal, episode.outcome, episode.score)
+```
+
+Planners implement `decide(goal, context) -> AgentDecision`. The SDK includes
+`RulePlanner` (no API key), `ScriptedPlanner` (tests), and `AnthropicPlanner`
+when `anthropic` is installed. Decisions can call any MCP tool or replay a
+`Macro`; `requires_confirmation` and `secure_screen_active` always stop the loop.
+Every run is written back to memory as an episode.
+
+## Entitlements and usage
+
+Free usage needs no configuration. Paid tiers activate with a signed license:
+
+```python
+from droidpath import UsageGuard, UsageMeter, load_entitlements
+
+guard = UsageGuard(load_entitlements(), UsageMeter())
+guard.require_and_consume("agent", "agent_runs")
+print(guard.status())
+```
+
+Keys look like `DP1.<payload>.<signature>` and are verified with
+`DROIDPATH_LICENSE_SECRET` (never embedded in the SDK). Tiers are `free`, `pro`,
+and `team`; daily counters live in `~/.droidpath/usage.json`. `DroidPathAgent`
+and `run_macro` accept an optional `usage=UsageGuard(...)` and deny work when the
+feature or quota is exhausted, without silently downgrading.
+
 ## Portable macros
 
 Record a sequence of tool calls once and replay it on any device, including
