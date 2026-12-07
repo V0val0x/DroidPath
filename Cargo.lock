@@ -755,6 +755,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "droidpath-android"
+version = "2.4.0"
+dependencies = [
+ "droidpath-core",
+ "jni",
+]
+
+[[package]]
 name = "droidpath-core"
 version = "2.4.0"
 dependencies = [

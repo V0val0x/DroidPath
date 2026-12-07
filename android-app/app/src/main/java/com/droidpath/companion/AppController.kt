@@ -256,6 +256,19 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /** Exercises the real JNI A* call on the device with the bundled fixture. */
+    fun testNativeAStar() {
+        val result = try {
+            val graph = appContext.assets.open("native/sample_graph.json")
+                .bufferedReader().use { it.readText() }
+            com.droidpath.companion.native.NativeRouter.shortestPath(graph, 1L, 2L)
+        } catch (error: Exception) {
+            null
+        }
+        android.util.Log.i("DroidPathCompanion", "native A* result: $result")
+        state = state.copy(notice = result?.let { "A*: $it" } ?: "Native core unavailable")
+    }
+
     fun saveRelay(config: RelaySettings.Config) {
         relaySettings.save(config)
         state = state.copy(relay = relaySettings.load(), notice = "Relay settings saved")

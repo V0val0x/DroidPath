@@ -79,7 +79,7 @@ from the app.
 
 ## Phase 4 — On-device A* via JNI
 
-Status: not started.
+Status: in progress. `crates/droidpath-android` provides the JNI bridge (version and arithmetic probes first), `scripts/build-android-native.sh` cross-compiles it for arm64-v8a, and the Companion shows the native core version with a graceful fallback when the library is absent.
 
 Deliverables: `droidpath-core` compiled for Android (JNI); on-device route
 computation for multi-step flows; graph persistence on local storage.
