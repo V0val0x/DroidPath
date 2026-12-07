@@ -760,6 +760,7 @@ version = "2.4.0"
 dependencies = [
  "droidpath-core",
  "jni",
+ "serde_json",
 ]
 
 [[package]]
