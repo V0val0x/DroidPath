@@ -100,6 +100,19 @@ tokens (Claude Sonnet class); override with `--input-price` / `--output-price`.
 The debug binary's graph work dominates measured tool time; release builds are
 faster.
 
+## Live API verification
+
+The adapter is exercised against the real Anthropic API (opt-in, needs a key):
+
+```bash
+ANTHROPIC_API_KEY=... pytest -q -m live_api tests/test_live_api.py
+```
+
+It declares `computer_toolset_20260801`, executes the returned member tools
+through `droidpath-mcp` + a mock Android daemon, and asserts every member
+`tool_result` carries `toolset_name: "computer"`. The default model is
+`claude-sonnet-5-5`; override with `ANTHROPIC_MODEL`.
+
 ## Development
 
 ```bash
