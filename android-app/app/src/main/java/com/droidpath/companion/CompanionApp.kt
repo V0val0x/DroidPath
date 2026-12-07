@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -154,8 +152,8 @@ private fun LiveScreen(controller: AppController, state: UiState) {
         if (state.nodes.isEmpty()) {
             Text("No nodes. Is the daemon running?", color = Muted, fontSize = 14.sp)
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(state.nodes) { node ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                state.nodes.forEach { node ->
                     NodeRow(node, onClick = { controller.tapNode(node) })
                 }
             }
@@ -296,8 +294,8 @@ private fun RunScreen(controller: AppController, state: UiState) {
 @Composable
 private fun RecipesScreen(controller: AppController, state: UiState) {
     Page(title = "Recipes", onBack = { controller.open(Screen.Home) }) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.recipes) { recipe ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.recipes.forEach { recipe ->
                 RecipeCard(
                     recipe = recipe,
                     onRun = { controller.run(recipe) },
@@ -421,8 +419,8 @@ private fun HistoryScreen(controller: AppController, state: UiState) {
         if (state.history.isEmpty()) {
             Text("No runs yet", color = Muted, fontSize = 14.sp)
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(state.history) { entry ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                state.history.forEach { entry ->
                     Column(
                         Modifier
                             .fillMaxWidth()

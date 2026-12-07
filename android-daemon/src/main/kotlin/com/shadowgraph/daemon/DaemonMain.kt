@@ -8,6 +8,7 @@ import com.shadowgraph.daemon.accessibility.UiAutomationHost
 import com.shadowgraph.daemon.compat.HiddenApiCompat
 import com.shadowgraph.daemon.config.DaemonConfig
 import com.shadowgraph.daemon.graph.ShadowTreeCollector
+import com.shadowgraph.daemon.graph.SnapshotRecovery
 import com.shadowgraph.daemon.graph.ShadowTreeDiffer
 import com.shadowgraph.daemon.graph.ShadowTreeSnapshot
 import com.shadowgraph.daemon.graph.TreeDiffResult
@@ -224,9 +225,33 @@ object DaemonMain {
         ) {
             val uia = host.uiAutomation ?: return
             try {
-                val seq = seqCounter.incrementAndGet()
-                val next = collector.collect(seq, uia)
                 val prev = currentSnapshot.get()
+                var next = collector.collect(seqCounter.incrementAndGet(), uia)
+                var recoveryAttempts = 0
+                while (
+                    SnapshotRecovery.shouldRetryEmpty(
+                        next.nodes.size,
+                        next.secureScreenActive,
+                        prev?.nodes?.size ?: 0,
+                        recoveryAttempts,
+                    )
+                ) {
+                    // A window transition can expose a null root for a moment;
+                    // retry before declaring the screen empty.
+                    Thread.sleep(SnapshotRecovery.RETRY_DELAY_MS)
+                    recoveryAttempts++
+                    next = collector.collect(seqCounter.incrementAndGet(), uia)
+                }
+                if (
+                    SnapshotRecovery.shouldKeepPrevious(
+                        next.nodes.size,
+                        next.secureScreenActive,
+                        prev?.nodes?.size ?: 0,
+                    )
+                ) {
+                    evaluateSecureScreenState(next)
+                    return
+                }
 
                 if (targetSession != null) {
                     // Explicit single-client snapshot / resync request

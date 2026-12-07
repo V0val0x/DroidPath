@@ -34,8 +34,14 @@ class RecipeEngineTest {
         var onSwipe: (() -> Unit)? = null
 
         override fun snapshot(): List<SnapshotNode> = nodes
+        var failTaps = 0
+
         override fun tap(x: Int, y: Int): Boolean {
             calls.add("tap:$x,$y")
+            if (failTaps > 0) {
+                failTaps--
+                return false
+            }
             return true
         }
         override fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int): Boolean {
@@ -135,6 +141,21 @@ class RecipeEngineTest {
         )
         assertIs<RunResult.Completed>(result)
         assertEquals(listOf("swipe", "tap:10,20"), executor.calls)
+    }
+
+    @Test
+    fun `runner retries a rejected tap once`() {
+        val executor = FakeExecutor(listOf(node("Settings", x = 10, y = 20)))
+        executor.failTaps = 1
+        val result = RecipeRunner(executor).run(
+            Recipe(
+                id = "r",
+                name = "r",
+                steps = listOf(RecipeStep(RecipeStep.Action.TAP_TEXT, target = "Settings")),
+            ),
+        )
+        assertIs<RunResult.Completed>(result)
+        assertEquals(listOf("tap:10,20", "tap:10,20"), executor.calls)
     }
 
     @Test

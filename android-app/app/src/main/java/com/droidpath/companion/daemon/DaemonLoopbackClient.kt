@@ -20,6 +20,7 @@ class DaemonLoopbackClient(
 
     private var socket: Socket? = null
     private var reader: BufferedReader? = null
+    private var initialSnapshot: List<SnapshotNode> = emptyList()
     private val nextCommandId = java.util.concurrent.atomic.AtomicLong(1)
 
     /** True when the daemon's loopback port accepts a TCP connection. */
@@ -49,6 +50,7 @@ class DaemonLoopbackClient(
         require(snapshot["type"] == "snapshot") {
             "expected snapshot after hello, got: ${snapshot["type"]}"
         }
+        initialSnapshot = SnapshotNode.listFrom(snapshot)
         return DaemonHello(
             protocolVersion = hello["protocol_version"] as? Double ?: 0.0,
             format = hello["format"] as? String ?: "",
@@ -73,13 +75,23 @@ class DaemonLoopbackClient(
 
     fun lastFrame(): Map<String, Any?> = readFrame()
 
-    /** Current accessibility nodes, typed. */
-    fun snapshotNodes(): List<SnapshotNode> =
-        SnapshotNode.listFrom(readUntil("snapshot"))
+    /**
+     * Current accessibility nodes, typed.
+     *
+     * Uses a fresh short-lived connection: a long-lived session is flooded with
+     * continuous diff frames, so a requested snapshot can be delayed past any
+     * reasonable deadline. A new session always receives hello + a full
+     * snapshot immediately.
+     */
+    fun snapshotNodes(): List<SnapshotNode> {
+        close()
+        connect()
+        return initialSnapshot
+    }
 
     /** Injects a tap and waits for the daemon's input result. */
     fun tap(x: Int, y: Int): Boolean =
-        input("""{"cmd":"tap","id":${nextId()}"+",\"x\":$x,\"y\":$y}""")
+        input("""{"cmd":"tap","id":${nextId()},"x":$x,"y":$y}""")
 
     fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int = 250): Boolean =
         input(
@@ -92,18 +104,35 @@ class DaemonLoopbackClient(
         input("""{"cmd":"keyevent","id":${nextId()},"keycode":$keyCode}""")
 
     private fun input(payload: String): Boolean {
+        // Same reason as snapshotNodes(): use a fresh session so the reply is
+        // not queued behind a long stream of diff frames.
+        close()
+        connect()
         sendLine(payload)
+        // Leftover snapshot/diff/heartbeat frames are harmless: readUntil
+        // matches on the frame type, and every input gets its own result.
         val result = readUntil("input_result")
-        // The daemon follows every input with a fresh snapshot; drain it so the
-        // next command response is not misread as this one's.
-        runCatching { readFrame() }
-        return result["ok"] == true
+        if (result["ok"] != true) {
+            error("daemon input failed: ${result["error"] ?: "unknown error"}")
+        }
+        return true
     }
 
+    /**
+     * Reads until a frame of [type] arrives.
+     *
+     * The daemon streams diffs continuously, so a small frame budget is not
+     * enough. Bounded by [MAX_FRAMES_PER_COMMAND] and [READ_BUDGET_MS] so a
+     * dead daemon fails instead of hanging.
+     */
     private fun readUntil(type: String): Map<String, Any?> {
+        val deadline = System.currentTimeMillis() + READ_BUDGET_MS
         repeat(MAX_FRAMES_PER_COMMAND) {
             val frame = readFrame()
             if (frame["type"] == type) return frame
+            if (System.currentTimeMillis() > deadline) {
+                error("daemon did not answer with a '$type' frame within the deadline")
+            }
         }
         error("daemon did not answer with a '$type' frame")
     }
@@ -111,7 +140,8 @@ class DaemonLoopbackClient(
     private fun nextId(): Long = nextCommandId.incrementAndGet()
 
     private companion object {
-        const val MAX_FRAMES_PER_COMMAND = 10
+        const val MAX_FRAMES_PER_COMMAND = 5_000
+        const val READ_BUDGET_MS = 10_000L
     }
 
     private fun sendLine(payload: String) {
