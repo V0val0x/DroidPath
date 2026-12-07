@@ -54,6 +54,7 @@ class DaemonLoopbackClient(
             sdkInt = (hello["sdk_int"] as? Double)?.toInt() ?: 0,
             deviceModel = hello["device_model"] as? String ?: "",
             daemonVersion = hello["daemon_version"] as? String ?: "",
+            snapshotNodeCount = (snapshot["node_count"] as? Number)?.toInt() ?: 0,
         )
     }
 
@@ -103,4 +104,8 @@ data class DaemonHello(
     val sdkInt: Int,
     val deviceModel: String,
     val daemonVersion: String,
+    val snapshotNodeCount: Int,
 )
+
+/** One on-device round trip: pong plus the accessibility snapshot size. */
+data class DaemonProbe(val pong: Boolean, val nodeCount: Int)

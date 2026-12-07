@@ -37,6 +37,28 @@ android {
     }
 }
 
+// The daemon DEX ships inside the APK so a phone can run DroidPath without
+// a computer. The JAR is produced by the sibling android-daemon build.
+val daemonJar = rootProject.file("../android-daemon/build/dist/android-daemon.jar")
+val daemonAssetsDir = layout.buildDirectory.dir("generated/daemonAssets")
+
+val copyDaemonJar = tasks.register<Copy>("copyDaemonJar") {
+    doFirst {
+        if (!daemonJar.isFile) {
+            throw GradleException(
+                "android-daemon.jar not found at ${daemonJar.absolutePath}. " +
+                    "Build it first: (cd ../android-daemon && ./gradlew build)"
+            )
+        }
+    }
+    from(daemonJar)
+    into(daemonAssetsDir.map { it.dir("daemon") })
+    rename { "android-daemon.jar" }
+}
+
+android.sourceSets.getByName("main").assets.srcDir(daemonAssetsDir)
+tasks.named("preBuild").configure { dependsOn(copyDaemonJar) }
+
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

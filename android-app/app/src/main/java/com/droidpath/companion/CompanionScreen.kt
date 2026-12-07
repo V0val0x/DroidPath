@@ -60,6 +60,7 @@ fun CompanionScreen(
     daemonStatus: () -> String = { "not running" },
     onDaemonPing: () -> Boolean? = { null },
     daemonPingResult: Boolean? = null,
+    daemonNodeCount: Int? = null,
     onStartDaemon: () -> Unit = {},
     onStopDaemon: () -> Unit = {},
     shizukuStatus: () -> String = { "not running" },
@@ -103,6 +104,7 @@ fun CompanionScreen(
             daemonText = daemonText,
             daemonPinged = daemonPinged,
             shizukuStatusText = shizukuStatus(),
+            daemonNodeCount = daemonNodeCount,
         )
 
         failureNote?.let { note ->
@@ -147,6 +149,7 @@ private fun StatusCard(
     daemonText: String,
     daemonPinged: Boolean?,
     shizukuStatusText: String,
+    daemonNodeCount: Int? = null,
 ) {
     Column(
         modifier = Modifier
@@ -161,7 +164,7 @@ private fun StatusCard(
             else -> Faint
         }
         val daemonValue = when {
-            daemonPinged == true -> "pong received"
+            daemonPinged == true -> daemonNodeCount?.let { "pong received · $it nodes" } ?: "pong received"
             daemonPinged == false -> "unreachable"
             else -> daemonText
         }

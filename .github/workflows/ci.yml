@@ -156,6 +156,11 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" >/dev/null
+      - name: Build the Android daemon DEX
+        working-directory: android-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew build
       - name: Build companion debug APK
         working-directory: android-app
         run: |

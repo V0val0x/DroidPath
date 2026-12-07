@@ -24,7 +24,9 @@ pipeline unchanged and green.
 
 ## Phase 1 — Shizuku runtime
 
-Status: not started.
+Status: done. Verified on a Pixel 10a: the daemon runs from the DEX bundled in
+the APK, started and stopped by the app through a Shizuku UserService, with an
+on-device NDJSON round trip and no adb forward.
 
 Deliverables: bundled daemon DEX; Shizuku permission flow; the app starts
 `app_process / com.shadowgraph.daemon.DaemonMain` with shell privileges and

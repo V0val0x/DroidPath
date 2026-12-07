@@ -2,6 +2,7 @@ package com.droidpath.companion
 
 import com.droidpath.companion.daemon.DaemonLauncher
 import com.droidpath.companion.daemon.DaemonLoopbackClient
+import com.droidpath.companion.daemon.DaemonProbe
 
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -37,19 +38,20 @@ class MainActivity : ComponentActivity() {
         setContent {
             // Daemon reachability is probed off the main thread: loopback
             // sockets are still NetworkOnMainThreadException on Android 17.
-            var daemonPinged by remember { mutableStateOf<Boolean?>(null) }
+            var daemonProbe by remember { mutableStateOf<DaemonProbe?>(null) }
             // Keep the status live while the screen is visible: the daemon can
             // be started or stopped from this same screen.
             LaunchedEffect(Unit) {
                 while (true) {
-                    daemonPinged = withContext(Dispatchers.IO) { pingDaemonOnce() }
+                    daemonProbe = withContext(Dispatchers.IO) { probeDaemonOnce() }
                     kotlinx.coroutines.delay(2000)
                 }
             }
             CompanionScreen(
                 onSelfCheck = ::runSelfCheck,
                 daemonStatus = ::daemonStatusText,
-                daemonPingResult = daemonPinged,
+                daemonPingResult = daemonProbe?.pong,
+                daemonNodeCount = daemonProbe?.nodeCount,
                 onStartDaemon = ::startDaemon,
                 onStopDaemon = ::stopDaemon,
                 shizukuStatus = ::shizukuStatusText,
@@ -78,8 +80,8 @@ class MainActivity : ComponentActivity() {
         "not running"
     }
 
-    /** One-shot daemon ping; null when the port is closed. */
-    private fun pingDaemonOnce(): Boolean? = try {
+    /** One on-device round trip; null when the daemon port is closed. */
+    private fun probeDaemonOnce(): DaemonProbe? = try {
         val client = DaemonLoopbackClient()
         try {
             if (!client.checkPort()) {
@@ -87,17 +89,19 @@ class MainActivity : ComponentActivity() {
                 null
             } else {
                 val hello = client.connect()
-                android.util.Log.i(TAG, "daemon hello: sdk=${hello.sdkInt} model=${hello.deviceModel} v=${hello.daemonVersion}")
                 val pong = client.ping()
-                android.util.Log.i(TAG, "daemon ping result: $pong")
-                pong
+                android.util.Log.i(
+                    TAG,
+                    "daemon round trip: pong=$pong nodes=${hello.snapshotNodeCount} v=${hello.daemonVersion}",
+                )
+                DaemonProbe(pong, hello.snapshotNodeCount)
             }
         } finally {
             client.close()
         }
     } catch (error: Exception) {
-        android.util.Log.w(TAG, "daemon ping failed", error)
-        false
+        android.util.Log.w(TAG, "daemon probe failed", error)
+        null
     }
 
     /** Requests Shizuku access if needed, then starts the foreground service. */
