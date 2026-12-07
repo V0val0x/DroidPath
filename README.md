@@ -97,12 +97,10 @@ droidpath-mcp schemas --format openai       # Print standardized OpenAI function
 
 ## Python SDK (`droidpath`)
 
-The official stdlib-only SDK wraps all 9 MCP tools with typed methods, portable parameterized macros, SQLite agent memory, a Chrome DevTools browser bridge, and optional entitlement metering:
+The official stdlib-only SDK wraps all 9 MCP tools with typed methods, portable parameterized macros, SQLite agent memory, and a Chrome DevTools browser bridge:
 
 ```bash
-pip install droidpath   # Or from a local checkout while PyPI publish is pending:
-git clone https://github.com/V0val0x/DroidPath.git
-pip install ./DroidPath/packages/droidpath-sdk-python
+pip install droidpath
 ```
 
 ```python
@@ -116,7 +114,6 @@ with DroidPathClient() as client:
 - **Portable Macros (`client.recording`, `MacroStore`, `client.run_macro`):** Record versioned, `${parameter}`-parameterized flows across MCP or `--relay` with automatic safety stops on `requires_confirmation` and `FLAG_SECURE`.
 - **Agent Memory & Planner Loop (`AgentMemory`, `DroidPathAgent`):** SQLite episodic/factual memory with keyword recall paired with `RulePlanner`, `ScriptedPlanner`, or optional `AnthropicPlanner`.
 - **Browser Content Bridge (`BrowserSession`):** Stdlib-only Chrome DevTools Protocol client for page text, element rects, clicks, and accessibility trees with automatic `adb forward` cleanup.
-- **Entitlements & Usage Metering (`UsageGuard`):** `free` / `pro` / `team` tiers, HMAC-signed offline keys (`DP1.<payload>.<sig>`), and daily usage guards.
 
 See [packages/droidpath-sdk-python/README.md](packages/droidpath-sdk-python/README.md) for the full SDK guide.
 

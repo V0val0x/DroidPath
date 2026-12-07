@@ -37,12 +37,7 @@ routing, while keeping hazardous actions behind human confirmation.
 ## Install
 
 ```bash
-# PyPI release is pending; install the prebuilt wheel from GitHub Releases:
-pip install 'https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath-2.4.0-py3-none-any.whl'
-
-# or from a clone:
-git clone https://github.com/V0val0x/DroidPath.git
-pip install ./DroidPath/packages/droidpath-sdk-python
+pip install droidpath
 
 # MCP server (prebuilt binaries on the releases page):
 droidpath-mcp --stdio

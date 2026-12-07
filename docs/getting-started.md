@@ -51,8 +51,7 @@ client configured by the installer), just ask it to do something on the phone.
 **From Python:**
 
 ```bash
-git clone https://github.com/V0val0x/DroidPath.git
-pip install ./DroidPath/packages/droidpath-sdk-python
+pip install droidpath
 ```
 
 ```python

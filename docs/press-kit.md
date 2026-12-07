@@ -74,7 +74,8 @@ Channels that can be closed from this repository or an account:
 - [x] GitHub Pages landing page + homepage metadata
 - [x] MCP Registry manifest (`server.json`, `io.github.V0val0x/droidpath@2.4.0`)
 - [x] Glama listing
-- [ ] PyPI: `droidpath` and `droidpath-computer-use` (pending trusted publisher)
+- [x] PyPI: `droidpath` 2.4.0 (trusted publishing)
+- [ ] PyPI: `droidpath-computer-use` (needs its own pending publisher)
 - [ ] Smithery / mcp.so / PulseMCP / MCP Market (needs an account)
 - [ ] awesome-mcp-servers and other awesome lists (pull request)
 - [ ] Hacker News / Reddit / LinkedIn launch posts (human-reviewed drafts)
