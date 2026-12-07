@@ -40,7 +40,7 @@ object ShizukuDaemonController {
             .daemon(true)
             .processNameSuffix("daemon_starter")
             .debuggable(false)
-            .version(1)
+            .version(USER_SERVICE_VERSION)
     }
 
     private val connection = object : ServiceConnection {
@@ -84,4 +84,8 @@ object ShizukuDaemonController {
     fun stopDaemon(): Int = starter?.stopDaemon() ?: ERROR_NOT_BOUND
 
     const val ERROR_NOT_BOUND = -1
+
+    // Bump whenever the UserService AIDL or implementation changes: Shizuku
+    // caches one instance per version.
+    private const val USER_SERVICE_VERSION = 2
 }

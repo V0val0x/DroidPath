@@ -46,7 +46,14 @@ class DaemonService : Service() {
             }
             else -> {
                 startForeground(NOTIFICATION_ID, buildNotification("starting daemon"))
-                executor.execute { startDaemon() }
+                val restart = intent?.action == ACTION_RESTART
+                executor.execute {
+                    if (restart) {
+                        ShizukuDaemonController.stopDaemon()
+                        Thread.sleep(RESTART_SETTLE_MS)
+                    }
+                    startDaemon()
+                }
                 scheduleWatchdog()
                 return START_STICKY
             }
@@ -154,6 +161,8 @@ class DaemonService : Service() {
     companion object {
         const val ACTION_START = "com.droidpath.companion.START_DAEMON"
         const val ACTION_STOP = "com.droidpath.companion.STOP_DAEMON"
+        const val ACTION_RESTART = "com.droidpath.companion.RESTART_DAEMON"
+        private const val RESTART_SETTLE_MS = 500L
         private const val CHANNEL_ID = "droidpath-daemon"
         private const val NOTIFICATION_ID = 27189
         private const val WATCHDOG_INITIAL_DELAY_SECONDS = 10L
@@ -163,6 +172,12 @@ class DaemonService : Service() {
 
         fun start(context: Context) {
             val intent = Intent(context, DaemonService::class.java).setAction(ACTION_START)
+            context.startForegroundService(intent)
+        }
+
+        /** Restarts the daemon so it picks up new relay settings. */
+        fun restart(context: Context) {
+            val intent = Intent(context, DaemonService::class.java).setAction(ACTION_RESTART)
             context.startForegroundService(intent)
         }
 
