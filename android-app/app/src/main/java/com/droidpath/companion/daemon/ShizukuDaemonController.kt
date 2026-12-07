@@ -73,8 +73,13 @@ object ShizukuDaemonController {
         Shizuku.bindUserService(userServiceArgs, connection)
     }
 
-    fun startDaemon(classpath: String, port: Int = DaemonLauncher.DEFAULT_PORT): Int =
-        starter?.startDaemon(classpath, port) ?: ERROR_NOT_BOUND
+    fun startDaemon(
+        classpath: String,
+        port: Int = DaemonLauncher.DEFAULT_PORT,
+        relayUrl: String = "",
+        deviceId: String = "",
+        deviceToken: String = "",
+    ): Int = starter?.startDaemon(classpath, port, relayUrl, deviceId, deviceToken) ?: ERROR_NOT_BOUND
 
     fun stopDaemon(): Int = starter?.stopDaemon() ?: ERROR_NOT_BOUND
 

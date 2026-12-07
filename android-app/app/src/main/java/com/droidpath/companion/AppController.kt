@@ -1,0 +1,245 @@
+package com.droidpath.companion
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.droidpath.companion.daemon.DaemonJson
+import com.droidpath.companion.daemon.DaemonLoopbackClient
+import com.droidpath.companion.daemon.DaemonProbe
+import com.droidpath.companion.daemon.DaemonRecipeExecutor
+import com.droidpath.companion.daemon.SnapshotNode
+import com.droidpath.companion.recipe.AuditEntry
+import com.droidpath.companion.recipe.AuditLog
+import com.droidpath.companion.recipe.Recipe
+import com.droidpath.companion.recipe.RecipeRunner
+import com.droidpath.companion.recipe.RecipeStore
+import com.droidpath.companion.recipe.RunResult
+import com.droidpath.companion.relay.RelaySettings
+import com.droidpath.companion.task.TaskInterpreter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+
+sealed interface Screen {
+    data object Home : Screen
+    data object Live : Screen
+    data object Plan : Screen
+    data object Run : Screen
+    data object Recipes : Screen
+    data object Developer : Screen
+    data object History : Screen
+}
+
+data class UiState(
+    val screen: Screen = Screen.Home,
+    val daemon: DaemonProbe? = null,
+    val shizuku: String = "unknown",
+    val taskText: String = "",
+    val plan: Recipe? = null,
+    val unsupported: List<String> = emptyList(),
+    val runResult: RunResult? = null,
+    val running: Boolean = false,
+    val recipes: List<Recipe> = emptyList(),
+    val history: List<AuditEntry> = emptyList(),
+    val nodes: List<SnapshotNode> = emptyList(),
+    val relay: RelaySettings.Config = RelaySettings.Config(),
+    val notice: String? = null,
+)
+
+/**
+ * Holds the Companion state and all device work, so the Compose screens stay
+ * declarative and the daemon calls never touch the main thread.
+ */
+class AppController(context: Context, private val scope: CoroutineScope) {
+
+    private val appContext = context.applicationContext
+    private val recipeStore = RecipeStore(File(appContext.filesDir, "recipes.json"))
+    private val auditLog = AuditLog(File(appContext.filesDir, "audit.jsonl"))
+    private val relaySettings = RelaySettings(appContext)
+
+    @Volatile
+    private var cancelRequested = false
+
+    var state by mutableStateOf(
+        UiState(
+            recipes = recipeStore.load(),
+            history = auditLog.entries(),
+            relay = relaySettings.load(),
+        ),
+    )
+        private set
+
+    fun refresh() {
+        scope.launch {
+            val probe = withContext(Dispatchers.IO) { probeDaemon() }
+            val shizuku = shizukuLabel()
+            state = state.copy(daemon = probe, shizuku = shizuku)
+        }
+    }
+
+    fun open(screen: Screen) {
+        state = state.copy(screen = screen, notice = null)
+        when (screen) {
+            Screen.Home -> refresh()
+            Screen.Live -> loadNodes()
+            Screen.History -> state = state.copy(history = auditLog.entries())
+            Screen.Developer -> state = state.copy(relay = relaySettings.load())
+            else -> Unit
+        }
+    }
+
+    fun setTaskText(text: String) {
+        state = state.copy(taskText = text)
+    }
+
+    fun submitTask() {
+        val parsed = TaskInterpreter.interpret(state.taskText)
+        val recipe = parsed.toRecipe()
+        if (recipe == null) {
+            state = state.copy(unsupported = parsed.unsupported, notice = "Nothing runnable in that text")
+            return
+        }
+        state = state.copy(plan = recipe, unsupported = parsed.unsupported, screen = Screen.Plan, notice = null)
+    }
+
+    fun runPlan() {
+        state.plan?.let(::run)
+    }
+
+    fun run(recipe: Recipe) {
+        cancelRequested = false
+        state = state.copy(screen = Screen.Run, runResult = null, running = true, notice = null)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val client = DaemonLoopbackClient()
+                try {
+                    client.connect()
+                    RecipeRunner(
+                        executor = DaemonRecipeExecutor(client),
+                        shouldStop = { cancelRequested },
+                    ).run(recipe)
+                } catch (error: Exception) {
+                    RunResult.Failed(emptyList(), 0, error.message ?: "daemon error")
+                } finally {
+                    client.close()
+                }
+            }
+            withContext(Dispatchers.IO) { auditLog.appendRun(recipe.name, result) }
+            state = state.copy(
+                running = false,
+                runResult = result,
+                history = auditLog.entries(),
+            )
+        }
+    }
+
+    fun cancelRun() {
+        cancelRequested = true
+    }
+
+    fun clearHistory() {
+        auditLog.clear()
+        state = state.copy(history = emptyList())
+    }
+
+    fun savePlan(name: String) {
+        val plan = state.plan ?: return
+        val saved = plan.copy(id = "user-" + UUID.randomUUID(), name = name.ifBlank { plan.name })
+        state = state.copy(recipes = recipeStore.add(saved), notice = "Saved '${saved.name}'")
+    }
+
+    fun deleteRecipe(id: String) {
+        state = state.copy(recipes = recipeStore.remove(id))
+    }
+
+    fun startDaemon() {
+        com.droidpath.companion.daemon.ShizukuDaemonController.ensurePermission()
+        com.droidpath.companion.daemon.DaemonService.start(appContext)
+        state = state.copy(notice = "Daemon start requested")
+    }
+
+    fun stopDaemon() {
+        com.droidpath.companion.daemon.DaemonService.stop(appContext)
+        state = state.copy(notice = "Daemon stop requested")
+    }
+
+    fun loadNodes() {
+        scope.launch {
+            val nodes = withContext(Dispatchers.IO) {
+                val client = DaemonLoopbackClient()
+                try {
+                    client.connect()
+                    client.snapshotNodes()
+                } catch (error: Exception) {
+                    emptyList()
+                } finally {
+                    client.close()
+                }
+            }
+            state = state.copy(nodes = nodes, notice = if (nodes.isEmpty()) "Daemon unreachable" else null)
+        }
+    }
+
+    fun tapNode(node: SnapshotNode) {
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                val client = DaemonLoopbackClient()
+                try {
+                    client.connect()
+                    client.tap(node.centerX, node.centerY)
+                } catch (error: Exception) {
+                    false
+                } finally {
+                    client.close()
+                }
+            }
+            state = state.copy(notice = if (ok) "Tapped '${node.label}'" else "Tap failed")
+            loadNodes()
+        }
+    }
+
+    fun saveRelay(config: RelaySettings.Config) {
+        relaySettings.save(config)
+        state = state.copy(relay = relaySettings.load(), notice = "Relay settings saved")
+    }
+
+    /** Restarts the daemon so it connects to the relay with the saved settings. */
+    fun applyRelay() {
+        state = state.copy(notice = "Restarting daemon with relay")
+        com.droidpath.companion.daemon.DaemonService.stop(appContext)
+        com.droidpath.companion.daemon.DaemonService.start(appContext)
+    }
+
+    fun pairingUri(): String = relaySettings.pairingUri(state.relay)
+
+    fun dismissNotice() {
+        state = state.copy(notice = null)
+    }
+
+    private fun shizukuLabel(): String = when (com.droidpath.companion.daemon.ShizukuDaemonController.availability()) {
+        com.droidpath.companion.daemon.ShizukuDaemonController.Availability.NotRunning -> "not running"
+        com.droidpath.companion.daemon.ShizukuDaemonController.Availability.PermissionRequired -> "permission required"
+        com.droidpath.companion.daemon.ShizukuDaemonController.Availability.Ready -> "ready"
+    }
+
+    private fun probeDaemon(): DaemonProbe? = try {
+        val client = DaemonLoopbackClient()
+        try {
+            if (!client.checkPort()) {
+                null
+            } else {
+                val hello = client.connect()
+                val pong = client.ping()
+                DaemonProbe(pong, hello.snapshotNodeCount)
+            }
+        } finally {
+            client.close()
+        }
+    } catch (error: Exception) {
+        null
+    }
+}

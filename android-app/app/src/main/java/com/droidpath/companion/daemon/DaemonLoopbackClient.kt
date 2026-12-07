@@ -20,6 +20,7 @@ class DaemonLoopbackClient(
 
     private var socket: Socket? = null
     private var reader: BufferedReader? = null
+    private val nextCommandId = java.util.concurrent.atomic.AtomicLong(1)
 
     /** True when the daemon's loopback port accepts a TCP connection. */
     fun checkPort(): Boolean = try {
@@ -72,6 +73,47 @@ class DaemonLoopbackClient(
 
     fun lastFrame(): Map<String, Any?> = readFrame()
 
+    /** Current accessibility nodes, typed. */
+    fun snapshotNodes(): List<SnapshotNode> =
+        SnapshotNode.listFrom(readUntil("snapshot"))
+
+    /** Injects a tap and waits for the daemon's input result. */
+    fun tap(x: Int, y: Int): Boolean =
+        input("""{"cmd":"tap","id":${nextId()}"+",\"x\":$x,\"y\":$y}""")
+
+    fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int = 250): Boolean =
+        input(
+            """{"cmd":"swipe","id":${nextId()},"x1":$x1,"y1":$y1,"x2":$x2,"y2":$y2,""" +
+                """"duration_ms":$durationMs,"hold_ms":25}"""
+        )
+
+    /** Sends a numeric key event (see [KeyCodes]). */
+    fun keyevent(keyCode: Int): Boolean =
+        input("""{"cmd":"keyevent","id":${nextId()},"keycode":$keyCode}""")
+
+    private fun input(payload: String): Boolean {
+        sendLine(payload)
+        val result = readUntil("input_result")
+        // The daemon follows every input with a fresh snapshot; drain it so the
+        // next command response is not misread as this one's.
+        runCatching { readFrame() }
+        return result["ok"] == true
+    }
+
+    private fun readUntil(type: String): Map<String, Any?> {
+        repeat(MAX_FRAMES_PER_COMMAND) {
+            val frame = readFrame()
+            if (frame["type"] == type) return frame
+        }
+        error("daemon did not answer with a '$type' frame")
+    }
+
+    private fun nextId(): Long = nextCommandId.incrementAndGet()
+
+    private companion object {
+        const val MAX_FRAMES_PER_COMMAND = 10
+    }
+
     private fun sendLine(payload: String) {
         val out = socket?.getOutputStream() ?: error("not connected")
         out.write((payload + "\n").toByteArray(Charsets.UTF_8))
@@ -96,6 +138,22 @@ class DaemonLoopbackClient(
             }
         }
     }
+}
+
+/** Android key codes used by recipes and the UI. */
+object KeyCodes {
+    private val byName = mapOf(
+        "HOME" to 3,
+        "BACK" to 4,
+        "ENTER" to 66,
+        "DELETE" to 67,
+        "RECENTS" to 187,
+        "POWER" to 26,
+        "WAKEUP" to 224,
+        "NOTIFICATION" to 83,
+    )
+
+    fun fromName(name: String): Int? = byName[name.trim().uppercase()] ?: name.trim().toIntOrNull()
 }
 
 data class DaemonHello(

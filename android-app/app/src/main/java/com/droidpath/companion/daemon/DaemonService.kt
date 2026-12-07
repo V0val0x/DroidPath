@@ -72,8 +72,14 @@ class DaemonService : Service() {
             ShizukuDaemonController.Availability.Ready -> {
                 ShizukuDaemonController.bind()
                 val deadline = System.currentTimeMillis() + BIND_TIMEOUT_MS
+                val relay = com.droidpath.companion.relay.RelaySettings(this).load()
                 while (System.currentTimeMillis() < deadline) {
-                    val code = ShizukuDaemonController.startDaemon(resolved.classpath)
+                    val code = ShizukuDaemonController.startDaemon(
+                        classpath = resolved.classpath,
+                        relayUrl = if (relay.isConfigured) relay.relayUrl else "",
+                        deviceId = relay.deviceId,
+                        deviceToken = relay.deviceToken,
+                    )
                     if (code == 0) {
                         updateNotification("daemon running (${DaemonClasspathResolver.label(resolved.source)})")
                         return
