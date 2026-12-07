@@ -11,6 +11,7 @@ routing, while keeping hazardous actions behind human confirmation.
 ## Start here
 
 - [Landing page](https://v0val0x.github.io/DroidPath/)
+- [Getting started for non-specialists](https://github.com/V0val0x/DroidPath/blob/main/docs/getting-started.md)
 - [README](https://github.com/V0val0x/DroidPath#readme)
 - [Agent integrations](https://github.com/V0val0x/DroidPath/blob/main/docs/integrations.md)
 - [Benchmarks](https://github.com/V0val0x/DroidPath/blob/main/docs/benchmarks.md)

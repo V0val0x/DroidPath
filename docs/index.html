@@ -184,11 +184,24 @@
       padding: 10px 14px; border-bottom: 1px solid var(--line);
       color: var(--faint); font-size: 12px; font-family: var(--mono);
     }
+    .code-block.wide { grid-column: 1 / -1; }
     .code-block pre { margin: 0; padding: 16px 14px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.8; color: #d5dee5; }
     .code-block .prompt { color: var(--faint); }
     .code-block .flag { color: var(--accent); }
     .install-note { margin-top: 16px; color: var(--faint); font-size: 13px; }
     .install-note code { font-family: var(--mono); color: var(--muted); }
+
+    .faq { max-width: 860px; }
+    .faq details { border-bottom: 1px solid var(--line); padding: 16px 0; }
+    .faq summary {
+      cursor: pointer; list-style: none; display: flex; align-items: center;
+      justify-content: space-between; gap: 16px; color: var(--text); font-size: 15px;
+    }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: "+"; color: var(--faint); font-family: var(--mono); font-size: 16px; }
+    .faq details[open] summary::after { content: "\2212"; }
+    .faq p { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; max-width: 68ch; }
+    .faq code { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
 
     .closing { padding: 72px 0 80px; border-top: 1px solid var(--line); }
     .closing-grid { display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; flex-wrap: wrap; }
@@ -249,6 +262,7 @@
         <a href="#features">Features</a>
         <a href="#numbers">Benchmarks</a>
         <a href="#install">Install</a>
+        <a href="#faq">FAQ</a>
         <a class="nav-cta" href="https://github.com/V0val0x/DroidPath">GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </div>
@@ -269,7 +283,7 @@
             <a class="button primary" href="#install">Install the SDK</a>
             <a class="button secondary" href="https://github.com/V0val0x/DroidPath#readme">Read the docs</a>
           </div>
-          <p class="meta">MIT · Rust + Kotlin · Windows, macOS, Linux</p>
+          <p class="meta">MIT · No root · Windows, macOS, Linux</p>
         </div>
 
         <div class="panel" aria-label="Example DroidPath session">
@@ -428,8 +442,16 @@
           <p>You need a connected Android device with USB debugging, or the relay for a remote one.</p>
         </div>
         <div class="install-grid">
+          <div class="code-block wide">
+            <div class="code-head"><span>Quick install</span><span>macOS · Linux · Windows</span></div>
+            <pre><span class="comment"># macOS / Linux</span>
+<span class="prompt">$</span> curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh | bash -s -- <span class="flag">--configure-mcp all --deploy</span>
+
+<span class="comment"># Windows PowerShell</span>
+<span class="prompt">&gt;</span> irm https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.ps1 | iex</pre>
+          </div>
           <div class="code-block">
-            <div class="code-head"><span>Python SDK</span><span>pip</span></div>
+            <div class="code-head"><span>Python SDK</span><span>from source</span></div>
             <pre><span class="prompt">$</span> git clone https://github.com/V0val0x/DroidPath.git
 <span class="prompt">$</span> pip install ./DroidPath/packages/droidpath-sdk-python
 
@@ -447,7 +469,43 @@
     <span class="flag">--device-id</span> pixel-8</pre>
           </div>
         </div>
-        <p class="install-note">Prebuilt binaries are on the <a href="https://github.com/V0val0x/DroidPath/releases">releases page</a>. PyPI publication is in progress; the source install above works today. The relay ships with <code>docker compose</code>.</p>
+        <p class="install-note">No root, no app on the phone. Prebuilt binaries are on the <a href="https://github.com/V0val0x/DroidPath/releases">releases page</a>; PyPI publication is in progress. Step-by-step guide: <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/getting-started.md">Getting started</a>. The relay ships with <code>docker compose</code>.</p>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">before you install</p>
+          <h2>Questions people actually ask.</h2>
+          <p>Short answers. The full setup guide is in the repository.</p>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>Do I need root or a custom ROM?</summary>
+            <p>No. You need Android 8 or newer and USB debugging enabled once. DroidPath runs its daemon through adb, so nothing is installed from the Play Store.</p>
+          </details>
+          <details>
+            <summary>Do I need to be a developer?</summary>
+            <p>To install, you run one command. The Desktop HUD is the graphical option, and any MCP client lets you talk to the phone in plain language. The Python SDK is there when you want to script it.</p>
+          </details>
+          <details>
+            <summary>Is my screen data uploaded?</summary>
+            <p>No by default. The graph and agent memory are local files. If you use the relay, it is your own self-hosted relay, and only authenticated clients can read it. Password fields are masked and card numbers and OTP codes are redacted before persistence.</p>
+          </details>
+          <details>
+            <summary>Which apps work?</summary>
+            <p>Most apps that expose Android accessibility. Games and canvas-heavy apps may need hybrid vision. Apps with FLAG_SECURE intentionally block screenshots and input pauses there.</p>
+          </details>
+          <details>
+            <summary>Is it really free?</summary>
+            <p>Yes. MIT licensed, no account, no tiers, no usage limits.</p>
+          </details>
+          <details>
+            <summary>Several phones at once?</summary>
+            <p>Yes. Pass <code>device_serial</code> per call, or run one server per phone with a different <code>--daemon-port</code>.</p>
+          </details>
+        </div>
       </div>
     </section>
 

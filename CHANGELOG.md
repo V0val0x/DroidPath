@@ -15,7 +15,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Stage 2-4 (SDK product layers)
 - **Portable macros:** versioned, parameterized macro documents with `${parameter}` substitution, recording through real tool calls, replay through the same MCP transport (works over relay), safety stops, dry run, and a local `MacroStore` library.
 - **Agent memory and macro-aware agent:** SQLite episodic/factual memory with keyword recall, `DroidPathAgent` planner loop, `RulePlanner`/`ScriptedPlanner`/optional `AnthropicPlanner`, shared macro model, and automatic episode recording.
-- **Entitlements and metering:** `free`/`pro`/`team` tiers, HMAC-signed offline license keys, daily usage counters, and `UsageGuard` gating for agent and macro runs.
 - **Browser content bridge:** stdlib-only Chrome DevTools Protocol client (`BrowserSession`) for page text, element rects, clicks, and accessibility trees, with automatic temporary `adb forward` cleanup.
 
 ### Current limitations

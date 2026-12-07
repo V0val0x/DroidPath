@@ -106,53 +106,6 @@ when `anthropic` is installed. Decisions can call any MCP tool or replay a
 `Macro`; `requires_confirmation` and `secure_screen_active` always stop the loop.
 Every run is written back to memory as an episode.
 
-## Entitlements and usage
-
-Free usage needs no configuration. Paid tiers activate with a signed license:
-
-```python
-from droidpath import UsageGuard, UsageMeter, load_entitlements
-
-guard = UsageGuard(load_entitlements(), UsageMeter())
-guard.require_and_consume("agent", "agent_runs")
-print(guard.status())
-```
-
-Keys look like `DP1.<payload>.<signature>` and are verified with
-`DROIDPATH_LICENSE_SECRET` (never embedded in the SDK). Tiers are `free`, `pro`,
-and `team`; daily counters live in `~/.droidpath/usage.json`. `DroidPathAgent`
-and `run_macro` accept an optional `usage=UsageGuard(...)` and deny work when the
-feature or quota is exhausted, without silently downgrading.
-
-## Portable macros
-
-Record a sequence of tool calls once and replay it on any device, including
-through the cloud relay:
-
-```python
-from droidpath import DroidPathClient, MacroParameter, MacroStore
-
-with DroidPathClient() as client:
-    with client.recording(
-        "open_display",
-        parameters=(MacroParameter("target", required=False, default="Display"),),
-    ) as recording:
-        client.navigate_to_node("Display", auto_explore=True, step_timeout_ms=5000)
-    macro = recording.finish()
-
-    store = MacroStore()
-    store.save(macro)
-    run = client.run_macro(macro)
-    print(run.success, run.stopped_reason)
-```
-
-Macros are versioned JSON (`schema_version`), support `${parameter}` placeholders,
-and never auto-confirm hazardous actions: `requires_confirmation`,
-`secure_screen_active`, `needs_selection`, and route failures stop the run.
-`run.dry_run()` plans without touching the device. `MacroStore` keeps a local
-library under `~/.droidpath/macros` with import/export. A full example lives in
-`examples/macros.py`.
-
 ## Browser content (Chrome DevTools Protocol)
 
 Chrome's native UI is in the accessibility tree, but its web content is one

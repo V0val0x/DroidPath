@@ -3,7 +3,7 @@
 
 **High-Performance Infrastructure & API for Autonomous Android AI Agents**
 
-*Sub-millisecond Shadow DOM Streaming · Persistent A\* Symbolic UI Router · Standardized OpenAI/Anthropic/MCP Tool Schemas · Opt-In Hybrid Vision · Headless Docker-Android Fleets*
+*Sub-millisecond Shadow DOM Streaming · Persistent A\* Symbolic UI Router · 9 MCP Tools & Python SDK · Anthropic Computer-Use Adapter · Self-Hostable WebSocket Cloud Relay · Headless Docker-Android Fleets*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![Platforms: Windows · Linux · macOS · Android](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-blue.svg)](https://github.com/V0val0x/DroidPath)
@@ -11,12 +11,14 @@
 [![CI](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml/badge.svg)](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml)
 [![V0val0x/DroidPath MCP server](https://glama.ai/mcp/servers/V0val0x/DroidPath/badges/score.svg)](https://glama.ai/mcp/servers/V0val0x/DroidPath)
 
-**English** | [Русская версия (Russian)](README_RU.md) · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Agent Integrations](docs/integrations.md) · [Benchmarks](docs/benchmarks.md) · [Comparison](docs/comparison.md) · [Headless Docker Fleets](docs/headless-docker.md) · [Cloud Relay](docs/relay.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+**English** | [Русская версия (Russian)](README_RU.md) · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Launch Video](./launch-video/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use Adapter](packages/computer-use-adapter/README.md) · [Agent Integrations](docs/integrations.md) · [Benchmarks](docs/benchmarks.md) · [Comparison](docs/comparison.md) · [Headless Docker Fleets](docs/headless-docker.md) · [Cloud Relay](docs/relay.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-![DroidPath Autonomous Android Agent Infrastructure Demo](./assets/thumbnail.png)
+[![Watch DroidPath Stage 1 Launch Video (60s, 1080p60 MP4)](./launch-video/thumbnail_16x9.png)](./launch-video/droidpath_stage1_master_60s.mp4)
+
+**Launch Video (60 fps H.264 + AAC):** [▶ Watch 60s Master (16:9 MP4)](./launch-video/droidpath_stage1_master_60s.mp4) · [30s Vertical (9:16 MP4)](./launch-video/droidpath_stage1_vertical_30s.mp4) · [15s Teaser (9:16 MP4)](./launch-video/droidpath_stage1_teaser_15s.mp4) · [Captions (.srt)](./launch-video/droidpath_stage1.srt) · [Reproducible Pipeline](./launch-video/README.md)
 
 <details>
-<summary>Motion demo (GIF)</summary>
+<summary>Inline motion preview (GIF)</summary>
 
 ![DroidPath Autonomous Android Agent Infrastructure Demo](./assets/demo-droidpath-presentation.gif)
 
@@ -34,6 +36,9 @@ Traditional Android automation tools were built for brittle QA scripts, and pure
 - **Plug-and-Play Agent Schemas (OpenAI · Anthropic · MCP):** Export ready-to-use JSON function-calling schemas via CLI (`droidpath schemas`), live HTTP (`GET /schemas/openai.json`, `/schemas/anthropic.json`, `/schemas/mcp.json`), or static files in [`schemas/`](./schemas/) — zero custom parsers required.
 - **Opt-In Hybrid UI Tree + Vision Streaming:** Need visual context for icons or canvases? Pass `include_vision: true` to `android_get_ui_tree` to receive both the structured UI tree and a downscaled, heavily compressed JPEG as multimodal MCP content (`text` + `image`). Strictly **off by default** and **hard-blocked on `FLAG_SECURE` screens**.
 - **Self-Correcting Agentic Feedback Loop:** When an element isn't found or a route deviates, DroidPath never returns a bare `"Error"`. It returns structured, **PII-redacted telemetry** (`screen_delta`, newly appeared nodes, ranked `closest_candidates`, and `suggested_next_actions`) so agents recover in 1 turn.
+- **Official Python SDK (`droidpath`):** Stdlib-only typed client over all 9 MCP tools with portable parameterized macros (`MacroStore`), SQLite episodic/factual `AgentMemory` + `DroidPathAgent`, CDP `BrowserSession`, and `UsageGuard` entitlements.
+- **Anthropic Computer-Use Adapter (`droidpath-computer-use`):** Drop-in `computer_toolset_20260801` and `computer_20250124` backend combining live UI trees + compressed JPEGs with DroidPath safety gates.
+- **Self-Hostable WebSocket Cloud Relay (`droidpath-relay`, `--relay`):** Outbound WebSocket NAT traversal from `android-daemon --relay` to `droidpath-mcp --relay` with separate device/client tokens, zero inbound ports, no `adb forward`, and sub-ms loopback relay overhead.
 - **Headless Docker-Android Fleets:** Scale parallel autonomous agents inside headless Linux containers with ephemeral non-colliding daemon ports (`--daemon-port 0`), `ADB_SERVER_SOCKET` routing, `sys.boot_completed` synchronization, and graceful `SIGTERM` shutdown.
 - **Safety & Privacy by Construction:** Mandatory Human-in-the-Loop (`requires_confirmation`) gating for hazardous actions (payments, transfers, deletes), automatic `FLAG_SECURE` / biometric pause, on-device password masking, and Luhn card / OTP PII redaction before hashing or persistence.
 
@@ -55,6 +60,12 @@ Measured live over USB ADB on an unlocked **Google Pixel 10a (`com.android.setti
 | **DroidPath (Shadow DOM + A\* Router)** | **1.0** | **39** *(warm A\*)* / **~1,135** *(cold tree)* | **464 ms** *(561 ms live)* | **$0.12** | **100% (3/3 live)** |
 | **Pure Vision (Screenshots + VLM)** | 4.2 | 7,673 | 9,954 ms | $23.02 *(192× higher)* | — |
 | **Appium / `uiautomator` XML** | 4.2 | 29,400 | 8,946 ms | $88.20 *(735× higher)* | — |
+
+**Reproducible Anthropic Computer-Use Benchmark (`packages/computer-use-adapter/benchmarks/compare_computer_use.py`):**
+Measured across **5 Settings tasks (`Open Night Light`, `Open Internet`, `Open Battery`, `Open Apps`, `Open About phone`), mock Android daemon, scripted oracle**:
+- **Tokens:** **`28,254 → 11,037`** (**`2.56×` fewer tokens**, `12` vision turns vs `5` DroidPath calls)
+- **Cost:** **`$0.10204 → $0.03911`** (**`2.61×` lower cost**)
+- **Modeled Latency & Success:** **`24.03 s → 10.02 s`** at **`5/5 vs 5/5` (`100%`)** task parity
 
 Full hardware & replay methodology and reproduction commands are in [**docs/benchmarks.md**](docs/benchmarks.md).
 
@@ -84,24 +95,76 @@ droidpath-mcp schemas --format openai       # Print standardized OpenAI function
 
 ---
 
-## Python SDK
+## Python SDK (`droidpath`)
 
-The official SDK wraps the nine MCP tools with typed methods, portable macros,
-agent memory, and usage guards:
+The official stdlib-only SDK wraps all 9 MCP tools with typed methods, portable parameterized macros, SQLite agent memory, a Chrome DevTools browser bridge, and optional entitlement metering:
 
 ```bash
+pip install droidpath   # Or from a local checkout while PyPI publish is pending:
 git clone https://github.com/V0val0x/DroidPath.git
-pip install ./DroidPath/packages/droidpath-sdk-python   # PyPI release pending
+pip install ./DroidPath/packages/droidpath-sdk-python
 ```
 
 ```python
 from droidpath import DroidPathClient
 
-with DroidPathClient(deploy=True) as client:
-    print(client.get_ui_tree().nodes[:2])
+with DroidPathClient() as client:
+    result = client.navigate_to_node("Night Light", auto_explore=True)
+    print(result.status, result.data)
 ```
 
-See [packages/droidpath-sdk-python](packages/droidpath-sdk-python/README.md) for the full API.
+- **Portable Macros (`client.recording`, `MacroStore`, `client.run_macro`):** Record versioned, `${parameter}`-parameterized flows across MCP or `--relay` with automatic safety stops on `requires_confirmation` and `FLAG_SECURE`.
+- **Agent Memory & Planner Loop (`AgentMemory`, `DroidPathAgent`):** SQLite episodic/factual memory with keyword recall paired with `RulePlanner`, `ScriptedPlanner`, or optional `AnthropicPlanner`.
+- **Browser Content Bridge (`BrowserSession`):** Stdlib-only Chrome DevTools Protocol client for page text, element rects, clicks, and accessibility trees with automatic `adb forward` cleanup.
+- **Entitlements & Usage Metering (`UsageGuard`):** `free` / `pro` / `team` tiers, HMAC-signed offline keys (`DP1.<payload>.<sig>`), and daily usage guards.
+
+See [packages/droidpath-sdk-python/README.md](packages/droidpath-sdk-python/README.md) for the full SDK guide.
+
+## Anthropic Computer-Use Adapter (`droidpath-computer-use`)
+
+Drop-in [Anthropic computer-use](https://docs.anthropic.com/en/docs/build-with-claude/computer-use) backend supporting both `computer_toolset_20260801` and `computer_20250124`, pairing compressed JPEGs with DroidPath's structured UI tree and safety gates:
+
+```python
+from droidpath import DroidPathClient
+from droidpath_computer_use import ComputerUseAdapter
+
+with DroidPathClient(deploy=True) as client:
+    adapter = ComputerUseAdapter(client)
+    state = adapter.screen_state()
+    tools = [adapter.toolset_definition()]  # computer_toolset_20260801
+    # Pass state.content_blocks() to Claude, then run:
+    result = adapter.execute_tool_use(tool_use_block)
+```
+
+See [packages/computer-use-adapter/README.md](packages/computer-use-adapter/README.md) for action mappings and benchmark reproduction.
+
+## Cloud Relay (Devices Behind NAT)
+
+Control Android devices behind NAT over outbound WebSockets without inbound ports or `adb forward` (sub-ms loopback relay overhead):
+
+```bash
+# 1. Self-host droidpath-relay with docker-compose
+cp deploy/relay/.env.example deploy/relay/.env   # set separate device and client tokens
+docker compose --env-file deploy/relay/.env -f deploy/relay/docker-compose.yml up --build
+
+# 2. Start on-device daemon with outbound relay bridge
+app_process / com.shadowgraph.daemon.DaemonMain \
+  --port 27189 --relay wss://relay.example.com --device-id pixel-8 --relay-token "$DROIDPATH_RELAY_DEVICE_TOKEN"
+```
+
+```python
+from droidpath import DroidPathClient
+
+with DroidPathClient(
+    relay_url="wss://relay.example.com",
+    relay_token="<client token>",
+    relay_device_id="pixel-8",
+) as client:
+    print(client.navigate_to_node("Display > Night Light", auto_explore=True).status)
+```
+
+CLI bridge: `droidpath-mcp --stdio --relay wss://relay.example.com --device-id pixel-8 --relay-token "$DROIDPATH_RELAY_CLIENT_TOKEN"`.
+*(Current limitation: `android_type_text` and `BrowserSession` require a local `adb` companion and are unavailable in relay-only mode.)* See [**docs/relay.md**](docs/relay.md) for deployment and TLS setup.
 
 ## Agent Framework & SDK Integrations
 
@@ -178,24 +241,29 @@ All 9 tools are exposed consistently across MCP (`tools/list`), OpenAI (`schemas
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  AI Agents (LangChain · CrewAI · Claude · Cursor · OpenAI · Anthropic)  │
-└───────────────────────────────┬─────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────┐
+│  AI Agents · Python SDK (droidpath) · Computer-Use Adapter · Claude/OpenAI │
+└───────────────────────────────┬────────────────────────────────────────────┘
                                 │ MCP (stdio / HTTP+SSE) + /schemas/*.json
                                 ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│  droidpath-mcp & droidpath-core (Native Rust · Zero JVM · ~2 MB)        │
-│  • Layer 3 A* Spatial Graph Router & Persistent shadow_graph.json       │
-│  • Self-Correcting Agentic Feedback Loop (Delta + PII-Redacted Ranking) │
-│  • Hazardous HITL Gatekeeper & FLAG_SECURE Privacy Pause                │
-└───────────────────────────────┬─────────────────────────────────────────┘
-                                │ Loopback TCP NDJSON (:27189 or ephemeral :0)
-                                ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│  android-daemon.jar (Single-DEX Kotlin · app_process · No Root/APK)     │
-│  • Event-Driven UiAutomation Shadow DOM Diffs (<1 ms incremental)       │
-│  • Native Zero-Fling Input Injection & Opt-In Compressed Hybrid Vision  │
-└─────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────┐
+│  droidpath-mcp & droidpath-core (Native Rust · Zero JVM · ~2 MB)           │
+│  • Layer 3 A* Spatial Graph Router & Persistent shadow_graph.json          │
+│  • Self-Correcting Agentic Feedback Loop (Delta + PII-Redacted Ranking)    │
+│  • Hazardous HITL Gatekeeper & FLAG_SECURE Privacy Pause                   │
+└───────────┬──────────────────────────────────────────┬─────────────────────┘
+            │ Loopback TCP NDJSON (:27189 or :0)       │ --relay (WSS Outbound)
+            ▼                                          ▼
+┌───────────────────────────────┐      ┌─────────────────────────────────────┐
+│  Local USB / Wi-Fi ADB        │      │  droidpath-relay (NAT Broker)       │
+└───────────┬───────────────────┘      └───────────────┬─────────────────────┘
+            │                                          │ Outbound WebSocket
+            ▼                                          ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│  android-daemon.jar (Single-DEX Kotlin · app_process · No Root/APK)        │
+│  • Event-Driven UiAutomation Shadow DOM Diffs (<1 ms incremental)          │
+│  • Native Zero-Fling Input Injection & Opt-In Compressed Hybrid Vision     │
+└────────────────────────────────────────────────────────────────────────────┘
 ```
 
 DroidPath is **100% `shadow_graph.json` compatible** with native macOS [**AndOnMac**](https://github.com/V0val0x/AndOnMac) and includes an optional **Tauri v2 Desktop HUD** (`apps/droidpath-desktop`) for live visual debugging and graph inspection.
@@ -205,18 +273,23 @@ DroidPath is **100% `shadow_graph.json` compatible** with native macOS [**AndOnM
 ## Building & Testing from Source
 
 ```bash
-# Rust core & MCP server
-cargo test -p droidpath-core -p droidpath-mcp
-cargo clippy -p droidpath-core -p droidpath-mcp --all-targets -- -D warnings
+# Rust core, MCP server & Cloud Relay
+cargo test -p droidpath-core -p droidpath-mcp -p droidpath-relay
+cargo clippy -p droidpath-core -p droidpath-mcp -p droidpath-relay --all-targets -- -D warnings
 
 # Kotlin Android daemon (tests + single-DEX android-daemon.jar)
 ./android-daemon/scripts/build-dex.sh
 node packages/droidpath-cli/scripts/sync-daemon.mjs
 
+# Python SDK & Anthropic Computer-Use Adapter
+pytest packages/droidpath-sdk-python/tests -q
+pytest packages/computer-use-adapter/tests -q
+python packages/computer-use-adapter/benchmarks/compare_computer_use.py
+
 # Node CLI
 node --test packages/droidpath-cli/test/cli.test.mjs
 
-# Reproducible Agentic Benchmark
+# Reproducible Hardware Benchmark
 node scripts/benchmark_agentic.mjs
 ```
 

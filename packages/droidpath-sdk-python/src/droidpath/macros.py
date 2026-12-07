@@ -25,7 +25,6 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from .errors import DroidPathError
-from .licensing import UsageGuard
 from .models import ToolResult
 
 MACRO_SCHEMA_VERSION = 1
@@ -500,7 +499,6 @@ def run_macro(
     dry_run: bool = False,
     stop_on_error: bool = True,
     stop_statuses: Iterable[str] = STOP_STATUSES,
-    usage: Optional[UsageGuard] = None,
 ) -> MacroRun:
     """Replay *macro* through any client exposing ``call_tool``.
 
@@ -510,19 +508,6 @@ def run_macro(
     macro.validate()
     resolved = macro.resolve_parameters(parameters)
     planned = macro.plan(resolved)
-    if usage is not None:
-        try:
-            usage.require_and_consume("macros", "macro_runs")
-        except Exception as error:
-            return MacroRun(
-                macro_id=macro.macro_id,
-                name=macro.name,
-                parameters=resolved,
-                outcomes=(),
-                success=False,
-                dry_run=dry_run,
-                stopped_reason=f"usage denied: {error}",
-            )
     stop_set = set(stop_statuses)
     outcomes: List[MacroStepOutcome] = []
     stopped_reason: Optional[str] = None

@@ -18,7 +18,6 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Protocol, Sequence, Tuple
 
-from .licensing import UsageGuard
 from .macros import (
     Macro,
     MacroRun,
@@ -219,7 +218,6 @@ class DroidPathAgent:
         macros: Sequence[Macro] = (),
         max_steps: int = 8,
         stop_statuses: Sequence[str] = tuple(BLOCKED_STATUSES),
-        usage: Optional[UsageGuard] = None,
     ) -> None:
         if max_steps <= 0:
             raise ValueError("max_steps must be positive")
@@ -229,7 +227,6 @@ class DroidPathAgent:
         self._macros = list(macros)
         self._max_steps = max_steps
         self._stop_statuses = set(stop_statuses)
-        self._usage = usage
 
     def _tool_schemas(self) -> List[Dict[str, Any]]:
         try:
@@ -250,19 +247,6 @@ class DroidPathAgent:
         if not goal:
             raise ValueError("goal must not be empty")
         started = time.perf_counter()
-        if self._usage is not None:
-            try:
-                self._usage.require_and_consume("agent", "agent_runs")
-            except Exception as error:
-                return AgentRun(
-                    goal=goal,
-                    steps=(),
-                    success=False,
-                    finished=False,
-                    outcome="usage_denied",
-                    stopped_reason=str(error),
-                    elapsed_ms=(time.perf_counter() - started) * 1000.0,
-                )
         history: List[AgentStep] = []
         episodes = self._memory.recall(goal, limit=5) if self._memory else []
         facts = self._memory.recall_facts(goal, limit=5) if self._memory else []
