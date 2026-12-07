@@ -756,7 +756,7 @@ dependencies = [
 
 [[package]]
 name = "droidpath-android"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "droidpath-core",
  "jni",
@@ -765,7 +765,7 @@ dependencies = [
 
 [[package]]
 name = "droidpath-core"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -786,7 +786,7 @@ dependencies = [
 
 [[package]]
 name = "droidpath-desktop"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -801,7 +801,7 @@ dependencies = [
 
 [[package]]
 name = "droidpath-mcp"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "droidpath-core",
  "serde_json",
@@ -810,7 +810,7 @@ dependencies = [
 
 [[package]]
 name = "droidpath-relay"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "futures-util",
  "ring",
