@@ -33,6 +33,10 @@ routing, while keeping hazardous actions behind human confirmation.
 - Gates payments, transfers, deletes and other hazardous actions behind
   `requires_confirmation`; blocks vision and input on `FLAG_SECURE` screens.
 - Runs on Windows, macOS and Linux hosts, with a Kotlin daemon on Android.
+- Ships an optional Android Companion app: standalone mode through an
+  AccessibilityService (no Shizuku, no computer), Shizuku-backed daemon
+  control, relay pairing, saved recipes and a local audit log.
+- Embeds the Rust core in the Companion through a JNI bridge for on-device A*.
 
 ## Install
 

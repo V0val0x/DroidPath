@@ -73,7 +73,7 @@ Full hardware & replay methodology and reproduction commands are in [**docs/benc
 
 ## Quick Start (1-Click Native Install)
 
-**Prerequisites:** Android 8.0+ (API 26+) with USB/Wireless Debugging (no root, no companion APK) and `adb` (`brew install android-platform-tools` / `winget install Google.PlatformTools` / `sudo apt install adb`).
+**Prerequisites:** Android 8.0+ (API 26+) with USB/Wireless Debugging (no root; the optional Companion APK enables standalone mode) and `adb` (`brew install android-platform-tools` / `winget install Google.PlatformTools` / `sudo apt install adb`).
 
 **macOS & Linux:**
 ```bash
@@ -116,6 +116,19 @@ with DroidPathClient() as client:
 - **Browser Content Bridge (`BrowserSession`):** Stdlib-only Chrome DevTools Protocol client for page text, element rects, clicks, and accessibility trees with automatic `adb forward` cleanup.
 
 See [packages/droidpath-sdk-python/README.md](packages/droidpath-sdk-python/README.md) for the full SDK guide.
+
+## Android Companion App (standalone mode)
+
+The optional Companion APK runs DroidPath entirely on the phone. In **standalone mode** an Android `AccessibilityService` hosts the same NDJSON daemon protocol on `127.0.0.1:27289`, so agents need neither a computer nor Shizuku. When **Shizuku** is available the app can also start the existing daemon with shell privileges, and **Developer mode** exposes the relay URL, tokens and a pairing QR for `droidpath-mcp --relay`.
+
+- No root and no desktop required in standalone mode.
+- First-run onboarding, saved recipes (for example Night Light), live screen tree, run history.
+- Labels that look destructive or financial are blocked pending explicit confirmation, and every step is written to a local audit log.
+- Verified on a Pixel 10a (Android 17): the Night Light recipe completes from the app with no Shizuku daemon running.
+
+![DroidPath Companion](assets/companion.png)
+
+Source: [`android-app/`](android-app) · Architecture: [ADR-001](docs/adr/ADR-001-droidpath-companion-architecture.md) · Roadmap: [docs/companion/roadmap.md](docs/companion/roadmap.md)
 
 ## Anthropic Computer-Use Adapter (`droidpath-computer-use`)
 

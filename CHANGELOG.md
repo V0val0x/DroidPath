@@ -17,6 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Agent memory and macro-aware agent:** SQLite episodic/factual memory with keyword recall, `DroidPathAgent` planner loop, `RulePlanner`/`ScriptedPlanner`/optional `AnthropicPlanner`, shared macro model, and automatic episode recording.
 - **Browser content bridge:** stdlib-only Chrome DevTools Protocol client (`BrowserSession`) for page text, element rects, clicks, and accessibility trees, with automatic temporary `adb forward` cleanup.
 
+### Companion (Android app)
+- **Standalone mode without Shizuku:** `AccessibilityService` hosts the daemon NDJSON protocol on `127.0.0.1:27289` (hello/snapshot/ping/tap/swipe/keyevent), with gesture dispatch and global actions, so the MCP server and recipes work on the phone alone.
+- **Shizuku runtime:** the app starts and stops the daemon through a Shizuku UserService, applies relay settings from Developer mode (URL, device id, device/consumer tokens), shows a pairing QR, and keeps the daemon in a foreground service with a watchdog.
+- **Consumer shell:** first-run onboarding, live screen tree with tap, task interpreter, plan review, run screen with stop, recipe library with the Night Light recipe, hazard blocking before taps, and a local JSONL audit log.
+- **On-device A* through JNI:** `crates/droidpath-android` exposes the core `AStarPathfinder` to the Companion; verified on a Pixel 10a.
+- **PyPI:** `droidpath 2.4.0` published with trusted publishing.
+
 ### Current limitations
 - Relay mode currently returns an explicit error for `android_type_text`, which needs a local ADB companion.
 - `BrowserSession` needs a local `adb` and is unavailable in relay-only mode.
