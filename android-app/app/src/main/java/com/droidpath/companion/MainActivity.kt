@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
             CompanionScreen(
                 onSelfCheck = ::runSelfCheck,
                 daemonStatus = ::daemonStatusText,
-                onDaemonPing = { daemonPinged },
+                daemonPingResult = daemonPinged,
             )
         }
     }

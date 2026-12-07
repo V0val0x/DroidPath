@@ -58,11 +58,14 @@ fun CompanionScreen(
     onSelfCheck: () -> SelfCheckResult,
     daemonStatus: () -> String = { "not running" },
     onDaemonPing: () -> Boolean? = { null },
+    daemonPingResult: Boolean? = null,
 ) {
     var checked by remember { mutableStateOf(false) }
     var failureNote by remember { mutableStateOf<String?>(null) }
     var daemonText by remember { mutableStateOf(daemonStatus()) }
-    var daemonPinged by remember { mutableStateOf<Boolean?>(onDaemonPing()) }
+    // The ping runs off the main thread; accept the precomputed result first
+    // and fall back to the callback for direct embedding.
+    var daemonPinged by remember { mutableStateOf<Boolean?>(daemonPingResult ?: onDaemonPing()) }
 
     Column(
         modifier = Modifier
