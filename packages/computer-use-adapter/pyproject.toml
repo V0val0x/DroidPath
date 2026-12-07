@@ -39,6 +39,10 @@ droidpath_computer_use = ["py.typed"]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 timeout = 120
+markers = [
+    "integration: spawns the real droidpath-mcp binary against a mock Android daemon",
+    "live_api: calls the real Anthropic API; skipped without ANTHROPIC_API_KEY",
+]
 
 [tool.mypy]
 python_version = "3.10"
