@@ -40,16 +40,24 @@ class RelaySettings(context: Context) {
     }
 
     /** Content of the pairing QR read by the laptop. */
-    fun pairingUri(config: Config = load()): String =
-        "droidpath://relay?url=${encode(config.relayUrl)}&device_id=${encode(config.deviceId)}" +
-            "&token=${encode(config.clientToken)}"
+    fun pairingUri(config: Config = load()): String = buildPairingUri(config)
 
-    private fun encode(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")
+    companion object {
+        /**
+         * Pure pairing URI builder, shared by the QR screen and unit tests.
+         * Contains only the consumer-side credentials, never the device token.
+         */
+        fun buildPairingUri(config: Config): String =
+            "droidpath://relay?url=${encode(config.relayUrl)}" +
+                "&device_id=${encode(config.deviceId)}" +
+                "&token=${encode(config.clientToken)}"
 
-    private companion object {
-        const val KEY_URL = "relay_url"
-        const val KEY_DEVICE_ID = "device_id"
-        const val KEY_DEVICE_TOKEN = "device_token"
-        const val KEY_CLIENT_TOKEN = "client_token"
+        private fun encode(value: String): String =
+            java.net.URLEncoder.encode(value, "UTF-8")
+
+        private const val KEY_URL = "relay_url"
+        private const val KEY_DEVICE_ID = "device_id"
+        private const val KEY_DEVICE_TOKEN = "device_token"
+        private const val KEY_CLIENT_TOKEN = "client_token"
     }
 }

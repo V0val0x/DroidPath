@@ -94,7 +94,9 @@ class RecipeRunner(
         RecipeStep.Action.KEYEVENT -> {
             val name = step.keycode ?: return Outcome(false, "missing keycode")
             val ok = executor.keyevent(name)
-            executor.sleep(settleMs)
+            // Window transitions (for example HOME to the launcher) need more
+            // time than an in-place state change.
+            executor.sleep(maxOf(settleMs, 1_200))
             Outcome(ok, if (ok) "keyevent $name" else "keyevent $name failed")
         }
         RecipeStep.Action.WAIT -> {
@@ -113,6 +115,12 @@ class RecipeRunner(
         if (nodes.isEmpty()) return Outcome(false, "empty accessibility snapshot")
 
         var match = find(nodes, target)
+        if (match == null) {
+            // The accessibility stream may still hold the previous screen right
+            // after a window transition; retry once before scrolling.
+            executor.sleep(settleMs)
+            match = find(executor.snapshot(), target)
+        }
         var scrolls = 0
         val (width, height) = screenBounds(nodes)
         while (match == null && scrolls < step.maxScrolls) {
@@ -128,7 +136,13 @@ class RecipeRunner(
         if (HazardClassifier.isHazardous(label)) {
             return Outcome(false, "hazardous action blocked: '$label'", hazardLabel = label)
         }
-        val ok = executor.tap(match.centerX, match.centerY)
+        var ok = executor.tap(match.centerX, match.centerY)
+        if (!ok) {
+            // Injection can be rejected while a window transition is still
+            // settling (seen right after HOME on Android 17); retry once.
+            executor.sleep(600)
+            ok = executor.tap(match.centerX, match.centerY)
+        }
         executor.sleep(settleMs)
         return Outcome(ok, if (ok) "tapped '$label'" else "tap on '$label' failed")
     }
@@ -137,9 +151,17 @@ class RecipeRunner(
         val query = target.trim().lowercase()
         if (query.isEmpty()) return null
         val candidates = nodes.filter { it.label.isNotEmpty() && it.centerX > 0 && it.centerY > 0 }
-        return candidates.firstOrNull { it.label.lowercase() == query }
-            ?: candidates.firstOrNull { it.label.lowercase().startsWith(query) }
-            ?: candidates.firstOrNull { it.label.lowercase().contains(query) }
+        val tiers = listOf(
+            candidates.filter { it.label.lowercase() == query },
+            candidates.filter { it.label.lowercase().startsWith(query) },
+            candidates.filter { it.label.lowercase().contains(query) },
+        )
+        for (tier in tiers) {
+            // Prefer nodes that actually accept input.
+            tier.firstOrNull { it.clickable }?.let { return it }
+            tier.firstOrNull()?.let { return it }
+        }
+        return null
     }
 
     private fun screenBounds(nodes: List<SnapshotNode>): Pair<Int, Int> {
