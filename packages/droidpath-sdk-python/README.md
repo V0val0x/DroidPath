@@ -75,6 +75,30 @@ elif result.status == "needs_selection":
         print(candidate)
 ```
 
+## Browser content (Chrome DevTools Protocol)
+
+Chrome's native UI is in the accessibility tree, but its web content is one
+opaque `WebView` node. `BrowserSession` bridges to Chrome's existing DevTools
+socket so the page itself is readable and clickable:
+
+```python
+from droidpath import BrowserSession, pick_tab
+
+with BrowserSession(serial="61061JEA307110") as browser:
+    tab = pick_tab(browser.tabs(), url_prefix="https://example.com")
+    print(browser.page_text(tab))          # visible page text
+    print(browser.element_rect(tab, "a"))  # CSS-pixel rect
+    browser.click(tab, "a")                # scroll into view and click
+    for node in browser.accessibility_tree(tab):
+        print(node.get("role", {}).get("value"))
+```
+
+`BrowserSession` creates one temporary `adb forward` on entry and removes it on
+exit; nothing in Chrome is reconfigured. The `Accessibility` CDP domain is
+enabled and disabled on the same connection. Requires a local `adb` (not
+relay-only mode) and Chrome with USB debugging enabled. This is different from
+`DroidPathClient`, which handles the Android UI around the browser.
+
 ## Concurrency
 
 One client process can serve many threads. Requests are correlated by JSON-RPC

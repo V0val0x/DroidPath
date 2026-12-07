@@ -16,6 +16,14 @@ Quick start::
     # list_devices, tap_element, swipe, type_text, keyevent.
 """
 
+from .browser import (
+    BrowserConnectionError,
+    BrowserError,
+    BrowserSession,
+    BrowserTab,
+    parse_tabs,
+    pick_tab,
+)
 from .client import DroidPathClient, make_client
 from .errors import (
     DroidPathConfigurationError,
@@ -30,6 +38,10 @@ from .models import ImageContent, ServerInfo, ToolInfo, ToolResult
 
 __version__ = "2.4.0"
 __all__ = [
+    "BrowserConnectionError",
+    "BrowserError",
+    "BrowserSession",
+    "BrowserTab",
     "DroidPathClient",
     "DroidPathConfigurationError",
     "DroidPathConnectionError",
@@ -44,4 +56,6 @@ __all__ = [
     "ToolResult",
     "__version__",
     "make_client",
+    "parse_tabs",
+    "pick_tab",
 ]
