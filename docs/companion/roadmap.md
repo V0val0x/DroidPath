@@ -57,19 +57,39 @@ Exit: a non-developer tester pairs Shizuku, enables Wi-Fi relay from Developer
 mode, connects `droidpath-mcp --relay` from a laptop, and completes the Night
 Light recipe from the app without a terminal.
 
-## Phase 3 — On-device A* via JNI
+## Phase 3 — Standalone mode (no Shizuku) and first-run onboarding
+
+Status: not started.
+
+Rationale: Shizuku is the main adoption blocker for ordinary users. An
+AccessibilityService inside the APK removes it; the same service can host the
+daemon protocol so the developer stack keeps working unchanged.
+
+Deliverables: AccessibilityService execution mode speaking the existing NDJSON
+daemon protocol (hello/snapshot/ping/tap/swipe/keyevent) on a second loopback
+port; app UI to enable the service and show its status; first-run onboarding
+(welcome, service enable, demo task); hybrid selection (prefer accessibility,
+fall back to Shizuku).
+
+Entry: phase 2 exit.
+
+Exit: on a device with no Shizuku installed, `android_get_ui_tree` and a tap
+succeed through the accessibility service, and the Night Light recipe completes
+from the app.
+
+## Phase 4 — On-device A* via JNI
 
 Status: not started.
 
 Deliverables: `droidpath-core` compiled for Android (JNI); on-device route
 computation for multi-step flows; graph persistence on local storage.
 
-Entry: phase 2 exit.
+Entry: phase 3 exit.
 
 Exit: `android_navigate_to_node` with `auto_explore: true` resolves a two-hop
 route computed on the device, with timings recorded against the adb baseline.
 
-## Phase 4 — Daily-use retention
+## Phase 5 — Daily-use retention
 
 Status: not started.
 
@@ -80,19 +100,6 @@ Entry: phase 3 exit.
 
 Exit: a week-long dogfood cohort runs at least one scheduled recipe per day
 without manual repair.
-
-## Phase 5 — Path B accessibility
-
-Status: not started.
-
-Deliverables: AccessibilityService execution mode; hybrid selection
-(prefer accessibility, fall back to Shizuku); updated interop matrix.
-
-Entry: phase 4 exit and a documented Play Store policy evaluation for
-accessibility declarations.
-
-Exit: the interop matrix passes with the AccessibilityService as the default
-mode on at least one qualifying device; Shizuku fallback verified.
 
 ## Phase 6 — Distribution
 
