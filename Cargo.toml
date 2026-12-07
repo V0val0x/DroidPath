@@ -4,6 +4,7 @@ members = [
     "crates/droidpath-core",
     "crates/droidpath-mcp",
     "crates/droidpath-relay",
+    "crates/droidpath-android",
     "apps/droidpath-desktop/src-tauri",
 ]
 

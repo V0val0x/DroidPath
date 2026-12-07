@@ -1,0 +1,16 @@
+[package]
+name = "droidpath-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "JNI bridge that exposes the DroidPath Rust core to the Android Companion app"
+
+[lib]
+name = "droidpath_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+droidpath-core = { path = "../droidpath-core" }
+jni = "0.21"

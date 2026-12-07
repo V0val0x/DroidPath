@@ -1,0 +1,18 @@
+package com.droidpath.companion.native
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class NativeRouterTest {
+
+    @Test
+    fun `falls back gracefully when the native library is absent`() {
+        // The JVM test runtime has no Android .so: the object must not throw.
+        if (!NativeRouter.isAvailable) {
+            assertEquals("unavailable", NativeRouter.version())
+        }
+        assertEquals(5, NativeRouter.add(2, 3))
+        assertTrue(NativeRouter.isAvailable || NativeRouter.version() == "unavailable")
+    }
+}

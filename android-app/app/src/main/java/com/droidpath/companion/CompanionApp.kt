@@ -227,6 +227,13 @@ private fun StatusCard(state: UiState) {
         StatusRow("Shizuku", state.shizuku, if (state.shizuku == "ready") Accent else Faint)
         Hairline()
         StatusRow("Protocol", "ndjson/1", TextColor)
+        Hairline()
+        val nativeVersion = com.droidpath.companion.native.NativeRouter.version()
+        StatusRow(
+            "Native A*",
+            nativeVersion,
+            if (com.droidpath.companion.native.NativeRouter.isAvailable) Accent else Faint,
+        )
     }
 }
 
