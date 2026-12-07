@@ -59,7 +59,7 @@ Light recipe from the app without a terminal.
 
 ## Phase 3 — Standalone mode (no Shizuku) and first-run onboarding
 
-Status: not started.
+Status: in progress. Standalone accessibility mode is verified on a Pixel 10a (daemon protocol on 27289, Night Light from the app with no Shizuku daemon) and first-run onboarding is implemented.
 
 Rationale: Shizuku is the main adoption blocker for ordinary users. An
 AccessibilityService inside the APK removes it; the same service can host the

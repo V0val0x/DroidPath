@@ -73,6 +73,81 @@ fun CompanionApp(controller: AppController) {
             Screen.Recipes -> RecipesScreen(controller, state)
             Screen.Developer -> DeveloperScreen(controller, state)
             Screen.History -> HistoryScreen(controller, state)
+            Screen.Onboarding -> OnboardingScreen(controller)
+        }
+    }
+}
+
+// ------------------------------------------------------------------ onboarding
+
+@Composable
+private fun OnboardingScreen(controller: AppController) {
+    var step by remember { mutableStateOf(0) }
+    Page(title = "Welcome", onBack = null) {
+        when (step) {
+            0 -> {
+                Text(
+                    "DroidPath Companion",
+                    color = TextColor,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Turn your phone into a hands-free assistant. No computer, no root.",
+                    color = Muted,
+                    fontSize = 14.sp,
+                )
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    "Standalone mode uses Android's accessibility service, which you enable once in Settings.",
+                    color = Muted,
+                    fontSize = 14.sp,
+                )
+            }
+            1 -> {
+                Text("Enable accessibility", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Find DroidPath Companion under Downloaded apps and switch it on.",
+                    color = Muted,
+                    fontSize = 14.sp,
+                )
+                Spacer(Modifier.height(14.dp))
+                Card {
+                    StatusRow(
+                        "Standalone",
+                        controller.standaloneStatus(),
+                        if (controller.standaloneStatus() == "off") Faint else Accent,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                QuietButton("Open accessibility settings", controller::openAccessibilitySettings)
+            }
+            else -> {
+                Text("Try it", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Run the Night Light recipe: it opens Settings, Display and touch, then Night Light.",
+                    color = Muted,
+                    fontSize = 14.sp,
+                )
+                Spacer(Modifier.height(14.dp))
+                PrimaryButton("Open Recipes", {
+                    controller.finishOnboarding()
+                    controller.open(Screen.Recipes)
+                })
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (step < 2) {
+                PrimaryButton("Continue") { step++ }
+                QuietButton("Skip", controller::finishOnboarding)
+            } else {
+                QuietButton("Done", controller::finishOnboarding)
+            }
         }
     }
 }
