@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "droidpath-computer-use"
-version = "2.4.0"
+version = "2.5.0"
 description = "Drop-in Anthropic/OpenAI computer-use backend for DroidPath: structured Android UI instead of screenshot-only coordinate loops"
 readme = "README.md"
 requires-python = ">=3.10"

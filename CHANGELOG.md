@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-08
+
 ### Added
 - **Python SDK (`packages/droidpath-sdk-python`, `pip install droidpath`):** Stdlib-only `DroidPathClient`, all nine tools, structured `ToolResult`, image output, timeouts, concurrency, relay configuration, examples (basic, LangChain, Anthropic), tests, and trusted-publishing workflow.
 - **Anthropic Computer-Use Adapter (`packages/computer-use-adapter`, `droidpath-computer-use`):** Drop-in `computer` tool execution, screenshot/accessibility observations, coordinate scaling, key mapping, safety-gate propagation, Anthropic example, unit + live tests, and a reproducible 5-task cost/latency/success benchmark.
