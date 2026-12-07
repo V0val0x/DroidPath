@@ -4,6 +4,17 @@ All notable changes to **DroidPath** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Python SDK (`packages/droidpath-sdk-python`, `pip install droidpath`):** Stdlib-only `DroidPathClient`, all nine tools, structured `ToolResult`, image output, timeouts, concurrency, relay configuration, examples (basic, LangChain, Anthropic), tests, and trusted-publishing workflow.
+- **Anthropic Computer-Use Adapter (`packages/computer-use-adapter`, `droidpath-computer-use`):** Drop-in `computer` tool execution, screenshot/accessibility observations, coordinate scaling, key mapping, safety-gate propagation, Anthropic example, unit + live tests, and a reproducible 5-task cost/latency/success benchmark.
+- **Cloud Relay (`droidpath-relay`, `--relay`):** Self-hostable WebSocket relay, authenticated device/client roles, per-session streaming, one-consumer pairing, Rust local relay bridge, `droidpath-mcp --relay`, Kotlin `RelayBridge`, `--relay` / `--device-id` / `--relay-token`, docker-compose + docs, auth/offline/latency tests, and relay-mode serial/ADB-forward bypass.
+- Release version synchronization for both Python packages.
+
+### Current limitations
+- Relay mode currently returns an explicit error for `android_type_text`, which needs a local ADB companion.
+
 ## [2.4.0] - 2026-12-03
 
 ### Added

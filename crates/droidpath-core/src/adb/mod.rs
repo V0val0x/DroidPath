@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -39,6 +40,7 @@ pub enum DroidPathAdbError {
 #[derive(Debug, Clone)]
 pub struct DroidPathAdbRunner {
     cached_adb_path: Arc<Mutex<Option<PathBuf>>>,
+    disabled: Arc<AtomicBool>,
 }
 
 impl Default for DroidPathAdbRunner {
@@ -51,6 +53,7 @@ impl DroidPathAdbRunner {
     pub fn new(adb_path: Option<PathBuf>) -> Self {
         Self {
             cached_adb_path: Arc::new(Mutex::new(adb_path)),
+            disabled: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -204,11 +207,22 @@ impl DroidPathAdbRunner {
         Ok(resolved)
     }
 
+    /// Hard-block all local ADB dispatch (used by relay mode).
+    pub fn set_disabled(&self, disabled: bool) {
+        self.disabled.store(disabled, Ordering::Relaxed);
+    }
+
     pub async fn execute_bytes(
         &self,
         arguments: &[&str],
         timeout_secs: f64,
     ) -> Result<Vec<u8>, DroidPathAdbError> {
+        if self.disabled.load(Ordering::Relaxed) {
+            return Err(DroidPathAdbError::Io(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "local adb dispatch is disabled in relay mode",
+            )));
+        }
         let adb_path = self.adb_binary_path().await?;
         let mut cmd = Command::new(&adb_path);
         if let Some(socket) = Self::configured_server_socket() {
@@ -683,5 +697,18 @@ impl MacroActionExecutor for DroidPathActionExecutor {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod relay_disabled_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn disabled_adb_rejects_before_spawning_a_process() {
+        let adb = DroidPathAdbRunner::default();
+        adb.set_disabled(true);
+        let err = adb.execute(&["devices"], 1.0).await.unwrap_err();
+        assert!(err.to_string().contains("relay mode"));
     }
 }

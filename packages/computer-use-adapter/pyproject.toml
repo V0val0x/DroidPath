@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "droidpath-computer-use"
+version = "2.4.0"
+description = "Drop-in Anthropic/OpenAI computer-use backend for DroidPath: structured Android UI instead of screenshot-only coordinate loops"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Kirill Zaitsev" }]
+keywords = ["android", "anthropic", "computer-use", "ai-agents", "mcp", "droidpath"]
+dependencies = ["droidpath>=2.4.0"]
+
+[project.optional-dependencies]
+dev = [
+    "mypy>=1.10",
+    "pytest>=8.0",
+    "pytest-timeout>=2.3",
+    "ruff>=0.6",
+]
+
+[project.urls]
+Homepage = "https://github.com/V0val0x/DroidPath"
+Documentation = "https://github.com/V0val0x/DroidPath/blob/main/docs/integrations.md"
+Issues = "https://github.com/V0val0x/DroidPath/issues"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+droidpath_computer_use = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+timeout = 120
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src", "tests", "benchmarks"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["UP006", "UP007", "UP035", "UP045"]

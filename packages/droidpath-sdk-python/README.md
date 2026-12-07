@@ -1,0 +1,141 @@
+# droidpath — Python SDK
+
+Official Python client for [DroidPath](https://github.com/V0val0x/DroidPath), the
+sub-millisecond Shadow DOM execution layer for autonomous Android agents.
+
+It spawns `droidpath-mcp --stdio`, performs the MCP handshake, and exposes all
+nine DroidPath tools as typed Python methods. No MCP client framework required.
+
+```bash
+pip install droidpath
+```
+
+```python
+from droidpath import DroidPathClient
+
+with DroidPathClient(deploy=True) as client:
+    result = client.navigate_to_node("Night Light", auto_explore=True)
+    print(result.status, result.data)
+```
+
+## Why a dedicated SDK
+
+| Raw MCP plumbing | `droidpath` SDK |
+| --- | --- |
+| Spawn subprocess + frame NDJSON + correlate IDs | `DroidPathClient()` does it |
+| Hand-write JSON schemas for every call | Nine typed methods with validation |
+| Parse `content[]` blocks and `isError` | `ToolResult.data`, `.status`, `.image`, `.require_ok()` |
+| Blocked event loop or lost stderr | Thread-safe client, bounded stderr tail, timeouts |
+| Manual daemon deploy | `deploy=True` or `client.deploy()` |
+
+## Requirements
+
+- Python 3.9+
+- `droidpath-mcp` from the [latest release](https://github.com/V0val0x/DroidPath/releases)
+  on `PATH`, or `DROIDPATH_MCP_BIN=/path/to/droidpath-mcp`
+- One Android device with USB debugging, or a running `android-daemon`
+
+## The nine tools
+
+```python
+client.navigate_to_node("Display > Night Light", auto_explore=True)
+client.explore_and_click("Battery Saver")
+client.get_ui_tree(include_vision=True)
+client.graph_stats()
+client.list_devices()
+client.tap_element(text="OK")
+client.swipe(500, 1600, 500, 400, duration_ms=250)
+client.type_text("hello", press_enter=True)
+client.keyevent("BACK")
+```
+
+Every method returns a `ToolResult`:
+
+```python
+result = client.get_ui_tree()
+result.require_ok()          # raises DroidPathToolError on isError
+nodes = result.nodes         # list[dict]
+payload = result.data        # parsed JSON or raw text
+image = result.image         # ImageContent | None
+image.save("screen.jpg")     # decode base64 and write
+```
+
+`navigate_to_node` and `explore_and_click` return structured statuses
+(`arrived`, `needs_selection`, `requires_confirmation`, `secure_screen_active`,
+`no_route`, ...) instead of raising, so agent loops can branch on them:
+
+```python
+result = client.explore_and_click("Send")
+if result.status == "requires_confirmation":
+    ask_human(result.data["blocked_action"], result.data["hazard_reason"])
+elif result.status == "secure_screen_active":
+    wait_for_unlock()
+elif result.status == "needs_selection":
+    for candidate in result.data["candidates"][:20]:
+        print(candidate)
+```
+
+## Concurrency
+
+One client process can serve many threads. Requests are correlated by JSON-RPC
+id, so out-of-order responses are safe:
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+
+with DroidPathClient() as client, ThreadPoolExecutor(max_workers=8) as pool:
+    stats = list(pool.map(lambda _: client.graph_stats(), range(32)))
+```
+
+## Timeouts and failures
+
+- `DroidPathTimeout` — no response within the per-call deadline. The request is
+  removed from the pending table; late responses are ignored.
+- `DroidPathConnectionError` — the subprocess exited or its pipes closed.
+  `client.stderr_tail` contains the last lines emitted by the server.
+- `DroidPathRpcError` — a JSON-RPC error object (`code`, `message`, `data`).
+- `DroidPathProtocolError` — malformed response envelope or bad `content[]`.
+- `DroidPathToolError` — raised only by `ToolResult.require_ok()`.
+
+Tool-level failures do **not** raise by default. This mirrors MCP and keeps
+agent loops in control of recovery.
+
+## Relay mode (no USB / no adb)
+
+```python
+with DroidPathClient(
+    relay_url="wss://relay.example.com",
+    relay_token="client-shared-secret",
+    relay_device_id="pixel-8",
+) as client:
+    print(client.get_ui_tree().nodes)
+```
+
+The SDK passes `--relay/--relay-token/--device-id` to `droidpath-mcp`, which
+bridges the relay WebSocket to the same local A* router. See
+[`docs/relay.md`](https://github.com/V0val0x/DroidPath/blob/main/docs/relay.md).
+
+## Handshake compatibility
+
+The SDK sends MCP `initialize` with protocol version `2025-03-26`. If an older
+server answers `-32601 Method not found`, startup continues and tools remain
+usable (`client.server_info` stays `None`).
+
+## Development
+
+```bash
+cd packages/droidpath-sdk-python
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev]'
+cargo build -p droidpath-mcp --manifest-path ../../Cargo.toml
+pytest
+mypy src tests
+ruff check src tests
+```
+
+The test suite includes a threaded NDJSON mock of `android-daemon`, a fake
+`adb`, and end-to-end tests against the real Rust binary.
+
+## License
+
+MIT. See [LICENSE](https://github.com/V0val0x/DroidPath/blob/main/LICENSE).

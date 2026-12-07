@@ -13,7 +13,10 @@ data class DaemonConfig(
     val connectRetries: Int = DEFAULT_CONNECT_RETRIES,
     val connectRetryDelayMs: Long = DEFAULT_CONNECT_RETRY_DELAY_MS,
     val waitBoot: Boolean = false,
-    val verbose: Boolean = false
+    val verbose: Boolean = false,
+    val relayUrl: String? = null,
+    val relayDeviceId: String? = null,
+    val relayToken: String? = null
 ) {
     init {
         require(port == 0 || port in 1024..65535) { "port must be 0 (ephemeral) or in 1024..65535, got $port" }
@@ -23,6 +26,14 @@ data class DaemonConfig(
         require(clientQueueCapacity in 4..1024) { "clientQueueCapacity must be in 4..1024, got $clientQueueCapacity" }
         require(connectRetries in 0..30) { "connectRetries must be in 0..30, got $connectRetries" }
         require(connectRetryDelayMs in 50L..5000L) { "connectRetryDelayMs must be in 50..5000, got $connectRetryDelayMs" }
+        val url = relayUrl?.trim()?.takeIf { it.isNotEmpty() }
+        if (url != null) {
+            require(url.startsWith("ws://") || url.startsWith("wss://")) {
+                "relayUrl must start with ws:// or wss://"
+            }
+            require(!relayDeviceId.isNullOrBlank()) { "relayDeviceId is required with relayUrl" }
+            require(!relayToken.isNullOrBlank()) { "relayToken is required with relayUrl" }
+        }
     }
 
     companion object {
@@ -48,6 +59,9 @@ data class DaemonConfig(
             var connectRetryDelayMs = DEFAULT_CONNECT_RETRY_DELAY_MS
             var waitBoot = false
             var verbose = false
+            var relayUrl = System.getenv("DROIDPATH_RELAY_URL")?.trim()?.takeIf { it.isNotEmpty() }
+            var relayDeviceId = System.getenv("DROIDPATH_RELAY_DEVICE_ID")?.trim()?.takeIf { it.isNotEmpty() }
+            var relayToken = System.getenv("DROIDPATH_RELAY_DEVICE_TOKEN")?.trim()?.takeIf { it.isNotEmpty() }
 
             var i = 0
             while (i < args.size) {
@@ -93,6 +107,9 @@ data class DaemonConfig(
                     "--meaningful-only" -> meaningfulOnly = parseBoolFlag(key, inlineVal)
                     "--no-stdin-watchdog" -> watchStdin = !parseBoolFlag(key, inlineVal)
                     "--verbose" -> verbose = parseBoolFlag(key, inlineVal)
+                    "--relay" -> relayUrl = nextValue()
+                    "--device-id", "--relay-device-id" -> relayDeviceId = nextValue()
+                    "--relay-token" -> relayToken = nextValue()
                     "--help", "-h" -> throw HelpRequestedException()
                     else -> throw IllegalArgumentException("Unknown argument: $arg")
                 }
@@ -112,7 +129,10 @@ data class DaemonConfig(
                 connectRetries = connectRetries,
                 connectRetryDelayMs = connectRetryDelayMs,
                 waitBoot = waitBoot,
-                verbose = verbose
+                verbose = verbose,
+                relayUrl = relayUrl,
+                relayDeviceId = relayDeviceId,
+                relayToken = relayToken
             )
         }
 
@@ -131,6 +151,9 @@ data class DaemonConfig(
             appendLine("  --meaningful-only                Filter to interactive/text/resourceId nodes (AndroidUINode style)")
             appendLine("  --no-stdin-watchdog              Disable stdin EOF auto-shutdown (for detached mode)")
             appendLine("  --verbose                        Emit diagnostic logs to stderr")
+            appendLine("  --relay=<ws://|wss://url>        Tunnel the daemon through a WebSocket relay for NAT traversal")
+            appendLine("  --device-id=<id>                 Device id registered on the relay (or DROIDPATH_RELAY_DEVICE_ID)")
+            appendLine("  --relay-token=<token>            Relay device token (or DROIDPATH_RELAY_DEVICE_TOKEN)")
         }
 
         private fun parseBoolFlag(key: String, inlineVal: String?): Boolean {

@@ -34,6 +34,97 @@ Or add manually to your MCP client config:
 
 ---
 
+## 1b. Python SDK (`pip install droidpath`)
+
+The official SDK spawns `droidpath-mcp --stdio`, performs the MCP handshake, and
+exposes all nine tools as typed methods with client-side validation, timeouts,
+concurrency safety, and structured results.
+
+### Raw agent loop
+
+```python
+from droidpath import DroidPathClient
+
+with DroidPathClient(deploy=True) as client:
+    print(client.server_info)
+    tree = client.get_ui_tree(include_vision=True).require_ok()
+    print(len(tree.nodes), "nodes")
+    if tree.image:
+        tree.image.save("/tmp/android.jpg")
+
+    result = client.navigate_to_node("Night Light", auto_explore=True)
+    if result.status == "requires_confirmation":
+        print("HUMAN APPROVAL NEEDED:", result.data["blocked_action"])
+    elif result.status == "secure_screen_active":
+        print("Device is locked; not touching it")
+```
+
+### LangChain tools
+
+```python
+from langchain_core.tools import StructuredTool
+from droidpath import DroidPathClient
+
+client = DroidPathClient().start()
+tools = [
+    StructuredTool.from_function(
+        func=lambda target: client.navigate_to_node(target, auto_explore=True).text,
+        name="android_navigate_to_node",
+        description="Navigate to an Android screen or element via the A* graph.",
+    ),
+    StructuredTool.from_function(
+        func=lambda: client.get_ui_tree().text,
+        name="android_get_ui_tree",
+        description="Read the live Android accessibility tree.",
+    ),
+]
+```
+
+A complete multi-tool builder lives in
+`packages/droidpath-sdk-python/examples/langchain_tool.py`.
+
+### Anthropic SDK tool-use loop
+
+```python
+import anthropic
+from droidpath import DroidPathClient
+
+client = anthropic.Anthropic()
+with DroidPathClient() as dp:
+    tools = [
+        {"name": t.name, "description": t.description, "input_schema": t.input_schema}
+        for t in dp.list_tools()
+    ]
+    response = client.messages.create(
+        model="claude-sonnet-4-5",
+        max_tokens=1024,
+        tools=tools,
+        messages=[{"role": "user", "content": "Enable Night Light on the phone."}],
+    )
+    for block in response.content:
+        if block.type == "tool_use":
+            result = dp.call_tool(block.name, block.input)
+            print(result.status, result.data)
+```
+
+A full loop with DroidPath's `requires_confirmation` / `secure_screen_active`
+stop conditions lives in
+`packages/droidpath-sdk-python/examples/anthropic_agent.py`.
+
+### Edge-case behaviour
+
+| Situation | SDK behaviour |
+| --- | --- |
+| Tool returns `isError: true` | `ToolResult.is_error`; nothing raised until `.require_ok()` |
+| No response within deadline | `DroidPathTimeout`; late replies are discarded |
+| Server process crashes | `DroidPathConnectionError` with `stderr_tail` |
+| Malformed stdout line | logged in `protocol_warnings`, reader continues |
+| `initialize` unsupported | handshake tolerated; tools still work |
+| Concurrent threads | JSON-RPC ids correlate out-of-order responses |
+| Oversized request (>16 MiB) | rejected before writing to the pipe |
+
+---
+
 ## 2. OpenAI SDK (Function Calling)
 
 Load `schemas/openai-tools.json` (or fetch `GET /schemas/openai.json`) directly into `client.chat.completions.create(tools=...)`:
