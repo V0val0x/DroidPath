@@ -64,6 +64,14 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     @Volatile
     private var cancelRequested = false
 
+    // Status polling runs every 2 s. A full NDJSON handshake each time would
+    // spam the daemon, so keep the last good probe for a short window and use
+    // a cheap TCP check for liveness in between.
+    @Volatile
+    private var lastProbe: DaemonProbe? = null
+    @Volatile
+    private var lastProbeAtMs: Long = 0
+
     var state by mutableStateOf(
         UiState(
             recipes = recipeStore.load(),
@@ -230,16 +238,30 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         val client = DaemonLoopbackClient()
         try {
             if (!client.checkPort()) {
+                lastProbe = null
                 null
             } else {
-                val hello = client.connect()
-                val pong = client.ping()
-                DaemonProbe(pong, hello.snapshotNodeCount)
+                val now = android.os.SystemClock.elapsedRealtime()
+                val cached = lastProbe
+                if (cached != null && cached.pong && now - lastProbeAtMs < PROBE_CACHE_MS) {
+                    cached
+                } else {
+                    val hello = client.connect()
+                    val pong = client.ping()
+                    DaemonProbe(pong, hello.snapshotNodeCount).also {
+                        lastProbe = it
+                        lastProbeAtMs = now
+                    }
+                }
             }
         } finally {
             client.close()
         }
     } catch (error: Exception) {
         null
+    }
+
+    private companion object {
+        const val PROBE_CACHE_MS = 10_000L
     }
 }
