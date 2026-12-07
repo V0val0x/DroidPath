@@ -29,8 +29,7 @@ routing, while keeping hazardous actions behind human confirmation.
   workflows locally with A*: one LLM call instead of four to ten.
 - Exposes nine MCP tools, typed OpenAI/Anthropic/MCP schemas, opt-in hybrid
   vision, and structured PII-redacted failure feedback.
-- Ships a Python SDK with portable macros, agent memory, a macro-aware agent,
-  and entitlement meters.
+- Ships a Python SDK with portable macros, agent memory, and a macro-aware agent.
 - Gates payments, transfers, deletes and other hazardous actions behind
   `requires_confirmation`; blocks vision and input on `FLAG_SECURE` screens.
 - Runs on Windows, macOS and Linux hosts, with a Kotlin daemon on Android.
@@ -38,7 +37,10 @@ routing, while keeping hazardous actions behind human confirmation.
 ## Install
 
 ```bash
-# PyPI release is pending; install the SDK from the repository:
+# PyPI release is pending; install the prebuilt wheel from GitHub Releases:
+pip install 'https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath-2.4.0-py3-none-any.whl'
+
+# or from a clone:
 git clone https://github.com/V0val0x/DroidPath.git
 pip install ./DroidPath/packages/droidpath-sdk-python
 
