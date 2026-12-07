@@ -39,7 +39,7 @@ Exit: on a real device, the app starts the daemon via Shizuku and a local
 
 ## Phase 2 — Consumer shell MVP
 
-Status: not started.
+Status: done. Verified on a Pixel 10a: Shizuku-paired daemon, Developer-mode relay settings, `droidpath-mcp --relay` from the host returning the live UI tree, and the Night Light recipe completed from the app button with the audit log showing every step.
 
 Deliverables: consumer UI over the daemon (tree view, navigate, tap, recipes);
 Developer-mode screen with relay URL, device token, and QR code; one
