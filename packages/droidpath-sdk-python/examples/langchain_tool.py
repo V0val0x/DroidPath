@@ -67,7 +67,7 @@ def main() -> None:
 
     with DroidPathClient(deploy=True) as client:
         tools = build_tools(client)
-        model = ChatAnthropic(model="claude-sonnet-4-5", temperature=0).bind_tools(tools)
+        model = ChatAnthropic(model="claude-sonnet-5-5", temperature=0).bind_tools(tools)
         messages = [
             (
                 "user",

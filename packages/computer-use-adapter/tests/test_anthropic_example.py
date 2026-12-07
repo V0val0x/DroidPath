@@ -55,17 +55,22 @@ class FakeMessages:
                     {
                         "type": "tool_use",
                         "id": "1",
-                        "name": "computer",
-                        "input": {"action": "screenshot"},
+                        "name": "screenshot",
+                        "input": {},
                     }
                 ],
             }
         return {"stop_reason": "end_turn", "content": [{"type": "text", "text": "done"}]}
 
 
-class FakeAnthropic:
+class FakeBeta:
     def __init__(self) -> None:
         self.messages = FakeMessages()
+
+
+class FakeAnthropic:
+    def __init__(self) -> None:
+        self.beta = FakeBeta()
 
 
 def test_anthropic_computer_use_example_runs_unchanged() -> None:
@@ -76,13 +81,11 @@ def test_anthropic_computer_use_example_runs_unchanged() -> None:
         anthropic_client=anthropic_client,
         droid_client=cast(DroidPathClient, droid),
     )
-    first = anthropic_client.messages.calls[0]
+    first = anthropic_client.beta.messages.calls[0]
     assert first["model"]
     tool = first["tools"][0]
-    assert tool["name"] == "computer"
-    assert tool["type"] == "computer_20250124"
-    assert first["betas"] == ["computer-use-2025-01-24"]
-    second_messages = anthropic_client.messages.calls[1]["messages"]
+    assert tool == {"type": "computer_toolset_20260801"}
+    second_messages = anthropic_client.beta.messages.calls[1]["messages"]
     assert any(
         message["role"] == "user" and isinstance(message["content"], list)
         for message in second_messages

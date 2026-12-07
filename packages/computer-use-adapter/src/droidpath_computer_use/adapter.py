@@ -49,6 +49,30 @@ _KEY_ALIASES: Dict[str, str] = {
 
 _UNSUPPORTED_KEY_COMBOS = {"ctrl", "cmd", "meta", "alt", "shift", "+"}
 
+COMPUTER_TOOLSET_TYPE = "computer_toolset_20260801"
+#: Member tools served by ``computer_toolset_20260801``.
+COMPUTER_TOOLSET_MEMBERS = frozenset(
+    {
+        "left_click",
+        "right_click",
+        "middle_click",
+        "double_click",
+        "triple_click",
+        "left_click_drag",
+        "left_mouse_down",
+        "left_mouse_up",
+        "mouse_move",
+        "cursor_position",
+        "screenshot",
+        "type",
+        "key",
+        "hold_key",
+        "scroll",
+        "wait",
+        "zoom",
+    }
+)
+
 
 class DroidPathClientLike(Protocol):
     def get_ui_tree(
@@ -157,16 +181,21 @@ class ActionResult:
     payload: Any = None
     elapsed_ms: float = 0.0
 
-    def tool_result(self, tool_use_id: str) -> Dict[str, Any]:
+    def tool_result(
+        self, tool_use_id: str, *, toolset_name: Optional[str] = None
+    ) -> Dict[str, Any]:
         content: List[Dict[str, Any]] = [{"type": "text", "text": self.detail}]
-        if isinstance(self.payload, ScreenState) and self.payload.screenshot is not None:
+        if isinstance(self.payload, ScreenState):
             content = self.payload.content_blocks()
-        return {
+        result: Dict[str, Any] = {
             "type": "tool_result",
             "tool_use_id": tool_use_id,
             "content": content,
             "is_error": not self.ok,
         }
+        if toolset_name:
+            result["toolset_name"] = toolset_name
+        return result
 
 
 def parse_android_bounds(bounds: str) -> Optional[Tuple[int, int, int, int]]:
@@ -214,7 +243,7 @@ def compact_tree(nodes: Sequence[Mapping[str, Any]], *, max_nodes: int = 80) -> 
 def computer_tool_definition(
     display_width: int, display_height: int, *, model: str = "computer_20250124"
 ) -> Dict[str, Any]:
-    """Return an Anthropic computer-use tool declaration for these dimensions."""
+    """Return a legacy Anthropic ``computer`` tool declaration for these dimensions."""
     if display_width <= 0 or display_height <= 0:
         raise ValueError("display dimensions must be positive")
     return {
@@ -223,6 +252,19 @@ def computer_tool_definition(
         "display_width_px": int(display_width),
         "display_height_px": int(display_height),
     }
+
+
+def computer_toolset_definition(*, configs: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """Return the current Anthropic ``computer_toolset_20260801`` declaration.
+
+    The toolset carries no display dimensions; the model reads them from the
+    screenshot or the observation text. ``configs`` can disable individual
+    member tools (for example ``{"zoom": {"enabled": False}}``).
+    """
+    definition: Dict[str, Any] = {"type": COMPUTER_TOOLSET_TYPE}
+    if configs is not None:
+        definition["configs"] = dict(configs)
+    return definition
 
 
 class ComputerUseAdapter:
@@ -279,8 +321,12 @@ class ComputerUseAdapter:
             self._last_state = state
         return self._last_state
 
+    def toolset_definition(self, *, configs: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+        """Current ``computer_toolset_20260801`` declaration (recommended)."""
+        return computer_toolset_definition(configs=configs)
+
     def tool_definition(self, *, model: str = "computer_20250124") -> Dict[str, Any]:
-        """Computer-use tool declaration matching the latest observation."""
+        """Legacy ``computer`` tool declaration matching the latest observation."""
         state = self._last_state
         if state is None:
             return computer_tool_definition(self._default_width, self._default_height, model=model)
@@ -311,28 +357,36 @@ class ComputerUseAdapter:
     def execute_tool_use(self, block: Mapping[str, Any]) -> Dict[str, Any]:
         """Execute an Anthropic ``tool_use`` block and return a ``tool_result``."""
         tool_use_id = str(block.get("id", "unknown"))
-        name = block.get("name")
-        if name != "computer":
-            return {
-                "type": "tool_result",
-                "tool_use_id": tool_use_id,
-                "content": [
-                    {
-                        "type": "text",
-                        "text": f"Unsupported tool {name!r}; only 'computer' is handled.",
-                    }
-                ],
-                "is_error": True,
-            }
+        name = str(block.get("name", ""))
         action = block.get("input")
         if not isinstance(action, Mapping):
             return {
                 "type": "tool_result",
                 "tool_use_id": tool_use_id,
-                "content": [{"type": "text", "text": "computer tool input must be an object"}],
+                "content": [{"type": "text", "text": f"{name or 'tool'} input must be an object"}],
                 "is_error": True,
             }
-        return self.execute_action(action).tool_result(tool_use_id)
+        if name == "computer":
+            return self.execute_action(action).tool_result(tool_use_id)
+        if name in COMPUTER_TOOLSET_MEMBERS:
+            toolset_name = str(block.get("toolset_name") or "computer")
+            return self.execute_action({"action": name, **action}).tool_result(
+                tool_use_id, toolset_name=toolset_name
+            )
+        return {
+            "type": "tool_result",
+            "tool_use_id": tool_use_id,
+            "content": [
+                {
+                    "type": "text",
+                    "text": (
+                        f"Unsupported tool {name!r}; expected 'computer' or a "
+                        f"{COMPUTER_TOOLSET_TYPE} member."
+                    ),
+                }
+            ],
+            "is_error": True,
+        }
 
     # ------------------------------------------------------------------ dispatch
 
@@ -356,6 +410,14 @@ class ComputerUseAdapter:
             return self._click(action)
         if name == "double_click":
             return self._double_click(action)
+        if name == "triple_click":
+            return self._triple_click(action)
+        if name in {"hold_key", "left_mouse_down", "left_mouse_up", "zoom"}:
+            return ActionResult(
+                action=name,
+                ok=False,
+                detail=f"{name} has no Android equivalent through DroidPath.",
+            )
         if name in {"left_click_drag", "drag"}:
             return self._drag(action)
         if name == "mouse_move":
@@ -415,6 +477,19 @@ class ComputerUseAdapter:
         time.sleep(0.08)
         second = self._client.tap_element(x=point[0], y=point[1])
         return self._from_tool_result("double_click", second)
+
+    def _triple_click(self, action: Mapping[str, Any]) -> ActionResult:
+        point = self._device_point(action.get("coordinate"))
+        self._last_point = point
+        result = None
+        for index in range(3):
+            result = self._client.tap_element(x=point[0], y=point[1])
+            if result.is_error:
+                break
+            if index < 2:
+                time.sleep(0.08)
+        assert result is not None
+        return self._from_tool_result("triple_click", result)
 
     def _drag(self, action: Mapping[str, Any]) -> ActionResult:
         start_raw = action.get("start_coordinate")

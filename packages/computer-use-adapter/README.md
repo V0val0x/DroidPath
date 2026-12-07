@@ -21,14 +21,17 @@ from droidpath_computer_use import ComputerUseAdapter
 with DroidPathClient(deploy=True) as client:
     adapter = ComputerUseAdapter(client)
     state = adapter.screen_state()
-    tools = [adapter.tool_definition()]
+    tools = [adapter.toolset_definition()]  # computer_toolset_20260801
 
     # Send `state.content_blocks()` to the model, then execute its tool_use blocks:
     result = adapter.execute_tool_use(tool_use_block)
 ```
 
 The adapter is model-agnostic: it produces Anthropic `tool_result` blocks and
-accepts the same action object that Anthropic's `computer` tool emits.
+accepts both the current `computer_toolset_20260801` member tools
+(`left_click`, `type`, `key`, `scroll`, `screenshot`, ...) and the legacy
+`computer_20250124` action object. Member `tool_result` blocks carry the
+required `toolset_name: "computer"`.
 
 ## Action mapping
 
@@ -36,6 +39,7 @@ accepts the same action object that Anthropic's `computer` tool emits.
 | --- | --- | --- |
 | `left_click` | `android_tap_element` | Screenshot coordinates are scaled to device pixels |
 | `double_click` | two `android_tap_element` calls | 80 ms apart |
+| `triple_click` | three `android_tap_element` calls | 80 ms apart |
 | `left_click_drag` | `android_swipe` | `start_coordinate` or the previous click |
 | `mouse_move` | none | Tracks the cursor; Android has no hover input |
 | `type` | `android_type_text` | Unicode supported |
@@ -44,6 +48,7 @@ accepts the same action object that Anthropic's `computer` tool emits.
 | `wait` | none | Clamped to 5 s |
 | `screenshot` | `android_get_ui_tree(include_vision=True)` | Returns image + tree |
 | `right_click` / `middle_click` | rejected | Not meaningful on Android |
+| `hold_key` / `left_mouse_down` / `left_mouse_up` / `zoom` | rejected | No Android equivalent through DroidPath |
 
 Unsupported key combos (`ctrl+c`, `cmd+…`, `alt+…`) are rejected instead of being
 silently dropped. Coordinates are validated as finite, non-negative numbers and

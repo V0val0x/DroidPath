@@ -96,7 +96,7 @@ with DroidPathClient() as dp:
         for t in dp.list_tools()
     ]
     response = client.messages.create(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         max_tokens=1024,
         tools=tools,
         messages=[{"role": "user", "content": "Enable Night Light on the phone."}],

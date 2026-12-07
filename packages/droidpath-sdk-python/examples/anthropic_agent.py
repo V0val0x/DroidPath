@@ -43,7 +43,7 @@ def run_agent(goal: str, *, max_turns: int = 12) -> None:
 
         for _ in range(max_turns):
             response = model.messages.create(
-                model="claude-sonnet-4-5",
+                model="claude-sonnet-5-5",
                 max_tokens=1024,
                 tools=tools,
                 messages=messages,

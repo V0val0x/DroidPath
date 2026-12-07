@@ -9,10 +9,12 @@ import pytest
 from droidpath import ImageContent, ToolResult
 
 from droidpath_computer_use import (
+    COMPUTER_TOOLSET_TYPE,
     ActionResult,
     ComputerUseAdapter,
     compact_tree,
     computer_tool_definition,
+    computer_toolset_definition,
     parse_android_bounds,
 )
 
@@ -247,6 +249,18 @@ def test_wait_is_clamped_and_does_not_touch_device(
     assert all(call[0] != "tap_element" for call in client.calls)
 
 
+def test_text_only_observation_is_returned_in_full(client: FakeClient) -> None:
+    client.tree_result = _result({"nodes": NODES, "vision": {"included": False}})
+    adapter = ComputerUseAdapter(client)
+    adapter.screen_state()
+    result = adapter.execute_action({"action": "screenshot"})
+    blocks = result.tool_result("t1")["content"]
+    text = "\n".join(block["text"] for block in blocks if block["type"] == "text")
+    assert "Settings" in text
+    assert "@(540,1200)" in text
+    assert all(block["type"] != "image" for block in blocks)
+
+
 def test_screenshot_tool_result_contains_image(adapter: ComputerUseAdapter) -> None:
     adapter.screen_state()
     result = adapter.execute_action({"action": "screenshot"})
@@ -328,6 +342,52 @@ def test_bounds_parser_and_compact_tree() -> None:
     assert "@(540,1200)" in text
     truncated = compact_tree([dict(NODES[0], index=i) for i in range(10)], max_nodes=3)
     assert "7 more nodes" in truncated
+
+
+def test_computer_toolset_definition_matches_current_api() -> None:
+    assert computer_toolset_definition() == {"type": COMPUTER_TOOLSET_TYPE}
+    configured = computer_toolset_definition(configs={"zoom": {"enabled": False}})
+    assert configured["configs"] == {"zoom": {"enabled": False}}
+    adapter = ComputerUseAdapter(FakeClient())
+    assert adapter.toolset_definition()["type"] == COMPUTER_TOOLSET_TYPE
+
+
+def test_toolset_member_tool_use_executes_by_name(adapter: ComputerUseAdapter) -> None:
+    adapter.screen_state()
+    result = adapter.execute_tool_use(
+        {"id": "t1", "name": "left_click", "input": {"coordinate": [270, 600]}}
+    )
+    assert result["type"] == "tool_result"
+    assert result["tool_use_id"] == "t1"
+    assert result["is_error"] is False
+    assert result["toolset_name"] == "computer"
+
+    explicit = adapter.execute_tool_use(
+        {
+            "id": "t2",
+            "name": "screenshot",
+            "input": {},
+            "toolset_name": "computer",
+        }
+    )
+    assert explicit["toolset_name"] == "computer"
+
+
+def test_triple_click_taps_three_times(adapter: ComputerUseAdapter, client: FakeClient) -> None:
+    adapter.screen_state()
+    adapter.execute_action({"action": "triple_click", "coordinate": [10, 20]})
+    taps = [call for call in client.calls if call[0] == "tap_element"]
+    assert len(taps) == 3
+
+
+@pytest.mark.parametrize("member", ["hold_key", "left_mouse_down", "left_mouse_up", "zoom"])
+def test_unsupported_toolset_members_are_explicit_errors(
+    adapter: ComputerUseAdapter, member: str
+) -> None:
+    adapter.screen_state()
+    result = adapter.execute_action({"action": member})
+    assert not result.ok
+    assert "no Android equivalent" in result.detail
 
 
 def test_computer_tool_definition_validation() -> None:

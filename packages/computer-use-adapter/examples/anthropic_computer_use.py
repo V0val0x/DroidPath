@@ -4,8 +4,11 @@
     ANTHROPIC_API_KEY=... python examples/anthropic_computer_use.py "Open Night Light"
 
 No screenshot-specific coordinate code is required. DroidPath supplies both the
-accessibility tree and a downscaled screenshot, executes Anthropic's `computer`
-actions, and applies its `requires_confirmation` / `FLAG_SECURE` safety gates.
+accessibility tree and a downscaled screenshot, executes Anthropic's computer
+tool actions, and applies its `requires_confirmation` / `FLAG_SECURE` safety gates.
+
+The example uses the current `computer_toolset_20260801` tool family. The
+adapter also supports the legacy `computer_20250124` single-tool declaration.
 """
 
 from __future__ import annotations
@@ -19,9 +22,7 @@ from droidpath import DroidPathClient
 
 from droidpath_computer_use import ComputerUseAdapter
 
-MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-5")
-COMPUTER_TOOL_TYPE = "computer_20250124"
-COMPUTER_TOOL_BETA = "computer-use-2025-01-24"
+MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
 BLOCKED_STATUSES = {"requires_confirmation", "secure_screen_active"}
 
 
@@ -62,16 +63,15 @@ def run_agent(
         droid_client = DroidPathClient(deploy=True).start()
     try:
         adapter = ComputerUseAdapter(droid_client)
-        tools: List[Dict[str, Any]] = [adapter.tool_definition(model=COMPUTER_TOOL_TYPE)]
+        tools: List[Dict[str, Any]] = [adapter.toolset_definition()]
         messages: List[Dict[str, Any]] = [{"role": "user", "content": goal}]
 
         for _ in range(max_turns):
-            response = anthropic_client.messages.create(
+            response = anthropic_client.beta.messages.create(
                 model=MODEL,
                 max_tokens=1024,
                 tools=tools,
                 messages=messages,
-                betas=[COMPUTER_TOOL_BETA],
             )
             messages.append({"role": "assistant", "content": _field(response, "content", [])})
             if _field(response, "stop_reason") != "tool_use":
@@ -83,31 +83,22 @@ def run_agent(
                 if _block_type(block) != "tool_use":
                     continue
                 tool_use_id = str(_field(block, "id", "unknown"))
-                name = _field(block, "name")
+                name = str(_field(block, "name", ""))
                 raw_input = _field(block, "input", {}) or {}
-                if name != "computer":
-                    results.append(
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": tool_use_id,
-                            "content": [{"type": "text", "text": f"Unsupported tool {name!r}"}],
-                            "is_error": True,
-                        }
-                    )
-                    continue
                 if not isinstance(raw_input, Mapping):
                     results.append(
                         {
                             "type": "tool_result",
                             "tool_use_id": tool_use_id,
                             "content": [
-                                {"type": "text", "text": "computer input must be an object"}
+                                {"type": "text", "text": f"{name} input must be an object"}
                             ],
                             "is_error": True,
                         }
                     )
                     continue
-                action_result = adapter.execute_action(raw_input)
+                action = raw_input if name == "computer" else {"action": name, **raw_input}
+                action_result = adapter.execute_action(action)
                 results.append(action_result.tool_result(tool_use_id))
                 if action_result.status in BLOCKED_STATUSES or action_result.blocked:
                     print(
