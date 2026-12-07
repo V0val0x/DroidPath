@@ -83,6 +83,21 @@ fun CompanionApp(controller: AppController) {
 private fun HomeScreen(controller: AppController, state: UiState) {
     Page(title = "DroidPath", subtitle = "Companion", onBack = null) {
         StatusCard(state)
+        Spacer(Modifier.height(10.dp))
+        Card {
+            StatusRow(
+                "Standalone",
+                controller.standaloneStatus(),
+                if (controller.standaloneStatus() == "off") Faint else Accent,
+            )
+            Hairline()
+            Row(
+                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                QuietButton("Accessibility settings", controller::openAccessibilitySettings)
+            }
+        }
         Spacer(Modifier.height(20.dp))
         Text(
             "What should I do?",

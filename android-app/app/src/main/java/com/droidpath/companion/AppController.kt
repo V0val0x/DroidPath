@@ -123,7 +123,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         state = state.copy(screen = Screen.Run, runResult = null, running = true, notice = null)
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                val client = DaemonLoopbackClient()
+                val client = DaemonLoopbackClient(port = activePort())
                 try {
                     client.connect()
                     RecipeRunner(
@@ -164,6 +164,32 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         state = state.copy(recipes = recipeStore.remove(id))
     }
 
+    /** Standalone mode (accessibility service) status, for the UI. */
+    fun standaloneStatus(): String =
+        if (com.droidpath.companion.standalone.DroidPathAccessibilityService.isRunning) {
+            "running on 127.0.0.1:${com.droidpath.companion.standalone.DroidPathAccessibilityService.PORT}"
+        } else {
+            "off"
+        }
+
+    /** Opens the system accessibility settings where the service is enabled. */
+    fun openAccessibilitySettings() {
+        val intent = android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        appContext.startActivity(intent)
+    }
+
+    /**
+     * Standalone mode is preferred when enabled: it needs no Shizuku. The
+     * Shizuku daemon remains the fallback.
+     */
+    private fun activePort(): Int =
+        if (com.droidpath.companion.standalone.DroidPathAccessibilityService.isRunning) {
+            com.droidpath.companion.standalone.DroidPathAccessibilityService.PORT
+        } else {
+            com.droidpath.companion.daemon.DaemonLauncher.DEFAULT_PORT
+        }
+
     fun startDaemon() {
         com.droidpath.companion.daemon.ShizukuDaemonController.ensurePermission()
         com.droidpath.companion.daemon.DaemonService.start(appContext)
@@ -178,7 +204,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     fun loadNodes() {
         scope.launch {
             val nodes = withContext(Dispatchers.IO) {
-                val client = DaemonLoopbackClient()
+                val client = DaemonLoopbackClient(port = activePort())
                 try {
                     client.connect()
                     client.snapshotNodes()
@@ -195,7 +221,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     fun tapNode(node: SnapshotNode) {
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                val client = DaemonLoopbackClient()
+                val client = DaemonLoopbackClient(port = activePort())
                 try {
                     client.connect()
                     client.tap(node.centerX, node.centerY)
@@ -234,7 +260,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     }
 
     private fun probeDaemon(): DaemonProbe? = try {
-        val client = DaemonLoopbackClient()
+        val client = DaemonLoopbackClient(port = activePort())
         try {
             if (!client.checkPort()) {
                 lastProbe = null

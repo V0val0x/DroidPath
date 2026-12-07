@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="droidpath_accessibility_description">Lets DroidPath Companion read the current screen and perform taps for the recipes you run. Data stays on the device.</string>
+</resources>

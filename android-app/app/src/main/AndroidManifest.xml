@@ -21,6 +21,19 @@
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <service
+            android:name=".standalone.DroidPathAccessibilityService"
+            android:exported="false"
+            android:label="DroidPath Companion"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/droidpath_accessibility" />
+        </service>
+
+        <service
             android:name=".daemon.DaemonService"
             android:exported="false"
             android:foregroundServiceType="specialUse">

@@ -41,7 +41,9 @@ class NightLightLiveTest {
             println("skipped: set DROIDPATH_LIVE_DAEMON=1 with a device daemon on 127.0.0.1:27189")
             return
         }
-        val client = DaemonLoopbackClient()
+        val port = System.getenv("DROIDPATH_LIVE_PORT")?.toIntOrNull()
+            ?: com.droidpath.companion.daemon.DaemonLauncher.DEFAULT_PORT
+        val client = DaemonLoopbackClient(port = port)
         try {
             client.connect()
             val executor = RecordingExecutor(DaemonRecipeExecutor(client))
