@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DroidPath - Android execution layer for AI agents</title>
+  <meta name="description" content="Sub-millisecond Android control for AI agents: Shadow DOM streaming, a persistent A* UI graph, nine MCP tools, a Python SDK, a computer-use adapter, and a self-hostable relay.">
+  <link rel="canonical" href="https://v0val0x.github.io/DroidPath/">
+  <meta name="theme-color" content="#0B0D0F">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="DroidPath - Android execution layer for AI agents">
+  <meta property="og:description" content="Sub-millisecond Android control for AI agents. Nine MCP tools, a persistent A* UI graph, a Python SDK, a computer-use adapter, and a self-hostable relay.">
+  <meta property="og:url" content="https://v0val0x.github.io/DroidPath/">
+  <meta property="og:image" content="https://v0val0x.github.io/DroidPath/assets/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="DroidPath - Android execution layer for AI agents">
+  <meta name="twitter:description" content="Sub-millisecond Android control for AI agents. Structured UI, A* routing, MCP, Python SDK.">
+  <meta name="twitter:image" content="https://v0val0x.github.io/DroidPath/assets/og.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230B0D0F'/%3E%3Cpath d='M9 22V12l7 5 7-5v10' fill='none' stroke='%23B6F36A' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3Ccircle cx='9' cy='22' r='2.2' fill='%23B6F36A'/%3E%3Ccircle cx='23' cy='22' r='2.2' fill='%23B6F36A'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #0b0d0f;
+      --surface: #12161a;
+      --surface-2: #171c21;
+      --line: rgba(244, 247, 250, 0.09);
+      --line-strong: rgba(244, 247, 250, 0.16);
+      --text: #f2f5f7;
+      --muted: #a3adb6;
+      --faint: #8b959e;
+      --accent: #b6f36a;
+      --accent-ink: #101408;
+      --danger: #ff9a8a;
+      --sans: "Inter Tight", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      --max: 1120px;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: inherit; text-decoration: none; }
+    a:hover { color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+    .skip {
+      position: absolute; left: -999px; top: 0; z-index: 20;
+      background: var(--accent); color: var(--accent-ink); padding: 10px 14px; border-radius: 8px;
+    }
+    .skip:focus { left: 16px; top: 16px; }
+
+    .wrap { width: min(100% - 48px, var(--max)); margin-inline: auto; }
+
+    .site-header { border-bottom: 1px solid var(--line); }
+    .site-header .wrap {
+      display: flex; align-items: center; justify-content: space-between;
+      min-height: 68px; gap: 24px;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; letter-spacing: -0.01em; }
+    .brand svg { display: block; }
+    .site-nav { display: flex; align-items: center; gap: 24px; color: var(--muted); font-size: 14px; }
+    .site-nav a { color: var(--muted); }
+    .site-nav a:hover { color: var(--text); }
+    .site-nav .nav-cta {
+      color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px;
+      padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .site-nav .nav-cta:hover { border-color: var(--text); color: var(--text); }
+
+    .hero { padding: 96px 0 80px; }
+    .hero-grid {
+      display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      gap: 64px; align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      color: var(--muted); font-size: 13px; letter-spacing: 0.01em; margin: 0 0 20px;
+    }
+    .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+    h1 {
+      margin: 0 0 20px; font-size: clamp(2.5rem, 5.2vw, 4.25rem);
+      line-height: 1.02; letter-spacing: -0.035em; font-weight: 500; max-width: 14ch;
+    }
+    .lede { margin: 0 0 28px; color: var(--muted); font-size: 18px; line-height: 1.55; max-width: 52ch; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    .button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 44px; padding: 0 18px; border-radius: 10px; font-size: 15px; font-weight: 500;
+      border: 1px solid transparent; transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+    }
+    .button.primary { background: var(--accent); color: var(--accent-ink); }
+    .button.primary:hover { background: #c6ff7f; color: var(--accent-ink); }
+    .button.secondary { border-color: var(--line-strong); color: var(--text); }
+    .button.secondary:hover { border-color: var(--text); color: var(--text); }
+    .meta { margin: 0; color: var(--faint); font-size: 13px; }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      overflow: hidden; font-family: var(--mono); font-size: 12.5px; line-height: 1.75;
+      box-shadow: 0 28px 60px -40px rgba(0, 0, 0, 0.9);
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--muted);
+    }
+    .panel-title { color: var(--text); font-size: 12px; letter-spacing: 0.02em; }
+    .panel-status { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted); }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+    .terminal { margin: 0; padding: 18px 16px; overflow-x: auto; color: #cfd8df; }
+    .terminal .prompt { color: var(--faint); }
+    .terminal .cmd { color: var(--text); }
+    .terminal .key { color: var(--muted); }
+    .terminal .val { color: var(--accent); }
+    .terminal .str { color: #d9e6b8; }
+    .terminal .comment { color: var(--faint); }
+    .route {
+      display: flex; align-items: center; gap: 0; padding: 14px 16px;
+      border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+      overflow-x: auto; white-space: nowrap; font-size: 11.5px;
+    }
+    .route-node { color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
+    .route-node.active { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+    .route-line {
+      flex: 1 1 28px; min-width: 20px; height: 1px; margin: 0 6px;
+      background: repeating-linear-gradient(90deg, var(--line-strong) 0 4px, transparent 4px 8px);
+    }
+    .panel-foot { padding: 10px 16px; color: var(--faint); font-size: 11.5px; }
+
+    .section { border-top: 1px solid var(--line); padding: 72px 0; }
+    .section-head { max-width: 680px; margin-bottom: 40px; }
+    .section h2 {
+      margin: 0 0 12px; font-size: clamp(1.6rem, 2.6vw, 2.15rem);
+      line-height: 1.15; letter-spacing: -0.02em; font-weight: 500;
+    }
+    .section p { margin: 0; color: var(--muted); }
+    .kicker {
+      display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px;
+      color: var(--faint); font-size: 12.5px; font-family: var(--mono);
+    }
+    .kicker::before { content: ""; width: 18px; height: 1px; background: var(--accent); }
+
+    .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+    .feature { padding-top: 20px; border-top: 1px solid var(--line); }
+    .feature svg { display: block; margin-bottom: 16px; color: var(--accent); }
+    .feature h3 { margin: 0 0 8px; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
+    .feature p { font-size: 14.5px; line-height: 1.6; }
+    .feature code { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+
+    .numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line); }
+    .stat { padding: 24px 24px 24px 0; border-bottom: 1px solid var(--line); }
+    .stat:nth-child(3n + 2), .stat:nth-child(3n + 3) { padding-left: 24px; border-left: 1px solid var(--line); }
+    .stat .figure {
+      font-family: var(--mono); font-size: clamp(1.5rem, 2.6vw, 2rem); line-height: 1.1;
+      color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+    }
+    .stat .figure em { font-style: normal; color: var(--accent); }
+    .stat .caption { margin-top: 6px; color: var(--muted); font-size: 13.5px; }
+    .stat .compare { margin-top: 2px; color: var(--faint); font-size: 12px; font-family: var(--mono); }
+    .footnote { margin-top: 20px; color: var(--faint); font-size: 12.5px; }
+    .footnote a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+
+    .surfaces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 56px; }
+    .surface {
+      display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 20px;
+      padding: 16px 0; border-bottom: 1px solid var(--line); align-items: baseline;
+    }
+    .surface dt { color: var(--text); font-family: var(--mono); font-size: 13px; }
+    .surface dd { margin: 0; color: var(--muted); font-size: 14px; }
+    .surface dd a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+    .surface dd a:hover { color: var(--accent); }
+
+    .install-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+    .code-block { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-bottom: 1px solid var(--line);
+      color: var(--faint); font-size: 12px; font-family: var(--mono);
+    }
+    .code-block pre { margin: 0; padding: 16px 14px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.8; color: #d5dee5; }
+    .code-block .prompt { color: var(--faint); }
+    .code-block .flag { color: var(--accent); }
+    .install-note { margin-top: 16px; color: var(--faint); font-size: 13px; }
+    .install-note code { font-family: var(--mono); color: var(--muted); }
+
+    .closing { padding: 72px 0 80px; border-top: 1px solid var(--line); }
+    .closing-grid { display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; flex-wrap: wrap; }
+    .closing h2 { margin: 0 0 10px; font-size: clamp(1.5rem, 2.4vw, 2rem); font-weight: 500; letter-spacing: -0.02em; }
+    .closing p { margin: 0; color: var(--muted); max-width: 56ch; }
+
+    .site-footer { border-top: 1px solid var(--line); padding: 28px 0 36px; color: var(--faint); font-size: 13px; }
+    .site-footer .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+    .footer-links { display: flex; gap: 20px; flex-wrap: wrap; }
+    .footer-links a { color: var(--faint); }
+    .footer-links a:hover { color: var(--text); }
+
+    @media (max-width: 900px) {
+      .hero { padding: 64px 0 56px; }
+      .hero-grid { grid-template-columns: 1fr; gap: 40px; }
+      h1 { max-width: 18ch; }
+      .features { grid-template-columns: 1fr; gap: 24px; }
+      .numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stat:nth-child(n) { padding-left: 0; border-left: 0; }
+      .stat:nth-child(2n) { padding-left: 20px; border-left: 1px solid var(--line); }
+      .surfaces { grid-template-columns: 1fr; }
+      .install-grid { grid-template-columns: 1fr; }
+      .site-nav { gap: 16px; }
+      .site-nav a:not(.nav-cta) { display: none; }
+    }
+    @media (max-width: 560px) {
+      .wrap { width: min(100% - 32px, var(--max)); }
+      .hero { padding: 48px 0 40px; }
+      .section { padding: 52px 0; }
+      .numbers { grid-template-columns: 1fr; }
+      .stat:nth-child(n) { padding: 18px 0; border-left: 0; }
+      .surface { grid-template-columns: 1fr; gap: 4px; }
+      .actions .button { width: 100%; }
+      .panel { font-size: 11.5px; }
+      .panel-head { padding: 10px 12px; }
+      .terminal { padding: 14px 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="./" aria-label="DroidPath home">
+        <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="7" fill="#12161A"/>
+          <path d="M9 22V12l7 5 7-5v10" fill="none" stroke="#B6F36A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle cx="9" cy="22" r="2.2" fill="#B6F36A"/>
+          <circle cx="23" cy="22" r="2.2" fill="#B6F36A"/>
+        </svg>
+        DroidPath
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#numbers">Benchmarks</a>
+        <a href="#install">Install</a>
+        <a class="nav-cta" href="https://github.com/V0val0x/DroidPath">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Android execution layer for AI agents</p>
+          <h1>Stop teaching agents to squint at screenshots.</h1>
+          <p class="lede">
+            DroidPath streams Android's accessibility tree in sub-millisecond time,
+            routes multi-screen flows with a persistent A* graph, and exposes it all
+            as nine MCP tools.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="#install">Install the SDK</a>
+            <a class="button secondary" href="https://github.com/V0val0x/DroidPath#readme">Read the docs</a>
+          </div>
+          <p class="meta">MIT · Rust + Kotlin · Windows, macOS, Linux</p>
+        </div>
+
+        <div class="panel" aria-label="Example DroidPath session">
+          <div class="panel-head">
+            <span class="panel-title">droidpath</span>
+            <span class="panel-status"><span class="status-dot" aria-hidden="true"></span> daemon ready</span>
+          </div>
+          <pre class="terminal"><span class="prompt">$</span> <span class="cmd">droidpath-mcp stats</span>
+<span class="key">vertex_count</span>     41
+<span class="key">edge_count</span>       65
+<span class="key">current_package</span>  com.android.settings
+
+<span class="prompt">&gt;&gt;&gt;</span> <span class="cmd">client.navigate_to_node(</span>
+<span class="comment">... </span>    <span class="str">"Night Light"</span>, auto_explore=<span class="val">True</span>)
+{<span class="str">"status"</span>: <span class="str">"arrived"</span>,
+ <span class="str">"steps_executed"</span>: 2,
+ <span class="str">"total_elapsed_ms"</span>: 54}</pre>
+          <div class="route" aria-label="Route: Settings, Display and touch, Night Light">
+            <span class="route-node">Settings</span>
+            <span class="route-line" aria-hidden="true"></span>
+            <span class="route-node">Display and touch</span>
+            <span class="route-line" aria-hidden="true"></span>
+            <span class="route-node active">Night Light</span>
+          </div>
+          <div class="panel-foot">2 hops · 1 tool call · 54 ms</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">why droidpath</p>
+          <h2>Structure the agent can act on.</h2>
+          <p>Not another screenshot loop. DroidPath gives agents a live UI model, a memory of where things are, and guardrails that survive real devices.</p>
+        </div>
+        <div class="features">
+          <article class="feature">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <rect x="4" y="3" width="16" height="18" rx="2"/>
+              <path d="M8 8h8M8 12h8M8 16h5"/>
+            </svg>
+            <h3>Structure, not pixels</h3>
+            <p>A Kotlin daemon streams incremental accessibility diffs. Agents see text, bounds, roles and clickability - not a fresh JPEG every turn.</p>
+          </article>
+          <article class="feature">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <circle cx="5" cy="18" r="2"/>
+              <circle cx="12" cy="6" r="2"/>
+              <circle cx="19" cy="18" r="2"/>
+              <path d="M6.5 16.5 10.5 8M13.5 8l4 8.5"/>
+            </svg>
+            <h3>A map that remembers</h3>
+            <p>Screens become a persistent Spatial Graph. A* executes multi-hop flows locally - one LLM call instead of four to ten.</p>
+          </article>
+          <article class="feature">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/>
+              <path d="M9 12l2 2 4-4"/>
+            </svg>
+            <h3>Safety is the default</h3>
+            <p>Hazardous actions stop at <code>requires_confirmation</code>. FLAG_SECURE screens pause input and vision. Passwords and cards are redacted before persistence.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="numbers">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">measured, not promised</p>
+          <h2>Numbers from the repository.</h2>
+          <p>Every figure below comes from a committed benchmark or the test suite - no marketing rounding.</p>
+        </div>
+        <div class="numbers">
+          <div class="stat">
+            <div class="figure"><em>0.32 ms</em></div>
+            <div class="caption">Steady-state Shadow DOM tree read</div>
+            <div class="compare">vs 2,423.9 ms adb uiautomator dump</div>
+          </div>
+          <div class="stat">
+            <div class="figure"><em>7,575×</em></div>
+            <div class="caption">Faster than XML dumping</div>
+            <div class="compare">Pixel 10a, unlocked device</div>
+          </div>
+          <div class="stat">
+            <div class="figure"><em>1</em></div>
+            <div class="caption">LLM call for a multi-screen route</div>
+            <div class="compare">instead of 4-10 screenshot turns</div>
+          </div>
+          <div class="stat">
+            <div class="figure"><em>2.56×</em></div>
+            <div class="caption">Fewer tokens than a screenshot loop</div>
+            <div class="compare">28,254 → 11,037 tokens, 5 tasks</div>
+          </div>
+          <div class="stat">
+            <div class="figure"><em>2.61×</em></div>
+            <div class="caption">Lower cost per task</div>
+            <div class="compare">$0.10204 → $0.03911, 5 tasks</div>
+          </div>
+          <div class="stat">
+            <div class="figure"><em>0.045 ms</em></div>
+            <div class="caption">Added relay latency</div>
+            <div class="compare">loopback: 0.182 ms direct → 0.227 ms relay</div>
+          </div>
+        </div>
+        <p class="footnote">
+          Sources: <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/benchmarks.md">docs/benchmarks.md</a>
+          and <a href="https://github.com/V0val0x/DroidPath/blob/main/packages/computer-use-adapter/README.md">packages/computer-use-adapter/README.md</a>.
+          Computer-use figures use five scripted tasks against a mock Android daemon; success was 5/5 for both policies.
+        </p>
+      </div>
+    </section>
+
+    <section class="section" id="surfaces">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">one core</p>
+          <h2>Every surface your agent needs.</h2>
+          <p>The same Rust router and Kotlin daemon behind MCP, Python, Anthropic computer use, and a self-hosted relay.</p>
+        </div>
+        <dl class="surfaces">
+          <div class="surface">
+            <dt>MCP server</dt>
+            <dd>Nine tools over stdio or HTTP/SSE. <a href="https://github.com/V0val0x/DroidPath#readme">Docs</a></dd>
+          </div>
+          <div class="surface">
+            <dt>Python SDK</dt>
+            <dd><code>pip install droidpath</code> - typed client, macros, memory. <a href="https://github.com/V0val0x/DroidPath/blob/main/packages/droidpath-sdk-python/README.md">SDK README</a></dd>
+          </div>
+          <div class="surface">
+            <dt>Computer use</dt>
+            <dd>Drop-in Anthropic <code>computer</code> tool for Android. <a href="https://github.com/V0val0x/DroidPath/blob/main/packages/computer-use-adapter/README.md">Adapter README</a></dd>
+          </div>
+          <div class="surface">
+            <dt>Cloud relay</dt>
+            <dd>Reach devices behind NAT with authenticated WebSockets. <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/relay.md">Relay guide</a></dd>
+          </div>
+          <div class="surface">
+            <dt>Desktop HUD</dt>
+            <dd>Live Spatial Graph explorer in Tauri v2. <a href="https://github.com/V0val0x/DroidPath">Repository</a></dd>
+          </div>
+          <div class="surface">
+            <dt>Kotlin daemon</dt>
+            <dd>On-device accessibility stream and native input. <a href="https://github.com/V0val0x/DroidPath/tree/main/android-daemon">Source</a></dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">sixty seconds</p>
+          <h2>Install and call the first tool.</h2>
+          <p>You need a connected Android device with USB debugging, or the relay for a remote one.</p>
+        </div>
+        <div class="install-grid">
+          <div class="code-block">
+            <div class="code-head"><span>Python SDK</span><span>pip</span></div>
+            <pre><span class="prompt">$</span> git clone https://github.com/V0val0x/DroidPath.git
+<span class="prompt">$</span> pip install ./DroidPath/packages/droidpath-sdk-python
+
+<span class="prompt">&gt;&gt;&gt;</span> from droidpath import DroidPathClient
+<span class="prompt">&gt;&gt;&gt;</span> with DroidPathClient(deploy=True) as client:
+<span class="prompt">... </span>    print(client.get_ui_tree().nodes[:2])</pre>
+          </div>
+          <div class="code-block">
+            <div class="code-head"><span>MCP server</span><span>stdio</span></div>
+            <pre><span class="prompt">$</span> droidpath-mcp <span class="flag">--stdio</span>
+
+<span class="comment"># or connect through a relay</span>
+<span class="prompt">$</span> droidpath-mcp <span class="flag">--stdio</span> \
+    <span class="flag">--relay</span> wss://relay.example.com \
+    <span class="flag">--device-id</span> pixel-8</pre>
+          </div>
+        </div>
+        <p class="install-note">Prebuilt binaries are on the <a href="https://github.com/V0val0x/DroidPath/releases">releases page</a>. PyPI publication is in progress; the source install above works today. The relay ships with <code>docker compose</code>.</p>
+      </div>
+    </section>
+
+    <section class="closing">
+      <div class="wrap closing-grid">
+        <div>
+          <h2>Open source, built for real devices.</h2>
+          <p>MIT licensed. Read the code, run the benchmarks, file an issue - or just point your agent at a phone and watch it work.</p>
+        </div>
+        <div class="actions" style="margin: 0">
+          <a class="button primary" href="https://github.com/V0val0x/DroidPath">Star on GitHub</a>
+          <a class="button secondary" href="https://github.com/V0val0x/DroidPath/blob/main/docs/integrations.md">Integration guides</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>DroidPath · MIT · Built with Rust, Kotlin and Tauri</span>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="https://github.com/V0val0x/DroidPath">GitHub</a>
+        <a href="https://github.com/V0val0x/DroidPath/releases">Releases</a>
+        <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/integrations.md">Integrations</a>
+        <a href="https://github.com/V0val0x/DroidPath/blob/main/SECURITY.md">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

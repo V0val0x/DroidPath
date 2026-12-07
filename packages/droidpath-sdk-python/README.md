@@ -10,6 +10,13 @@ nine DroidPath tools as typed Python methods. No MCP client framework required.
 pip install droidpath
 ```
 
+Until the PyPI release is live, install from the repository:
+
+```bash
+git clone https://github.com/V0val0x/DroidPath.git
+pip install ./DroidPath/packages/droidpath-sdk-python
+```
+
 ```python
 from droidpath import DroidPathClient
 

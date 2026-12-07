@@ -11,7 +11,7 @@
 [![CI](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml/badge.svg)](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml)
 [![V0val0x/DroidPath MCP server](https://glama.ai/mcp/servers/V0val0x/DroidPath/badges/score.svg)](https://glama.ai/mcp/servers/V0val0x/DroidPath)
 
-**English** | [Русская версия (Russian)](README_RU.md) · [Agent Integrations](docs/integrations.md) · [Benchmarks](docs/benchmarks.md) · [Headless Docker Fleets](docs/headless-docker.md) · [Cloud Relay](docs/relay.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+**English** | [Русская версия (Russian)](README_RU.md) · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Agent Integrations](docs/integrations.md) · [Benchmarks](docs/benchmarks.md) · [Comparison](docs/comparison.md) · [Headless Docker Fleets](docs/headless-docker.md) · [Cloud Relay](docs/relay.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ![DroidPath Autonomous Android Agent Infrastructure Demo](./assets/thumbnail.png)
 
@@ -83,6 +83,25 @@ droidpath-mcp schemas --format openai       # Print standardized OpenAI function
 ```
 
 ---
+
+## Python SDK
+
+The official SDK wraps the nine MCP tools with typed methods, portable macros,
+agent memory, and usage guards:
+
+```bash
+git clone https://github.com/V0val0x/DroidPath.git
+pip install ./DroidPath/packages/droidpath-sdk-python   # PyPI release pending
+```
+
+```python
+from droidpath import DroidPathClient
+
+with DroidPathClient(deploy=True) as client:
+    print(client.get_ui_tree().nodes[:2])
+```
+
+See [packages/droidpath-sdk-python](packages/droidpath-sdk-python/README.md) for the full API.
 
 ## Agent Framework & SDK Integrations
 

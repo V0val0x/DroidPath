@@ -1,0 +1,51 @@
+# DroidPath
+
+> Sub-millisecond Android control for AI agents: a Shadow DOM accessibility
+> stream, a persistent A* UI graph, nine MCP tools, a Python SDK, an Anthropic
+> computer-use adapter, and a self-hostable WebSocket relay.
+
+DroidPath is an execution layer for autonomous Android agents. It replaces
+screenshot-only loops with structured accessibility data and local multi-screen
+routing, while keeping hazardous actions behind human confirmation.
+
+## Start here
+
+- [Landing page](https://v0val0x.github.io/DroidPath/)
+- [README](https://github.com/V0val0x/DroidPath#readme)
+- [Agent integrations](https://github.com/V0val0x/DroidPath/blob/main/docs/integrations.md)
+- [Benchmarks](https://github.com/V0val0x/DroidPath/blob/main/docs/benchmarks.md)
+- [Cloud relay](https://github.com/V0val0x/DroidPath/blob/main/docs/relay.md)
+- [Headless Docker fleets](https://github.com/V0val0x/DroidPath/blob/main/docs/headless-docker.md)
+- [Comparison with other Android automation stacks](https://github.com/V0val0x/DroidPath/blob/main/docs/comparison.md)
+- [Security policy](https://github.com/V0val0x/DroidPath/blob/main/SECURITY.md)
+
+## What it does
+
+- Streams incremental Android accessibility diffs from an on-device Kotlin
+  daemon over loopback TCP or a relay.
+- Compiles screens into a persistent Spatial Graph and executes multi-hop
+  workflows locally with A*: one LLM call instead of four to ten.
+- Exposes nine MCP tools, typed OpenAI/Anthropic/MCP schemas, opt-in hybrid
+  vision, and structured PII-redacted failure feedback.
+- Ships a Python SDK with portable macros, agent memory, a macro-aware agent,
+  and entitlement meters.
+- Gates payments, transfers, deletes and other hazardous actions behind
+  `requires_confirmation`; blocks vision and input on `FLAG_SECURE` screens.
+- Runs on Windows, macOS and Linux hosts, with a Kotlin daemon on Android.
+
+## Install
+
+```bash
+# PyPI release is pending; install the SDK from the repository:
+git clone https://github.com/V0val0x/DroidPath.git
+pip install ./DroidPath/packages/droidpath-sdk-python
+
+# MCP server (prebuilt binaries on the releases page):
+droidpath-mcp --stdio
+```
+
+Prebuilt binaries: <https://github.com/V0val0x/DroidPath/releases>
+
+## License
+
+MIT.
