@@ -4,7 +4,7 @@
   "title": "DroidPath",
   "description": "Persistent A* UI router & Shadow DOM MCP server for autonomous Android control (Win/Linux/macOS)",
   "version": "2.4.0",
-  "websiteUrl": "https://github.com/V0val0x/DroidPath",
+  "websiteUrl": "https://v0val0x.github.io/DroidPath/",
   "repository": {
     "url": "https://github.com/V0val0x/DroidPath",
     "source": "github",
