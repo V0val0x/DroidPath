@@ -1,0 +1,10 @@
+DroidPath daemon protocol notes (bundled with the companion APK).
+
+The on-device daemon listens on loopback TCP 127.0.0.1:27189. Requests and
+responses are newline-delimited JSON (NDJSON): one JSON object per line,
+requests are matched to responses by id, and the first message from the daemon
+is a hello handshake that reports its build version.
+
+The companion app does not speak this protocol yet. This file exists so the
+self-check can verify that bundled assets inside the APK are readable before
+any networking code is added in a later phase.
