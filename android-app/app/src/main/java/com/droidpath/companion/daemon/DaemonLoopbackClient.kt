@@ -19,6 +19,7 @@ class DaemonLoopbackClient(
 ) : AutoCloseable {
 
     private var socket: Socket? = null
+    private var reader: BufferedReader? = null
 
     /** True when the daemon's loopback port accepts a TCP connection. */
     fun checkPort(): Boolean = try {
@@ -38,6 +39,7 @@ class DaemonLoopbackClient(
         sock.connect(java.net.InetSocketAddress(host, port), connectTimeoutMs)
         sock.soTimeout = readTimeoutMs
         socket = sock
+        reader = BufferedReader(InputStreamReader(sock.getInputStream(), Charsets.UTF_8))
         val hello = readFrame()
         require(hello["type"] == "hello") { "expected hello frame, got: ${hello["type"]}" }
         // The daemon always follows hello with an initial snapshot; drain it so
@@ -76,17 +78,21 @@ class DaemonLoopbackClient(
     }
 
     private fun readFrame(): Map<String, Any?> {
-        val input = socket?.getInputStream() ?: error("not connected")
-        val reader = BufferedReader(InputStreamReader(input, Charsets.UTF_8))
-        val line = reader.readLine() ?: error("daemon closed the connection")
+        val activeReader = reader ?: error("not connected")
+        val line = activeReader.readLine() ?: error("daemon closed the connection")
         return DaemonJson.parseObject(line)
     }
 
     override fun close() {
         try {
-            socket?.close()
+            reader?.close()
         } finally {
-            socket = null
+            reader = null
+            try {
+                socket?.close()
+            } finally {
+                socket = null
+            }
         }
     }
 }
