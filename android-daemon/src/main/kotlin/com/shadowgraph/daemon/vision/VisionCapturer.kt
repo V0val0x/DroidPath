@@ -71,6 +71,35 @@ object VisionCapturer {
         )
     }
 
+    /**
+     * SurfaceFlinger returns an all-black bitmap (instead of null) for FLAG_SECURE
+     * windows on some devices. Such a frame carries no pixels and must be treated
+     * as unavailable rather than streamed as a valid screenshot.
+     */
+    fun isUniformlyBlackPixels(pixels: IntArray): Boolean {
+        if (pixels.isEmpty()) return false
+        for (pixel in pixels) {
+            if ((pixel and 0x00FFFFFF) != 0) return false
+        }
+        return true
+    }
+
+    private fun samplePixels(bitmap: Bitmap, samples: Int = 24): IntArray {
+        val stepX = max(1, bitmap.width / samples)
+        val stepY = max(1, bitmap.height / samples)
+        val values = ArrayList<Int>(samples * samples)
+        var y = 0
+        while (y < bitmap.height) {
+            var x = 0
+            while (x < bitmap.width) {
+                values.add(bitmap.getPixel(x, y))
+                x += stepX
+            }
+            y += stepY
+        }
+        return values.toIntArray()
+    }
+
     fun capture(
         uia: UiAutomation?,
         isSecureScreenActive: Boolean,
@@ -103,6 +132,16 @@ object VisionCapturer {
                     quality = clampedQuality,
                     blockedReason = "FLAG_SECURE_OR_UNAVAILABLE",
                     error = "screenshot_blocked_or_unavailable",
+                    elapsedMs = max(0L, SystemClock.uptimeMillis() - startMs)
+                )
+            }
+
+            if (isUniformlyBlackPixels(samplePixels(rawBitmap))) {
+                return VisionCaptureResult(
+                    ok = false,
+                    quality = clampedQuality,
+                    blockedReason = "FLAG_SECURE_OR_UNAVAILABLE",
+                    error = "screenshot_uniformly_black",
                     elapsedMs = max(0L, SystemClock.uptimeMillis() - startMs)
                 )
             }

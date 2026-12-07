@@ -571,9 +571,8 @@ class ComputerUseAdapter:
     def _state_from_result(self, result: ToolResult) -> ScreenState:
         nodes = result.nodes
         vision = result.vision or {}
-        secure = (
-            vision.get("blocked_reason") == "FLAG_SECURE" or result.status == "secure_screen_active"
-        )
+        blocked_reason = str(vision.get("blocked_reason") or "")
+        secure = "FLAG_SECURE" in blocked_reason or result.status == "secure_screen_active"
         screenshot = None if secure else result.image
         device_width, device_height = self._infer_device_size(nodes)
         if screenshot is not None:
