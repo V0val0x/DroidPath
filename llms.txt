@@ -18,6 +18,7 @@ routing, while keeping hazardous actions behind human confirmation.
 - [Cloud relay](https://github.com/V0val0x/DroidPath/blob/main/docs/relay.md)
 - [Headless Docker fleets](https://github.com/V0val0x/DroidPath/blob/main/docs/headless-docker.md)
 - [Comparison with other Android automation stacks](https://github.com/V0val0x/DroidPath/blob/main/docs/comparison.md)
+- [Press kit and distribution checklist](https://github.com/V0val0x/DroidPath/blob/main/docs/press-kit.md)
 - [Security policy](https://github.com/V0val0x/DroidPath/blob/main/SECURITY.md)
 
 ## What it does

@@ -11,11 +11,11 @@
 [![CI](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml/badge.svg)](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml)
 [![V0val0x/DroidPath MCP server](https://glama.ai/mcp/servers/V0val0x/DroidPath/badges/score.svg)](https://glama.ai/mcp/servers/V0val0x/DroidPath)
 
-**English** | [Русская версия (Russian)](README_RU.md) · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Launch Video](./launch-video/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use Adapter](packages/computer-use-adapter/README.md) · [Agent Integrations](docs/integrations.md) · [Benchmarks](docs/benchmarks.md) · [Comparison](docs/comparison.md) · [Headless Docker Fleets](docs/headless-docker.md) · [Cloud Relay](docs/relay.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+**English** | [Русская версия (Russian)](README_RU.md) · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Launch Video](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use Adapter](packages/computer-use-adapter/README.md) · [Agent Integrations](docs/integrations.md) · [Benchmarks](docs/benchmarks.md) · [Comparison](docs/comparison.md) · [Press Kit](docs/press-kit.md) · [Headless Docker Fleets](docs/headless-docker.md) · [Cloud Relay](docs/relay.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-[![Watch DroidPath Stage 1 Launch Video (60s, 1080p60 MP4)](./launch-video/thumbnail_16x9.png)](./launch-video/droidpath_stage1_master_60s.mp4)
+[![Watch DroidPath Stage 1 Launch Video (60s, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_master_60s.mp4)
 
-**Launch Video (60 fps H.264 + AAC):** [▶ Watch 60s Master (16:9 MP4)](./launch-video/droidpath_stage1_master_60s.mp4) · [30s Vertical (9:16 MP4)](./launch-video/droidpath_stage1_vertical_30s.mp4) · [15s Teaser (9:16 MP4)](./launch-video/droidpath_stage1_teaser_15s.mp4) · [Captions (.srt)](./launch-video/droidpath_stage1.srt) · [Reproducible Pipeline](./launch-video/README.md)
+**Launch Video (60 fps H.264 + AAC):** [▶ Watch 60s Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_master_60s.mp4) · [30s Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_vertical_30s.mp4) · [15s Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_teaser_15s.mp4) · [Captions (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1.srt)
 
 <details>
 <summary>Inline motion preview (GIF)</summary>

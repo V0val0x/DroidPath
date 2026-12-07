@@ -19,6 +19,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230B0D0F'/%3E%3Cpath d='M9 22V12l7 5 7-5v10' fill='none' stroke='%23B6F36A' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3Ccircle cx='9' cy='22' r='2.2' fill='%23B6F36A'/%3E%3Ccircle cx='23' cy='22' r='2.2' fill='%23B6F36A'/%3E%3C/svg%3E">
   <style>
     :root {
+      color-scheme: dark;
       --bg: #0b0d0f;
       --surface: #12161a;
       --surface-2: #171c21;
@@ -26,7 +27,7 @@
       --line-strong: rgba(244, 247, 250, 0.16);
       --text: #f2f5f7;
       --muted: #a3adb6;
-      --faint: #8b959e;
+      --faint: #8f98a6;
       --accent: #b6f36a;
       --accent-ink: #101408;
       --danger: #ff9a8a;
@@ -49,6 +50,10 @@
       text-rendering: optimizeLegibility;
     }
     a { color: inherit; text-decoration: none; }
+    pre, .terminal, .route, .site-nav { scrollbar-width: thin; scrollbar-color: #2d333b transparent; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2d333b; border-radius: 999px; border: 2px solid var(--bg); }
     a:hover { color: var(--accent); }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
     .skip {
@@ -80,14 +85,9 @@
       display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
       gap: 64px; align-items: center;
     }
-    .eyebrow {
-      display: inline-flex; align-items: center; gap: 8px;
-      color: var(--muted); font-size: 13px; letter-spacing: 0.01em; margin: 0 0 20px;
-    }
-    .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
     h1 {
       margin: 0 0 20px; font-size: clamp(2.5rem, 5.2vw, 4.25rem);
-      line-height: 1.02; letter-spacing: -0.035em; font-weight: 500; max-width: 14ch;
+      line-height: 1.08; letter-spacing: -0.025em; font-weight: 500; max-width: 14ch;
     }
     .lede { margin: 0 0 28px; color: var(--muted); font-size: 18px; line-height: 1.55; max-width: 52ch; }
     .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
@@ -127,20 +127,20 @@
       overflow-x: auto; white-space: nowrap; font-size: 11.5px;
     }
     .route-node { color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
-    .route-node.active { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+    .route-node.active { color: #c4ff61; background: rgba(182, 243, 106, 0.12); border-color: rgba(182, 243, 106, 0.45); }
     .route-line {
       flex: 1 1 28px; min-width: 20px; height: 1px; margin: 0 6px;
-      background: repeating-linear-gradient(90deg, var(--line-strong) 0 4px, transparent 4px 8px);
+      background: repeating-linear-gradient(90deg, #525a66 0 4px, transparent 4px 8px);
     }
     .panel-foot { padding: 10px 16px; color: var(--faint); font-size: 11.5px; }
 
-    .section { border-top: 1px solid var(--line); padding: 72px 0; }
+    .section { border-top: 1px solid var(--line); padding: 84px 0; }
     .section-head { max-width: 680px; margin-bottom: 40px; }
     .section h2 {
       margin: 0 0 12px; font-size: clamp(1.6rem, 2.6vw, 2.15rem);
       line-height: 1.15; letter-spacing: -0.02em; font-weight: 500;
     }
-    .section p { margin: 0; color: var(--muted); }
+    .section p { margin: 0; color: var(--muted); text-wrap: pretty; }
     .kicker {
       display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px;
       color: var(--faint); font-size: 12.5px; font-family: var(--mono);
@@ -151,8 +151,11 @@
     .feature { padding-top: 20px; border-top: 1px solid var(--line); }
     .feature svg { display: block; margin-bottom: 16px; color: var(--accent); }
     .feature h3 { margin: 0 0 8px; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
-    .feature p { font-size: 14.5px; line-height: 1.6; }
-    .feature code { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+    .feature p { font-size: 14.5px; line-height: 1.6; text-wrap: pretty; }
+    .feature code, .faq code {
+      font-family: var(--mono); font-size: 0.875em; padding: 0.1em 0.35em;
+      border-radius: 4px; background: rgba(244, 247, 250, 0.06); color: #e5e7eb;
+    }
 
     .numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line); }
     .stat { padding: 24px 24px 24px 0; border-bottom: 1px solid var(--line); }
@@ -191,16 +194,16 @@
     .install-note { margin-top: 16px; color: var(--faint); font-size: 13px; }
     .install-note code { font-family: var(--mono); color: var(--muted); }
 
-    .faq { max-width: 860px; }
+    .faq { max-width: 720px; }
     .faq details { border-bottom: 1px solid var(--line); padding: 16px 0; }
     .faq summary {
       cursor: pointer; list-style: none; display: flex; align-items: center;
       justify-content: space-between; gap: 16px; color: var(--text); font-size: 15px;
     }
     .faq summary::-webkit-details-marker { display: none; }
-    .faq summary::after { content: "+"; color: var(--faint); font-family: var(--mono); font-size: 16px; }
+    .faq summary::after { content: "+"; color: var(--faint); font-family: var(--mono); font-size: 1.125rem; }
     .faq details[open] summary::after { content: "\2212"; }
-    .faq p { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; max-width: 68ch; }
+    .faq p { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; max-width: 68ch; text-wrap: pretty; }
     .faq code { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
 
     .closing { padding: 72px 0 80px; border-top: 1px solid var(--line); }
@@ -227,10 +230,22 @@
       .site-nav { gap: 16px; }
       .site-nav a:not(.nav-cta) { display: none; }
     }
+    @media (max-width: 640px) {
+      .site-header .wrap { min-height: 0; padding: 14px 0 0; flex-wrap: wrap; }
+      .site-header .wrap { position: relative; }
+      .site-nav {
+        order: 3; width: 100%; gap: 16px; margin-top: 10px; padding: 8px 0 10px;
+        border-top: 1px solid var(--line); overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .site-nav::-webkit-scrollbar { display: none; }
+      .site-nav a:not(.nav-cta) { display: inline; white-space: nowrap; font-size: 13.5px; }
+      .site-nav .nav-cta { position: absolute; top: 12px; right: 0; margin: 0; white-space: nowrap; }
+    }
     @media (max-width: 560px) {
       .wrap { width: min(100% - 32px, var(--max)); }
-      .hero { padding: 48px 0 40px; }
-      .section { padding: 52px 0; }
+      .hero { padding: 32px 0 40px; }
+      .section { padding: 56px 0; }
       .numbers { grid-template-columns: 1fr; }
       .stat:nth-child(n) { padding: 18px 0; border-left: 0; }
       .surface { grid-template-columns: 1fr; gap: 4px; }
@@ -272,7 +287,7 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div>
-          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Android execution layer for AI agents</p>
+          <p class="kicker">android execution layer for ai agents</p>
           <h1>Stop teaching agents to squint at screenshots.</h1>
           <p class="lede">
             DroidPath streams Android's accessibility tree in sub-millisecond time,
@@ -280,7 +295,7 @@
             as nine MCP tools.
           </p>
           <div class="actions">
-            <a class="button primary" href="#install">Install the SDK</a>
+            <a class="button primary" href="#install">Install DroidPath</a>
             <a class="button secondary" href="https://github.com/V0val0x/DroidPath#readme">Read the docs</a>
           </div>
           <p class="meta">MIT · No root · Windows, macOS, Linux</p>
@@ -318,7 +333,7 @@
         <div class="section-head">
           <p class="kicker">why droidpath</p>
           <h2>Structure the agent can act on.</h2>
-          <p>Not another screenshot loop. DroidPath gives agents a live UI model, a memory of where things are, and guardrails that survive real devices.</p>
+          <p>DroidPath gives agents a live UI model, a memory of where things are, and guardrails that survive real devices.</p>
         </div>
         <div class="features">
           <article class="feature">
@@ -327,7 +342,7 @@
               <path d="M8 8h8M8 12h8M8 16h5"/>
             </svg>
             <h3>Structure, not pixels</h3>
-            <p>A Kotlin daemon streams incremental accessibility diffs. Agents see text, bounds, roles and clickability - not a fresh JPEG every turn.</p>
+            <p>A Kotlin daemon streams incremental accessibility diffs. Agents see text, bounds, roles and clickability, not a fresh JPEG every turn.</p>
           </article>
           <article class="feature">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
@@ -337,7 +352,7 @@
               <path d="M6.5 16.5 10.5 8M13.5 8l4 8.5"/>
             </svg>
             <h3>A map that remembers</h3>
-            <p>Screens become a persistent Spatial Graph. A* executes multi-hop flows locally - one LLM call instead of four to ten.</p>
+            <p>Screens become a persistent Spatial Graph. A* executes multi-hop flows locally: one LLM call instead of four to ten.</p>
           </article>
           <article class="feature">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
@@ -354,9 +369,9 @@
     <section class="section" id="numbers">
       <div class="wrap">
         <div class="section-head">
-          <p class="kicker">measured, not promised</p>
+          <p class="kicker">benchmarks</p>
           <h2>Numbers from the repository.</h2>
-          <p>Every figure below comes from a committed benchmark or the test suite - no marketing rounding.</p>
+          <p>Every figure below comes from a committed benchmark or the test suite, with no marketing rounding.</p>
         </div>
         <div class="numbers">
           <div class="stat">
@@ -387,7 +402,7 @@
           <div class="stat">
             <div class="figure"><em>0.045 ms</em></div>
             <div class="caption">Added relay latency</div>
-            <div class="compare">loopback: 0.182 ms direct → 0.227 ms relay</div>
+            <div class="compare">0.182 → 0.227 ms (loopback)</div>
           </div>
         </div>
         <p class="footnote">
@@ -445,7 +460,8 @@
           <div class="code-block wide">
             <div class="code-head"><span>Quick install</span><span>macOS · Linux · Windows</span></div>
             <pre><span class="comment"># macOS / Linux</span>
-<span class="prompt">$</span> curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh | bash -s -- <span class="flag">--configure-mcp all --deploy</span>
+<span class="prompt">$</span> curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh \
+    | bash -s -- <span class="flag">--configure-mcp all --deploy</span>
 
 <span class="comment"># Windows PowerShell</span>
 <span class="prompt">&gt;</span> irm https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.ps1 | iex</pre>
@@ -481,7 +497,7 @@
           <p>Short answers. The full setup guide is in the repository.</p>
         </div>
         <div class="faq">
-          <details>
+          <details open>
             <summary>Do I need root or a custom ROM?</summary>
             <p>No. You need Android 8 or newer and USB debugging enabled once. DroidPath runs its daemon through adb, so nothing is installed from the Play Store.</p>
           </details>
@@ -502,7 +518,7 @@
             <p>Yes. MIT licensed, no account, no tiers, no usage limits.</p>
           </details>
           <details>
-            <summary>Several phones at once?</summary>
+            <summary>Can I control several phones at once?</summary>
             <p>Yes. Pass <code>device_serial</code> per call, or run one server per phone with a different <code>--daemon-port</code>.</p>
           </details>
         </div>
