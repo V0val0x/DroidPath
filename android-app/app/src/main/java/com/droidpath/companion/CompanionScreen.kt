@@ -54,9 +54,15 @@ private val AccentInk = Color(0xFF101408)
 private val Danger = Color(0xFFFF9A8A)
 
 @Composable
-fun CompanionScreen(onSelfCheck: () -> SelfCheckResult) {
+fun CompanionScreen(
+    onSelfCheck: () -> SelfCheckResult,
+    daemonStatus: () -> String = { "not running" },
+    onDaemonPing: () -> Boolean? = { null },
+) {
     var checked by remember { mutableStateOf(false) }
     var failureNote by remember { mutableStateOf<String?>(null) }
+    var daemonText by remember { mutableStateOf(daemonStatus()) }
+    var daemonPinged by remember { mutableStateOf<Boolean?>(onDaemonPing()) }
 
     Column(
         modifier = Modifier
@@ -84,7 +90,7 @@ fun CompanionScreen(onSelfCheck: () -> SelfCheckResult) {
         }
 
         Spacer(modifier = Modifier.height(28.dp))
-        StatusCard(checked = checked)
+        StatusCard(checked = checked, daemonText = daemonText, daemonPinged = daemonPinged)
 
         failureNote?.let { note ->
             Spacer(modifier = Modifier.height(12.dp))
@@ -111,7 +117,7 @@ fun CompanionScreen(onSelfCheck: () -> SelfCheckResult) {
 }
 
 @Composable
-private fun StatusCard(checked: Boolean) {
+private fun StatusCard(checked: Boolean, daemonText: String, daemonPinged: Boolean?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -119,9 +125,19 @@ private fun StatusCard(checked: Boolean) {
             .background(Surface)
             .border(width = 1.dp, color = Line, shape = RoundedCornerShape(14.dp)),
     ) {
-        StatusRow(label = "Daemon", value = "not running", valueColor = Faint)
+        val daemonColor = when {
+            daemonPinged == true -> Accent
+            daemonPinged == false -> Danger
+            else -> Faint
+        }
+        val daemonValue = when {
+            daemonPinged == true -> "pong received"
+            daemonPinged == false -> "unreachable"
+            else -> daemonText
+        }
+        StatusRow(label = "Daemon", value = daemonValue, valueColor = daemonColor)
         Hairline()
-        StatusRow(label = "Shizuku", value = "not available", valueColor = Faint)
+        StatusRow(label = "Shizuku", value = "next phase", valueColor = Faint)
         Hairline()
         StatusRow(
             label = "Protocol",
