@@ -129,6 +129,15 @@ Use `wss://`, keep private keys out of logs and `.env` commits, and don't mix th
 
 ## Feature scope in relay mode
 
+**Scope resolution for Stage 1:** relay-only `android_type_text` is explicitly
+out of scope. In relay mode it returns an `isError` tool result rather than
+attempting local `adb`. Use a **separate local-ADB `droidpath-mcp` instance**
+(without `--relay`) for text entry, or leave text injection to a caller. The
+relay transport itself does not require removing `android_type_text`; a future
+relay-native text-entry command must add an explicit protocol version bump and a
+cross-daemon interop test. The remaining relay-mode failure paths are hard-blocked
+against accidental local `adb` or `uiautomator` dispatch.
+
 Works over relay: `android_get_ui_tree`, `android_navigate_to_node`,
 `android_explore_and_click`, `android_tap_element`, `android_swipe`,
 `android_keyevent`, `android_graph_stats`, `android_list_devices`, hybrid vision
