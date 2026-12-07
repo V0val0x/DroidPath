@@ -63,9 +63,10 @@ fun CompanionScreen(
     var checked by remember { mutableStateOf(false) }
     var failureNote by remember { mutableStateOf<String?>(null) }
     var daemonText by remember { mutableStateOf(daemonStatus()) }
-    // The ping runs off the main thread; accept the precomputed result first
-    // and fall back to the callback for direct embedding.
-    var daemonPinged by remember { mutableStateOf<Boolean?>(daemonPingResult ?: onDaemonPing()) }
+    // The ping runs off the main thread; the activity feeds the result here
+    // via state, so read it directly instead of snapshotting it once.
+    var daemonPinged by remember { mutableStateOf<Boolean?>(onDaemonPing()) }
+    daemonPinged = daemonPingResult ?: daemonPinged
 
     Column(
         modifier = Modifier
