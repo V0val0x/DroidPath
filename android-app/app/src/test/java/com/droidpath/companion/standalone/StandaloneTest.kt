@@ -145,6 +145,28 @@ class StandaloneTest {
                 val error = DaemonJson.parseObject(reader.readLine())
                 assertEquals("error", error["type"])
             }
+            // A client that disconnects before reading its reply must not
+            // take the server (or the app process) down.
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress("127.0.0.1", server.boundPort), 2_000)
+                val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                reader.readLine()
+                reader.readLine()
+                val writer = BufferedWriter(OutputStreamWriter(socket.getOutputStream()))
+                writer.write("""{"cmd":"ping"}"""); writer.newLine(); writer.flush()
+            }
+            Thread.sleep(200)
+            assertTrue(server.isRunning)
+
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress("127.0.0.1", server.boundPort), 2_000)
+                val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                reader.readLine()
+                reader.readLine()
+                val writer = BufferedWriter(OutputStreamWriter(socket.getOutputStream()))
+                writer.write("""{"cmd":"ping"}"""); writer.newLine(); writer.flush()
+                assertEquals("pong", DaemonJson.parseObject(reader.readLine())["type"])
+            }
         } finally {
             server.stop()
         }

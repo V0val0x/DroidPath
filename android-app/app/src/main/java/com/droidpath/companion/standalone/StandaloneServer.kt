@@ -103,6 +103,16 @@ class StandaloneServer(
     }
 
     private fun handleClient(client: Socket) {
+        // A client can disconnect mid-write; an uncaught exception here would
+        // kill the whole app process on Android.
+        try {
+            serveClient(client)
+        } catch (_: Exception) {
+            // client went away
+        }
+    }
+
+    private fun serveClient(client: Socket) {
         client.use { socket ->
             socket.tcpNoDelay = true
             val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
