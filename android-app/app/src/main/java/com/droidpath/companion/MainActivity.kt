@@ -3,10 +3,14 @@ package com.droidpath.companion
 import com.droidpath.companion.daemon.DaemonLauncher
 import com.droidpath.companion.daemon.DaemonLoopbackClient
 
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.droidpath.companion.daemon.DaemonService
+import com.droidpath.companion.daemon.ShizukuDaemonController
+import rikka.shizuku.Shizuku
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,17 +24,35 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Shizuku grants shell-level access through its own dialog; the result
+        // arrives here rather than through onActivityResult.
+        Shizuku.addRequestPermissionResultListener { requestCode, grantResult ->
+            if (requestCode == ShizukuDaemonController.PERMISSION_REQUEST_CODE &&
+                grantResult == PackageManager.PERMISSION_GRANTED
+            ) {
+                ShizukuDaemonController.bind()
+            }
+        }
         setContent {
             // Daemon reachability is probed off the main thread: loopback
             // sockets are still NetworkOnMainThreadException on Android 17.
             var daemonPinged by remember { mutableStateOf<Boolean?>(null) }
+            // Keep the status live while the screen is visible: the daemon can
+            // be started or stopped from this same screen.
             LaunchedEffect(Unit) {
-                daemonPinged = withContext(Dispatchers.IO) { pingDaemonOnce() }
+                while (true) {
+                    daemonPinged = withContext(Dispatchers.IO) { pingDaemonOnce() }
+                    kotlinx.coroutines.delay(2000)
+                }
             }
             CompanionScreen(
                 onSelfCheck = ::runSelfCheck,
                 daemonStatus = ::daemonStatusText,
                 daemonPingResult = daemonPinged,
+                onStartDaemon = ::startDaemon,
+                onStopDaemon = ::stopDaemon,
+                shizukuStatus = ::shizukuStatusText,
             )
         }
     }
@@ -76,6 +98,22 @@ class MainActivity : ComponentActivity() {
     } catch (error: Exception) {
         android.util.Log.w(TAG, "daemon ping failed", error)
         false
+    }
+
+    /** Requests Shizuku access if needed, then starts the foreground service. */
+    private fun startDaemon() {
+        ShizukuDaemonController.ensurePermission()
+        DaemonService.start(this)
+    }
+
+    private fun stopDaemon() {
+        DaemonService.stop(this)
+    }
+
+    private fun shizukuStatusText(): String = when (ShizukuDaemonController.availability()) {
+        ShizukuDaemonController.Availability.NotRunning -> "not running"
+        ShizukuDaemonController.Availability.PermissionRequired -> "permission required"
+        ShizukuDaemonController.Availability.Ready -> "ready"
     }
 
     private companion object {

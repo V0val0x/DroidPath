@@ -52,6 +52,17 @@ class DaemonProcess(
         }
     }
 
+    /** True when a daemon process is currently alive on the device. */
+    fun isAlive(): Boolean =
+        try {
+            val process = ProcessBuilder("sh", "-c", "pgrep -f '[c]om.shadowgraph.daemon.DaemonMain'")
+                .redirectErrorStream(true)
+                .start()
+            process.waitFor() == 0
+        } catch (error: Exception) {
+            false
+        }
+
     fun stop(): State {
         shellCommandRunner("pkill -f '[c]om.shadowgraph.daemon.DaemonMain' || true")
         state = State.NotRunning

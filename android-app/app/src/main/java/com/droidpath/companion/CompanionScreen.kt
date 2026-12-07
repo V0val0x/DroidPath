@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,6 +60,9 @@ fun CompanionScreen(
     daemonStatus: () -> String = { "not running" },
     onDaemonPing: () -> Boolean? = { null },
     daemonPingResult: Boolean? = null,
+    onStartDaemon: () -> Unit = {},
+    onStopDaemon: () -> Unit = {},
+    shizukuStatus: () -> String = { "not running" },
 ) {
     var checked by remember { mutableStateOf(false) }
     var failureNote by remember { mutableStateOf<String?>(null) }
@@ -94,7 +98,12 @@ fun CompanionScreen(
         }
 
         Spacer(modifier = Modifier.height(28.dp))
-        StatusCard(checked = checked, daemonText = daemonText, daemonPinged = daemonPinged)
+        StatusCard(
+            checked = checked,
+            daemonText = daemonText,
+            daemonPinged = daemonPinged,
+            shizukuStatusText = shizukuStatus(),
+        )
 
         failureNote?.let { note ->
             Spacer(modifier = Modifier.height(12.dp))
@@ -107,6 +116,18 @@ fun CompanionScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AccentButton(
+                label = "Start daemon",
+                onClick = onStartDaemon,
+            )
+            QuietButton(
+                label = "Stop",
+                onClick = onStopDaemon,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
         AccentButton(
             label = "Run self-check",
             onClick = {
@@ -121,7 +142,12 @@ fun CompanionScreen(
 }
 
 @Composable
-private fun StatusCard(checked: Boolean, daemonText: String, daemonPinged: Boolean?) {
+private fun StatusCard(
+    checked: Boolean,
+    daemonText: String,
+    daemonPinged: Boolean?,
+    shizukuStatusText: String,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -141,13 +167,26 @@ private fun StatusCard(checked: Boolean, daemonText: String, daemonPinged: Boole
         }
         StatusRow(label = "Daemon", value = daemonValue, valueColor = daemonColor)
         Hairline()
-        StatusRow(label = "Shizuku", value = "next phase", valueColor = Faint)
+        StatusRow(label = "Shizuku", value = shizukuStatusText, valueColor = Faint)
         Hairline()
         StatusRow(
             label = "Protocol",
             value = if (checked) "checked" else "ready",
             valueColor = if (checked) Accent else TextColor,
         )
+    }
+}
+
+@Composable
+private fun QuietButton(label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .border(width = 1.dp, color = Line, shape = RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    ) {
+        Label(text = label, color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 
