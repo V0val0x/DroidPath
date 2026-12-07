@@ -6,10 +6,12 @@ import base64
 import hashlib
 import http.server
 import json
+import shutil
 import socket
 import socketserver
 import stat
 import struct
+import sys
 import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -49,19 +51,25 @@ SAMPLE_TABS = [
 
 
 def write_fake_adb(tmp_path: Path) -> Path:
-    script = tmp_path / "adb"
-    script.write_text(
+    source = (
         "#!/usr/bin/env python3\n"
         "import os, sys\n"
         "with open(os.environ['FAKE_ADB_LOG'], 'a', encoding='utf-8') as log:\n"
         "    log.write(' '.join(sys.argv[1:]) + '\\n')\n"
         "if 'forward' in sys.argv and 'tcp:0' in sys.argv:\n"
         "    print('12345')\n"
-        "sys.exit(0)\n",
-        encoding="utf-8",
+        "sys.exit(0)\n"
     )
-    script.chmod(script.stat().st_mode | stat.S_IXUSR)
-    return script
+    script = tmp_path / "fake_adb.py"
+    script.write_text(source, encoding="utf-8")
+    if sys.platform == "win32":
+        wrapper = tmp_path / "adb.cmd"
+        wrapper.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
+        return wrapper
+    executable = tmp_path / "adb"
+    shutil.copyfile(script, executable)
+    executable.chmod(executable.stat().st_mode | stat.S_IXUSR)
+    return executable
 
 
 def test_parse_tabs_filters_non_pages_and_missing_sockets() -> None:
