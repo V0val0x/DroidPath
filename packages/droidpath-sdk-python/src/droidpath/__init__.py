@@ -34,10 +34,24 @@ from .errors import (
     DroidPathTimeout,
     DroidPathToolError,
 )
+from .macros import (
+    MACRO_SCHEMA_VERSION,
+    Macro,
+    MacroError,
+    MacroParameter,
+    MacroRecorder,
+    MacroRun,
+    MacroStep,
+    MacroStepOutcome,
+    MacroStore,
+    MacroValidationError,
+    run_macro,
+)
 from .models import ImageContent, ServerInfo, ToolInfo, ToolResult
 
 __version__ = "2.4.0"
 __all__ = [
+    "MACRO_SCHEMA_VERSION",
     "BrowserConnectionError",
     "BrowserError",
     "BrowserSession",
@@ -51,6 +65,15 @@ __all__ = [
     "DroidPathTimeout",
     "DroidPathToolError",
     "ImageContent",
+    "Macro",
+    "MacroError",
+    "MacroParameter",
+    "MacroRecorder",
+    "MacroRun",
+    "MacroStep",
+    "MacroStepOutcome",
+    "MacroStore",
+    "MacroValidationError",
     "ServerInfo",
     "ToolInfo",
     "ToolResult",
@@ -58,4 +81,5 @@ __all__ = [
     "make_client",
     "parse_tabs",
     "pick_tab",
+    "run_macro",
 ]

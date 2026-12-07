@@ -151,6 +151,7 @@ class DroidPathClient:
         self._stderr_tail: Deque[str] = deque(maxlen=_STDERR_TAIL_LINES)
         self._protocol_warnings: Deque[str] = deque(maxlen=20)
         self._server_info: Optional[ServerInfo] = None
+        self._macro_recorder: Optional[Any] = None
 
         if auto_start:
             self.start()
@@ -317,6 +318,55 @@ class DroidPathClient:
             return {"stdout": completed.stdout.strip()}
         return parsed if isinstance(parsed, dict) else {"result": parsed}
 
+    # ------------------------------------------------------------------ macros
+
+    def recording(
+        self,
+        name: str,
+        *,
+        description: str = "",
+        parameters: Sequence[Any] = (),
+        tags: Sequence[str] = (),
+        include_device_serial: bool = False,
+    ) -> Any:
+        """Record subsequent tool calls into a portable macro.
+
+        Example::
+
+            with client.recording("open_night_light") as recording:
+                client.navigate_to_node("Night Light", auto_explore=True)
+            macro = recording.finish()
+        """
+        from .macros import MacroRecorder
+
+        return MacroRecorder(
+            self,
+            name,
+            description=description,
+            parameters=parameters,
+            tags=tags,
+            include_device_serial=include_device_serial,
+        )
+
+    def run_macro(
+        self,
+        macro: Any,
+        parameters: Optional[Mapping[str, Any]] = None,
+        *,
+        dry_run: bool = False,
+        stop_on_error: bool = True,
+    ) -> Any:
+        """Replay a macro through this client; blocked statuses always stop it."""
+        from .macros import run_macro
+
+        return run_macro(
+            self,
+            macro,
+            parameters,
+            dry_run=dry_run,
+            stop_on_error=stop_on_error,
+        )
+
     # ------------------------------------------------------------------ MCP surface
 
     def list_tools(self, *, timeout: Optional[float] = None) -> List[ToolInfo]:
@@ -352,13 +402,17 @@ class DroidPathClient:
             for block in blocks
             if block.get("type") == "text" and isinstance(block.get("text"), str)
         )
-        return ToolResult(
+        tool_result = ToolResult(
             tool_name=name,
             text=text,
             blocks=tuple(blocks),
             is_error=bool(result.get("isError", False)),
             elapsed_ms=(time.perf_counter() - started) * 1000.0,
         )
+        recorder = self._macro_recorder
+        if recorder is not None:
+            recorder._record(name, dict(arguments or {}), tool_result)
+        return tool_result
 
     def request(
         self,
