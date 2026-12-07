@@ -11,3 +11,7 @@ android-daemon/.kotlin/
 android-daemon/local.properties
 shadow_graph.json
 *.log
+
+# Local secrets & IDE (never commit)
+.env
+.idea/
