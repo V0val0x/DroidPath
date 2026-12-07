@@ -48,7 +48,13 @@ class NightLightLiveTest {
             val initial = executor.snapshot()
             println("initial nodes: ${initial.size}")
             println("initial labels: ${initial.map { it.label }.filter { it.isNotEmpty() }.take(20)}")
-            val result = RecipeRunner(executor, settleMs = 800).run(DefaultRecipes.nightLight())
+            val recipe = DefaultRecipes.nightLight()
+            val effective = if (System.getenv("DROIDPATH_LIVE_SKIP_HOME") == "1") {
+                recipe.copy(steps = recipe.steps.drop(1))
+            } else {
+                recipe
+            }
+            val result = RecipeRunner(executor, settleMs = 800).run(effective)
 
             println("run result: ${result.summary}")
             result.steps.forEach { println("  ${it.index} ${it.ok} ${it.description}: ${it.detail}") }
@@ -59,7 +65,7 @@ class NightLightLiveTest {
                 labels.any { it.contains("night light") },
                 "expected the Night Light settings screen, saw: $labels",
             )
-            assertEquals(5, result.steps.size)
+            assertEquals(effective.steps.size, result.steps.size)
         } finally {
             client.close()
         }

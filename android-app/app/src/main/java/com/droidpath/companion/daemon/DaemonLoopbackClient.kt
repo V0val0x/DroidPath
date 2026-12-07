@@ -20,6 +20,7 @@ class DaemonLoopbackClient(
 
     private var socket: Socket? = null
     private var reader: BufferedReader? = null
+    private var initialSnapshot: List<SnapshotNode> = emptyList()
     private val nextCommandId = java.util.concurrent.atomic.AtomicLong(1)
 
     /** True when the daemon's loopback port accepts a TCP connection. */
@@ -49,6 +50,7 @@ class DaemonLoopbackClient(
         require(snapshot["type"] == "snapshot") {
             "expected snapshot after hello, got: ${snapshot["type"]}"
         }
+        initialSnapshot = SnapshotNode.listFrom(snapshot)
         return DaemonHello(
             protocolVersion = hello["protocol_version"] as? Double ?: 0.0,
             format = hello["format"] as? String ?: "",
@@ -73,13 +75,23 @@ class DaemonLoopbackClient(
 
     fun lastFrame(): Map<String, Any?> = readFrame()
 
-    /** Current accessibility nodes, typed. */
-    fun snapshotNodes(): List<SnapshotNode> =
-        SnapshotNode.listFrom(readUntil("snapshot"))
+    /**
+     * Current accessibility nodes, typed.
+     *
+     * Uses a fresh short-lived connection: a long-lived session is flooded with
+     * continuous diff frames, so a requested snapshot can be delayed past any
+     * reasonable deadline. A new session always receives hello + a full
+     * snapshot immediately.
+     */
+    fun snapshotNodes(): List<SnapshotNode> {
+        close()
+        connect()
+        return initialSnapshot
+    }
 
     /** Injects a tap and waits for the daemon's input result. */
     fun tap(x: Int, y: Int): Boolean =
-        input("""{"cmd":"tap","id":${nextId()}"+",\"x\":$x,\"y\":$y}""")
+        input("""{"cmd":"tap","id":${nextId()},"x":$x,"y":$y}""")
 
     fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int = 250): Boolean =
         input(
@@ -92,6 +104,10 @@ class DaemonLoopbackClient(
         input("""{"cmd":"keyevent","id":${nextId()},"keycode":$keyCode}""")
 
     private fun input(payload: String): Boolean {
+        // Same reason as snapshotNodes(): use a fresh session so the reply is
+        // not queued behind a long stream of diff frames.
+        close()
+        connect()
         sendLine(payload)
         // Leftover snapshot/diff/heartbeat frames are harmless: readUntil
         // matches on the frame type, and every input gets its own result.
