@@ -32,6 +32,7 @@ sealed interface Screen {
     data object Recipes : Screen
     data object Developer : Screen
     data object History : Screen
+    data object Onboarding : Screen
 }
 
 data class UiState(
@@ -60,6 +61,8 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     private val recipeStore = RecipeStore(File(appContext.filesDir, "recipes.json"))
     private val auditLog = AuditLog(File(appContext.filesDir, "audit.jsonl"))
     private val relaySettings = RelaySettings(appContext)
+    private val onboardingPrefs =
+        appContext.getSharedPreferences("onboarding", Context.MODE_PRIVATE)
 
     @Volatile
     private var cancelRequested = false
@@ -80,6 +83,23 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         ),
     )
         private set
+
+    init {
+        if (isOnboardingNeeded()) {
+            state = state.copy(screen = Screen.Onboarding)
+        }
+    }
+
+    fun isOnboardingNeeded(): Boolean =
+        !onboardingPrefs.getBoolean(KEY_ONBOARDED, false)
+
+    fun finishOnboarding() {
+        onboardingPrefs.edit().putBoolean(KEY_ONBOARDED, true).apply()
+        if (state.screen == Screen.Onboarding) {
+            state = state.copy(screen = Screen.Home)
+        }
+        refresh()
+    }
 
     fun refresh() {
         scope.launch {
@@ -288,5 +308,6 @@ class AppController(context: Context, private val scope: CoroutineScope) {
 
     private companion object {
         const val PROBE_CACHE_MS = 10_000L
+        const val KEY_ONBOARDED = "onboarded"
     }
 }
