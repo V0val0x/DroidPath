@@ -471,6 +471,8 @@ private fun DeveloperScreen(controller: AppController, state: UiState) {
             QuietButton("Start daemon", controller::startDaemon)
             QuietButton("Stop", controller::stopDaemon)
         }
+        Spacer(Modifier.height(10.dp))
+        QuietButton("Test native A*", controller::testNativeAStar)
         Notice(state)
     }
 }
