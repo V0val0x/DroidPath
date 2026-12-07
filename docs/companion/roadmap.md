@@ -59,7 +59,7 @@ Light recipe from the app without a terminal.
 
 ## Phase 3 — Standalone mode (no Shizuku) and first-run onboarding
 
-Status: in progress. Standalone accessibility mode is verified on a Pixel 10a (daemon protocol on 27289, Night Light from the app with no Shizuku daemon) and first-run onboarding is implemented.
+Status: done. The AccessibilityService hosts the daemon protocol on 27289, the app starts and stops the Shizuku-backed daemon, Developer mode applies relay settings, first-run onboarding ships, and the Night Light recipe completes from the app. Verified on a Pixel 10a (Android 17), including a relay run over the phone's Wi-Fi hotspot.
 
 Rationale: Shizuku is the main adoption blocker for ordinary users. An
 AccessibilityService inside the APK removes it; the same service can host the
@@ -79,7 +79,7 @@ from the app.
 
 ## Phase 4 — On-device A* via JNI
 
-Status: in progress. `crates/droidpath-android` provides the JNI bridge (version and arithmetic probes first), `scripts/build-android-native.sh` cross-compiles it for arm64-v8a, and the Companion shows the native core version with a graceful fallback when the library is absent.
+Status: in progress. `crates/droidpath-android` exposes the core `AStarPathfinder` through JNI (`nativeShortestPath`), the arm64 library is built by `scripts/build-android-native.sh`, and the Companion loads it with a graceful fallback. Verified on a Pixel 10a: the native version is shown and a one-hop A* over a fixture graph returns `found=true, hops=1`. Remaining: route the live persisted graph through it and compare timings with the adb baseline.
 
 Deliverables: `droidpath-core` compiled for Android (JNI); on-device route
 computation for multi-step flows; graph persistence on local storage.

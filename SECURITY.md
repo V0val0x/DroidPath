@@ -22,6 +22,10 @@ DroidPath is engineered for local-first, privacy-preserving Android automation:
 - **Mandatory Human-in-the-Loop (HITL) & Biometric Safety Gates:**
   - Hazardous or irreversible actions (payments, purchases, transfers, deletions, factory resets) halt with `status: "requires_confirmation"` until explicitly approved with `confirmed: true`.
   - Screens marked `FLAG_SECURE` or showing biometric prompts immediately trigger `SECURE_SCREEN_ACTIVE`, pause automation until unlocked, strictly block opt-in Hybrid Vision (`include_vision: true`) screenshot capture, and suppress UI candidate/delta payloads in failure feedback.
+- **Companion Accessibility Service (Android):**
+  - Standalone mode runs only after the user enables DroidPath Companion in system accessibility settings, and it can be turned off at any time. It serves the daemon protocol on loopback `127.0.0.1:27289` only.
+  - Screen data is processed on the device. The Companion has no telemetry; network access is used only for the optional relay the user configures in Developer mode, and the pairing QR contains the consumer token only (never the device token).
+  - Destructive or payment-looking labels are blocked before a tap until the user confirms, and every executed step is appended to a local JSONL audit log that the user can clear.
 - **Fail-Closed Supply-Chain Verification (SHA-256):**
   - Every GitHub Release publishes a `checksums.txt` SHA-256 manifest covering all binaries, installers, and `android-daemon.jar`.
   - `scripts/install.sh`, `scripts/install.ps1`, and `packages/droidpath-cli` pin the GitHub release tag across 2-hop CDN redirects, verify SHA-256 digests fail-closed, and install atomically.

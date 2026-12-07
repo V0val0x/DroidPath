@@ -1,8 +1,9 @@
 # Getting started with DroidPath
 
 DroidPath lets an AI agent control an Android phone through the phone's own
-accessibility tree. No root, no companion app to install on the phone, and no
-cloud account.
+accessibility tree. No root, no cloud account. The adb path installs nothing on
+the phone; an optional Companion APK enables standalone mode without a
+computer or Shizuku.
 
 You need a computer (macOS, Windows or Linux), an Android phone (Android 8 or
 newer), and a USB cable. About ten minutes.

@@ -38,6 +38,8 @@ needs. Facts only: nothing here is aspirational.
 - Self-hostable WebSocket relay for devices behind NAT.
 - Python SDK: macros, SQLite agent memory, macro-aware agent, browser CDP bridge.
 - Anthropic computer-use adapter with a reproducible five-task benchmark.
+- Android Companion app: standalone mode through an AccessibilityService (no Shizuku, no computer), Shizuku-backed daemon control, relay pairing QR, saved recipes and a local audit log.
+- JNI bridge that runs the core A* on the device.
 
 ## Verified numbers
 
@@ -75,6 +77,8 @@ Channels that can be closed from this repository or an account:
 - [x] MCP Registry manifest (`server.json`, `io.github.V0val0x/droidpath@2.4.0`)
 - [x] Glama listing
 - [x] PyPI: `droidpath` 2.4.0 (trusted publishing)
+- [x] MCP Registry: `io.github.V0val0x/droidpath` 2.4.0
+- [ ] Companion APK distribution (F-Droid / Play policy review)
 - [ ] PyPI: `droidpath-computer-use` (needs its own pending publisher)
 - [ ] Smithery / mcp.so / PulseMCP / MCP Market (needs an account)
 - [ ] awesome-mcp-servers and other awesome lists (pull request)

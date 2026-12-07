@@ -1,6 +1,6 @@
 # DroidPath
 
-**Кроссплатформенный персистентный A\* символьный UI-роутер, headless Kotlin Shadow DOM демон, нативный Rust MCP CLI и Tauri v2 Agentic HUD для Android (Windows · Linux · macOS)**
+**Кроссплатформенный персистентный A\* символьный UI-роутер, headless Kotlin Shadow DOM демон, нативный Rust MCP CLI, Python SDK, Computer-Use адаптер и WebSocket Cloud Relay (Windows · Linux · macOS · Android)**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![Platforms: Windows · Linux · macOS · Android](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-blue.svg)](https://github.com/V0val0x/DroidPath)
@@ -8,12 +8,14 @@
 [![CI](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml/badge.svg)](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml)
 [![V0val0x/DroidPath MCP server](https://glama.ai/mcp/servers/V0val0x/DroidPath/badges/score.svg)](https://glama.ai/mcp/servers/V0val0x/DroidPath)
 
-[English Version](README.md) | **Русская версия** · [Статья о запуске на Хабре](docs/habr_article.md) · [Политика безопасности](SECURITY.md) · [История изменений](CHANGELOG.md)
+[English Version](README.md) | **Русская версия** · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Релизное видео](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use Adapter](packages/computer-use-adapter/README.md) · [Интеграции](docs/integrations.md) · [Бенчмарки](docs/benchmarks.md) · [Сравнение](docs/comparison.md) · [Headless Docker](docs/headless-docker.md) · [Cloud Relay](docs/relay.md) · [Статья на Хабре](docs/habr_article.md) · [Безопасность](SECURITY.md) · [История изменений](CHANGELOG.md)
 
-![Демо персистентного A* UI-роутера DroidPath](./assets/thumbnail.png)
+[![Смотреть релизное видео DroidPath Stage 1 (60 с, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_master_60s.mp4)
+
+**Релизное видео (60 fps H.264 + AAC):** [▶ Смотреть 60 с Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_master_60s.mp4) · [30 с Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_vertical_30s.mp4) · [15 с Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_teaser_15s.mp4) · [Субтитры (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1.srt)
 
 <details>
-<summary>Демо в движении (GIF)</summary>
+<summary>Встроенное демо в движении (GIF)</summary>
 
 ![Демо персистентного A* UI-роутера DroidPath](./assets/demo-droidpath-presentation.gif)
 
@@ -27,7 +29,7 @@
 
 ## Требования
 
-- Устройство **Android 8.0+ (API 26+)** с включённой **Отладкой по USB** или **Беспроводной отладкой** (установка APK и root не требуются).
+- Устройство **Android 8.0+ (API 26+)** с включённой **Отладкой по USB** или **Беспроводной отладкой** (root не требуется; необязательный APK Companion включает standalone-режим).
 - Установленные **Android Platform Tools (`adb`)** на компьютере:
   - **macOS:** `brew install android-platform-tools`
   - **Windows:** `winget install Google.PlatformTools`
@@ -69,9 +71,47 @@ droidpath-mcp doctor             # Полная диагностика ADB, ус
 droidpath-mcp deploy             # SHA-256 adb push + adb forward + запуск app_process
 droidpath-mcp --stdio            # Запуск stdio JSON-RPC 2.0 MCP-сервера
 droidpath-mcp --http --port 8766 # Запуск локального HTTP + SSE MCP-сервера (127.0.0.1:8766/sse)
+droidpath-mcp schemas --format openai # Экспорт OpenAI / Anthropic / MCP схем (OpenAI/Anthropic/MCP JSON)
 ```
 
 > **Установщики Desktop HUD:** Готовые сборки Tauri v2 Desktop HUD (`.dmg`, `.deb`, `.AppImage`, `.msi`, `.exe`) также приложены к каждому [GitHub Release](https://github.com/V0val0x/DroidPath/releases) с контрольными суммами в `checksums.txt`.
+
+---
+
+## Python SDK (`droidpath`), Computer-Use и Cloud Relay
+
+### Python SDK (`packages/droidpath-sdk-python`)
+Официальный SDK без внешних зависимостей оборачивает все 9 MCP-инструментов в типизированный клиент `DroidPathClient` и добавляет продуктовые слои:
+
+```bash
+pip install droidpath
+```
+
+```python
+from droidpath import DroidPathClient
+
+with DroidPathClient() as client:
+    result = client.navigate_to_node("Night Light", auto_explore=True)
+    print(result.status, result.data)
+```
+
+- **Переносимые макросы (`client.recording`, `MacroStore`, `client.run_macro`):** запись и воспроизведение параметризованных (`${parameter}`) сценариев через MCP и Cloud Relay с остановкой на `requires_confirmation` и `FLAG_SECURE`.
+- **Память агента (`AgentMemory`, `DroidPathAgent`):** SQLite-память эпизодов и фактов с поиском по ключевым словам + цикл планирования (`RulePlanner`, `ScriptedPlanner`, опционально `AnthropicPlanner`).
+- **Мост Chrome DevTools (`BrowserSession`):** чтение текста страницы, координат элементов, клики и дерево доступности через CDP с автоочисткой `adb forward`.
+- **Лицензии и учёт использования (`UsageGuard`):** тарифы `free` / `pro` / `team`, HMAC-подписанные офлайн-ключи и дневные лимиты.
+
+### Anthropic Computer-Use Adapter (`droidpath-computer-use`)
+Drop-in бэкенд для `computer_toolset_20260801` и `computer_20250124`, объединяющий структурированное дерево UI со сжатым JPEG-кадром и проверками безопасности DroidPath:
+- Подробнее и воспроизведение 5-задачного бенчмарка: [packages/computer-use-adapter/README.md](packages/computer-use-adapter/README.md).
+
+### Cloud Relay (`droidpath-relay`, `--relay`)
+Управление устройствами за NAT по исходящему WebSocket без входящих портов и `adb forward` (sub-ms накладные расходы на loopback):
+- Демон подключается флагом `--relay wss://... --device-id ... --relay-token ...`, а клиент/MCP — через `droidpath-mcp --relay` или `DroidPathClient(relay_url=..., relay_token=..., relay_device_id=...)`.
+- *Текущее ограничение:* в relay-only режиме `android_type_text` и `BrowserSession` возвращают явную ошибку, так как требуют локальный `adb`. Подробнее: [docs/relay.md](docs/relay.md).
+
+### Headless Docker-Android и стандартизированные JSON-схемы
+- Для параллельных headless-контейнеров доступны `--daemon-port 0`, `--wait-boot`, `ADB_SERVER_SOCKET`, `--bind-host` + `DROIDPATH_AUTH_TOKEN` и готовый [`docker-compose.headless.yml`](docker-compose.headless.yml) (подробнее: [docs/headless-docker.md](docs/headless-docker.md)).
+- Единый источник JSON-схем для OpenAI, Anthropic и MCP: `droidpath-mcp schemas`, HTTP `GET /schemas/{openai,anthropic,mcp}.json` и папка [`schemas/`](./schemas/) (примеры в [docs/integrations.md](docs/integrations.md)).
 
 ---
 
@@ -167,6 +207,19 @@ droidpath mcp --stdio             # Запуск нативного Rust MCP-с�
 
 ---
 
+## Android-приложение Companion (standalone-режим)
+
+Необязательный APK Companion запускает DroidPath целиком на телефоне. В **standalone-режиме** Android `AccessibilityService` поднимает тот же NDJSON-протокол daemon на `127.0.0.1:27289`, поэтому агенту не нужны ни компьютер, ни Shizuku. Если доступен **Shizuku**, приложение может запускать существующий daemon с shell-правами, а **Developer mode** показывает relay URL, токены и QR для подключения `droidpath-mcp --relay`.
+
+- Без root и без компьютера в standalone-режиме.
+- Онбординг при первом запуске, сохранённые рецепты (например Night Light), живое дерево экрана, история запусков.
+- Опасные и платёжные действия блокируются до явного подтверждения, каждый шаг пишется в локальный audit log.
+- Проверено на Pixel 10a (Android 17): рецепт Night Light выполняется из приложения без запущенного Shizuku-daemon.
+
+![DroidPath Companion](assets/companion.png)
+
+Исходники: [`android-app/`](android-app) · Архитектура: [ADR-001](docs/adr/ADR-001-droidpath-companion-architecture.md) · План: [docs/companion/roadmap.md](docs/companion/roadmap.md)
+
 ## Трёхуровневая кроссплатформенная архитектура
 
 ```mermaid
@@ -211,7 +264,17 @@ flowchart LR
 
 ---
 
-## Замер на реальном устройстве (Pixel 10a · `android_navigate_to_node`)
+## Замеры на устройстве и бенчмарк Computer-Use
+
+**Живые замеры на Pixel 10a (`com.android.settings`, 54 узла, `node scripts/benchmark_agentic.mjs --mode live --json`):**
+- **Чтение Shadow DOM:** **`0.32 мс`** в установившемся режиме (`41.89 мс` холодное подключение) против **`2 423.9 мс`** `adb uiautomator dump` (**в 7 575 раз быстрее** · `10.7 КБ` против `29.4 КБ` XML)
+- **Сквозная навигация (`Display`, `Battery`, `About phone`):** **`100%` (3/3)** за **`603 мс` Cold-Start** и **`561 мс` Warm A\***
+- **Opt-In Hybrid Vision (`include_vision: true`, JPEG q45):** **`452.33 мс` · `38.6 КБ`** против **`658.1 мс` · `235.3 КБ` PNG** (`adb screencap -p`)
+
+**Воспроизводимый бенчмарк Anthropic Computer-Use (`compare_computer_use.py`, 5 задач Settings, mock Android daemon, scripted oracle):**
+- **Токены:** **`28 254 → 11 037`** (**в `2.56×` меньше токенов**, `12` VLM-шагов против `5` вызовов DroidPath)
+- **Стоимость:** **`$0.10204 → $0.03911`** (**в `2.61×` дешевле**)
+- **Модельная задержка и успех:** **`24.03 с → 10.02 с`** при паритете **`5/5 vs 5/5` (`100%`)**
 
 Маршрут: *«Navigate to Show layout bounds»* (`Home > Settings > System > Developer Options > Show Layout Bounds`):
 
@@ -241,13 +304,18 @@ flowchart LR
 git clone https://github.com/V0val0x/DroidPath.git
 cd DroidPath
 
-# 1. Тесты Rust ядра и MCP-сервера
-cargo test -p droidpath-core -p droidpath-mcp
+# 1. Тесты Rust ядра, MCP-сервера и Cloud Relay
+cargo test -p droidpath-core -p droidpath-mcp -p droidpath-relay
 
 # 2. Сборка нативного release-бинарника droidpath-mcp (~2.0 МБ, без JVM)
 cargo build --release -p droidpath-mcp
 
-# 3. Тесты Node.js CLI и установщиков
+# 3. Тесты Python SDK и Computer-Use адаптера
+pytest packages/droidpath-sdk-python/tests -q
+pytest packages/computer-use-adapter/tests -q
+python packages/computer-use-adapter/benchmarks/compare_computer_use.py
+
+# 4. Тесты Node.js CLI и установщиков
 npm --prefix packages/droidpath-cli test
 
 # 4. Запуск / сборка кроссплатформенного Tauri v2 Desktop HUD
