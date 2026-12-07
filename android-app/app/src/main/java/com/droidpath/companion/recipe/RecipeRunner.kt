@@ -96,7 +96,7 @@ class RecipeRunner(
             val ok = executor.keyevent(name)
             // Window transitions (for example HOME to the launcher) need more
             // time than an in-place state change.
-            executor.sleep(maxOf(settleMs, 1_200))
+            executor.sleep(maxOf(settleMs, 2_000))
             Outcome(ok, if (ok) "keyevent $name" else "keyevent $name failed")
         }
         RecipeStep.Action.WAIT -> {
@@ -111,23 +111,14 @@ class RecipeRunner(
 
     private fun tapText(step: RecipeStep): Outcome {
         val target = step.target ?: return Outcome(false, "missing target")
-        val nodes = executor.snapshot()
-        if (nodes.isEmpty()) return Outcome(false, "empty accessibility snapshot")
-
-        var match = find(nodes, target)
-        if (match == null) {
-            // The accessibility stream may still hold the previous screen right
-            // after a window transition; retry once before scrolling.
-            executor.sleep(settleMs)
-            match = find(executor.snapshot(), target)
-        }
+        var match = findWithRetry(target)
         var scrolls = 0
-        val (width, height) = screenBounds(nodes)
+        val (width, height) = screenBounds(executor.snapshot())
         while (match == null && scrolls < step.maxScrolls) {
             executor.swipe(width / 2, (height * 0.75).toInt(), width / 2, (height * 0.35).toInt(), 250)
             executor.sleep(settleMs)
             scrolls++
-            match = find(executor.snapshot(), target)
+            match = findWithRetry(target)
         }
         if (match == null) {
             return Outcome(false, "'$target' not found after $scrolls scroll(s)")
@@ -137,14 +128,25 @@ class RecipeRunner(
             return Outcome(false, "hazardous action blocked: '$label'", hazardLabel = label)
         }
         var ok = executor.tap(match.centerX, match.centerY)
-        if (!ok) {
+        var attempt = 0
+        while (!ok && attempt < TAP_RETRIES) {
             // Injection can be rejected while a window transition is still
-            // settling (seen right after HOME on Android 17); retry once.
-            executor.sleep(600)
+            // settling (seen right after HOME on Android 17).
+            executor.sleep(TAP_RETRY_DELAY_MS)
             ok = executor.tap(match.centerX, match.centerY)
+            attempt++
         }
         executor.sleep(settleMs)
         return Outcome(ok, if (ok) "tapped '$label'" else "tap on '$label' failed")
+    }
+
+    /** Retries the snapshot: the stream is briefly empty during transitions. */
+    private fun findWithRetry(target: String): SnapshotNode? {
+        repeat(SNAPSHOT_RETRIES) { attempt ->
+            find(executor.snapshot(), target)?.let { return it }
+            if (attempt < SNAPSHOT_RETRIES - 1) executor.sleep(SNAPSHOT_RETRY_DELAY_MS)
+        }
+        return null
     }
 
     private fun find(nodes: List<SnapshotNode>, target: String): SnapshotNode? {
@@ -187,6 +189,13 @@ class RecipeRunner(
         )
     } catch (error: Exception) {
         null
+    }
+
+    private companion object {
+        const val TAP_RETRIES = 3
+        const val TAP_RETRY_DELAY_MS = 1_000L
+        const val SNAPSHOT_RETRIES = 12
+        const val SNAPSHOT_RETRY_DELAY_MS = 500L
     }
 
     private fun describe(step: RecipeStep): String = when (step.action) {

@@ -93,17 +93,30 @@ class DaemonLoopbackClient(
 
     private fun input(payload: String): Boolean {
         sendLine(payload)
+        // Leftover snapshot/diff/heartbeat frames are harmless: readUntil
+        // matches on the frame type, and every input gets its own result.
         val result = readUntil("input_result")
-        // The daemon follows every input with a fresh snapshot; drain it so the
-        // next command response is not misread as this one's.
-        runCatching { readFrame() }
-        return result["ok"] == true
+        if (result["ok"] != true) {
+            error("daemon input failed: ${result["error"] ?: "unknown error"}")
+        }
+        return true
     }
 
+    /**
+     * Reads until a frame of [type] arrives.
+     *
+     * The daemon streams diffs continuously, so a small frame budget is not
+     * enough. Bounded by [MAX_FRAMES_PER_COMMAND] and [READ_BUDGET_MS] so a
+     * dead daemon fails instead of hanging.
+     */
     private fun readUntil(type: String): Map<String, Any?> {
+        val deadline = System.currentTimeMillis() + READ_BUDGET_MS
         repeat(MAX_FRAMES_PER_COMMAND) {
             val frame = readFrame()
             if (frame["type"] == type) return frame
+            if (System.currentTimeMillis() > deadline) {
+                error("daemon did not answer with a '$type' frame within the deadline")
+            }
         }
         error("daemon did not answer with a '$type' frame")
     }
@@ -111,7 +124,8 @@ class DaemonLoopbackClient(
     private fun nextId(): Long = nextCommandId.incrementAndGet()
 
     private companion object {
-        const val MAX_FRAMES_PER_COMMAND = 10
+        const val MAX_FRAMES_PER_COMMAND = 5_000
+        const val READ_BUDGET_MS = 10_000L
     }
 
     private fun sendLine(payload: String) {
