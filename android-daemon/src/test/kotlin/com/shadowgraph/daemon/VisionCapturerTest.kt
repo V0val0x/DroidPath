@@ -106,3 +106,24 @@ class VisionCapturerTest {
         assertEquals(250L, cfg.connectRetryDelayMs)
     }
 }
+
+class UniformlyBlackPixelsTest {
+    @Test
+    fun `all black pixels including alpha variations are treated as black`() {
+        assertTrue(VisionCapturer.isUniformlyBlackPixels(intArrayOf(0, 0xFF000000.toInt(), 0x00000000)))
+    }
+
+    @Test
+    fun `a single non-black pixel makes the frame valid`() {
+        assertFalse(
+            VisionCapturer.isUniformlyBlackPixels(
+                intArrayOf(0, 0xFF000000.toInt(), 0xFF000001.toInt())
+            )
+        )
+    }
+
+    @Test
+    fun `empty sample is not black`() {
+        assertFalse(VisionCapturer.isUniformlyBlackPixels(intArrayOf()))
+    }
+}

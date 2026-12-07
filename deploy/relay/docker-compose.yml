@@ -1,0 +1,38 @@
+name: droidpath-relay
+
+services:
+  relay:
+    image: droidpath-relay:local
+    build:
+      context: ../..
+      dockerfile: deploy/relay/Dockerfile
+    ports:
+      - "${DROIDPATH_RELAY_PORT:-8787}:8787"
+    environment:
+      DROIDPATH_RELAY_BIND: 0.0.0.0:8787
+      DROIDPATH_RELAY_DEVICE_TOKEN: ${DROIDPATH_RELAY_DEVICE_TOKEN:?set DROIDPATH_RELAY_DEVICE_TOKEN}
+      DROIDPATH_RELAY_CLIENT_TOKEN: ${DROIDPATH_RELAY_CLIENT_TOKEN:?set DROIDPATH_RELAY_CLIENT_TOKEN}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+# Production TLS termination example (choose one; not started by default):
+#
+#   caddy:
+#     image: caddy:2
+#     profile: tls
+#     ports: ["443:443", "80:80"]
+#     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data"]
+#     environment:
+#       RELAY_DOMAIN: relay.example.com
+#
+# Caddyfile:
+#   {$RELAY_DOMAIN} { reverse_proxy relay:8787 }

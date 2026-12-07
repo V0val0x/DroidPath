@@ -1,0 +1,51 @@
+name: Publish Python SDK
+
+on:
+  push:
+    tags:
+      - 'v*'
+      - 'python-sdk-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build sdist and wheel
+        working-directory: packages/droidpath-sdk-python
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+      - name: Verify the wheel installs in a clean environment
+        run: |
+          python -m venv /tmp/sdk-check
+          /tmp/sdk-check/bin/pip install packages/droidpath-sdk-python/dist/*.whl
+          /tmp/sdk-check/bin/python -c "import droidpath; print(droidpath.__version__)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: droidpath-python-sdk
+          path: packages/droidpath-sdk-python/dist/*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/droidpath
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: droidpath-python-sdk
+          path: dist
+      - name: Publish to PyPI (trusted publishing / OIDC)
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist

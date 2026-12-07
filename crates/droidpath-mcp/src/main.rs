@@ -52,6 +52,9 @@ struct CliConfig {
     graph_path: PathBuf,
     daemon_jar_path: Option<PathBuf>,
     auth_token: Option<String>,
+    relay_url: Option<String>,
+    relay_token: Option<String>,
+    relay_device_id: Option<String>,
 }
 
 fn usage_text() -> String {
@@ -82,6 +85,9 @@ OPTIONS:
   --graph-path <path>     Spatial Graph JSON persistence path (default: ~/.droidpath/shadow_graph.json)
   --daemon-jar <path>     Path to single-DEX android-daemon.jar
   --auth-token <token>    Optional Bearer token for HTTP/SSE requests (mandatory for non-loopback --bind-host; or DROIDPATH_AUTH_TOKEN)
+  --relay <url>           Tunnel the daemon stream through a WebSocket relay (ws:// or wss://; or DROIDPATH_RELAY_URL)
+  --relay-token <token>   Consumer token for the relay (or DROIDPATH_RELAY_CLIENT_TOKEN)
+  --device-id <id>        Device id registered on the relay (or DROIDPATH_RELAY_DEVICE_ID)
   -v, --version           Print version
   -h, --help              Show this help
 "#,
@@ -92,13 +98,35 @@ OPTIONS:
 fn parse_args(args: &[String]) -> Result<CliConfig, String> {
     let env_bind_host = std::env::var("DROIDPATH_BIND_HOST").ok();
     let env_auth_token = std::env::var("DROIDPATH_AUTH_TOKEN").ok();
-    parse_args_with_env(args, env_bind_host.as_deref(), env_auth_token.as_deref())
+    let env_relay_url = std::env::var("DROIDPATH_RELAY_URL").ok();
+    let env_relay_token = std::env::var("DROIDPATH_RELAY_CLIENT_TOKEN").ok();
+    let env_relay_device_id = std::env::var("DROIDPATH_RELAY_DEVICE_ID").ok();
+    parse_args_with_env_full(
+        args,
+        env_bind_host.as_deref(),
+        env_auth_token.as_deref(),
+        env_relay_url.as_deref(),
+        env_relay_token.as_deref(),
+        env_relay_device_id.as_deref(),
+    )
 }
 
+#[cfg(test)]
 fn parse_args_with_env(
     args: &[String],
     env_bind_host: Option<&str>,
     env_auth_token: Option<&str>,
+) -> Result<CliConfig, String> {
+    parse_args_with_env_full(args, env_bind_host, env_auth_token, None, None, None)
+}
+
+fn parse_args_with_env_full(
+    args: &[String],
+    env_bind_host: Option<&str>,
+    env_auth_token: Option<&str>,
+    env_relay_url: Option<&str>,
+    env_relay_token: Option<&str>,
+    env_relay_device_id: Option<&str>,
 ) -> Result<CliConfig, String> {
     let default_bind_host = env_bind_host
         .map(str::trim)
@@ -118,6 +146,18 @@ fn parse_args_with_env(
         graph_path: DroidPathPersistenceCoordinator::default_storage_path(),
         daemon_jar_path: None,
         auth_token: default_auth_token,
+        relay_url: env_relay_url
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string),
+        relay_token: env_relay_token
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string),
+        relay_device_id: env_relay_device_id
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string),
     };
 
     let mut serial: Option<String> = None;
@@ -218,6 +258,30 @@ fn parse_args_with_env(
                 cfg.auth_token = Some(raw.clone());
                 i += 1;
             }
+            "--relay" | "--relay-url" => {
+                let raw = args
+                    .get(i + 1)
+                    .ok_or_else(|| "Missing value for --relay".to_string())?;
+                if !(raw.starts_with("ws://") || raw.starts_with("wss://")) {
+                    return Err("--relay must be a ws:// or wss:// URL".to_string());
+                }
+                cfg.relay_url = Some(raw.clone());
+                i += 1;
+            }
+            "--relay-token" => {
+                let raw = args
+                    .get(i + 1)
+                    .ok_or_else(|| "Missing value for --relay-token".to_string())?;
+                cfg.relay_token = Some(raw.clone());
+                i += 1;
+            }
+            "--device-id" | "--relay-device-id" => {
+                let raw = args
+                    .get(i + 1)
+                    .ok_or_else(|| "Missing value for --device-id".to_string())?;
+                cfg.relay_device_id = Some(raw.clone());
+                i += 1;
+            }
             "-h" | "--help" => {
                 cfg.mode = CommandMode::Help;
                 return Ok(cfg);
@@ -231,6 +295,17 @@ fn parse_args_with_env(
             }
         }
         i += 1;
+    }
+
+    if cfg.relay_url.is_some() {
+        if cfg.relay_token.as_deref().unwrap_or("").is_empty() {
+            return Err(
+                "--relay requires --relay-token (or DROIDPATH_RELAY_CLIENT_TOKEN)".to_string(),
+            );
+        }
+        if cfg.relay_device_id.as_deref().unwrap_or("").is_empty() {
+            return Err("--relay requires --device-id (or DROIDPATH_RELAY_DEVICE_ID)".to_string());
+        }
     }
 
     if let Some(sub) = subcommand {
@@ -320,14 +395,55 @@ async fn main() -> ExitCode {
         }
     }
 
+    // In relay mode the daemon stream is already reachable through the local
+    // loopback bridge, so ADB port forwarding must be skipped.
+    let relay_bridge = match cfg.relay_url.clone() {
+        Some(relay_url) => {
+            let config = droidpath_core::RelayBridgeConfig {
+                relay_url,
+                device_id: cfg.relay_device_id.clone().unwrap_or_default(),
+                token: cfg.relay_token.clone().unwrap_or_default(),
+            };
+            match droidpath_core::start_relay_bridge(config).await {
+                Ok(handle) => {
+                    cfg.daemon_port = handle.addr.port();
+                    DroidPathManager::log_stderr(&format!(
+                        "Relay bridge listening on 127.0.0.1:{}",
+                        handle.addr.port()
+                    ));
+                    Some(handle)
+                }
+                Err(err) => {
+                    DroidPathManager::log_stderr(&format!("Failed to start relay bridge: {err}"));
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+        None => None,
+    };
+    let relay_mode = relay_bridge.is_some();
+
     let adb = DroidPathAdbRunner::default();
+    let port_forwarder: Option<droidpath_core::manager::PortForwarderHook> = if relay_mode {
+        Some(std::sync::Arc::new(|_, _| Box::pin(async {})))
+    } else {
+        None
+    };
+    let daemon_launcher: Option<droidpath_core::manager::DaemonLauncherHook> = if relay_mode {
+        Some(std::sync::Arc::new(|_, _| Box::pin(async { Ok(()) })))
+    } else {
+        None
+    };
+    if relay_mode {
+        adb.set_disabled(true);
+    }
     let manager = DroidPathManager::new_with_seed(
         cfg.daemon_port,
         cfg.graph_path.clone(),
         cfg.daemon_jar_path.clone(),
         adb.clone(),
-        None,
-        None,
+        port_forwarder,
+        daemon_launcher,
         true,
     );
 
@@ -456,7 +572,11 @@ async fn main() -> ExitCode {
 
         CommandMode::Http => {
             manager.load_persisted_graph_if_needed().await;
-            let server_core = Arc::new(DroidPathMcpServerCore::new(Arc::clone(&manager)));
+            let mut core = DroidPathMcpServerCore::new(Arc::clone(&manager));
+            if relay_mode {
+                core = core.with_relay_mode();
+            }
+            let server_core = Arc::new(core);
             let http = DroidPathHttpServer::new(server_core);
             if let Err(err) = http
                 .start_on(&cfg.bind_host, cfg.port, cfg.auth_token)
@@ -473,7 +593,11 @@ async fn main() -> ExitCode {
         }
 
         CommandMode::Stdio => {
-            let server_core = Arc::new(DroidPathMcpServerCore::new(manager));
+            let mut core = DroidPathMcpServerCore::new(manager);
+            if relay_mode {
+                core = core.with_relay_mode();
+            }
+            let server_core = Arc::new(core);
             if let Err(err) = DroidPathStdioTransport::run(server_core).await {
                 DroidPathManager::log_stderr(&format!("Stdio transport error: {err}"));
                 return ExitCode::FAILURE;
@@ -548,5 +672,103 @@ mod tests {
         .err()
         .unwrap();
         assert!(err.contains("--bind-host"));
+    }
+
+    #[test]
+    fn relay_flags_are_parsed_and_require_credentials() {
+        let parsed = parse_args_with_env_full(
+            &vec_args(&[
+                "droidpath-mcp",
+                "--stdio",
+                "--relay",
+                "wss://relay.example.com",
+                "--relay-token",
+                "secret",
+                "--device-id",
+                "pixel-8",
+            ]),
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(parsed.relay_url.as_deref(), Some("wss://relay.example.com"));
+        assert_eq!(parsed.relay_token.as_deref(), Some("secret"));
+        assert_eq!(parsed.relay_device_id.as_deref(), Some("pixel-8"));
+        assert!(matches!(parsed.mode, CommandMode::Stdio));
+
+        let missing_token = parse_args_with_env_full(
+            &vec_args(&[
+                "droidpath-mcp",
+                "--relay",
+                "wss://relay.example.com",
+                "--device-id",
+                "pixel-8",
+            ]),
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .err()
+        .unwrap();
+        assert!(missing_token.contains("--relay-token"), "{missing_token}");
+
+        let missing_device = parse_args_with_env_full(
+            &vec_args(&[
+                "droidpath-mcp",
+                "--relay",
+                "wss://relay.example.com",
+                "--relay-token",
+                "secret",
+            ]),
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .err()
+        .unwrap();
+        assert!(missing_device.contains("--device-id"), "{missing_device}");
+
+        let bad_url = parse_args_with_env_full(
+            &vec_args(&[
+                "droidpath-mcp",
+                "--relay",
+                "https://relay.example.com",
+                "--relay-token",
+                "s",
+                "--device-id",
+                "d",
+            ]),
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .err()
+        .unwrap();
+        assert!(bad_url.contains("ws://"), "{bad_url}");
+    }
+
+    #[test]
+    fn relay_environment_defaults_are_used() {
+        let parsed = parse_args_with_env_full(
+            &vec_args(&["droidpath-mcp", "--stdio"]),
+            None,
+            None,
+            Some("ws://relay.example.com"),
+            Some("client-secret"),
+            Some("pixel-8"),
+        )
+        .unwrap();
+        assert_eq!(parsed.relay_url.as_deref(), Some("ws://relay.example.com"));
+        assert_eq!(parsed.relay_token.as_deref(), Some("client-secret"));
+        assert_eq!(parsed.relay_device_id.as_deref(), Some("pixel-8"));
     }
 }

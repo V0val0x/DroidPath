@@ -11,6 +11,10 @@
 #   apps/droidpath-desktop/src-tauri/tauri.conf.json
 #   server.json                         (MCP Registry manifest + checksumsUrl)
 #   android-daemon/build.gradle.kts      (Kotlin daemon, feeds DaemonVersion)
+#   packages/droidpath-sdk-python/pyproject.toml (Python SDK)
+#   packages/droidpath-sdk-python/src/droidpath/__init__.py (Python SDK runtime)
+#   packages/computer-use-adapter/pyproject.toml (Computer-use adapter)
+#   packages/computer-use-adapter/src/droidpath_computer_use/__init__.py (Adapter runtime)
 #
 # Usage:
 #   scripts/release.sh bump <version>   Rewrite all version locations.
@@ -62,6 +66,10 @@ case "$cmd" in
     sed_i 's/"version": "[0-9]*\.[0-9]*\.[0-9]*"/"version": "'"${version}"'"/' server.json
     sed_i 's#/releases/download/v[0-9.]*/checksums.txt#/releases/download/v'"${version}"'/checksums.txt#' server.json
     sed_i 's/^version = ".*"/version = "'"${version}"'"/' android-daemon/build.gradle.kts
+    sed_i 's/^version = "[0-9]*\.[0-9]*\.[0-9]*"/version = "'"${version}"'"/' packages/droidpath-sdk-python/pyproject.toml
+    sed_i 's/__version__ = "[0-9]*\.[0-9]*\.[0-9]*"/__version__ = "'"${version}"'"/' packages/droidpath-sdk-python/src/droidpath/__init__.py
+    sed_i 's/^version = "[0-9]*\.[0-9]*\.[0-9]*"/version = "'"${version}"'"/' packages/computer-use-adapter/pyproject.toml
+    sed_i 's/__version__ = "[0-9]*\.[0-9]*\.[0-9]*"/__version__ = "'"${version}"'"/' packages/computer-use-adapter/src/droidpath_computer_use/__init__.py
 
     echo "Bumped all version locations to ${version}."
     echo "Next: add a '## [${version}] - <date>' entry to CHANGELOG.md, then run scripts/release.sh verify."

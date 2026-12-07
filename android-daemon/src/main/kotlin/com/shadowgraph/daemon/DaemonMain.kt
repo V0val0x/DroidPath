@@ -12,6 +12,7 @@ import com.shadowgraph.daemon.graph.ShadowTreeDiffer
 import com.shadowgraph.daemon.graph.ShadowTreeSnapshot
 import com.shadowgraph.daemon.graph.TreeDiffResult
 import com.shadowgraph.daemon.input.InputInjector
+import com.shadowgraph.daemon.relay.RelayBridge
 import com.shadowgraph.daemon.transport.ClientSession
 import com.shadowgraph.daemon.transport.DaemonTcpServer
 import com.shadowgraph.daemon.transport.InboundCommand
@@ -80,6 +81,7 @@ object DaemonMain {
 
         lateinit var server: DaemonTcpServer
         lateinit var eventListener: AccessibilityEventListener
+        var relayBridge: RelayBridge? = null
 
         fun emitSecureScreenTransition(active: Boolean, reason: String, snapshot: ShadowTreeSnapshot) {
             val code = if (active) "SECURE_SCREEN_ACTIVE" else "SECURE_SCREEN_CLEARED"
@@ -99,6 +101,10 @@ object DaemonMain {
             if (!shuttingDown.compareAndSet(false, true)) return
             if (config.verbose) {
                 System.err.println("[ShadowGraph] Shutting down ($reason)...")
+            }
+            try {
+                relayBridge?.close()
+            } catch (_: Throwable) {
             }
             try {
                 server.close()
@@ -533,6 +539,17 @@ object DaemonMain {
         try {
             val uia = host.connect()
             server.start()
+            if (config.relayUrl != null) {
+                val bridge = RelayBridge(
+                    relayUrl = config.relayUrl,
+                    deviceId = config.relayDeviceId.orEmpty(),
+                    token = config.relayToken.orEmpty(),
+                    localPort = server.boundPort,
+                    verbose = config.verbose
+                )
+                relayBridge = bridge
+                bridge.start()
+            }
             uia.setOnAccessibilityEventListener(eventListener)
 
             submitWorker {

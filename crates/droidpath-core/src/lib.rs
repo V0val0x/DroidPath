@@ -53,6 +53,7 @@ pub use spatial_graph::{
     SpatialGraphSnapshot, TopologyChangedHandler, UIActionKind,
 };
 pub use transport::{
-    BeforeReconnectHook, DaemonClientError, DaemonClientMetrics, DaemonConnectionState,
-    DaemonEndpointConfiguration, DaemonTcpClient, LineFramer, LineFramerError,
+    consumer_url, start_relay_bridge, BeforeReconnectHook, DaemonClientError, DaemonClientMetrics,
+    DaemonConnectionState, DaemonEndpointConfiguration, DaemonTcpClient, LineFramer,
+    LineFramerError, RelayBridgeConfig, RelayBridgeHandle,
 };

@@ -145,6 +145,9 @@ impl McpToolResult {
 pub struct DroidPathMcpServerCore {
     pub manager: Arc<DroidPathManager>,
     pub adb_runner: DroidPathAdbRunner,
+    /// Relay mode has no local ADB: the daemon stream arrives over the relay
+    /// bridge and all serials resolve to the synthetic `relay` device id.
+    pub relay_mode: bool,
 }
 
 impl DroidPathMcpServerCore {
@@ -156,7 +159,27 @@ impl DroidPathMcpServerCore {
         Self {
             manager,
             adb_runner,
+            relay_mode: false,
         }
+    }
+
+    pub fn with_relay_mode(mut self) -> Self {
+        self.relay_mode = true;
+        self
+    }
+
+    async fn resolve_serial(&self, requested: Option<&str>) -> Result<String, String> {
+        if self.relay_mode {
+            return Ok(requested
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .unwrap_or("relay")
+                .to_string());
+        }
+        self.adb_runner
+            .resolve_target_serial(requested)
+            .await
+            .map_err(|e| e.to_string())
     }
 
     pub async fn handle_raw_request_data(&self, data: &[u8]) -> Option<Vec<u8>> {
@@ -584,6 +607,14 @@ impl DroidPathMcpServerCore {
             }
 
             "android_list_devices" => {
+                if self.relay_mode {
+                    let rows = json!([{
+                        "serial": "relay",
+                        "model": "DroidPath Relay Device",
+                        "connection": "relay"
+                    }]);
+                    return Ok(McpToolResult::text(rows.to_string(), false));
+                }
                 let devices = self
                     .adb_runner
                     .list_devices()
@@ -607,11 +638,7 @@ impl DroidPathMcpServerCore {
                 let vision_max_width = get_i32("vision_max_width").unwrap_or(540).clamp(160, 1080);
                 let vision_quality = get_i32("vision_quality").unwrap_or(50).clamp(10, 85);
 
-                let serial = self
-                    .adb_runner
-                    .resolve_target_serial(get_serial())
-                    .await
-                    .map_err(|e| e.to_string())?;
+                let serial = self.resolve_serial(get_serial()).await?;
                 self.manager.ensure_started(Some(&serial), false).await;
 
                 let mut nodes_opt = self.manager.fast_compact_tree_if_fresh(0.8, 15.0).await;
@@ -738,11 +765,7 @@ impl DroidPathMcpServerCore {
                     ));
                 }
 
-                let serial = self
-                    .adb_runner
-                    .resolve_target_serial(get_serial())
-                    .await
-                    .map_err(|e| e.to_string())?;
+                let serial = self.resolve_serial(get_serial()).await?;
                 let max_steps = get_i32("max_steps").unwrap_or(12).clamp(1, 30) as usize;
                 let step_timeout_ms = get_i32("step_timeout_ms")
                     .unwrap_or(2000)
@@ -813,11 +836,7 @@ impl DroidPathMcpServerCore {
                         true,
                     ));
                 };
-                let serial = self
-                    .adb_runner
-                    .resolve_target_serial(get_serial())
-                    .await
-                    .map_err(|e| e.to_string())?;
+                let serial = self.resolve_serial(get_serial()).await?;
                 let max_scrolls = get_i32("max_scrolls").unwrap_or(3).clamp(0, 10) as usize;
                 let step_timeout_ms = get_i32("step_timeout_ms")
                     .unwrap_or(2000)
@@ -869,11 +888,7 @@ impl DroidPathMcpServerCore {
             }
 
             "android_tap_element" => {
-                let serial = self
-                    .adb_runner
-                    .resolve_target_serial(get_serial())
-                    .await
-                    .map_err(|e| e.to_string())?;
+                let serial = self.resolve_serial(get_serial()).await?;
                 if let (Some(x), Some(y)) = (get_i32("x"), get_i32("y")) {
                     self.manager.ensure_started(Some(&serial), false).await;
                     let _ = self
@@ -1021,11 +1036,7 @@ impl DroidPathMcpServerCore {
                     ));
                 };
                 let duration_opt = get_i32("duration_ms").map(|d| d.clamp(50, 5000));
-                let serial = self
-                    .adb_runner
-                    .resolve_target_serial(get_serial())
-                    .await
-                    .map_err(|e| e.to_string())?;
+                let serial = self.resolve_serial(get_serial()).await?;
                 self.manager.ensure_started(Some(&serial), false).await;
                 let _ = self
                     .manager
@@ -1069,15 +1080,17 @@ impl DroidPathMcpServerCore {
             }
 
             "android_type_text" => {
+                if self.relay_mode {
+                    return Ok(McpToolResult::text(
+                        "android_type_text is not available in relay mode without a local ADB companion; use tap/swipe/keyevent or a USB-connected host.",
+                        true,
+                    ));
+                }
                 let Some(text) = get_str("text").filter(|s| !s.is_empty()) else {
                     return Ok(McpToolResult::text("Missing 'text' parameter.", true));
                 };
                 let press_enter = get_bool("press_enter").unwrap_or(false);
-                let serial = self
-                    .adb_runner
-                    .resolve_target_serial(get_serial())
-                    .await
-                    .map_err(|e| e.to_string())?;
+                let serial = self.resolve_serial(get_serial()).await?;
                 self.manager.ensure_started(Some(&serial), false).await;
                 self.manager
                     .record_action(AttributedUIAction::type_text(text, press_enter))
@@ -1143,11 +1156,7 @@ impl DroidPathMcpServerCore {
                         true,
                     ));
                 };
-                let serial = self
-                    .adb_runner
-                    .resolve_target_serial(get_serial())
-                    .await
-                    .map_err(|e| e.to_string())?;
+                let serial = self.resolve_serial(get_serial()).await?;
                 self.manager.ensure_started(Some(&serial), false).await;
                 let _ = self
                     .manager
@@ -1246,6 +1255,12 @@ impl DroidPathMcpServerCore {
     }
 
     async fn fetch_fallback_ui_xml(&self, serial: &str) -> Result<String, String> {
+        if self.relay_mode {
+            return Err(
+                "Shadow DOM stream unavailable over relay; refusing local adb uiautomator fallback"
+                    .to_string(),
+            );
+        }
         let mut xml = self
             .adb_runner
             .execute(

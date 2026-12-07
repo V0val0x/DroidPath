@@ -84,6 +84,35 @@ fn daemon_gradle_version() -> String {
     panic!("android-daemon/build.gradle.kts has no version = \"...\" line");
 }
 
+/// Extracts the `version = "X"` project declaration from the Python SDK
+/// `pyproject.toml` without pulling a TOML parser dependency into the test.
+fn pyproject_version(rel: &str) -> String {
+    let raw = read_file(rel);
+    let mut in_project = false;
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("[project]") {
+            in_project = true;
+            continue;
+        }
+        if in_project && trimmed.starts_with('[') {
+            break;
+        }
+        if in_project {
+            if let Some(rest) = trimmed.strip_prefix("version") {
+                let rest = rest.trim_start();
+                if let Some(value) = rest.strip_prefix('=') {
+                    let value = value.trim().trim_matches('"');
+                    if !value.is_empty() {
+                        return value.to_string();
+                    }
+                }
+            }
+        }
+    }
+    panic!("{rel} has no [project] version");
+}
+
 #[test]
 fn test_all_release_version_locations_are_in_sync() {
     let expected = env!("CARGO_PKG_VERSION");
@@ -108,6 +137,14 @@ fn test_all_release_version_locations_are_in_sync() {
             json_version("packages/droidpath-cli/package.json"),
         ),
         ("android-daemon/build.gradle.kts", daemon_gradle_version()),
+        (
+            "packages/droidpath-sdk-python/pyproject.toml",
+            pyproject_version("packages/droidpath-sdk-python/pyproject.toml"),
+        ),
+        (
+            "packages/computer-use-adapter/pyproject.toml",
+            pyproject_version("packages/computer-use-adapter/pyproject.toml"),
+        ),
     ];
     for (location, actual) in checks {
         assert_eq!(
@@ -143,4 +180,26 @@ fn test_changelog_has_entry_for_current_version() {
         changelog.contains(&heading),
         "CHANGELOG.md has no '## [{expected}]' entry; document the release before tagging"
     );
+}
+
+#[test]
+fn test_python_runtime_version_markers_match_release() {
+    let expected = env!("CARGO_PKG_VERSION");
+    for (location, name) in [
+        (
+            "packages/droidpath-sdk-python/src/droidpath/__init__.py",
+            "__version__",
+        ),
+        (
+            "packages/computer-use-adapter/src/droidpath_computer_use/__init__.py",
+            "__version__",
+        ),
+    ] {
+        let raw = read_file(location);
+        let needle = format!("{name} = \"{expected}\"");
+        assert!(
+            raw.contains(&needle),
+            "{location} does not contain {needle}; release versions drifted"
+        );
+    }
 }
