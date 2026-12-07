@@ -218,8 +218,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     /** Restarts the daemon so it connects to the relay with the saved settings. */
     fun applyRelay() {
         state = state.copy(notice = "Restarting daemon with relay")
-        com.droidpath.companion.daemon.DaemonService.stop(appContext)
-        com.droidpath.companion.daemon.DaemonService.start(appContext)
+        com.droidpath.companion.daemon.DaemonService.restart(appContext)
     }
 
     fun pairingUri(): String = relaySettings.pairingUri(state.relay)
