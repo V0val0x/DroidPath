@@ -41,6 +41,12 @@ Exit: on a real device, the app starts the daemon via Shizuku and a local
 
 Status: done. Verified on a Pixel 10a: Shizuku-paired daemon, Developer-mode relay settings, `droidpath-mcp --relay` from the host returning the live UI tree, and the Night Light recipe completed from the app button with the audit log showing every step.
 
+Testing note: in the development environment the relay leg used `adb reverse`
+because the test Wi-Fi network isolates clients from each other. The daemon still
+connects outbound to the relay; on a normal LAN (no client isolation) no reverse
+tunnel is needed. The pairing QR is generated from the consumer-side URI only and
+never contains the device token.
+
 Deliverables: consumer UI over the daemon (tree view, navigate, tap, recipes);
 Developer-mode screen with relay URL, device token, and QR code; one
 end-to-end recipe (Night Light) launched from a button.
