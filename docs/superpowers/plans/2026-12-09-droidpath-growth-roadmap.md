@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust 2021 (tokio, serde_json, chrono, uuid — уже в зависимостях), Python ≥3.9 только stdlib в SDK, Node CLI (`packages/droidpath-cli`), Kotlin daemon, GitHub Actions, `reactivecircus/android-emulator-runner@v2`, `charmbracelet/vhs` для терминального демо, AndroidWorld (google-research/android_world) для бенчмарка.
 
-**Spec:** этого документа (раздел «Стратегия» ниже) + `benchmarks/androidworld/RESULTS_2026-12-08.md` (правила публикации P2-9) + `docs/good-first-issues.md` (из stash, пункты 2–4) + `docs/companion/fdroid-submission.md` (блокеры F-Droid).
+**Spec:** этого документа (разделы «Стратегия» и «Сверка с внешним аудитом README» ниже) + `benchmarks/androidworld/RESULTS_2026-12-08.md` (правила публикации P2-9) + `docs/good-first-issues.md` (из stash, пункты 2–4) + `docs/companion/fdroid-submission.md` (блокеры F-Droid).
 
 ## Стратегия: почему это взлетит
 
@@ -23,6 +23,29 @@
 | Охват | Установка в один клик (Claude Desktop extension, Homebrew), запуск на HN/PH/Reddit, good first issues | 5 |
 
 Порядок жёсткий: запуск (фаза 5) только после демо (фаза 1) и числа (фаза 2). Без них пост на HN тратит единственную попытку.
+
+## Сверка с внешним аудитом README (2026-12-09)
+
+Владелец принёс внешний разбор витрины проекта. Тезисы проверены по репозиторию; что не проверяется отсюда, помечено, и в план не берётся как факт.
+
+| Тезис аудита | Что показала проверка | Решение |
+|---|---|---|
+| Демо спрятано: GIF под `<details>`, видео ведёт на скачивание `.mp4` из Releases | Подтверждено: `README.md:22-29` | Task 20 (слот автоплей-видео наверху) и Task 6 (реальные демо) |
+| Расхождение в цифрах: `37.68 ms` в README и `0.32 ms` в статье и старом changelog | `37.68 ms` есть в README, `docs/benchmarks.md`, `docs/press-kit.md`; `0.32 ms` есть в `docs/compatibility.md`; заголовок DEV.to и «7 575×» в репозитории не найдены | Task 20: две именованные методики и автоматическая проверка чисел `scripts/check_claims.py` |
+| В Cloud Relay висит устаревшее ограничение про `android_type_text` | `README.md:203` содержит его; исправление числится в CHANGELOG 2.5.1; часть про `BrowserSession` здесь не перепроверялась | Task 20, сверить с `docs/relay.md` перед правкой |
+| Три инструмента помечены `(next release)` | Подтверждено: `README.md:274-276`, `docs/index.html:236-238`. Пометка пока правдива: инструменты есть в `main`, но не в опубликованном 2.5.1 | Пометки исчезают вместе с релизом в Task 6, раньше не трогать. Версия остаётся 2.5.2, а не 2.6.0 |
+| Слишком много продуктов в первом экране | Принимается как гипотеза (подсчёт не делался) | Task 20: один слоган и три строки пользы, список компонентов ниже |
+| «Синдром Night Light»: все примеры в Settings | Принимается как гипотеза; дешёвое лечение | Task 6: демо на реальных приложениях; Night Light остаётся только самотестом CI |
+| `curl \| bash` отпугивает, нужны `npx`, `uvx`, `brew` | `npx droidpath` есть в плане; PyPI-пакета-запускалки `droidpath-mcp` нет | Task 20 (порядок команд), Task 17; `uvx` в README не писать, пока пакета нет |
+| Нужна честная матрица против mobile-mcp, Droidrun, Maestro, Appium | `docs/comparison.md` существует | Task 20: каждая ячейка со ссылкой на источник |
+| AndroidWorld дал Droidrun волну звёзд; цели «5× быстрее, 10× дешевле» | Не проверялось; цели не принимаются | Фаза 2 без изменений: порог из Task 11 (≥ 70% и ≥ 3×), публикуется то, что в логах |
+| Структурное хэширование экранов для динамических приложений | Идея принимается: сегодня хэш чувствителен к тексту списков | Task 22, до Route Packs |
+| Автоматический hybrid vision с Set-of-Mark | Идея принимается, но `CLAUDE.md` запрещает скриншоты при живом Shadow DOM | Task 23: только по включённому флагу, правило в `CLAUDE.md` получает явное исключение |
+| Сессия агента → детерминированный CI-тест | Уже Task 15–16 | Без изменений |
+| Библиотека рецептов `recipes/` | Нет в плане | Task 24 |
+| Companion как массовый продукт: Assist App, бесплатный лимит, триггеры, «щит доверия» | Нет в плане | Task 25 (отдельный план; пункт про бесплатный прокси требует решений владельца) |
+| Три волны запуска вместо одной | Нет в плане | Task 18 переписан |
+| «3–5× конверсия», «теряет 80% аудитории» | Источников нет | Не используются |
 
 ## Scope
 
@@ -39,6 +62,8 @@
 - Версия поднимается до тега: `scripts/release.sh bump X.Y.Z` плюс `__version__` в двух `__init__.py` SDK; `version_consistency_tests.rs` должен быть зелёным до `git tag`.
 - После любого изменения набора инструментов перегенерировать 6 файлов схем (`schemas/*.json`, `packages/droidpath-cli/assets/schemas/*.json`): `cargo run -p droidpath-mcp -- schemas --format all` по образцу теста `test_static_schema_files_match_exporter_without_drift`.
 - Платные прогоны LLM только с `ALLOW_PAID=1` и `MAX_USD=<лимит>`, лимит называет владелец.
+- Видео и GIF в README и постах — только запись реального прогона; в кадре тестовые аккаунты, без личных чатов, почты и контактов.
+- Скриншот-фоллбэк (Set-of-Mark) выключен по умолчанию; включается только явным флагом и описан в `PRIVACY.md`.
 
 ## Review Focus
 
@@ -312,12 +337,12 @@ fn report_summarises_calls_errors_and_time() {
 ### Task 6: Демо-GIF, документация и релиз 2.5.2
 
 **Files:**
-- Create: `docs/demo/nightlight.tape`, `docs/demo/README.md`, `assets/demo/nightlight.gif` (генерируется владельцем)
+- Create: `docs/demo/<имя>.py`, `docs/demo/<имя>.tape` (по одному на сценарий), `docs/demo/README.md`; видео и GIF создаёт владелец
 - Modify: `README.md`, `README_RU.md` (таблица инструментов 12→15, «9 в релизе» → «15 в релизе 2.5.2», раздел Trace), `docs/index.html` (те же числа, убрать пометки «next release»), `CHANGELOG.md`, `llms.txt`, `REGISTRY_LISTING.md`, `server.json`
 
-- [ ] **Step 1: VHS-сценарий** `docs/demo/nightlight.tape`: `Output assets/demo/nightlight.gif`, `Set Width 1200`, `Set Height 640`, `Set FontSize 18`; команды: `python docs/demo/nightlight.py` — скрипт на SDK, который печатает по шагам `launch_app com.android.settings → navigate_to_node "Night Light" → set toggle → wait_for` с временем каждого шага и итогом «N tool calls, M tokens, $X». Числа токенов берутся из ответов, не вписываются руками.
-- [ ] **Step 2: Владелец записывает** на Pixel 10a: `vhs docs/demo/nightlight.tape` и параллельно `adb shell screenrecord --time-limit 30 /sdcard/demo.mp4`; склеить «телефон слева, терминал справа» (`ffmpeg -i phone.mp4 -i term.gif -filter_complex hstack`). Проверка: GIF ≤ 8 МБ, читается на мобильном GitHub.
-- [ ] **Step 3: Документация.** Вставить GIF первым элементом после заголовка README и README_RU; обновить числа инструментов; добавить раздел «Trace & replay» с командой `droidpath-mcp --trace ~/.droidpath/traces` и `droidpath-mcp trace view`.
+- [ ] **Step 1: Сценарии демо.** Три коротких ролика на реальных приложениях вместо Night Light: (1) Google Maps: маршрут до адреса и время в пути; (2) Chrome через `android_open_url`: найти страницу и прочитать заголовок; (3) цикл «Cursor чинит баг и проверяет на реальном Pixel». Для каждого — `docs/demo/<имя>.py` на SDK и `docs/demo/<имя>.tape` (VHS: `Set Width 1200`, `Set Height 640`, `Set FontSize 18`), который печатает шаги с временем и итог «N tool calls, M tokens, $X». Токены и цена берутся из ответов и трейса, не вписываются руками. Ролик публикуется, только если сценарий прошёл три раза подряд; Night Light остаётся самотестом CI (Task 16), не демо.
+- [ ] **Step 2: Владелец записывает** на Pixel 10a с тестовыми аккаунтами: `vhs docs/demo/<имя>.tape` и параллельно `adb shell screenrecord --time-limit 30 /sdcard/demo.mp4`; склеить «телефон слева, терминал справа» (`ffmpeg -i phone.mp4 -i term.gif -filter_complex hstack`). Главный ролик загрузить как вложение в любой Issue (GitHub отдаёт ссылку на `user-attachments`) и вставить ссылку отдельной строкой наверху README: так GitHub показывает встроенный плеер. Проверка: ролик читается на мобильном GitHub.
+- [ ] **Step 3: Документация.** Верх README (слоган, слот видео, порядок установки) делает Task 20, выполняется перед этим шагом; здесь только числа и раздел Trace; обновить числа инструментов; добавить раздел «Trace & replay» с командой `droidpath-mcp --trace ~/.droidpath/traces` и `droidpath-mcp trace view`.
 - [ ] **Step 4: Релиз.** `scripts/release.sh bump 2.5.2`; `__version__ = "2.5.2"` в `packages/droidpath-sdk-python/src/droidpath/__init__.py` и `src/droidpath_computer_use/__init__.py`; запись в CHANGELOG `[2.5.2]`; пересобрать `packages/droidpath-cli/assets/android-daemon.jar`.
 Run: `cargo test -p droidpath-core --test version_consistency_tests && node --test packages/droidpath-cli/test/cli.test.mjs && (cd packages/droidpath-sdk-python && python -m pytest tests -q)`
 Expected: всё PASS.
@@ -426,6 +451,8 @@ def test_agent_nudges_at_most_twice(fake_env_agent):
 
 **Тесты:** `route_pack_keeps_only_target_package`, `route_pack_drops_hazardous_edges`, `route_pack_rejects_unknown_schema`, `route_pack_round_trip_merges_as_seed` (после `merge_seed_graph` `resolve_target_vertices` находит экран пакета по метке), `route_pack_redacts_pii_in_labels` (метка с телефоном `+43 660 1234567` не попадает в пакет).
 
+После Task 22 пакет получает поле `hash_version: u8` (1 — прежний хэш раскладки, 2 — скелетный), и `validate_route_pack` отклоняет пакеты с неизвестной версией хэша; до Task 22 значение всегда 1.
+
 ### Task 13: CLI и автозагрузка
 
 **Files:** Modify `crates/droidpath-mcp/src/main.rs`, `crates/droidpath-core/src/manager/mod.rs` (рядом с `merge_seed_graph` в инициализации, ~строка 130).
@@ -471,12 +498,13 @@ def test_agent_nudges_at_most_twice(fake_env_agent):
 
 ### Task 17: Установка в один клик
 - Claude Desktop extension: пакет `.mcpb` (manifest + бинарь на платформу) собирается в `release.yml` и прикладывается к релизу; перед реализацией сверить актуальный формат манифеста по официальной документации MCPB — в этом плане он не фиксируется.
+- `uvx`/`pipx`: сегодня нет PyPI-пакета, который запускает `droidpath-mcp` (на PyPI лежит только SDK). Решить после Task 17: пакет-обёртка, скачивающий бинарь релиза с проверкой SHA-256, либо отказ. В README `uvx` не упоминать, пока пакет не опубликован.
 - Homebrew: репозиторий `V0val0x/homebrew-tap`, формула `droidpath.rb` с URL и SHA-256 из `checksums.txt`; шаг в `release.yml` открывает PR в tap после релиза.
 - Кнопки «Install in Cursor / VS Code» (deeplink с JSON-конфигом) в README рядом с командой `npx droidpath`.
 
 ### Task 18: Запуск
-- Предусловия (все обязательны): GIF из Task 6, опубликованное число из Task 11, ≥ 10 Route Packs в каталоге (Task 14), открыты 10 good first issues из `docs/good-first-issues.md` (из stash; пункты 1–3 уже сделаны в Task 1–2 и при `android_launch_app`, их заменить новыми: поддержка Samsung/Xiaomi в `docs/compatibility.md`, Route Pack для приложения на выбор, пример `needs_selection` в SDK), включены GitHub Discussions.
-- Порядок: Show HN (вторник–четверг, 14:00–16:00 UTC; заголовок «Show HN: DroidPath — Android control for AI agents that remembers routes») → через 2–3 дня r/androiddev, r/LocalLLaMA, r/ClaudeAI → через неделю Product Hunt → статья на Хабре (`docs/habr_article.md` обновить под 2.5.2 и числа фазы 2).
+- Предусловия (все обязательны): GIF из Task 6, опубликованное число из Task 11, ≥ 10 Route Packs в каталоге (Task 14), открыты 10–15 good first issues из `docs/good-first-issues.md` (из stash; пункты 1–3 уже сделаны в Task 1–2 и при `android_launch_app`, их заменить новыми: поддержка Samsung/Xiaomi в `docs/compatibility.md`, Route Pack для приложения на выбор, пример `needs_selection` в SDK), включены GitHub Discussions.
+- Три волны по разным аудиториям, каждая со своим материалом и со своим днём: (1) AI-инженеры: Show HN (вторник–четверг, 14:00–16:00 UTC; заголовок «Show HN: DroidPath — Android control for AI agents that remembers routes») с таблицей AndroidWorld, затем r/LocalLLaMA и r/ClaudeAI; (2) мобильные разработчики, через 1–2 недели: r/androiddev с роликом «Cursor чинит баг на реальном Pixel» и `droidpath test` из фазы 4; (3) энтузиасты Android, после готовности Companion (Task 25): r/androidapps, F-Droid/IzzyOnDroid, Product Hunt; статья на Хабре (`docs/habr_article.md` обновить под 2.5.2 и числа фазы 2) идёт вместе с первой волной.
 - Тексты брать из `docs/distribution/directories.md` и обновлять числами из логов; `docs/launch/drafts.md` и `docs/data-room/README.md` из stash не использовать (устаревшие утверждения).
 - Обновить PR #20300 в `punkpeye/awesome-mcp-servers` (число инструментов, описание), добавить проект в awesome-android-agents и awesome-mobile-automation.
 
@@ -484,6 +512,82 @@ def test_agent_nudges_at_most_twice(fake_env_agent):
 Блокеры из `docs/companion/fdroid-submission.md`: добавить `dependenciesInfo { includeInApk = false; includeInBundle = false }` в `android-app/app/build.gradle.kts`, `rust-toolchain.toml` с закреплённой версией, `cargo build --locked`, единая версия NDK (r30) в CI и рецепте, повышение `versionCode` при каждом релизе Companion, проверка владельца домена `droidpath.com` (иначе сменить `applicationId` до первой публикации), свежие скриншоты в `fastlane/metadata/android/*/images/phoneScreenshots/`.
 
 ---
+
+---
+
+# Дополнения по внешнему аудиту (Tasks 20–25)
+
+Нумерация продолжает основную, чтобы не сдвигать ссылки в ledger. Порядок исполнения указан в конце документа.
+
+### Task 20: Витрина README и честные числа
+
+Исполняется в фазе 1 перед Task 6; только документы и один скрипт, Rust не затрагивается.
+
+**Files:**
+- Create: `scripts/check_claims.py`, `scripts/test_check_claims.py`
+- Modify: `README.md`, `README_RU.md`, `docs/index.html`, `docs/comparison.md`, `docs/benchmarks.md`, `docs/press-kit.md`, `docs/compatibility.md`, `docs/relay.md` (только сверка)
+
+**Interfaces:**
+- Produces: `def find_violations(text: str, path: str) -> List[Violation]` и CLI `python scripts/check_claims.py README.md README_RU.md docs/*.md docs/index.html` (код выхода 1 при нарушениях). Правила: запрещённые фразы `sub-millisecond`, `<1 ms`, `7,575`, `7 575`, `0.32 ms` вне `docs/compatibility.md`; любое число с единицей `ms`/`мс` в README, README_RU и лендинге обязано иметь в той же строке или абзаце ссылку на файл под `benchmarks/` или на `docs/benchmarks.md`.
+
+- [ ] **Step 1: Failing tests** в `scripts/test_check_claims.py`: `test_flags_forbidden_phrases`, `test_flags_latency_number_without_log_link`, `test_accepts_latency_number_with_log_link`, `test_current_readme_is_clean` (последний красный, пока README не исправлен).
+- [ ] **Step 2: Run** `python -m pytest scripts/test_check_claims.py -q` — FAIL.
+- [ ] **Step 3: Implement** `find_violations` (регулярные выражения, без зависимостей) и CLI.
+- [ ] **Step 4: Две методики вместо одного числа.** В `docs/benchmarks.md` определить: «чтение из локального кэша Shadow DOM» (внутри демона, без сетевого прыжка) и «полный RPC-запрос с хоста» (то, что видит агент); каждое число в документах получает имя методики и путь к логу. Все места, где сегодня стоят `37.68 ms` и `0.32 ms`, привести к этим двум названиям или убрать число.
+- [ ] **Step 5: Верх README и README_RU:** заголовок и один слоган одной фразой, три строки пользы (что делает, чем отличается, что нужно для старта), далее слот видео (HTML-комментарий «видео добавляет владелец», пока ссылки нет) и только после него список компонентов (Rust core, Tauri HUD, Kotlin daemon, роутер, SDK, relay, Docker, Companion). Порядок установки: `npx droidpath` первым, `curl | bash` вторым с ссылкой «посмотреть скрипт», затем требование ADB с пометкой, что Companion APK позволяет работать без ПК.
+- [ ] **Step 6: Исправить устаревшее.** Строка 203 README про `android_type_text` в relay: сверить с `docs/relay.md` и CHANGELOG 2.5.1, убрать то, что исправлено, оставить только то, что подтверждено. Пометки `(next release)` не трогать (их снимает Task 6).
+- [ ] **Step 7: Матрица сравнения** в `docs/comparison.md` и сжатая версия в README: DroidPath, mobile-mcp, Droidrun/Mobilerun, Maestro, Appium; строки: платформы (iOS), нужен ли ПК, способ чтения экрана, цена на токены, лицензия. Каждая ячейка со ссылкой на источник (документация или репозиторий проекта); ячейку без источника не писать. Прямо указать, когда лучше выбрать другой инструмент (нужен iOS).
+- [ ] **Step 8: Run** `python scripts/check_claims.py README.md README_RU.md docs/*.md docs/index.html && python -m pytest scripts/test_check_claims.py -q` — PASS; добавить запуск скрипта в docs-workflow CI, если он есть.
+- [ ] **Step 9: Commit** `git commit -m "docs: one-line pitch, two named latency methods and a claims check"`
+
+### Task 21: Три демо на реальных приложениях (выполняет владелец)
+
+Не для субагента: нужны устройство и тестовые аккаунты. Сценарии и скрипты пишутся в Task 6 Step 1; здесь чек-лист владельца: три ролика, каждый после трёх подряд успешных прогонов, цена и токены из трейса (Task 4), ролики загружены как вложения и вставлены в README, GIF-версия в `assets/demo/`. Ролики не публикуются, если в кадре видны личные данные.
+
+### Task 22: Скелетное хэширование экранов (динамические приложения)
+
+Развернуть в отдельный план. Выполняется после Task 4 и до Task 12.
+
+Проблема: хэш раскладки `ScreenLayoutHasher` чувствителен к тексту, поэтому лента, чат или каталог дают новую вершину графа при каждом открытии, и A* не переиспользует маршрут.
+
+**Files:** Modify `crates/droidpath-core/src/spatial_graph/hasher.rs`, `models.rs` (`ScreenStateVertex.skeleton_hash: Option<String>` с `#[serde(default)]`, чтобы старые `shadow_graph.json` читались), `engine.rs` (поиск вершины: сначала точный хэш раскладки, затем скелетный); Test `crates/droidpath-core/tests/skeleton_hash_tests.rs`.
+
+**Interfaces:**
+- `pub fn skeleton_hash(nodes: &[ShadowUINode]) -> String` — хэш по иерархии: класс, `resource-id`, глубина, `clickable`/`scrollable`/`checkable`; текст и `content_desc` узлов внутри прокручиваемого контейнера не входят, у остальных узлов входят.
+- Тесты: `skeleton_ignores_list_item_text` (два снимка ленты с разными сообщениями дают одинаковый скелет и разные хэши раскладки), `skeleton_differs_for_different_screens` (экраны Wi-Fi и Bluetooth в Settings имеют разные скелеты), `old_graph_json_still_loads`, `engine_reuses_vertex_by_skeleton`.
+- Критерий готовности на устройстве (шаг владельца): открыть один и тот же чат или ленту трижды; число вершин графа растёт не более чем на 1.
+
+### Task 23: Автоматический гибридный режим со скриншотом (Set-of-Mark)
+
+Развернуть в отдельный план. Снимает возражение «accessibility не видит игры, Canvas и Flutter без семантики».
+
+**Files:** Create `crates/droidpath-core/src/mcp/som.rs`; Modify `protocol.rs` (обработка `android_get_ui_tree` с `include_vision`), `CLAUDE.md` (правило 3 получает исключение «если включён флаг vision-fallback»), `PRIVACY.md`.
+
+**Interfaces:**
+- `pub fn needs_vision_fallback(visible_labels: usize, consecutive_misses: u32) -> bool` — `true`, если среди видимых нажимаемых узлов меньше 3 меток либо два промаха подряд у `android_explore_and_click`.
+- `pub struct SomMark { pub index: u32, pub bounds: (i32, i32, i32, i32), pub label: String }`; `pub fn plan_som_marks(nodes: &[ShadowUINode], max: usize) -> Vec<SomMark>` — нумерованные рамки только для видимых нажимаемых узлов, в порядке обхода, без узлов за `FLAG_SECURE`.
+- Включение: флаг `--vision-fallback` или `DROIDPATH_VISION_FALLBACK=1`; по умолчанию выключено. Поведение на `secure_screen_active` не меняется: скриншот не делается.
+- Тесты: `fallback_triggers_on_sparse_labels`, `fallback_triggers_after_two_misses`, `fallback_off_by_default`, `marks_are_numbered_and_bounded`, `secure_screen_never_produces_marks`. Если нужен выбор «нажать по номеру», это изменение набора инструментов: счётчик и 6 файлов схем перегенерируются, решение принимается при разворачивании плана.
+- Результат измеряется на `VISION_ONLY_TASKS` из Task 10: публикуется только разница, видимая в логах.
+
+### Task 24: Библиотека рецептов `recipes/`
+
+Выполняется после Task 15.
+
+**Files:** Create `recipes/README.md`, `recipes/index.json`, `recipes/<slug>/{README.md,spec.json?}`, `.github/workflows/recipes.yml`; Modify `CONTRIBUTING.md`.
+
+**Interfaces:** рецепт — это `README.md` (приложение, версия, текст задачи для агента, ожидаемый результат, список опасных шагов) и необязательный `spec.json` в формате Task 15 для детерминированного прогона. Рецепт, который тратит деньги или отправляет сообщения, обязан содержать `requires_confirmation` и не может иметь `confirmed: true` в `spec.json`. CI: `droidpath-test validate recipes/*/spec.json` и проверка, что каждый рецепт есть в `index.json`. Стартовый набор из пяти рецептов (Maps, Chrome, Settings, Clock, Telegram с тестовым аккаунтом) пишет владелец после записи демо; в каждой записи указаны версия приложения и дата проверки. Вклад сообщества через PR, шаблон Issue «new recipe».
+
+### Task 25: Companion как потребительский продукт
+
+Развернуть в отдельный план; исполнять частями, с решениями владельца. Цель: DroidPath остаётся движком, а на телефоне у обычного человека стоит приложение с чатом или голосовой кнопкой и карточками готовых сценариев.
+
+Части:
+- **Щит доверия** (можно делать сразу): мягкая рамка экрана, пока агент управляет телефоном; остановка агента нажатием кнопки громкости (события клавиш через `AccessibilityService` с `FLAG_REQUEST_FILTER_KEY_EVENTS`, проверить на Pixel 10a); визуальный таймлайн действий на формате трейса из Task 4 и отчёте из Task 5.
+- **Точки входа**: роль Assist App (вызов долгим нажатием кнопки питания), пункт «Поделиться» (ссылка или скриншот плюс короткая команда), триггеры по уведомлениям на базе существующего расписания 2.5.1; для триггеров по уведомлениям отдельное разрешение и локальный список приложений-источников.
+- **Карточки сценариев**: главный экран строится из `recipes/` (Task 24); экран дерева узлов, хэши и токен relay уходят в раздел «Для разработчиков».
+- **Без API-ключей на старте** (нужны решения владельца, до них не исполнять): бесплатный лимит через облачный прокси (стоимость, лимиты, защита от злоупотреблений, политика конфиденциальности) и локальная модель для простых рутин; BYOK остаётся в настройках.
+- **Дистрибуция**: F-Droid после Task 19, IzzyOnDroid (требования проверить по их документации до начала), прямой APK на лендинге; публикация в Google Play требует отдельной проверки политики `AccessibilityService`.
 
 ## Метрики успеха
 
@@ -493,14 +597,15 @@ def test_agent_nudges_at_most_twice(fake_env_agent):
 | AndroidWorld | пилот 20 эпизодов, валидный | полный прогон опубликован |
 | Route Packs в каталоге | — | ≥ 10 |
 | Звёзды | база до запуска | рост после HN; цель зависит от отклика, фиксировать фактические числа еженедельно в `docs/distribution/` |
-| Внешние контрибьюторы | 10 good first issues открыто | ≥ 3 смерженных PR от других людей |
+| Внешние контрибьюторы | 10–15 good first issues открыто | ≥ 3 смерженных PR от других людей |
+| Честность чисел | `scripts/check_claims.py` зелёный в CI | то же, плюс число рецептов в `recipes/` и их проверка |
 
 ## Порядок исполнения и зависимости
 
-1. Фаза 1: Task 1 → 2 → 3 (каждая меняет счётчик инструментов, поэтому последовательно) → 4 → 5 → 6.
+1. Фаза 1: Task 1 → 2 → 3 (каждая меняет счётчик инструментов, поэтому последовательно) → 4 → 5 → 20 (витрина README) → 6 → 21 (демо владельца).
 2. Фаза 2: Task 7 → 8, параллельно Task 9 (требует эмулятор, делает владелец или агент на его Mac) → 10 → 11.
-3. Фаза 3 начинается после Task 4 (трейс нужен для записи пакетов) и может идти параллельно с фазой 2.
-4. Фаза 4 зависит от Task 4 (`from_trace`) и Task 12 (сценарии используют маршруты).
-5. Фаза 5 — последней; Task 19 по календарю.
+3. Task 22 (скелетное хэширование) после Task 4 и строго до Task 12. Фаза 3 начинается после Task 4 (трейс нужен для записи пакетов) и может идти параллельно с фазой 2.
+4. Фаза 4 зависит от Task 4 (`from_trace`) и Task 12 (сценарии используют маршруты). Task 23 (Set-of-Mark) после Task 10, потому что измеряется на его множестве задач; Task 24 после Task 15.
+5. Фаза 5 — последней; Task 19 по календарю. Task 25 идёт частями: щит доверия независимо от остального, бесплатный прокси только после решения владельца.
 
 Что может сделать агент в облаке без устройства и cargo: Python-части (Task 1–3 шаг SDK, Task 7, 8, 10, 15), документацию, workflow-файлы. Rust-задачи требуют `cargo test` на Mac владельца или в CI на PR; агент пишет код и тесты, CI на PR — проверка.
