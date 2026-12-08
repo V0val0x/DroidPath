@@ -15,8 +15,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Build sdist and wheel
@@ -29,7 +29,7 @@ jobs:
           python -m venv /tmp/sdk-check
           /tmp/sdk-check/bin/pip install packages/droidpath-sdk-python/dist/*.whl
           /tmp/sdk-check/bin/python -c "import droidpath; print(droidpath.__version__)"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: droidpath-python-sdk
           path: packages/droidpath-sdk-python/dist/*
@@ -41,7 +41,7 @@ jobs:
       name: pypi
       url: https://pypi.org/p/droidpath
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: droidpath-python-sdk
           path: dist
