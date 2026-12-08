@@ -129,24 +129,22 @@ Use `wss://`, keep private keys out of logs and `.env` commits, and don't mix th
 
 ## Feature scope in relay mode
 
-**Scope resolution for Stage 1:** relay-only `android_type_text` is explicitly
-out of scope. In relay mode it returns an `isError` tool result rather than
-attempting local `adb`. Use a **separate local-ADB `droidpath-mcp` instance**
-(without `--relay`) for text entry, or leave text injection to a caller. The
-relay transport itself does not require removing `android_type_text`; a future
-relay-native text-entry command must add an explicit protocol version bump and a
-cross-daemon interop test. The remaining relay-mode failure paths are hard-blocked
-against accidental local `adb` or `uiautomator` dispatch.
+`android_type_text` works over relay: the on-device daemon inserts text into the
+focused field with `ACTION_SET_TEXT` (no shell, no local `adb`). The daemon
+protocol gained the `type_text` command for this; older daemons reject it with
+`unknown_cmd:type_text`, and the tool then falls back to local `adb` on a
+USB-connected host or returns an error. The text itself is never echoed into
+the relay logs or the audit log.
 
 Works over relay: `android_get_ui_tree`, `android_navigate_to_node`,
 `android_explore_and_click`, `android_tap_element`, `android_swipe`,
-`android_keyevent`, `android_graph_stats`, `android_list_devices`, hybrid vision
-(subject to `FLAG_SECURE`), and `requires_confirmation` gating.
+`android_keyevent`, `android_type_text`, `android_graph_stats`,
+`android_list_devices`, hybrid vision (subject to `FLAG_SECURE`), and
+`requires_confirmation` gating.
 
-Currently requires a **local ADB companion**: `android_type_text`. Relay mode
-returns a clear tool error rather than attempting `adb` against a device it
-cannot reach. Screen content still flows through the relay to authenticated
-consumers; protect `wss://` + long random tokens accordingly.
+`BrowserSession` still requires a **local ADB companion**. Screen content flows
+through the relay to authenticated consumers; protect `wss://` + long random
+tokens accordingly.
 
 ## Protocol (for bridge implementations)
 

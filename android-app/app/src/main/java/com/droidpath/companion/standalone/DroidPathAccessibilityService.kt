@@ -12,7 +12,7 @@ import android.view.accessibility.AccessibilityNodeInfo
  * Standalone mode (ADR-001 Path B): the accessibility service itself hosts the
  * daemon protocol, so no Shizuku and no computer are needed.
  *
- * It serves hello/snapshot/ping/tap/swipe/keyevent on 127.0.0.1:27289. The
+ * It serves hello/snapshot/ping/tap/swipe/keyevent/type_text on 127.0.0.1:27289. The
  * existing MCP server or the app's own recipes can connect to that port
  * unchanged.
  */
@@ -53,6 +53,25 @@ class DroidPathAccessibilityService : AccessibilityService() {
                 return action != null && performGlobalAction(action)
             }
 
+            override fun typeText(text: String, pressEnter: Boolean): Boolean {
+                val target = findFocusedEditable(rootInActiveWindow) ?: return false
+                val args = android.os.Bundle().apply {
+                    putCharSequence(
+                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                        text,
+                    )
+                }
+                val set = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                if (!set || !pressEnter) return set
+                return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    target.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+                } else {
+                    // ACTION_IME_ENTER arrived in API 30; on 29 the text is
+                    // inserted but ENTER cannot be synthesized here.
+                    false
+                }
+            }
+
             override fun shutdown() {
                 stopSelf()
             }
@@ -68,8 +87,29 @@ class DroidPathAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun dispatchStroke(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean {
-        val path = Path().apply {
+    /** Breadth-first search for the focused editable node, bounded to avoid cycles. */
+    private fun findFocusedEditable(root: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (root == null) return null
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < MAX_NODES) {
+            val node = queue.removeFirst()
+            visited++
+            if (node.isEditable && node.isFocused) return node
+            for (i in 0 until node.childCount) {
+                val child = try {
+                    node.getChild(i)
+                } catch (error: Exception) {
+                    null
+                }
+                if (child != null) queue.add(child)
+            }
+        }
+        return null
+    }
+
+    private fun dispatchStroke(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean {        val path = Path().apply {
             moveTo(x1, y1)
             lineTo(x2, y2)
         }
@@ -116,6 +156,7 @@ class DroidPathAccessibilityService : AccessibilityService() {
     companion object {
         const val PORT = 27289
         private const val TAP_DURATION_MS = 40L
+        private const val MAX_NODES = 500
 
         @Volatile
         var isRunning: Boolean = false

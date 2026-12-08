@@ -38,6 +38,7 @@ object InputInjector {
     const val STEP_ACTION_UP = 2
     const val STEP_ACTION_CANCEL = 3
     private const val KEY_FLAG_CANCELED = 0x20
+    private const val MAX_NODES = 500
 
     const val DEFAULT_SWIPE_DURATION_MS = 145L
     const val DEFAULT_SWIPE_HOLD_MS = 25L
@@ -450,6 +451,75 @@ object InputInjector {
                 }
             }
         }
+    }
+
+    /**
+     * Types [text] into the focused editable node with `ACTION_SET_TEXT`.
+     *
+     * This needs no shell and no adb: the daemon already holds a
+     * [UiAutomation] connection. The text is never echoed in errors or logs.
+     */
+    fun injectText(uia: UiAutomation, text: String, pressEnter: Boolean): InputExecutionResult {
+        val startNs = System.nanoTime()
+        if (text.isEmpty()) {
+            return InputExecutionResult(ok = false, error = "empty_text", elapsedMs = elapsedMs(startNs))
+        }
+        val target = try {
+            findFocusedEditable(uia.rootInActiveWindow)
+        } catch (t: Throwable) {
+            null
+        } ?: return InputExecutionResult(
+            ok = false,
+            error = "no_focused_text_field",
+            elapsedMs = elapsedMs(startNs)
+        )
+        val args = android.os.Bundle().apply {
+            putCharSequence(
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                text
+            )
+        }
+        val set = try {
+            target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        } catch (t: Throwable) {
+            false
+        }
+        if (!set) {
+            return InputExecutionResult(
+                ok = false,
+                error = "set_text_rejected",
+                elapsedMs = elapsedMs(startNs)
+            )
+        }
+        if (pressEnter) {
+            val enter = injectKeyevent(uia, KeyEvent.KEYCODE_ENTER)
+            if (!enter.ok) return enter
+        }
+        return InputExecutionResult(ok = true, error = null, elapsedMs = elapsedMs(startNs))
+    }
+
+    /** Breadth-first search for the focused editable node, bounded to avoid cycles. */
+    private fun findFocusedEditable(
+        root: android.view.accessibility.AccessibilityNodeInfo?
+    ): android.view.accessibility.AccessibilityNodeInfo? {
+        if (root == null) return null
+        val queue = ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
+        queue.add(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < MAX_NODES) {
+            val node = queue.removeFirst()
+            visited++
+            if (node.isEditable && node.isFocused) return node
+            for (i in 0 until node.childCount) {
+                val child = try {
+                    node.getChild(i)
+                } catch (t: Throwable) {
+                    null
+                }
+                if (child != null) queue.add(child)
+            }
+        }
+        return null
     }
 
     fun injectKeyevent(uia: UiAutomation, keycode: Int): InputExecutionResult =

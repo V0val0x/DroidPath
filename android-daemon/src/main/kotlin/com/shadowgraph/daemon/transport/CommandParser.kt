@@ -14,9 +14,11 @@ import kotlin.math.roundToInt
  * - {"cmd":"tap","id":1,"x":540,"y":1200}
  * - {"cmd":"swipe","id":2,"x1":540,"y1":1900,"x2":540,"y2":450,"duration_ms":145,"hold_ms":25}
  * - {"cmd":"keyevent","id":3,"keycode":4}
+ * - {"cmd":"type_text","id":4,"text":"hello","press_enter":true}
  */
 object CommandParser {
     private const val MAX_COORD = 16_384
+    const val MAX_TEXT_LENGTH = 1_000
     private const val MIN_SWIPE_DURATION_MS = 10L
     private const val MAX_SWIPE_DURATION_MS = 10_000L
     private const val MAX_SWIPE_HOLD_MS = 1_000L
@@ -53,6 +55,7 @@ object CommandParser {
             "tap" -> parseTap(line, fields)
             "swipe" -> parseSwipe(line, fields)
             "keyevent" -> parseKeyevent(line, fields)
+            "type_text" -> parseTypeText(line, fields)
             "capture_vision" -> parseCaptureVision(line, fields)
             else -> InboundCommand.Unknown(line, "unknown_cmd:$cmd")
         }
@@ -137,6 +140,25 @@ object CommandParser {
             return InboundCommand.Unknown(line, "keycode_out_of_range", id = replyId, cmd = "keyevent")
         }
         return InboundCommand.Keyevent(id = id, keycode = rawCode.toInt())
+    }
+
+    private fun parseTypeText(line: String, fields: Map<String, Any?>): InboundCommand {
+        val id = parseOptionalId(fields) ?: return InboundCommand.Unknown(line, "invalid_id", cmd = "type_text")
+        val replyId = if (fields.containsKey("id") && fields["id"] != null) id else null
+        val text = fields["text"] as? String
+            ?: return InboundCommand.Unknown(line, "missing_or_invalid_text", id = replyId, cmd = "type_text")
+        if (text.isEmpty()) {
+            return InboundCommand.Unknown(line, "empty_text", id = replyId, cmd = "type_text")
+        }
+        if (text.length > MAX_TEXT_LENGTH) {
+            return InboundCommand.Unknown(line, "text_too_long", id = replyId, cmd = "type_text")
+        }
+        val pressEnter = when (val raw = fields["press_enter"]) {
+            null -> false
+            is Boolean -> raw
+            else -> return InboundCommand.Unknown(line, "invalid_press_enter", id = replyId, cmd = "type_text")
+        }
+        return InboundCommand.TypeText(id = id, text = text, pressEnter = pressEnter)
     }
 
     private fun parseCaptureVision(line: String, fields: Map<String, Any?>): InboundCommand {

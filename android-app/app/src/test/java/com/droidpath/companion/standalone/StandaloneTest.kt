@@ -84,6 +84,19 @@ class StandaloneTest {
     }
 
     @Test
+    fun `parses type_text and rejects invalid payloads`() {
+        val typed = assertIs<StandaloneCommand.TypeText>(
+            StandaloneCommand.parse("""{"cmd":"type_text","id":9,"text":"hi \"there\"","press_enter":true}"""),
+        )
+        assertEquals("hi \"there\"", typed.text)
+        assertTrue(typed.pressEnter)
+        assertIs<StandaloneCommand.Unknown>(StandaloneCommand.parse("""{"cmd":"type_text","text":""}"""))
+        assertIs<StandaloneCommand.Unknown>(
+            StandaloneCommand.parse("""{"cmd":"type_text","text":"x","press_enter":"yes"}"""),
+        )
+    }
+
+    @Test
     fun `rejects malformed commands`() {
         assertIs<StandaloneCommand.Unknown>(StandaloneCommand.parse("not json"))
         assertIs<StandaloneCommand.Unknown>(StandaloneCommand.parse("""{"cmd":"tap","x":-1,"y":0}"""))
@@ -108,6 +121,7 @@ class StandaloneTest {
             override fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int) =
                 true
             override fun keyevent(keycode: Int) = keycode == 4
+            override fun typeText(text: String, pressEnter: Boolean) = text.isNotEmpty()
             override fun shutdown() = Unit
         }
         val server = StandaloneServer(

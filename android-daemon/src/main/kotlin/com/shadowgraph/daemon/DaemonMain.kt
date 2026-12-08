@@ -453,6 +453,31 @@ object DaemonMain {
                                 )
                             }
                         }
+                        is InboundCommand.TypeText -> {
+                            submitInput(session, command.id, "type_text") {
+                                val uia = host.uiAutomation
+                                val res = if (uia != null) {
+                                    InputInjector.injectText(uia, command.text, command.pressEnter)
+                                } else {
+                                    com.shadowgraph.daemon.input.InputExecutionResult(
+                                        ok = false,
+                                        error = "uiautomation_unavailable",
+                                        elapsedMs = 0L
+                                    )
+                                }
+                                server.sendInputResult(
+                                    session,
+                                    WireInputResult(
+                                        id = command.id,
+                                        cmd = "type_text",
+                                        ok = res.ok,
+                                        error = res.error,
+                                        elapsedMs = res.elapsedMs,
+                                        timestampMs = System.currentTimeMillis()
+                                    )
+                                )
+                            }
+                        }
                         is InboundCommand.CaptureVision -> {
                             submitInput(session, command.id, "capture_vision") {
                                 val isSecure = secureScreenActive.get() ||
@@ -495,7 +520,7 @@ object DaemonMain {
                                         timestampMs = nowMs
                                     )
                                 )
-                            } else if (command.id != null && (command.cmd == "tap" || command.cmd == "swipe" || command.cmd == "keyevent")) {
+                            } else if (command.id != null && (command.cmd == "tap" || command.cmd == "swipe" || command.cmd == "keyevent" || command.cmd == "type_text")) {
                                 server.sendInputResult(
                                     session,
                                     WireInputResult(

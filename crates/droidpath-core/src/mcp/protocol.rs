@@ -516,7 +516,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_type_text",
-                description: "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward, and records the input action in the navigation graph. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry (via input command or clipboard paste for non-ASCII) completes and returns the typed character count, or an error if text is empty or ADB dispatch fails.",
+                description: "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward, and records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -1080,58 +1080,26 @@ impl DroidPathMcpServerCore {
             }
 
             "android_type_text" => {
-                if self.relay_mode {
-                    return Ok(McpToolResult::text(
-                        "android_type_text is not available in relay mode without a local ADB companion; use tap/swipe/keyevent or a USB-connected host.",
-                        true,
-                    ));
-                }
                 let Some(text) = get_str("text").filter(|s| !s.is_empty()) else {
                     return Ok(McpToolResult::text("Missing 'text' parameter.", true));
                 };
                 let press_enter = get_bool("press_enter").unwrap_or(false);
                 let serial = self.resolve_serial(get_serial()).await?;
                 self.manager.ensure_started(Some(&serial), false).await;
+                let _ = self
+                    .manager
+                    .bridge
+                    .client
+                    .wait_for_hello(std::time::Duration::from_millis(150))
+                    .await;
                 self.manager
                     .record_action(AttributedUIAction::type_text(text, press_enter))
                     .await;
-                let (use_clipboard, quoted) =
-                    DroidPathAdbRunner::build_safe_type_text_command(text);
-                if !use_clipboard {
-                    self.adb_runner
-                        .execute(&["-s", &serial, "shell", "input", "text", &quoted], 5.0)
-                        .await
-                        .map_err(|e| e.to_string())?;
-                } else {
-                    self.adb_runner
-                        .execute(
-                            &[
-                                "-s",
-                                &serial,
-                                "shell",
-                                "cmd",
-                                "clipboard",
-                                "set",
-                                "text",
-                                &quoted,
-                            ],
-                            4.0,
-                        )
-                        .await
-                        .map_err(|e| e.to_string())?;
-                    self.manager
-                        .action_executor()
-                        .dispatch_keyevent_code(&serial, "279")
-                        .await
-                        .map_err(|e| e.to_string())?;
-                }
-                if press_enter {
-                    self.manager
-                        .action_executor()
-                        .dispatch_keyevent_code(&serial, "66")
-                        .await
-                        .map_err(|e| e.to_string())?;
-                }
+                self.manager
+                    .action_executor()
+                    .dispatch_type_text(&serial, text, press_enter)
+                    .await
+                    .map_err(|e| e.to_string())?;
                 Ok(McpToolResult::text(
                     format!(
                         "Typed {} characters{}.",

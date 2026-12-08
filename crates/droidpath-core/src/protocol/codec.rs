@@ -30,6 +30,9 @@ pub trait WireCodec: Send + Sync {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct NdjsonWireCodec;
 
+/// Matches `CommandParser.MAX_TEXT_LENGTH` in the Android daemon.
+const MAX_TYPE_TEXT_CHARS: usize = 1_000;
+
 #[derive(Deserialize)]
 struct TypeHeader<'a> {
     #[serde(rename = "type")]
@@ -208,6 +211,28 @@ impl WireCodec for NdjsonWireCodec {
                     format!("{{\"cmd\":\"keyevent\",\"id\":{id},\"keycode\":{keycode}}}\n")
                         .into_bytes(),
                 )
+            }
+            DaemonCommand::TypeText {
+                id,
+                text,
+                press_enter,
+            } => {
+                if text.is_empty() {
+                    return Err(WireCodecError::InvalidInputParameter(
+                        "type_text text is empty".to_string(),
+                    ));
+                }
+                if text.chars().count() > MAX_TYPE_TEXT_CHARS {
+                    return Err(WireCodecError::InvalidInputParameter(format!(
+                        "type_text text longer than {MAX_TYPE_TEXT_CHARS} chars"
+                    )));
+                }
+                let quoted = serde_json::to_string(&text)
+                    .map_err(|e| WireCodecError::InvalidInputParameter(e.to_string()))?;
+                Ok(format!(
+                    "{{\"cmd\":\"type_text\",\"id\":{id},\"text\":{quoted},\"press_enter\":{press_enter}}}\n"
+                )
+                .into_bytes())
             }
             DaemonCommand::CaptureVision {
                 id,
