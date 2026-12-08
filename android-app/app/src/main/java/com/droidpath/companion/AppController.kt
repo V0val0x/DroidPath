@@ -1,8 +1,11 @@
 package com.droidpath.companion
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.compose.runtime.setValue
 import com.droidpath.companion.daemon.DaemonJson
 import com.droidpath.companion.daemon.DaemonLoopbackClient
@@ -112,7 +115,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         !onboardingPrefs.getBoolean(KEY_ONBOARDED, false)
 
     fun finishOnboarding() {
-        onboardingPrefs.edit().putBoolean(KEY_ONBOARDED, true).apply()
+        onboardingPrefs.edit { putBoolean(KEY_ONBOARDED, true) }
         if (state.screen == Screen.Onboarding) {
             state = state.copy(screen = Screen.Home)
         }
@@ -416,10 +419,19 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         state = state.copy(schedules = scheduleStore.remove(id))
     }
 
+    /**
+     * Opens the exact-alarm permission screen. The dedicated request action
+     * exists only from Android 12; older versions grant exact alarms with the
+     * manifest permission alone, so there is nothing to ask for there.
+     */
     fun openExactAlarmSettings() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+            state = state.copy(notice = "Exact alarms are already allowed on this Android version")
+            return
+        }
         val intent = android.content.Intent(
             android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-            android.net.Uri.parse("package:${appContext.packageName}"),
+            "package:${appContext.packageName}".toUri(),
         ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             appContext.startActivity(intent)
@@ -428,10 +440,16 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    fun requestBatteryOptimizationExemption() {
+    /**
+     * Sends the user to the system battery settings so they can exclude the
+     * app themselves. The direct exemption dialog is deliberately not used:
+     * Google Play restricts REQUEST_IGNORE_BATTERY_OPTIMIZATIONS to a narrow
+     * list of app categories, and F-Droid flags the permission as an
+     * anti-feature. This action needs no permission.
+     */
+    fun openBatterySettings() {
         val intent = android.content.Intent(
-            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-            android.net.Uri.parse("package:${appContext.packageName}"),
+            android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
         ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             appContext.startActivity(intent)
@@ -446,7 +464,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         developerPrefs.getBoolean(ExternalRecipeReceiver.KEY_ALLOW_EXTERNAL, false)
 
     fun setExternalAutomation(allowed: Boolean) {
-        developerPrefs.edit().putBoolean(ExternalRecipeReceiver.KEY_ALLOW_EXTERNAL, allowed).apply()
+        developerPrefs.edit { putBoolean(ExternalRecipeReceiver.KEY_ALLOW_EXTERNAL, allowed) }
         state = state.copy(
             notice = if (allowed) "External automation enabled" else "External automation disabled",
         )

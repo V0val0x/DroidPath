@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Iterator
 
 import pytest
-from droidpath import DroidPathClient
 
+from droidpath import DroidPathClient
 from droidpath_computer_use import ComputerUseAdapter
 
 SDK_TESTS = Path(__file__).resolve().parents[2] / "droidpath-sdk-python" / "tests"

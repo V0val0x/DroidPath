@@ -560,7 +560,14 @@ impl DroidPathActionExecutor {
             self.adb_runner
                 .execute(
                     &[
-                        "-s", serial, "shell", "cmd", "clipboard", "set", "text", &quoted,
+                        "-s",
+                        serial,
+                        "shell",
+                        "cmd",
+                        "clipboard",
+                        "set",
+                        "text",
+                        &quoted,
                     ],
                     4.0,
                 )

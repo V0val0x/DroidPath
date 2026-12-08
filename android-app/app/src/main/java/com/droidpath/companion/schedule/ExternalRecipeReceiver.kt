@@ -3,6 +3,7 @@ package com.droidpath.companion.schedule
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.core.content.edit
 import com.droidpath.companion.daemon.DaemonLauncher
 import com.droidpath.companion.daemon.DaemonLoopbackClient
 import com.droidpath.companion.daemon.DaemonRecipeExecutor
@@ -88,7 +89,7 @@ class ExternalRecipeReceiver : BroadcastReceiver() {
             val existing = prefs.getString(KEY_EXTERNAL_TOKEN, null)
             if (existing != null) return existing
             val created = UUID.randomUUID().toString()
-            prefs.edit().putString(KEY_EXTERNAL_TOKEN, created).apply()
+            prefs.edit { putString(KEY_EXTERNAL_TOKEN, created) }
             return created
         }
     }

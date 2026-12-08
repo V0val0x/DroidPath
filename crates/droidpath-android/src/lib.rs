@@ -162,7 +162,10 @@ pub fn screen_hash_json(nodes_json: &str, active_package: &str) -> String {
         Ok(value) => value,
         Err(error) => return json!({"error": error.to_string()}).to_string(),
     };
-    let nodes: Vec<ShadowUINode> = payload.into_iter().map(HashNodePayload::into_node).collect();
+    let nodes: Vec<ShadowUINode> = payload
+        .into_iter()
+        .map(HashNodePayload::into_node)
+        .collect();
     let index = ShadowTreeIndex::new(0, 0, active_package, 0, nodes);
     let fingerprint = ScreenLayoutHasher::default().fingerprint(&index);
     json!({

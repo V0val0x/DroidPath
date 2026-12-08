@@ -16,14 +16,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(Path::parent)
         .ok_or("cannot locate repository root")?;
     let targets = [
-        (
-            "schemas/openai-tools.json",
-            ToolSchemaFormat::OpenAi,
-        ),
-        (
-            "schemas/anthropic-tools.json",
-            ToolSchemaFormat::Anthropic,
-        ),
+        ("schemas/openai-tools.json", ToolSchemaFormat::OpenAi),
+        ("schemas/anthropic-tools.json", ToolSchemaFormat::Anthropic),
         ("schemas/mcp-tools.json", ToolSchemaFormat::Mcp),
         (
             "packages/droidpath-cli/assets/schemas/openai-tools.json",

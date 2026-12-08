@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -7,10 +8,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
         android:label="DroidPath Companion"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
@@ -67,17 +68,13 @@
             </intent-filter>
         </receiver>
 
-        <receiver
-            android:name=".DebugSelfCheckReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.droidpath.companion.DEBUG_SELF_CHECK" />
-            </intent-filter>
-        </receiver>
-
+        <!-- Exported by design: Tasker / Home Assistant send this broadcast from
+             another app. Access is opt-in and gated on a per-install token
+             inside ExternalRecipeReceiver; a wrong or missing token is a no-op. -->
         <receiver
             android:name=".schedule.ExternalRecipeReceiver"
-            android:exported="true">
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
             <intent-filter>
                 <action android:name="com.droidpath.companion.RUN_RECIPE" />
             </intent-filter>

@@ -587,7 +587,7 @@ private fun DeveloperScreen(controller: AppController, state: UiState) {
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuietButton("Battery optimization", controller::requestBatteryOptimizationExemption)
+            QuietButton("Battery settings", controller::openBatterySettings)
             QuietButton("Exact alarms", controller::openExactAlarmSettings)
         }
         Notice(state)
