@@ -29,3 +29,4 @@ packages/droidpath-sdk-python/dist/
 
 .coverage
 .coverage.*
+launch-video/captures/android_frames/

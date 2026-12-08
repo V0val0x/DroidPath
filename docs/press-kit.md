@@ -56,8 +56,8 @@ needs. Facts only: nothing here is aspirational.
 - GitHub social preview: `assets/social-preview.png`
 - README thumbnail: `assets/thumbnail.png`
 - Motion demo: `assets/demo-droidpath-presentation.gif`
-- Launch video (60 s master, 30 s vertical, 15 s teaser): `launch-video/`
-  (local project, not committed; the 60 s master needs a re-render)
+- Launch video (60 s master, 30 s vertical, 15 s teaser): published on
+  GitHub Releases (`v2.5.0`, generated from `launch-video/`)
 
 ## Suggested links for a listing
 
@@ -74,10 +74,10 @@ needs. Facts only: nothing here is aspirational.
 Channels that can be closed from this repository or an account:
 
 - [x] GitHub Pages landing page + homepage metadata
-- [x] MCP Registry manifest (`server.json`, `io.github.V0val0x/droidpath@2.4.0`)
+- [x] MCP Registry manifest (`server.json`, `io.github.V0val0x/droidpath@2.5.0`)
 - [x] Glama listing
-- [x] PyPI: `droidpath` 2.4.0 (trusted publishing)
-- [x] MCP Registry: `io.github.V0val0x/droidpath` 2.4.0
+- [x] PyPI: `droidpath` 2.5.0 (trusted publishing)
+- [x] MCP Registry: `io.github.V0val0x/droidpath` 2.4.0 (2.5.0 manifest in `server.json`)
 - [ ] Companion APK distribution (F-Droid / Play policy review)
 - [ ] PyPI: `droidpath-computer-use` (needs its own pending publisher)
 - [ ] Smithery / mcp.so / PulseMCP / MCP Market (needs an account)

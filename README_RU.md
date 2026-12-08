@@ -1,18 +1,24 @@
 # DroidPath
 
-**Кроссплатформенный персистентный A\* символьный UI-роутер, headless Kotlin Shadow DOM демон, нативный Rust MCP CLI, Python SDK, Computer-Use адаптер и WebSocket Cloud Relay (Windows · Linux · macOS · Android)**
+<div align="center">
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Platforms: Windows · Linux · macOS · Android](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-blue.svg)](https://github.com/V0val0x/DroidPath)
+### Субмиллисекундная инфраструктура и API для автономных Android ИИ-агентов
+
+*Shadow DOM стриминг · Персистентный A\* символьный UI-роутер · 9 MCP-инструментов и Python SDK · Anthropic Computer-Use адаптер · WebSocket Cloud Relay · Standalone Companion APK + локальный JNI A\**
+
+[![PyPI](https://img.shields.io/pypi/v/droidpath?color=brightgreen&label=PyPI)](https://pypi.org/project/droidpath/)
 [![GitHub Release](https://img.shields.io/github/v/release/V0val0x/DroidPath?color=brightgreen)](https://github.com/V0val0x/DroidPath/releases)
 [![CI](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml/badge.svg)](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/V0val0x/DroidPath/actions/workflows/codeql.yml/badge.svg)](https://github.com/V0val0x/DroidPath/actions/workflows/codeql.yml)
 [![V0val0x/DroidPath MCP server](https://glama.ai/mcp/servers/V0val0x/DroidPath/badges/score.svg)](https://glama.ai/mcp/servers/V0val0x/DroidPath)
+[![Platforms: Windows · Linux · macOS · Android](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-blue.svg)](https://github.com/V0val0x/DroidPath)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-[English Version](README.md) | **Русская версия** · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Релизное видео](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use Adapter](packages/computer-use-adapter/README.md) · [Интеграции](docs/integrations.md) · [Бенчмарки](docs/benchmarks.md) · [Сравнение](docs/comparison.md) · [Headless Docker](docs/headless-docker.md) · [Cloud Relay](docs/relay.md) · [Статья на Хабре](docs/habr_article.md) · [Безопасность](SECURITY.md) · [История изменений](CHANGELOG.md)
+[English Version](README.md) · **Русская версия** · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Релизное видео](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use Adapter](packages/computer-use-adapter/README.md) · [Интеграции](docs/integrations.md) · [Бенчмарки](docs/benchmarks.md) · [Сравнение](docs/comparison.md) · [Cloud Relay](docs/relay.md) · [Статья на Хабре](docs/habr_article.md) · [Безопасность](SECURITY.md)
 
-[![Смотреть релизное видео DroidPath Stage 1 (60 с, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_master_60s.mp4)
+[![Смотреть релизное видео DroidPath Stage 1 (60 с, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4)
 
-**Релизное видео (60 fps H.264 + AAC):** [▶ Смотреть 60 с Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_master_60s.mp4) · [30 с Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_vertical_30s.mp4) · [15 с Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1_teaser_15s.mp4) · [Субтитры (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.4.0/droidpath_stage1.srt)
+**Релизное видео (60 fps H.264 + AAC):** [▶ Смотреть 60 с Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) · [30 с Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_vertical_30s.mp4) · [15 с Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_teaser_15s.mp4) · [Субтитры (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1.srt) · [История изменений](CHANGELOG.md)
 
 <details>
 <summary>Встроенное демо в движении (GIF)</summary>
@@ -20,6 +26,8 @@
 ![Демо персистентного A* UI-роутера DroidPath](./assets/demo-droidpath-presentation.gif)
 
 </details>
+
+</div>
 
 **DroidPath** избавляет ИИ-агентов от медленных и дорогих циклов *«скриншот → рассуждение VLM → клик»* при автоматизации Android. Вместо анализа скриншотов на каждом шаге DroidPath стримит живой **Shadow DOM** напрямую из Accessibility/Window API, компилирует переходы между экранами в **персистентный Spatial Graph** и проходит многошаговые маршруты детерминированным **алгоритмом A\*** за миллисекунды — с **нулём промежуточных вызовов LLM**.
 
@@ -209,14 +217,18 @@ droidpath mcp --stdio             # Запуск нативного Rust MCP-с�
 
 ## Android-приложение Companion (standalone-режим)
 
-Необязательный APK Companion запускает DroidPath целиком на телефоне. В **standalone-режиме** Android `AccessibilityService` поднимает тот же NDJSON-протокол daemon на `127.0.0.1:27289`, поэтому агенту не нужны ни компьютер, ни Shizuku. Если доступен **Shizuku**, приложение может запускать существующий daemon с shell-правами, а **Developer mode** показывает relay URL, токены и QR для подключения `droidpath-mcp --relay`.
+Необязательный APK Companion запускает DroidPath целиком на телефоне. В **standalone-режиме** Android `AccessibilityService` поднимает тот же NDJSON-протокол daemon на `127.0.0.1:27289`, а локальный **Rust A\* роутер через JNI (`crates/droidpath-android`)** работает прямо на устройстве, поэтому агенту не нужны ни компьютер, ни Shizuku. Если доступен **Shizuku**, приложение может запускать существующий daemon с shell-правами, а **Developer mode** показывает relay URL, токены и QR для подключения `droidpath-mcp --relay`.
 
-- Без root и без компьютера в standalone-режиме.
+- Без root и без компьютера в standalone-режиме (`AccessibilityService` + локальный Rust A\* через JNI).
 - Онбординг при первом запуске, сохранённые рецепты (например Night Light), живое дерево экрана, история запусков.
 - Опасные и платёжные действия блокируются до явного подтверждения, каждый шаг пишется в локальный audit log.
 - Проверено на Pixel 10a (Android 17): рецепт Night Light выполняется из приложения без запущенного Shizuku-daemon.
 
+<div align="center">
+
 ![DroidPath Companion](assets/companion.png)
+
+</div>
 
 Исходники: [`android-app/`](android-app) · Архитектура: [ADR-001](docs/adr/ADR-001-droidpath-companion-architecture.md) · План: [docs/companion/roadmap.md](docs/companion/roadmap.md)
 
@@ -318,12 +330,12 @@ python packages/computer-use-adapter/benchmarks/compare_computer_use.py
 # 4. Тесты Node.js CLI и установщиков
 npm --prefix packages/droidpath-cli test
 
-# 4. Запуск / сборка кроссплатформенного Tauri v2 Desktop HUD
+# 5. Запуск / сборка кроссплатформенного Tauri v2 Desktop HUD
 cd apps/droidpath-desktop
 npm install
 npm run tauri dev      # или: npm run tauri build
 
-# 5. (Опционально) Пересборка Kotlin single-DEX android-daemon.jar
+# 6. (Опционально) Пересборка Kotlin single-DEX android-daemon.jar
 ./android-daemon/scripts/build-dex.sh
 npm --prefix packages/droidpath-cli run sync-daemon
 ```

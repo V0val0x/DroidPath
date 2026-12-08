@@ -4,9 +4,9 @@
 
 | Version | Supported |
 | :--- | :---: |
-| `2.3.x` | ✅ Active |
-| `2.2.x` | ⚠️ Upgrade to `2.3.x` |
-| `< 2.2.0` | ❌ Unsupported |
+| `2.5.x` | ✅ Active |
+| `2.4.x` | ⚠️ Upgrade to `2.5.x` |
+| `< 2.4.0` | ❌ Unsupported |
 
 ## Built-In Security & Privacy Guarantees
 
