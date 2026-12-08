@@ -1,6 +1,7 @@
 package com.droidpath.companion.relay
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Relay pairing settings stored on the phone.
@@ -31,12 +32,12 @@ class RelaySettings(context: Context) {
     )
 
     fun save(config: Config) {
-        prefs.edit()
-            .putString(KEY_URL, config.relayUrl.trim())
-            .putString(KEY_DEVICE_ID, config.deviceId.trim())
-            .putString(KEY_DEVICE_TOKEN, config.deviceToken.trim())
-            .putString(KEY_CLIENT_TOKEN, config.clientToken.trim())
-            .apply()
+        prefs.edit {
+            putString(KEY_URL, config.relayUrl.trim())
+            putString(KEY_DEVICE_ID, config.deviceId.trim())
+            putString(KEY_DEVICE_TOKEN, config.deviceToken.trim())
+            putString(KEY_CLIENT_TOKEN, config.clientToken.trim())
+        }
     }
 
     /** Content of the pairing QR read by the laptop. */

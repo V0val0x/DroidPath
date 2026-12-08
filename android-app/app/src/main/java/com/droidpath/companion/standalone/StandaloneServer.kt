@@ -28,6 +28,7 @@ class StandaloneServer(
         fun tap(x: Int, y: Int): Boolean
         fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int): Boolean
         fun keyevent(keycode: Int): Boolean
+        fun typeText(text: String, pressEnter: Boolean): Boolean
         fun shutdown()
     }
 
@@ -166,6 +167,11 @@ class StandaloneServer(
                         val started = System.currentTimeMillis()
                         val ok = handler.keyevent(command.keycode)
                         send(inputResult(command.id, "keyevent", ok, started))
+                    }
+                    is StandaloneCommand.TypeText -> {
+                        val started = System.currentTimeMillis()
+                        val ok = handler.typeText(command.text, command.pressEnter)
+                        send(inputResult(command.id, "type_text", ok, started))
                     }
                     StandaloneCommand.Shutdown -> {
                         handler.shutdown()

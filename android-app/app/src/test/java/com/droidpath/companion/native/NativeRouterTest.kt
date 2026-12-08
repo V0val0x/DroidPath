@@ -14,7 +14,7 @@ class NativeRouterTest {
         }
         assertEquals(5, NativeRouter.add(2, 3))
         if (!NativeRouter.isAvailable) {
-            assertEquals(null, NativeRouter.shortestPath("{}", 1, 2))
+            assertEquals(null, NativeRouter.shortestPath("{}", 1uL, 2uL))
         }
         assertTrue(NativeRouter.isAvailable || NativeRouter.version() == "unavailable")
     }

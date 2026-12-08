@@ -3,8 +3,13 @@ package com.droidpath.companion.standalone
 /** Tiny JSON encoder for the frames the standalone server emits. */
 object JsonOutput {
 
+    /** A pre-encoded JSON number or literal, emitted without quotes. */
+    @JvmInline
+    value class Raw(val json: String)
+
     fun encode(value: Any?): String = when (value) {
         null -> "null"
+        is Raw -> value.json
         is String -> "\"" + escape(value) + "\""
         is Boolean -> value.toString()
         is Int, is Long, is Double, is Float -> value.toString()

@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping
 
 import pytest
-from droidpath import DroidPathClient, ToolResult
 
+from droidpath import DroidPathClient, ToolResult
 from droidpath_computer_use import ComputerUseAdapter
 
 pytestmark = [pytest.mark.live_api, pytest.mark.integration]

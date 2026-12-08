@@ -91,6 +91,32 @@ fn codec_encodes_input_commands_and_decodes_capabilities_and_input_result() {
         "{\"cmd\":\"keyevent\",\"id\":3,\"keycode\":4}\n"
     );
 
+    let typed = codec
+        .encode_command(DaemonCommand::TypeText {
+            id: 4,
+            text: "he said \"hi\"\n".to_string(),
+            press_enter: true,
+        })
+        .expect("encode type_text");
+    assert_eq!(
+        String::from_utf8(typed).unwrap(),
+        "{\"cmd\":\"type_text\",\"id\":4,\"text\":\"he said \\\"hi\\\"\\n\",\"press_enter\":true}\n"
+    );
+    assert!(codec
+        .encode_command(DaemonCommand::TypeText {
+            id: 5,
+            text: String::new(),
+            press_enter: false,
+        })
+        .is_err());
+    assert!(codec
+        .encode_command(DaemonCommand::TypeText {
+            id: 6,
+            text: "x".repeat(1_001),
+            press_enter: false,
+        })
+        .is_err());
+
     // Invalid bounds rejected
     assert!(codec
         .encode_command(DaemonCommand::Tap {

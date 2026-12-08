@@ -535,6 +535,50 @@ impl DroidPathActionExecutor {
             .await?;
         Ok(())
     }
+
+    /// Types text into the focused field.
+    ///
+    /// Prefers the on-device daemon (`ACTION_SET_TEXT`, needs no shell and
+    /// survives relay mode); falls back to adb on a USB-connected host.
+    pub async fn dispatch_type_text(
+        &self,
+        serial: &str,
+        text: &str,
+        press_enter: bool,
+    ) -> Result<(), DroidPathAdbError> {
+        if let Some(client) = self.daemon_client_for_serial(serial).await {
+            if client.inject_type_text(text, press_enter).await.is_ok() {
+                return Ok(());
+            }
+        }
+        let (use_clipboard, quoted) = DroidPathAdbRunner::build_safe_type_text_command(text);
+        if !use_clipboard {
+            self.adb_runner
+                .execute(&["-s", serial, "shell", "input", "text", &quoted], 5.0)
+                .await?;
+        } else {
+            self.adb_runner
+                .execute(
+                    &[
+                        "-s",
+                        serial,
+                        "shell",
+                        "cmd",
+                        "clipboard",
+                        "set",
+                        "text",
+                        &quoted,
+                    ],
+                    4.0,
+                )
+                .await?;
+            self.dispatch_keyevent_code(serial, "279").await?;
+        }
+        if press_enter {
+            self.dispatch_keyevent_code(serial, "66").await?;
+        }
+        Ok(())
+    }
 }
 
 #[async_trait]
@@ -633,39 +677,9 @@ impl MacroActionExecutor for DroidPathActionExecutor {
                         underlying_message: "Missing textInput payload.".to_string(),
                     });
                 }
-                let (use_clipboard, quoted) =
-                    DroidPathAdbRunner::build_safe_type_text_command(text);
-                if !use_clipboard {
-                    self.adb_runner
-                        .execute(&["-s", serial, "shell", "input", "text", &quoted], 5.0)
-                        .await
-                        .map_err(map_err)?;
-                } else {
-                    self.adb_runner
-                        .execute(
-                            &[
-                                "-s",
-                                serial,
-                                "shell",
-                                "cmd",
-                                "clipboard",
-                                "set",
-                                "text",
-                                &quoted,
-                            ],
-                            4.0,
-                        )
-                        .await
-                        .map_err(map_err)?;
-                    self.dispatch_keyevent_code(serial, "279")
-                        .await
-                        .map_err(map_err)?;
-                }
-                if action.press_enter == Some(true) {
-                    self.dispatch_keyevent_code(serial, "66")
-                        .await
-                        .map_err(map_err)?;
-                }
+                self.dispatch_type_text(serial, text, action.press_enter == Some(true))
+                    .await
+                    .map_err(map_err)?;
             }
 
             UIActionKind::LaunchApp => {

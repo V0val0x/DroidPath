@@ -19,7 +19,6 @@ import sys
 from typing import Any, Dict, List, Mapping, Optional
 
 from droidpath import DroidPathClient
-
 from droidpath_computer_use import ComputerUseAdapter
 
 MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")

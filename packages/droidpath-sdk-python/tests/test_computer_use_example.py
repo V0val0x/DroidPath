@@ -11,7 +11,7 @@ from droidpath import DroidPathClient, ToolResult
 EXAMPLES_DIR = Path(__file__).resolve().parents[1] / "examples"
 sys.path.insert(0, str(EXAMPLES_DIR))
 
-from anthropic_computer_use import run_agent  # type: ignore[import-not-found]  # noqa: E402
+from computer_use import run_agent  # type: ignore[import-not-found]  # noqa: E402
 
 
 def _empty(name: str) -> ToolResult:

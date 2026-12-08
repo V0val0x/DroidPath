@@ -6,8 +6,8 @@ import json
 from typing import Any, Dict, List, Mapping, Optional
 
 import pytest
-from droidpath import ImageContent, ToolResult
 
+from droidpath import ImageContent, ToolResult
 from droidpath_computer_use import (
     COMPUTER_TOOLSET_TYPE,
     ActionResult,

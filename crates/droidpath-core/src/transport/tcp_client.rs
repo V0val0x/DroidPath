@@ -347,6 +347,24 @@ impl DaemonTcpClient {
         .await
     }
 
+    pub async fn inject_type_text(
+        &self,
+        text: &str,
+        press_enter: bool,
+    ) -> Result<WireInputResultPayload, DaemonClientError> {
+        let id = self.next_input_id.fetch_add(1, Ordering::Relaxed);
+        self.send_input_and_await(
+            id,
+            DaemonCommand::TypeText {
+                id,
+                text: text.to_string(),
+                press_enter,
+            },
+            Duration::from_millis(3000),
+        )
+        .await
+    }
+
     pub async fn request_vision_frame(
         &self,
         max_width: i32,

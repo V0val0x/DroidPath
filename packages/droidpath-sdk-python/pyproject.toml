@@ -34,6 +34,9 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
+# The adapter ships in the same wheel; the extra keeps the documented
+# `pip install droidpath[computer-use]` command working.
+computer-use = []
 dev = [
     "langchain-core>=0.3",
     "mypy>=1.10",
@@ -59,6 +62,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 droidpath = ["py.typed"]
+droidpath_computer_use = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -67,6 +71,7 @@ timeout = 120
 markers = [
     "integration: spawns the real droidpath-mcp binary against a mock Android daemon",
     "relay: spawns the real droidpath-relay binary and a relay device bridge",
+    "live_api: calls the real Anthropic API; skipped without ANTHROPIC_API_KEY",
 ]
 
 [tool.mypy]

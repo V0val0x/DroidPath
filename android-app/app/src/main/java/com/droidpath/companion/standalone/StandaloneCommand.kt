@@ -17,11 +17,13 @@ sealed interface StandaloneCommand {
         val id: Long,
     ) : StandaloneCommand
     data class Keyevent(val keycode: Int, val id: Long) : StandaloneCommand
+    data class TypeText(val text: String, val pressEnter: Boolean, val id: Long) : StandaloneCommand
     data object Shutdown : StandaloneCommand
     data class Unknown(val reason: String, val id: Long?) : StandaloneCommand
 
     companion object {
         const val MAX_COORD = 16_384
+        const val MAX_TEXT_LENGTH = 1_000
         const val DEFAULT_SWIPE_DURATION_MS = 145
         const val DEFAULT_SWIPE_HOLD_MS = 25
 
@@ -60,6 +62,17 @@ sealed interface StandaloneCommand {
                         Unknown("keycode_out_of_range", id)
                     } else {
                         Keyevent(keycode, id)
+                    }
+                }
+                "type_text" -> {
+                    val text = fields["text"] as? String
+                    when {
+                        text == null -> Unknown("missing_or_invalid_text", id)
+                        text.isEmpty() -> Unknown("empty_text", id)
+                        text.length > MAX_TEXT_LENGTH -> Unknown("text_too_long", id)
+                        fields["press_enter"] != null && fields["press_enter"] !is Boolean ->
+                            Unknown("invalid_press_enter", id)
+                        else -> TypeText(text, fields["press_enter"] as? Boolean ?: false, id)
                     }
                 }
                 else -> Unknown("unknown_cmd:$cmd", id)

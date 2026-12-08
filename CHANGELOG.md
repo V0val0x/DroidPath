@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Companion navigation graph:** `shadow_graph.json` persisted in the core `SpatialGraphSnapshot` shape, screen hashing through JNI (`nativeScreenHash`), on-device A* (`nativeShortestPath`), and a Navigate control on the Live screen. Verified on a Pixel 10a: a two-hop route in 1 ms, replayed with per-hop hash checks in 477/460 ms (`docs/companion/phase4-report.md`).
+- **Companion daily use:** tap recording into saved recipes, daily schedules with exact alarms and boot re-arming, result notifications, an opt-in token-gated `RUN_RECIPE` broadcast for Tasker/Home Assistant, and battery-settings entry points.
+- **Localisation:** all Companion UI, notice and notification strings moved to `strings.xml` with a full Russian translation (`values-ru`).
+- **Distribution docs:** `obtainium.json`, `docs/PRIVACY.md`, `docs/companion/distribution.md`, and ADR-003 on Play Store distribution. Release APKs are signed when the keystore secrets are set.
+
+### Changed
+- `android_type_text` now works through the daemon protocol in standalone and relay mode; the daemon gained a `type_text` command with `ACTION_SET_TEXT` and an optional IME enter.
+- The computer-use adapter is part of the Python SDK (`droidpath[computer-use]`) instead of a separate package.
+- The Companion requests battery settings through the system screen instead of the exempt-from-optimisation dialog, which Google Play restricts.
+
+### Fixed
+- The Companion had no launcher icon.
+- The exact-alarm settings button failed on Android 10/11, where the action does not exist.
+- The debug self-check receiver was exported in release builds; it now exists only in the debug manifest.
+- rustfmt and ruff findings across the Rust crates and the Python SDK.
+
 ## [2.5.0] - 2026-12-08
 
 ### Added

@@ -18,6 +18,23 @@ data class SnapshotNode(
     /** Best human label: visible text, then content description. */
     val label: String get() = text.ifEmpty { contentDesc }
 
+    /** Wire-shaped JSON used by the JNI screen hasher. */
+    fun toHashJson(): Map<String, Any?> = mapOf(
+        "index" to index,
+        "text" to text,
+        "resource_id" to resourceId,
+        "content_desc" to contentDesc,
+        "class" to className,
+        "clickable" to clickable,
+        "scrollable" to scrollable,
+        "bounds" to bounds,
+        "center_x" to centerX,
+        "center_y" to centerY,
+        "package_name" to packageName,
+        "editable" to editable,
+        "visible" to true,
+    )
+
     companion object {
         fun from(frame: Map<String, Any?>): SnapshotNode? {
             val bounds = frame["bounds"] as? String ?: return null

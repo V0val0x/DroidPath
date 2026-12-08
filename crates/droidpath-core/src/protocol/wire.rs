@@ -247,7 +247,7 @@ pub enum WireMessage {
     VisionFrame(WireVisionFramePayload),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DaemonCommand {
     Snapshot,
     Ping,
@@ -272,6 +272,11 @@ pub enum DaemonCommand {
     Keyevent {
         id: u64,
         keycode: i32,
+    },
+    TypeText {
+        id: u64,
+        text: String,
+        press_enter: bool,
     },
     CaptureVision {
         id: u64,

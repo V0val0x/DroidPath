@@ -141,10 +141,6 @@ fn test_all_release_version_locations_are_in_sync() {
             "packages/droidpath-sdk-python/pyproject.toml",
             pyproject_version("packages/droidpath-sdk-python/pyproject.toml"),
         ),
-        (
-            "packages/computer-use-adapter/pyproject.toml",
-            pyproject_version("packages/computer-use-adapter/pyproject.toml"),
-        ),
     ];
     for (location, actual) in checks {
         assert_eq!(
@@ -191,7 +187,7 @@ fn test_python_runtime_version_markers_match_release() {
             "__version__",
         ),
         (
-            "packages/computer-use-adapter/src/droidpath_computer_use/__init__.py",
+            "packages/droidpath-sdk-python/src/droidpath_computer_use/__init__.py",
             "__version__",
         ),
     ] {

@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -83,57 +84,57 @@ fun CompanionApp(controller: AppController) {
 @Composable
 private fun OnboardingScreen(controller: AppController) {
     var step by remember { mutableStateOf(0) }
-    Page(title = "Welcome", onBack = null) {
+    Page(title = stringResource(R.string.onboarding_welcome), onBack = null) {
         when (step) {
             0 -> {
                 Text(
-                    "DroidPath Companion",
+                    stringResource(R.string.onboarding_title),
                     color = TextColor,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Medium,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Turn your phone into a hands-free assistant. No computer, no root.",
+                    stringResource(R.string.onboarding_lead),
                     color = Muted,
                     fontSize = 14.sp,
                 )
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    "Standalone mode uses Android's accessibility service, which you enable once in Settings.",
+                    stringResource(R.string.onboarding_standalone_explain),
                     color = Muted,
                     fontSize = 14.sp,
                 )
             }
             1 -> {
-                Text("Enable accessibility", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.onboarding_enable_accessibility), color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Find DroidPath Companion under Downloaded apps and switch it on.",
+                    stringResource(R.string.onboarding_find_app),
                     color = Muted,
                     fontSize = 14.sp,
                 )
                 Spacer(Modifier.height(14.dp))
                 Card {
                     StatusRow(
-                        "Standalone",
-                        controller.standaloneStatus(),
+                        stringResource(R.string.home_standalone),
+                        statusText(controller.standaloneStatus()),
                         if (controller.standaloneStatus() == "off") Faint else Accent,
                     )
                 }
                 Spacer(Modifier.height(12.dp))
-                QuietButton("Open accessibility settings", controller::openAccessibilitySettings)
+                QuietButton(stringResource(R.string.onboarding_open_accessibility), controller::openAccessibilitySettings)
             }
             else -> {
-                Text("Try it", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.onboarding_try), color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Run the Night Light recipe: it opens Settings, Display and touch, then Night Light.",
+                    stringResource(R.string.onboarding_try_text),
                     color = Muted,
                     fontSize = 14.sp,
                 )
                 Spacer(Modifier.height(14.dp))
-                PrimaryButton("Open Recipes", {
+                PrimaryButton(stringResource(R.string.onboarding_open_recipes), {
                     controller.finishOnboarding()
                     controller.open(Screen.Recipes)
                 })
@@ -143,10 +144,10 @@ private fun OnboardingScreen(controller: AppController) {
         Spacer(Modifier.height(22.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (step < 2) {
-                PrimaryButton("Continue") { step++ }
-                QuietButton("Skip", controller::finishOnboarding)
+                PrimaryButton(stringResource(R.string.onboarding_continue)) { step++ }
+                QuietButton(stringResource(R.string.onboarding_skip), controller::finishOnboarding)
             } else {
-                QuietButton("Done", controller::finishOnboarding)
+                QuietButton(stringResource(R.string.onboarding_done), controller::finishOnboarding)
             }
         }
     }
@@ -156,13 +157,13 @@ private fun OnboardingScreen(controller: AppController) {
 
 @Composable
 private fun HomeScreen(controller: AppController, state: UiState) {
-    Page(title = "DroidPath", subtitle = "Companion", onBack = null) {
+    Page(title = stringResource(R.string.home_title), subtitle = stringResource(R.string.home_subtitle), onBack = null) {
         StatusCard(state)
         Spacer(Modifier.height(10.dp))
         Card {
             StatusRow(
-                "Standalone",
-                controller.standaloneStatus(),
+                stringResource(R.string.home_standalone),
+                statusText(controller.standaloneStatus()),
                 if (controller.standaloneStatus() == "off") Faint else Accent,
             )
             Hairline()
@@ -170,12 +171,12 @@ private fun HomeScreen(controller: AppController, state: UiState) {
                 Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                QuietButton("Accessibility settings", controller::openAccessibilitySettings)
+                QuietButton(stringResource(R.string.home_accessibility_settings), controller::openAccessibilitySettings)
             }
         }
         Spacer(Modifier.height(20.dp))
         Text(
-            "What should I do?",
+            stringResource(R.string.home_what_to_do),
             color = TextColor,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
@@ -184,24 +185,24 @@ private fun HomeScreen(controller: AppController, state: UiState) {
         Field(
             value = state.taskText,
             onValueChange = controller::setTaskText,
-            placeholder = "open Display\nscroll down\nback",
+            placeholder = stringResource(R.string.home_task_placeholder),
             singleLine = false,
         )
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton("Plan", controller::submitTask)
-            QuietButton("Live screen", { controller.open(Screen.Live) })
+            PrimaryButton(stringResource(R.string.home_plan), controller::submitTask)
+            QuietButton(stringResource(R.string.home_live), { controller.open(Screen.Live) })
         }
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            NavLink("Recipes") { controller.open(Screen.Recipes) }
-            NavLink("History") { controller.open(Screen.History) }
-            NavLink("Developer") { controller.open(Screen.Developer) }
+            NavLink(stringResource(R.string.home_recipes)) { controller.open(Screen.Recipes) }
+            NavLink(stringResource(R.string.home_history)) { controller.open(Screen.History) }
+            NavLink(stringResource(R.string.home_developer)) { controller.open(Screen.Developer) }
         }
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuietButton("Start daemon", controller::startDaemon)
-            QuietButton("Stop", controller::stopDaemon)
+            QuietButton(stringResource(R.string.home_start_daemon), controller::startDaemon)
+            QuietButton(stringResource(R.string.home_stop), controller::stopDaemon)
         }
         Notice(state)
     }
@@ -211,11 +212,11 @@ private fun HomeScreen(controller: AppController, state: UiState) {
 private fun StatusCard(state: UiState) {
     Card {
         StatusRow(
-            "Daemon",
+            stringResource(R.string.status_daemon),
             when {
-                state.daemon?.pong == true -> "pong · ${state.daemon.nodeCount} nodes"
-                state.daemon != null -> "unreachable"
-                else -> "not running"
+                state.daemon?.pong == true -> stringResource(R.string.status_daemon_pong, state.daemon.nodeCount)
+                state.daemon != null -> stringResource(R.string.status_unreachable)
+                else -> stringResource(R.string.status_not_running)
             },
             when {
                 state.daemon?.pong == true -> Accent
@@ -224,13 +225,13 @@ private fun StatusCard(state: UiState) {
             },
         )
         Hairline()
-        StatusRow("Shizuku", state.shizuku, if (state.shizuku == "ready") Accent else Faint)
+        StatusRow(stringResource(R.string.status_shizuku), state.shizuku, if (state.shizuku == "ready") Accent else Faint)
         Hairline()
-        StatusRow("Protocol", "ndjson/1", TextColor)
+        StatusRow(stringResource(R.string.status_protocol), "ndjson/1", TextColor)
         Hairline()
         val nativeVersion = com.droidpath.companion.native.NativeRouter.version()
         StatusRow(
-            "Native A*",
+            stringResource(R.string.status_native_astar),
             nativeVersion,
             if (com.droidpath.companion.native.NativeRouter.isAvailable) Accent else Faint,
         )
@@ -241,13 +242,52 @@ private fun StatusCard(state: UiState) {
 
 @Composable
 private fun LiveScreen(controller: AppController, state: UiState) {
-    Page(title = "Live screen", onBack = { controller.open(Screen.Home) }) {
+    Page(title = stringResource(R.string.home_live), onBack = { controller.open(Screen.Home) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuietButton("Refresh", controller::loadNodes)
+            QuietButton(stringResource(R.string.live_refresh), controller::loadNodes)
+        }
+        Spacer(Modifier.height(10.dp))
+        Field(
+            value = state.navigateTarget,
+            onValueChange = controller::setNavigateTarget,
+            placeholder = stringResource(R.string.live_navigate_placeholder),
+            singleLine = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PrimaryButton(if (state.navigating) stringResource(R.string.live_navigating) else stringResource(R.string.live_navigate)) {
+                if (!state.navigating) controller.navigate()
+            }
+            Text(stringResource(R.string.live_graph, state.graphStats), color = Faint, fontSize = 12.sp)
+        }
+        state.navigationResult?.let { result ->
+            Spacer(Modifier.height(8.dp))
+            Text(result, color = Muted, fontSize = 12.sp, fontFamily = mono)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            QuietButton(
+                if (state.recording) stringResource(R.string.live_stop_recording) else stringResource(R.string.live_record),
+                if (state.recording) controller::stopRecording else controller::startRecording,
+            )
+            Text(stringResource(R.string.live_recorded_steps, state.recordedSteps.size), color = Faint, fontSize = 12.sp)
+        }
+        if (!state.recording && state.recordedSteps.isNotEmpty()) {
+            var recordingName by remember { mutableStateOf("") }
+            Spacer(Modifier.height(6.dp))
+            Field(recordingName, { recordingName = it }, stringResource(R.string.live_recording_name), singleLine = true)
+            Spacer(Modifier.height(6.dp))
+            PrimaryButton(stringResource(R.string.live_save_recording)) { controller.saveRecording(recordingName) }
         }
         Spacer(Modifier.height(10.dp))
         if (state.nodes.isEmpty()) {
-            Text("No nodes. Is the daemon running?", color = Muted, fontSize = 14.sp)
+            Text(stringResource(R.string.live_no_nodes), color = Muted, fontSize = 14.sp)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 state.nodes.forEach { node ->
@@ -274,7 +314,7 @@ private fun NodeRow(node: SnapshotNode, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            label.ifEmpty { "(unlabeled)" },
+            label.ifEmpty { stringResource(R.string.live_unlabeled) },
             color = TextColor,
             fontSize = 13.sp,
             modifier = Modifier.weight(1f),
@@ -294,9 +334,9 @@ private fun NodeRow(node: SnapshotNode, onClick: () -> Unit) {
 private fun PlanScreen(controller: AppController, state: UiState) {
     val plan = state.plan
     var name by remember { mutableStateOf("") }
-    Page(title = "Review plan", onBack = { controller.open(Screen.Home) }) {
+    Page(title = stringResource(R.string.plan_title), onBack = { controller.open(Screen.Home) }) {
         if (plan == null) {
-            Text("No plan", color = Muted, fontSize = 14.sp)
+            Text(stringResource(R.string.plan_none), color = Muted, fontSize = 14.sp)
             return@Page
         }
         plan.steps.forEachIndexed { index, step ->
@@ -317,7 +357,7 @@ private fun PlanScreen(controller: AppController, state: UiState) {
                     Text(step.action.wire, color = TextColor, fontSize = 13.sp)
                     if (target.isNotEmpty()) {
                         Text(
-                            target + if (hazardous) "  (needs confirmation)" else "",
+                            target + if (hazardous) "  " + stringResource(R.string.plan_needs_confirmation) else "",
                             color = if (hazardous) Danger else Muted,
                             fontSize = 12.sp,
                         )
@@ -328,20 +368,20 @@ private fun PlanScreen(controller: AppController, state: UiState) {
         }
         if (state.unsupported.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text("Skipped (unsupported):", color = Danger, fontSize = 13.sp)
+            Text(stringResource(R.string.plan_skipped), color = Danger, fontSize = 13.sp)
             state.unsupported.forEach { Text("- $it", color = Muted, fontSize = 12.sp) }
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton("Run", controller::runPlan)
-            QuietButton("Back", { controller.open(Screen.Home) })
+            PrimaryButton(stringResource(R.string.plan_run), controller::runPlan)
+            QuietButton(stringResource(R.string.plan_back), { controller.open(Screen.Home) })
         }
         Spacer(Modifier.height(16.dp))
-        Text("Save as recipe", color = TextColor, fontSize = 14.sp)
+        Text(stringResource(R.string.plan_save_as_recipe), color = TextColor, fontSize = 14.sp)
         Spacer(Modifier.height(6.dp))
-        Field(value = name, onValueChange = { name = it }, placeholder = "Recipe name", singleLine = true)
+        Field(value = name, onValueChange = { name = it }, placeholder = stringResource(R.string.plan_recipe_name), singleLine = true)
         Spacer(Modifier.height(6.dp))
-        QuietButton("Save", { controller.savePlan(name) })
+        QuietButton(stringResource(R.string.plan_save), { controller.savePlan(name) })
         Notice(state)
     }
 }
@@ -350,12 +390,12 @@ private fun PlanScreen(controller: AppController, state: UiState) {
 
 @Composable
 private fun RunScreen(controller: AppController, state: UiState) {
-    Page(title = "Run", onBack = { controller.open(Screen.Home) }) {
+    Page(title = stringResource(R.string.plan_run), onBack = { controller.open(Screen.Home) }) {
         val result = state.runResult
         if (state.running) {
-            Text("Running...", color = Accent, fontSize = 14.sp)
+            Text(stringResource(R.string.run_running), color = Accent, fontSize = 14.sp)
             Spacer(Modifier.height(10.dp))
-            QuietButton("Stop", controller::cancelRun)
+            QuietButton(stringResource(R.string.home_stop), controller::cancelRun)
         }
         if (result != null) {
             Text(result.summary, color = if (result is RunResult.Completed) Accent else Danger, fontSize = 14.sp)
@@ -390,12 +430,36 @@ private fun RunScreen(controller: AppController, state: UiState) {
 
 @Composable
 private fun RecipesScreen(controller: AppController, state: UiState) {
-    Page(title = "Recipes", onBack = { controller.open(Screen.Home) }) {
+    var scheduling by remember { mutableStateOf<Recipe?>(null) }
+    var hour by remember { mutableStateOf("7") }
+    var minute by remember { mutableStateOf("0") }
+    Page(title = stringResource(R.string.home_recipes), onBack = { controller.open(Screen.Home) }) {
+        scheduling?.let { recipe ->
+            Text(stringResource(R.string.recipes_schedule_daily, recipe.name), color = TextColor, fontSize = 14.sp)
+            Spacer(Modifier.height(6.dp))
+            Field(hour, { hour = it }, stringResource(R.string.recipes_hour), singleLine = true)
+            Spacer(Modifier.height(6.dp))
+            Field(minute, { minute = it }, stringResource(R.string.recipes_minute), singleLine = true)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PrimaryButton(stringResource(R.string.recipes_save_schedule), {
+                    controller.scheduleRecipe(
+                        recipe,
+                        hour.toIntOrNull() ?: 7,
+                        minute.toIntOrNull() ?: 0,
+                    )
+                    scheduling = null
+                })
+                QuietButton(stringResource(R.string.recipes_cancel), { scheduling = null })
+            }
+            Spacer(Modifier.height(16.dp))
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.recipes.forEach { recipe ->
                 RecipeCard(
                     recipe = recipe,
                     onRun = { controller.run(recipe) },
+                    onSchedule = { scheduling = recipe },
                     onDelete = if (recipe.id.startsWith("user-")) {
                         { controller.deleteRecipe(recipe.id) }
                     } else {
@@ -404,12 +468,36 @@ private fun RecipesScreen(controller: AppController, state: UiState) {
                 )
             }
         }
+        if (state.schedules.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.recipes_scheduled), color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            state.schedules.forEach { schedule ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "%02d:%02d  %s".format(schedule.hour, schedule.minute, schedule.recipeName),
+                        color = Muted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    QuietButton(stringResource(R.string.recipes_delete), { controller.deleteSchedule(schedule.id) })
+                }
+            }
+        }
         Notice(state)
     }
 }
 
 @Composable
-private fun RecipeCard(recipe: Recipe, onRun: () -> Unit, onDelete: (() -> Unit)?) {
+private fun RecipeCard(
+    recipe: Recipe,
+    onRun: () -> Unit,
+    onSchedule: () -> Unit,
+    onDelete: (() -> Unit)?,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -424,11 +512,12 @@ private fun RecipeCard(recipe: Recipe, onRun: () -> Unit, onDelete: (() -> Unit)
             Text(recipe.description, color = Muted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(4.dp))
-        Text("${recipe.steps.size} steps", color = Faint, fontSize = 11.sp, fontFamily = mono)
+        Text(stringResource(R.string.recipe_steps, recipe.steps.size), color = Faint, fontSize = 11.sp, fontFamily = mono)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton("Run", onRun)
-            if (onDelete != null) QuietButton("Delete", onDelete)
+            PrimaryButton(stringResource(R.string.plan_run), onRun)
+            QuietButton(stringResource(R.string.recipes_schedule), onSchedule)
+            if (onDelete != null) QuietButton(stringResource(R.string.recipes_delete), onDelete)
         }
     }
 }
@@ -441,25 +530,25 @@ private fun DeveloperScreen(controller: AppController, state: UiState) {
     var deviceId by remember { mutableStateOf(state.relay.deviceId) }
     var deviceToken by remember { mutableStateOf(state.relay.deviceToken) }
     var clientToken by remember { mutableStateOf(state.relay.clientToken) }
-    Page(title = "Developer mode", onBack = { controller.open(Screen.Home) }) {
-        Text("Relay", color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    Page(title = stringResource(R.string.dev_title), onBack = { controller.open(Screen.Home) }) {
+        Text(stringResource(R.string.dev_relay), color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
-        MonoField("Relay URL (wss://...)", url) { url = it }
-        MonoField("Device id", deviceId) { deviceId = it }
-        MonoField("Device token", deviceToken) { deviceToken = it }
-        MonoField("Client token", clientToken) { clientToken = it }
+        MonoField(stringResource(R.string.dev_relay_url), url) { url = it }
+        MonoField(stringResource(R.string.dev_device_id), deviceId) { deviceId = it }
+        MonoField(stringResource(R.string.dev_device_token), deviceToken) { deviceToken = it }
+        MonoField(stringResource(R.string.dev_client_token), clientToken) { clientToken = it }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton("Save + apply", {
+            PrimaryButton(stringResource(R.string.dev_save_apply), {
                 controller.saveRelay(RelaySettings.Config(url, deviceId, deviceToken, clientToken))
                 controller.applyRelay()
             })
-            QuietButton("Save only", {
+            QuietButton(stringResource(R.string.dev_save_only), {
                 controller.saveRelay(RelaySettings.Config(url, deviceId, deviceToken, clientToken))
             })
         }
         Spacer(Modifier.height(16.dp))
-        Text("Pairing QR (laptop)", color = TextColor, fontSize = 14.sp)
+        Text(stringResource(R.string.dev_pairing_qr), color = TextColor, fontSize = 14.sp)
         Spacer(Modifier.height(8.dp))
         QrCode(controller.pairingUri())
         Spacer(Modifier.height(6.dp))
@@ -468,11 +557,40 @@ private fun DeveloperScreen(controller: AppController, state: UiState) {
         StatusCard(state)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuietButton("Start daemon", controller::startDaemon)
-            QuietButton("Stop", controller::stopDaemon)
+            QuietButton(stringResource(R.string.home_start_daemon), controller::startDaemon)
+            QuietButton(stringResource(R.string.home_stop), controller::stopDaemon)
         }
         Spacer(Modifier.height(10.dp))
-        QuietButton("Test native A*", controller::testNativeAStar)
+        QuietButton(stringResource(R.string.dev_test_native), controller::testNativeAStar)
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.dev_automation), color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(8.dp))
+        var allowExternal by remember { mutableStateOf(controller.externalAutomationAllowed()) }
+        QuietButton(
+            if (allowExternal) stringResource(R.string.dev_disable_external) else stringResource(R.string.dev_enable_external),
+            {
+                controller.setExternalAutomation(!allowExternal)
+                allowExternal = !allowExternal
+            },
+        )
+        if (allowExternal) {
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.dev_token), color = Muted, fontSize = 11.sp)
+            Text(controller.externalAutomationToken(), color = Faint, fontSize = 11.sp, fontFamily = mono)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "adb shell am broadcast -a com.droidpath.companion.RUN_RECIPE " +
+                    "--es token <token> --es recipe \"Night Light\"",
+                color = Faint,
+                fontSize = 10.sp,
+                fontFamily = mono,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuietButton(stringResource(R.string.dev_battery_settings), controller::openBatterySettings)
+            QuietButton(stringResource(R.string.dev_exact_alarms), controller::openExactAlarmSettings)
+        }
         Notice(state)
     }
 }
@@ -498,7 +616,7 @@ private fun QrCode(content: String) {
     if (bitmap != null) {
         Image(
             bitmap = bitmap.asImageBitmap(),
-            contentDescription = "Relay pairing QR code",
+            contentDescription = stringResource(R.string.dev_qr_description),
             modifier = Modifier
                 .size(220.dp)
                 .clip(RoundedCornerShape(8.dp))
@@ -506,7 +624,7 @@ private fun QrCode(content: String) {
                 .padding(8.dp),
         )
     } else {
-        Text("QR unavailable", color = Danger, fontSize = 12.sp)
+        Text(stringResource(R.string.dev_qr_unavailable), color = Danger, fontSize = 12.sp)
     }
 }
 
@@ -514,9 +632,9 @@ private fun QrCode(content: String) {
 
 @Composable
 private fun HistoryScreen(controller: AppController, state: UiState) {
-    Page(title = "History", onBack = { controller.open(Screen.Home) }) {
+    Page(title = stringResource(R.string.home_history), onBack = { controller.open(Screen.Home) }) {
         if (state.history.isEmpty()) {
-            Text("No runs yet", color = Muted, fontSize = 14.sp)
+            Text(stringResource(R.string.history_empty), color = Muted, fontSize = 14.sp)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 state.history.forEach { entry ->
@@ -547,11 +665,22 @@ private fun HistoryScreen(controller: AppController, state: UiState) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        QuietButton("Clear", controller::clearHistory)
+        QuietButton(stringResource(R.string.history_clear), controller::clearHistory)
     }
 }
 
 // ------------------------------------------------------------------ shared components
+
+/** Shows a localized label for the raw status values the controller reports. */
+@Composable
+private fun statusText(value: String): String = when (value) {
+    "off" -> stringResource(R.string.status_off)
+    "ready" -> stringResource(R.string.status_ready)
+    "not running" -> stringResource(R.string.status_not_running)
+    "permission required" -> stringResource(R.string.status_permission_required)
+    "unreachable" -> stringResource(R.string.status_unreachable)
+    else -> value
+}
 
 @Composable
 private fun Page(

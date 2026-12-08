@@ -1,4 +1,4 @@
-# droidpath-computer-use
+# Computer-use adapter
 
 Drop-in [Anthropic computer-use](https://docs.anthropic.com/en/docs/build-with-claude/computer-use)
 backend for Android, powered by [DroidPath](https://github.com/V0val0x/DroidPath).
@@ -10,7 +10,7 @@ the live UI tree plus a compressed JPEG, and each action is safety-gated by
 DroidPath before it reaches the device.
 
 ```bash
-pip install droidpath-computer-use
+pip install "droidpath[computer-use]"
 ```
 
 ```python
@@ -116,7 +116,7 @@ through `droidpath-mcp` + a mock Android daemon, and asserts every member
 ## Development
 
 ```bash
-cd packages/computer-use-adapter
+cd packages/droidpath-sdk-python
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e '../droidpath-sdk-python' -e '.[dev]'
 cargo build -p droidpath-mcp --manifest-path ../../Cargo.toml
@@ -138,7 +138,7 @@ MIT. See [LICENSE](https://github.com/V0val0x/DroidPath/blob/main/LICENSE).
 
 ```bash
 pip install anthropic
-ANTHROPIC_API_KEY=... python examples/anthropic_computer_use.py "Open Night Light"
+ANTHROPIC_API_KEY=... python examples/computer_use.py "Open Night Light"
 ```
 
 The example needs no DroidPath-specific changes to Anthropic's tool loop; it only
