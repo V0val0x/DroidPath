@@ -29,6 +29,8 @@ impl DroidPathUITreeFallbackParser {
                     let mut class_raw = String::new();
                     let mut clickable = false;
                     let mut scrollable = false;
+                    let mut checked = false;
+                    let mut enabled = true;
                     let mut bounds = String::new();
 
                     for attr in e.attributes().flatten() {
@@ -44,6 +46,8 @@ impl DroidPathUITreeFallbackParser {
                             b"class" => class_raw = val,
                             b"clickable" => clickable = val == "true",
                             b"scrollable" => scrollable = val == "true",
+                            b"checked" => checked = val == "true",
+                            b"enabled" => enabled = val == "true",
                             b"bounds" => bounds = val,
                             _ => {}
                         }
@@ -74,6 +78,8 @@ impl DroidPathUITreeFallbackParser {
                         bounds,
                         center_x: cx,
                         center_y: cy,
+                        checked,
+                        enabled,
                     });
                     node_index += 1;
                 }

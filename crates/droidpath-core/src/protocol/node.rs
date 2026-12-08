@@ -15,6 +15,24 @@ pub struct ShadowCompactNode {
     pub bounds: String,
     pub center_x: i32,
     pub center_y: i32,
+    /// Omitted when false to keep the tree small; present on toggles.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub checked: bool,
+    /// Omitted when true (the common case); `"enabled": false` marks disabled controls.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub enabled: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+fn is_true(value: &bool) -> bool {
+    *value
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl From<&ShadowUINode> for ShadowCompactNode {
@@ -30,6 +48,8 @@ impl From<&ShadowUINode> for ShadowCompactNode {
             bounds: node.bounds.clone(),
             center_x: node.center_x,
             center_y: node.center_y,
+            checked: node.checked,
+            enabled: node.enabled,
         }
     }
 }

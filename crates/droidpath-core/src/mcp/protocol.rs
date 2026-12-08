@@ -8,7 +8,10 @@ use crate::bridge::{ExploreOutcome, ShadowNavigationOutcome};
 use crate::manager::DroidPathManager;
 use crate::protocol::ShadowCompactNode;
 use crate::router::{MacroActionExecutor, PathDeviationError};
-use crate::spatial_graph::{AgenticFeedback, AgenticFeedbackBuilder, AttributedUIAction};
+use crate::spatial_graph::{
+    AgenticFeedback, AgenticFeedbackBuilder, AttributedUIAction, HazardCategory,
+    HazardousActionClassifier,
+};
 
 use super::xml_fallback::DroidPathUITreeFallbackParser;
 
@@ -564,14 +567,175 @@ impl DroidPathMcpServerCore {
                     open_world_hint: true,
                 },
             },
+            McpToolDefinition {
+                name: "android_launch_app",
+                description: "Opens an installed Android app by package name on the first connected ADB device (or device_serial) and waits for the foreground window to change. Use it instead of HOME plus launcher search when an agent has to start an app; it returns the foreground window after the launch. It goes through adb, so it needs a USB or relay developer setup, not standalone Companion mode. Hazardous packages stop with requires_confirmation unless confirmed=true.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "package": {
+                            "type": "string",
+                            "description": "Android package name to launch, e.g. 'com.android.settings' or 'com.google.android.deskclock'."
+                        },
+                        "confirmed": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Set true only after the user explicitly approved launching a hazardous package."
+                        },
+                        "device_serial": serial_prop
+                    },
+                    "required": ["package"]
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Launch Android App",
+                    read_only_hint: false,
+                    destructive_hint: false,
+                    idempotent_hint: true,
+                    open_world_hint: true,
+                },
+            },
+            McpToolDefinition {
+                name: "android_wait_for",
+                description: "Waits until a text or content-desc label appears or disappears in the live Android accessibility tree on the first connected ADB device (or device_serial). Use it right after an action to verify the screen really changed instead of assuming it did; it forces snapshots from the daemon while polling. Returns JSON with status (appeared, disappeared or timeout), the matched flag and elapsed time.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "text": {
+                            "type": "string",
+                            "description": "Case-insensitive substring to match against node text. Provide this or content_desc."
+                        },
+                        "content_desc": {
+                            "type": "string",
+                            "description": "Case-insensitive substring to match against accessibility content-desc."
+                        },
+                        "state": {
+                            "type": "string",
+                            "enum": ["appeared", "disappeared"],
+                            "default": "appeared",
+                            "description": "Wait for the label to appear (default) or to disappear."
+                        },
+                        "timeout_ms": {
+                            "type": "integer",
+                            "minimum": 100,
+                            "maximum": 15000,
+                            "default": 3000,
+                            "description": "How long to poll before returning status 'timeout'."
+                        },
+                        "device_serial": serial_prop
+                    },
+                    "required": []
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Wait for Android UI State",
+                    read_only_hint: true,
+                    destructive_hint: false,
+                    idempotent_hint: true,
+                    open_world_hint: false,
+                },
+            },
+            McpToolDefinition {
+                name: "android_set_slider",
+                description: "Sets an Android slider (SeekBar, for example brightness or volume) to an exact fraction on the first connected ADB device (or device_serial). A plain swipe moves the slider but does not reliably land on a requested value, so this tool finds the element by text, resource_id or content_desc, computes the target x from its bounds and presses at that position. The fraction is a position on the element's track; the app may map it nonlinearly (Android maps the brightness slider through a perceptual curve), so read the resulting value back if you need an exact setting. Use android_swipe only when the exact value does not matter. Returns JSON with the target coordinates and the element bounds.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "fraction": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Target position: 0.0 is the left/minimum end, 1.0 the right/maximum end."
+                        },
+                        "text": {
+                            "type": "string",
+                            "description": "Case-insensitive text match for the slider node."
+                        },
+                        "resource_id": {
+                            "type": "string",
+                            "description": "Substring/suffix match against the slider view resource-id."
+                        },
+                        "content_desc": {
+                            "type": "string",
+                            "description": "Case-insensitive substring match against accessibility content-desc."
+                        },
+                        "device_serial": serial_prop
+                    },
+                    "required": ["fraction"]
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Set Android Slider",
+                    read_only_hint: false,
+                    destructive_hint: false,
+                    idempotent_hint: true,
+                    open_world_hint: false,
+                },
+            },
         ]
     }
 
     pub async fn execute_tool(&self, name: &str, arguments: &Map<String, Value>) -> McpToolResult {
-        match self.execute_tool_inner(name, arguments).await {
+        // Prose-returning action tools get a short state summary appended, so
+        // an agent can verify the screen instead of trusting its own action.
+        let tracked = matches!(
+            name,
+            "android_tap_element" | "android_swipe" | "android_type_text" | "android_keyevent"
+        );
+        let before = if tracked {
+            self.state_signature().await
+        } else {
+            None
+        };
+        let result = match self.execute_tool_inner(name, arguments).await {
             Ok(res) => res,
             Err(err) => McpToolResult::text(format!("Tool '{name}' error: {err}"), true),
+        };
+        if tracked && !result.is_error {
+            if let Some(state_after) = self.state_after(before).await {
+                let mut text = result.text;
+                text.push_str("\nstate_after: ");
+                text.push_str(&state_after.to_string());
+                return McpToolResult {
+                    text,
+                    is_error: false,
+                    extra_content: result.extra_content,
+                };
+            }
         }
+        result
+    }
+
+    /// Sequence number plus semantic layout hash of the current tree.
+    async fn state_signature(&self) -> Option<(u64, u64)> {
+        let index = self.manager.bridge.dom_state.current_index().await?;
+        let hash = self.manager.bridge.hasher.fingerprint(&index).layout_hash;
+        Some((index.seq, hash))
+    }
+
+    /// Short post-action state: foreground package, whether the tree hash
+    /// changed, and up to five visible labels. Never throws; `None` when no
+    /// tree is available.
+    async fn state_after(&self, before: Option<(u64, u64)>) -> Option<Value> {
+        let dom = &self.manager.bridge.dom_state;
+        let seq0 = before.map(|b| b.0).unwrap_or(0);
+        let _ = self.manager.bridge.client.request_snapshot().await;
+        let _ = dom.wait_for_snapshot_after(seq0, 0.4).await;
+        let index = dom.current_index().await?;
+        let hash = self.manager.bridge.hasher.fingerprint(&index).layout_hash;
+        let mut labels: Vec<String> = Vec::new();
+        for node in &index.compact_nodes {
+            for label in [&node.text, &node.content_desc] {
+                if !label.is_empty() && !labels.contains(label) {
+                    labels.push(label.clone());
+                }
+            }
+            if labels.len() >= 5 {
+                break;
+            }
+        }
+        Some(json!({
+            "foreground_package": index.active_package,
+            "tree_hash_changed": before.map(|b| b.1 != hash),
+            "top_labels": labels,
+        }))
     }
 
     async fn execute_tool_inner(
@@ -641,6 +805,31 @@ impl DroidPathMcpServerCore {
                 let serial = self.resolve_serial(get_serial()).await?;
                 self.manager.ensure_started(Some(&serial), false).await;
 
+                // The cached tree may belong to the previous screen: a snapshot
+                // that arrived within the 15 s window is not necessarily the
+                // current one. Ask the daemon for a snapshot and wait for a
+                // sequence number newer than the one we already have. A secure
+                // screen is left alone: the daemon blocks its content anyway.
+                let secure = self
+                    .manager
+                    .bridge
+                    .dom_state
+                    .is_secure_screen_active()
+                    .await;
+                let seq_before = self.manager.bridge.dom_state.snapshot_seq().await;
+                let requested =
+                    !secure && self.manager.bridge.client.request_snapshot().await.is_ok();
+                let got_new = if requested {
+                    self.manager
+                        .bridge
+                        .dom_state
+                        .wait_for_snapshot_after(seq_before.unwrap_or(0), 0.8)
+                        .await
+                        .is_some()
+                } else {
+                    false
+                };
+
                 let mut nodes_opt = self.manager.fast_compact_tree_if_fresh(0.8, 15.0).await;
                 if nodes_opt.is_none() {
                     let port = self.manager.bridge.client.configuration().port;
@@ -653,6 +842,7 @@ impl DroidPathMcpServerCore {
                         nodes_opt = self.manager.fast_compact_tree_if_fresh(0.8, 15.0).await;
                     }
                 }
+                let from_cache = nodes_opt.is_some();
                 let nodes = match nodes_opt {
                     Some(cached) => cached,
                     None => {
@@ -662,7 +852,22 @@ impl DroidPathMcpServerCore {
                 };
 
                 if !include_vision {
-                    let s = serde_json::to_string(&nodes).map_err(|e| e.to_string())?;
+                    // Only the cached path can be stale; the XML fallback is
+                    // read from the live screen. Keep the array shape for fresh
+                    // trees and mark the rare timeout explicitly.
+                    let s = if from_cache && !got_new && !secure {
+                        let age_ms = self
+                            .manager
+                            .bridge
+                            .dom_state
+                            .get_snapshot_metadata()
+                            .await
+                            .map(|meta| meta.age_ms)
+                            .unwrap_or(0);
+                        json!({"stale": true, "age_ms": age_ms, "nodes": nodes}).to_string()
+                    } else {
+                        serde_json::to_string(&nodes).map_err(|e| e.to_string())?
+                    };
                     return Ok(McpToolResult::text(s, false));
                 }
 
@@ -1142,6 +1347,271 @@ impl DroidPathMcpServerCore {
                     .map_err(|e| e.to_string())?;
                 Ok(McpToolResult::text(
                     format!("Sent keyevent {} ({key_code}).", raw.to_uppercase()),
+                    false,
+                ))
+            }
+
+            "android_launch_app" => {
+                let Some(package) = get_str("package").map(str::trim).filter(|s| !s.is_empty())
+                else {
+                    return Ok(McpToolResult::text("Missing 'package' parameter.", true));
+                };
+                if !is_valid_android_package(package) {
+                    return Ok(McpToolResult::text(
+                        format!("Invalid Android package name '{package}'."),
+                        true,
+                    ));
+                }
+                let hazard = HazardousActionClassifier::assess(
+                    None,
+                    &format!("launch {package}"),
+                    Some(package),
+                    None,
+                );
+                if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
+                    return Ok(McpToolResult::text(
+                        json!({
+                            "status": "requires_confirmation",
+                            "is_hazardous": true,
+                            "hazard_category": hazard
+                                .category
+                                .unwrap_or(HazardCategory::Destructive)
+                                .as_str(),
+                            "hazard_reason": hazard.reason(),
+                            "blocked_action": format!("launch {package}"),
+                        })
+                        .to_string(),
+                        false,
+                    ));
+                }
+                let serial = self.resolve_serial(get_serial()).await?;
+                let resolved = self
+                    .adb_runner
+                    .execute(
+                        &[
+                            "-s",
+                            &serial,
+                            "shell",
+                            "cmd",
+                            "package",
+                            "resolve-activity",
+                            "--brief",
+                            package,
+                        ],
+                        5.0,
+                    )
+                    .await
+                    .map_err(|e| e.to_string())?;
+                let component = resolved
+                    .lines()
+                    .map(str::trim)
+                    .rfind(|line| line.contains('/'))
+                    .unwrap_or("")
+                    .to_string();
+                if component.is_empty() {
+                    return Ok(McpToolResult::text(
+                        json!({
+                            "status": "not_found",
+                            "package": package,
+                            "detail": resolved.trim(),
+                        })
+                        .to_string(),
+                        true,
+                    ));
+                }
+                let output = self
+                    .adb_runner
+                    .execute(
+                        &[
+                            "-s", &serial, "shell", "am", "start", "-W", "-n", &component,
+                        ],
+                        10.0,
+                    )
+                    .await
+                    .map_err(|e| e.to_string())?;
+                if output.contains("Error") && !output.contains("Warning") {
+                    return Ok(McpToolResult::text(
+                        json!({
+                            "status": "not_found",
+                            "package": package,
+                            "detail": output.trim(),
+                        })
+                        .to_string(),
+                        true,
+                    ));
+                }
+                // Wait for the window to change instead of returning blindly.
+                let mut foreground = String::new();
+                for _ in 0..10 {
+                    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                    let dump = self
+                        .adb_runner
+                        .execute(&["-s", &serial, "shell", "dumpsys", "window"], 5.0)
+                        .await
+                        .unwrap_or_default();
+                    if let Some(line) = dump.lines().find(|l| l.contains("mCurrentFocus")) {
+                        foreground = line.trim().to_string();
+                        if foreground.contains(package) {
+                            break;
+                        }
+                    }
+                }
+                Ok(McpToolResult::text(
+                    json!({
+                        "status": "launched",
+                        "package": package,
+                        "state_after": { "foreground": foreground },
+                    })
+                    .to_string(),
+                    false,
+                ))
+            }
+
+            "android_wait_for" => {
+                let text_q = get_str("text").map(str::trim).filter(|s| !s.is_empty());
+                let desc_q = get_str("content_desc")
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
+                if text_q.is_none() && desc_q.is_none() {
+                    return Ok(McpToolResult::text(
+                        "Provide 'text' or 'content_desc'.",
+                        true,
+                    ));
+                }
+                let want_gone = get_str("state") == Some("disappeared");
+                let timeout_ms = get_i32("timeout_ms").unwrap_or(3000).clamp(100, 15_000) as u64;
+                let serial = self.resolve_serial(get_serial()).await?;
+                self.manager.ensure_started(Some(&serial), false).await;
+                let dom = &self.manager.bridge.dom_state;
+                let started = std::time::Instant::now();
+                let deadline = started + std::time::Duration::from_millis(timeout_ms);
+                let mut seq = dom.snapshot_seq().await.unwrap_or(0);
+                loop {
+                    let matched = dom
+                        .current_index()
+                        .await
+                        .map(|index| {
+                            index.compact_nodes.iter().any(|node| {
+                                let hit = |query: Option<&str>, value: &str| {
+                                    query
+                                        .map(|q| value.to_lowercase().contains(&q.to_lowercase()))
+                                        .unwrap_or(false)
+                                };
+                                hit(text_q, &node.text) || hit(desc_q, &node.content_desc)
+                            })
+                        })
+                        .unwrap_or(false);
+                    if matched != want_gone {
+                        return Ok(McpToolResult::text(
+                            json!({
+                                "status": if want_gone { "disappeared" } else { "appeared" },
+                                "matched": matched,
+                                "elapsed_ms": started.elapsed().as_millis() as u64,
+                            })
+                            .to_string(),
+                            false,
+                        ));
+                    }
+                    if std::time::Instant::now() >= deadline {
+                        return Ok(McpToolResult::text(
+                            json!({
+                                "status": "timeout",
+                                "matched": matched,
+                                "timeout_ms": timeout_ms,
+                            })
+                            .to_string(),
+                            false,
+                        ));
+                    }
+                    let _ = self.manager.bridge.client.request_snapshot().await;
+                    let _ = dom.wait_for_snapshot_after(seq, 0.25).await;
+                    seq = dom.snapshot_seq().await.unwrap_or(seq);
+                }
+            }
+
+            "android_set_slider" => {
+                let Some(fraction) = arguments
+                    .get("fraction")
+                    .and_then(Value::as_f64)
+                    .filter(|f| (0.0..=1.0).contains(f))
+                else {
+                    return Ok(McpToolResult::text(
+                        "Provide 'fraction' between 0.0 and 1.0.",
+                        true,
+                    ));
+                };
+                let text_q = get_str("text");
+                let id_q = get_str("resource_id");
+                let desc_q = get_str("content_desc");
+                if text_q.is_none() && id_q.is_none() && desc_q.is_none() {
+                    return Ok(McpToolResult::text(
+                        "Provide one of text, resource_id or content_desc for the slider.",
+                        true,
+                    ));
+                }
+                let serial = self.resolve_serial(get_serial()).await?;
+                self.manager.ensure_started(Some(&serial), false).await;
+                let ready = self
+                    .manager
+                    .bridge
+                    .ensure_shadow_stream_ready(0.8, 15.0)
+                    .await;
+                if !ready {
+                    let port = self.manager.bridge.client.configuration().port;
+                    if port > 0 {
+                        let _ = self
+                            .manager
+                            .recover_daemon_and_await_stream(&serial, port)
+                            .await;
+                    }
+                }
+                let node = if let Some(text) = text_q {
+                    self.manager.find_node_by_text(text, true).await
+                } else if let Some(rid) = id_q {
+                    self.manager.find_node_by_resource_id(rid).await
+                } else {
+                    self.manager
+                        .find_node_by_content_desc(desc_q.unwrap_or_default())
+                        .await
+                };
+                let Some(node) = node else {
+                    return Ok(McpToolResult::text(
+                        "Slider element not found on the current screen.",
+                        true,
+                    ));
+                };
+                let Some(x) = slider_target_x(&node.bounds, fraction) else {
+                    return Ok(McpToolResult::text(
+                        format!(
+                            "Cannot compute a slider position from bounds '{}'.",
+                            node.bounds
+                        ),
+                        true,
+                    ));
+                };
+                let y = node.center_y;
+                self.manager
+                    .action_executor()
+                    .dispatch_swipe(
+                        &serial,
+                        x.saturating_sub(1),
+                        y,
+                        x + 1,
+                        y,
+                        Some(120),
+                        crate::adb::DroidPathActionExecutor::DEFAULT_ZERO_FLING_HOLD_MS,
+                    )
+                    .await
+                    .map_err(|e| e.to_string())?;
+                Ok(McpToolResult::text(
+                    json!({
+                        "status": "slider_set",
+                        "fraction": fraction,
+                        "x": x,
+                        "y": y,
+                        "bounds": node.bounds,
+                    })
+                    .to_string(),
                     false,
                 ))
             }
@@ -1648,5 +2118,52 @@ impl DroidPathMcpServerCore {
             }
         }
         McpToolResult::text(Value::Object(obj).to_string(), true)
+    }
+}
+
+/// Android package names are dot-separated Java identifiers; reject anything
+/// that could be read as an adb shell argument or an option.
+fn is_valid_android_package(package: &str) -> bool {
+    package.len() <= 255
+        && package.contains('.')
+        && !package.starts_with('.')
+        && !package.ends_with('.')
+        && !package.contains("..")
+        && package
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
+}
+
+/// Parses "[x1,y1][x2,y2]" and returns the x coordinate for `fraction`.
+fn slider_target_x(bounds: &str, fraction: f64) -> Option<i32> {
+    let numbers: Vec<i32> = bounds
+        .split(|c: char| !c.is_ascii_digit() && c != '-')
+        .filter(|part| !part.is_empty())
+        .filter_map(|part| part.parse().ok())
+        .collect();
+    if numbers.len() < 4 {
+        return None;
+    }
+    let (x1, x2) = (numbers[0], numbers[2]);
+    if x2 <= x1 {
+        return None;
+    }
+    let fraction = fraction.clamp(0.0, 1.0);
+    Some(x1 + ((x2 - x1) as f64 * fraction).round() as i32)
+}
+
+#[cfg(test)]
+mod slider_tests {
+    use super::slider_target_x;
+
+    #[test]
+    fn computes_the_target_x_from_bounds() {
+        let bounds = "[42,149][1038,275]";
+        assert_eq!(slider_target_x(bounds, 0.0), Some(42));
+        assert_eq!(slider_target_x(bounds, 0.5), Some(540));
+        assert_eq!(slider_target_x(bounds, 1.0), Some(1038));
+        assert_eq!(slider_target_x(bounds, 2.0), Some(1038));
+        assert_eq!(slider_target_x("[10,0][10,10]", 0.5), None);
+        assert_eq!(slider_target_x("nonsense", 0.5), None);
     }
 }

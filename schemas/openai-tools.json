@@ -294,5 +294,111 @@
       }
     },
     "type": "function"
+  },
+  {
+    "function": {
+      "description": "Opens an installed Android app by package name on the first connected ADB device (or device_serial) and waits for the foreground window to change. Use it instead of HOME plus launcher search when an agent has to start an app; it returns the foreground window after the launch. It goes through adb, so it needs a USB or relay developer setup, not standalone Companion mode. Hazardous packages stop with requires_confirmation unless confirmed=true.",
+      "name": "android_launch_app",
+      "parameters": {
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "description": "Set true only after the user explicitly approved launching a hazardous package.",
+            "type": "boolean"
+          },
+          "device_serial": {
+            "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
+            "type": "string"
+          },
+          "package": {
+            "description": "Android package name to launch, e.g. 'com.android.settings' or 'com.google.android.deskclock'.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "package"
+        ],
+        "type": "object"
+      }
+    },
+    "type": "function"
+  },
+  {
+    "function": {
+      "description": "Waits until a text or content-desc label appears or disappears in the live Android accessibility tree on the first connected ADB device (or device_serial). Use it right after an action to verify the screen really changed instead of assuming it did; it forces snapshots from the daemon while polling. Returns JSON with status (appeared, disappeared or timeout), the matched flag and elapsed time.",
+      "name": "android_wait_for",
+      "parameters": {
+        "properties": {
+          "content_desc": {
+            "description": "Case-insensitive substring to match against accessibility content-desc.",
+            "type": "string"
+          },
+          "device_serial": {
+            "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
+            "type": "string"
+          },
+          "state": {
+            "default": "appeared",
+            "description": "Wait for the label to appear (default) or to disappear.",
+            "enum": [
+              "appeared",
+              "disappeared"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "Case-insensitive substring to match against node text. Provide this or content_desc.",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "default": 3000,
+            "description": "How long to poll before returning status 'timeout'.",
+            "maximum": 15000,
+            "minimum": 100,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      }
+    },
+    "type": "function"
+  },
+  {
+    "function": {
+      "description": "Sets an Android slider (SeekBar, for example brightness or volume) to an exact fraction on the first connected ADB device (or device_serial). A plain swipe moves the slider but does not reliably land on a requested value, so this tool finds the element by text, resource_id or content_desc, computes the target x from its bounds and presses at that position. The fraction is a position on the element's track; the app may map it nonlinearly (Android maps the brightness slider through a perceptual curve), so read the resulting value back if you need an exact setting. Use android_swipe only when the exact value does not matter. Returns JSON with the target coordinates and the element bounds.",
+      "name": "android_set_slider",
+      "parameters": {
+        "properties": {
+          "content_desc": {
+            "description": "Case-insensitive substring match against accessibility content-desc.",
+            "type": "string"
+          },
+          "device_serial": {
+            "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
+            "type": "string"
+          },
+          "fraction": {
+            "description": "Target position: 0.0 is the left/minimum end, 1.0 the right/maximum end.",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "resource_id": {
+            "description": "Substring/suffix match against the slider view resource-id.",
+            "type": "string"
+          },
+          "text": {
+            "description": "Case-insensitive text match for the slider node.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fraction"
+        ],
+        "type": "object"
+      }
+    },
+    "type": "function"
   }
 ]

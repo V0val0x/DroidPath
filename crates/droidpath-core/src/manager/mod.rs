@@ -517,7 +517,7 @@ impl DroidPathManager {
         query: &str,
         prefer_clickable: bool,
     ) -> Option<ShadowUINode> {
-        if !self.bridge.dom_state.is_fresh(15.0).await {
+        if !self.bridge.dom_state.is_fresh(1.0).await {
             return None;
         }
         self.bridge
@@ -530,7 +530,7 @@ impl DroidPathManager {
     }
 
     pub async fn find_node_by_resource_id(&self, resource_id: &str) -> Option<ShadowUINode> {
-        if !self.bridge.dom_state.is_fresh(15.0).await {
+        if !self.bridge.dom_state.is_fresh(1.0).await {
             return None;
         }
         self.bridge
@@ -539,7 +539,7 @@ impl DroidPathManager {
     }
 
     pub async fn find_node_by_content_desc(&self, query: &str) -> Option<ShadowUINode> {
-        if !self.bridge.dom_state.is_fresh(15.0).await {
+        if !self.bridge.dom_state.is_fresh(1.0).await {
             return None;
         }
         self.bridge
@@ -801,6 +801,20 @@ impl DroidPathManager {
             let jar_data = tokio::fs::read(jar_path)
                 .await
                 .map_err(|e| format!("Failed to read {}: {e}", jar_path.display()))?;
+            // Version handshake: the jar is resolved from several locations
+            // (next to the binary, DROIDPATH_DAEMON_JAR, install dirs) and an
+            // old copy launches a daemon that rejects newer flags. The daemon
+            // stores its Gradle version in the DEX, so a missing match means
+            // the jar and this binary are from different releases.
+            let expected = env!("CARGO_PKG_VERSION");
+            if !jar_contains_version(&jar_data, expected) {
+                return Err(format!(
+                    "android-daemon.jar at {} does not match droidpath-mcp {expected}. \
+                     It is a stale daemon build: run (cd android-daemon && ./scripts/build-dex.sh) \
+                     or remove the stale copy next to the binary / the DROIDPATH_DAEMON_JAR override.",
+                    jar_path.display()
+                ));
+            }
             let digest = Sha256::digest(&jar_data);
             let local_sha = digest
                 .iter()
@@ -878,7 +892,10 @@ impl DroidPathManager {
             .await
             .map_err(|e| format!("Failed to launch android-daemon: {e}"))?;
 
-        let ready_deadline = Instant::now() + Duration::from_secs(if headless { 10 } else { 4 });
+        // UiAutomation connect with retries can take several seconds on a cold
+        // emulator (measured ~5.5 s with --connect-retries=8), so the old 4 s
+        // deadline failed healthy daemons. FAILED is still detected below.
+        let ready_deadline = Instant::now() + Duration::from_secs(if headless { 30 } else { 20 });
         let check_cmd = format!(
             "if grep -q 'SHADOWGRAPH_DAEMON_READY' '{remote_log}' 2>/dev/null; then echo READY; \
              elif grep -q 'Fatal startup error' '{remote_log}' 2>/dev/null; then echo FAILED; fi"
@@ -963,4 +980,43 @@ impl DroidPathManager {
     pub fn log_stderr(message: &str) {
         eprintln!("[DroidPath] {message}");
     }
+}
+
+/// Returns true when the single-DEX daemon jar contains `version`.
+///
+/// The jar stores `classes.dex` deflated, so the version string is only
+/// visible after inflating that entry. Used as a handshake before deploying:
+/// a stale jar next to the binary launches a daemon that rejects newer flags
+/// with an opaque "Unknown argument" error.
+fn jar_contains_version(jar: &[u8], version: &str) -> bool {
+    let Some(pos) = jar.windows(4).position(|window| window == b"PK\x03\x04") else {
+        return false;
+    };
+    let header = &jar[pos..];
+    if header.len() < 30 {
+        return false;
+    }
+    let method = u16::from_le_bytes([header[8], header[9]]);
+    let name_len = u16::from_le_bytes([header[26], header[27]]) as usize;
+    let extra_len = u16::from_le_bytes([header[28], header[29]]) as usize;
+    let data_start = pos + 30 + name_len + extra_len;
+    if data_start > jar.len() {
+        return false;
+    }
+    let data = &jar[data_start..];
+    let dex = match method {
+        0 => data.to_vec(),
+        8 => {
+            let mut out = Vec::new();
+            if std::io::Read::read_to_end(&mut flate2::read::DeflateDecoder::new(data), &mut out)
+                .is_err()
+            {
+                return false;
+            }
+            out
+        }
+        _ => return false,
+    };
+    dex.windows(version.len())
+        .any(|window| window == version.as_bytes())
 }

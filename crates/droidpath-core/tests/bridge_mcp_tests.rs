@@ -337,7 +337,7 @@ async fn test_mcp_server_initialize_tools_list_stats_and_persistence_roundtrip()
 
     let list_val: serde_json::Value = serde_json::from_str(&list_str).unwrap();
     let tools = list_val["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 9);
+    assert_eq!(tools.len(), 12);
     for tool in tools {
         let name = tool["name"].as_str().unwrap();
         let ann = tool["annotations"]
