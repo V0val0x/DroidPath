@@ -12,13 +12,30 @@ android {
         applicationId = "com.droidpath.companion"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    // The release keystore never lives in the repository. CI and the local
+    // release build read it from the environment; without it the release
+    // variant stays unsigned instead of failing the debug workflow.
+    val keystorePath = System.getenv("DROIDPATH_KEYSTORE_PATH")
+        ?.takeIf { file(it).isFile }
+    signingConfigs {
+        if (!keystorePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("DROIDPATH_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("DROIDPATH_KEY_ALIAS")
+                keyPassword = System.getenv("DROIDPATH_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

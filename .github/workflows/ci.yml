@@ -89,33 +89,6 @@ jobs:
           DROIDPATH_MCP_BIN: ${{ github.workspace }}/target/debug/droidpath-mcp${{ runner.os == 'Windows' && '.exe' || '' }}
         run: pytest -q
 
-  test-computer-use-adapter:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Build droidpath-mcp
-        run: cargo build -p droidpath-mcp
-      - name: Install adapter with dev dependencies
-        working-directory: packages/computer-use-adapter
-        run: python -m pip install --upgrade pip && pip install -e '../droidpath-sdk-python' -e '.[dev]'
-      - name: Lint, type-check and test
-        working-directory: packages/computer-use-adapter
-        env:
-          DROIDPATH_MCP_BIN: ${{ github.workspace }}/target/debug/droidpath-mcp${{ runner.os == 'Windows' && '.exe' || '' }}
-        run: |
-          ruff check src tests benchmarks examples
-          ruff format --check src tests benchmarks examples
-          mypy src tests benchmarks
-          pytest -q
-
   test-node-cli:
     strategy:
       fail-fast: false

@@ -11,7 +11,8 @@ Status key: done / in progress / not started.
 
 ## Phase 0 — Split and toolchain
 
-Status: in progress.
+Status: done. ADR-001 and ADR-002 are merged, `android-app/` builds against
+`android-daemon/` via composite build, and CI publishes a debug APK artifact.
 
 Deliverables: ADR-001 and ADR-002 accepted; `android-app/` Gradle skeleton
 consuming `android-daemon/` via composite build; CI job running
@@ -79,7 +80,7 @@ from the app.
 
 ## Phase 4 — On-device A* via JNI
 
-Status: in progress. `crates/droidpath-android` exposes the core `AStarPathfinder` through JNI (`nativeShortestPath`), the arm64 library is built by `scripts/build-android-native.sh`, and the Companion loads it with a graceful fallback. Verified on a Pixel 10a: the native version is shown and a one-hop A* over a fixture graph returns `found=true, hops=1`. Remaining: route the live persisted graph through it and compare timings with the adb baseline.
+Status: done. `crates/droidpath-android` exposes the core `AStarPathfinder` and `ScreenLayoutHasher` through JNI (`nativeShortestPath`, `nativeScreenHash`), the arm64 library is built by `scripts/build-android-native.sh`, and the Companion persists `shadow_graph.json` in the core `SpatialGraphSnapshot` shape. Verified on a Pixel 10a: a two-hop route was computed on the device (`hops=2`, 1 ms) and replayed with per-hop hash verification in 477/460 ms; see [phase4-report.md](phase4-report.md) for the timings against the adb baseline.
 
 Deliverables: `droidpath-core` compiled for Android (JNI); on-device route
 computation for multi-step flows; graph persistence on local storage.
@@ -91,7 +92,12 @@ route computed on the device, with timings recorded against the adb baseline.
 
 ## Phase 5 — Daily-use retention
 
-Status: not started.
+Status: in progress. The app now has tap recording into saved recipes, daily
+schedules with exact-alarm and boot re-arming, result notifications, an
+opt-in token-gated `RUN_RECIPE` broadcast for Tasker/Home Assistant, and
+battery-optimisation settings entry points. Remaining: the week-long dogfood
+cohort (the phase exit), OEM-specific recovery tuning, and docs for the
+external automation contract.
 
 Deliverables: user-authored recipes; schedules; integrations with common
 apps; relaunch and re-pairing recovery after OEM process kills.
@@ -114,22 +120,7 @@ Entry: phase 5 exit.
 Exit: a consumer can install from F-Droid or Obtainium and reach the phase 4
 feature set without a computer.
 
-## First two weeks
+## Current focus
 
-1. Merge ADR-001 and ADR-002 (this roadmap is part of that change).
-2. Create the `android-app/` Gradle skeleton consuming `android-daemon/`
-   sources via composite build; add CI running `assembleDebug` and publishing
-   the APK artifact.
-3. Shizuku smoke test on a real device: app starts the daemon, a local
-   `android_get_ui_tree` round-trip over `127.0.0.1:27189` succeeds with adb
-   detached.
-4. `droidpath-mcp --relay` connects to the phone over Wi-Fi using a relay URL
-   and token generated on-device.
-5. One end-to-end Night Light recipe runs from an app button
-   (`android_navigate_to_node` with `auto_explore: true`).
-6. Real-device report: device model, Android version, Shizuku version, daemon
-   start time, tree round-trip timing, and any failures, committed under
-   `docs/companion/`.
-
-Out of scope for these two weeks: on-device A* (phase 3), any Accessibility
-Service code (phase 5), and store packaging (phase 6).
+The work queue lives in [Next steps](../next-steps.md). Phase 4 is done; the
+next milestones are Phase 5 (daily-use retention) and Phase 6 (distribution).

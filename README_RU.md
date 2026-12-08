@@ -15,7 +15,7 @@
 [![Platforms: Windows · Linux · macOS · Android](./assets/badges/platforms.svg)](https://github.com/V0val0x/DroidPath)
 [![License: MIT](./assets/badges/license.svg)](./LICENSE)
 
-[English Version](README.md) · **Русская версия** · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Релизное видео](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use Adapter](packages/computer-use-adapter/README.md) · [Интеграции](docs/integrations.md) · [Бенчмарки](docs/benchmarks.md) · [Сравнение](docs/comparison.md) · [Cloud Relay](docs/relay.md) · [Статья на Хабре](docs/habr_article.md) · [Безопасность](SECURITY.md)
+[English Version](README.md) · **Русская версия** · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Релизное видео](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use Adapter](docs/computer-use.md) · [Интеграции](docs/integrations.md) · [Бенчмарки](docs/benchmarks.md) · [Сравнение](docs/comparison.md) · [Cloud Relay](docs/relay.md) · [Статья на Хабре](docs/habr_article.md) · [Безопасность](SECURITY.md)
 
 [![Смотреть релизное видео DroidPath Stage 1 (60 с, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4)
 
@@ -109,9 +109,9 @@ with DroidPathClient() as client:
 - **Мост Chrome DevTools (`BrowserSession`):** чтение текста страницы, координат элементов, клики и дерево доступности через CDP с автоочисткой `adb forward`.
 - **Лицензии и учёт использования (`UsageGuard`):** тарифы `free` / `pro` / `team`, HMAC-подписанные офлайн-ключи и дневные лимиты.
 
-### Anthropic Computer-Use Adapter (`droidpath-computer-use`)
+### Anthropic Computer-Use Adapter (`droidpath[computer-use]`)
 Drop-in бэкенд для `computer_toolset_20260801` и `computer_20250124`, объединяющий структурированное дерево UI со сжатым JPEG-кадром и проверками безопасности DroidPath:
-- Подробнее и воспроизведение 5-задачного бенчмарка: [packages/computer-use-adapter/README.md](packages/computer-use-adapter/README.md).
+- Подробнее и воспроизведение 5-задачного бенчмарка: [docs/computer-use.md](docs/computer-use.md).
 
 ### Cloud Relay (`droidpath-relay`, `--relay`)
 Управление устройствами за NAT по исходящему WebSocket без входящих портов и `adb forward` (sub-ms накладные расходы на loopback):
@@ -325,8 +325,8 @@ cargo build --release -p droidpath-mcp
 
 # 3. Тесты Python SDK и Computer-Use адаптера
 pytest packages/droidpath-sdk-python/tests -q
-pytest packages/computer-use-adapter/tests -q
-python packages/computer-use-adapter/benchmarks/compare_computer_use.py
+pytest packages/droidpath-sdk-python/tests -q
+python packages/droidpath-sdk-python/benchmarks/compare_computer_use.py
 
 # 4. Тесты Node.js CLI и установщиков
 npm --prefix packages/droidpath-cli test

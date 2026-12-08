@@ -14,8 +14,13 @@ import com.droidpath.companion.recipe.AuditLog
 import com.droidpath.companion.recipe.Recipe
 import com.droidpath.companion.recipe.RecipeRunner
 import com.droidpath.companion.recipe.RecipeStore
+import com.droidpath.companion.recipe.RecipeStep
 import com.droidpath.companion.recipe.RunResult
 import com.droidpath.companion.relay.RelaySettings
+import com.droidpath.companion.schedule.ExternalRecipeReceiver
+import com.droidpath.companion.schedule.RecipeSchedule
+import com.droidpath.companion.schedule.ScheduleAlarms
+import com.droidpath.companion.schedule.ScheduleStore
 import com.droidpath.companion.task.TaskInterpreter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +58,9 @@ data class UiState(
     val navigationResult: String? = null,
     val navigating: Boolean = false,
     val graphStats: String = "",
+    val schedules: List<RecipeSchedule> = emptyList(),
+    val recording: Boolean = false,
+    val recordedSteps: List<RecipeStep> = emptyList(),
 )
 
 /**
@@ -67,6 +75,9 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     private val relaySettings = RelaySettings(appContext)
     private val graphStore =
         com.droidpath.companion.graph.SpatialGraphStore(File(appContext.filesDir, "shadow_graph.json"))
+    private val scheduleStore = ScheduleStore(File(appContext.filesDir, "schedules.json"))
+    private val developerPrefs =
+        appContext.getSharedPreferences("developer", Context.MODE_PRIVATE)
     private val onboardingPrefs =
         appContext.getSharedPreferences("onboarding", Context.MODE_PRIVATE)
 
@@ -86,6 +97,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
             recipes = recipeStore.load(),
             history = auditLog.entries(),
             relay = relaySettings.load(),
+            schedules = scheduleStore.load(),
         ),
     )
         private set
@@ -265,6 +277,14 @@ class AppController(context: Context, private val scope: CoroutineScope) {
                 }
             }
             state = state.copy(notice = if (ok) "Tapped '${node.label}'" else "Tap failed")
+            if (ok && state.recording) {
+                val step = if (node.label.isNotEmpty()) {
+                    RecipeStep(RecipeStep.Action.TAP_TEXT, target = node.label)
+                } else {
+                    RecipeStep(RecipeStep.Action.TAP_XY, x = node.centerX, y = node.centerY)
+                }
+                state = state.copy(recordedSteps = state.recordedSteps + step)
+            }
             loadNodes()
         }
     }
@@ -346,6 +366,90 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     fun graphStats(): String {
         val graph = graphStore.load()
         return "${graph.vertices.size} screens, ${graph.edges.size} transitions"
+    }
+
+    fun startRecording() {
+        state = state.copy(recording = true, recordedSteps = emptyList(), notice = "Recording taps")
+    }
+
+    fun stopRecording() {
+        state = state.copy(recording = false)
+    }
+
+    fun saveRecording(name: String) {
+        val steps = state.recordedSteps
+        if (steps.isEmpty()) {
+            state = state.copy(notice = "Nothing recorded yet")
+            return
+        }
+        val recipe = Recipe(
+            id = "user-" + UUID.randomUUID(),
+            name = name.ifBlank { "Recorded recipe" },
+            description = "Recorded from taps",
+            steps = steps,
+        )
+        state = state.copy(
+            recipes = recipeStore.add(recipe),
+            recordedSteps = emptyList(),
+            notice = "Saved '${recipe.name}'",
+        )
+    }
+
+    fun scheduleRecipe(recipe: Recipe, hour: Int, minute: Int) {
+        val schedule = RecipeSchedule(
+            id = RecipeSchedule.newId(),
+            recipeId = recipe.id,
+            recipeName = recipe.name,
+            hour = hour.coerceIn(0, 23),
+            minute = minute.coerceIn(0, 59),
+        )
+        val updated = scheduleStore.add(schedule)
+        ScheduleAlarms.ensureScheduled(appContext, schedule)
+        state = state.copy(
+            schedules = updated,
+            notice = "Scheduled '${recipe.name}' daily at %02d:%02d".format(schedule.hour, schedule.minute),
+        )
+    }
+
+    fun deleteSchedule(id: String) {
+        ScheduleAlarms.cancel(appContext, id)
+        state = state.copy(schedules = scheduleStore.remove(id))
+    }
+
+    fun openExactAlarmSettings() {
+        val intent = android.content.Intent(
+            android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+            android.net.Uri.parse("package:${appContext.packageName}"),
+        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            appContext.startActivity(intent)
+        } catch (error: Exception) {
+            state = state.copy(notice = "Exact-alarm settings are unavailable on this device")
+        }
+    }
+
+    fun requestBatteryOptimizationExemption() {
+        val intent = android.content.Intent(
+            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            android.net.Uri.parse("package:${appContext.packageName}"),
+        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            appContext.startActivity(intent)
+        } catch (error: Exception) {
+            state = state.copy(notice = "Battery settings are unavailable on this device")
+        }
+    }
+
+    fun externalAutomationToken(): String = ExternalRecipeReceiver.token(developerPrefs)
+
+    fun externalAutomationAllowed(): Boolean =
+        developerPrefs.getBoolean(ExternalRecipeReceiver.KEY_ALLOW_EXTERNAL, false)
+
+    fun setExternalAutomation(allowed: Boolean) {
+        developerPrefs.edit().putBoolean(ExternalRecipeReceiver.KEY_ALLOW_EXTERNAL, allowed).apply()
+        state = state.copy(
+            notice = if (allowed) "External automation enabled" else "External automation disabled",
+        )
     }
 
     private fun shizukuLabel(): String = when (com.droidpath.companion.daemon.ShizukuDaemonController.availability()) {

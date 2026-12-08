@@ -267,6 +267,24 @@ private fun LiveScreen(controller: AppController, state: UiState) {
             Text(result, color = Muted, fontSize = 12.sp, fontFamily = mono)
         }
         Spacer(Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            QuietButton(
+                if (state.recording) "Stop recording" else "Record",
+                if (state.recording) controller::stopRecording else controller::startRecording,
+            )
+            Text("${state.recordedSteps.size} recorded steps", color = Faint, fontSize = 12.sp)
+        }
+        if (!state.recording && state.recordedSteps.isNotEmpty()) {
+            var recordingName by remember { mutableStateOf("") }
+            Spacer(Modifier.height(6.dp))
+            Field(recordingName, { recordingName = it }, "Recording name", singleLine = true)
+            Spacer(Modifier.height(6.dp))
+            PrimaryButton("Save recording") { controller.saveRecording(recordingName) }
+        }
+        Spacer(Modifier.height(10.dp))
         if (state.nodes.isEmpty()) {
             Text("No nodes. Is the daemon running?", color = Muted, fontSize = 14.sp)
         } else {
@@ -411,12 +429,36 @@ private fun RunScreen(controller: AppController, state: UiState) {
 
 @Composable
 private fun RecipesScreen(controller: AppController, state: UiState) {
+    var scheduling by remember { mutableStateOf<Recipe?>(null) }
+    var hour by remember { mutableStateOf("7") }
+    var minute by remember { mutableStateOf("0") }
     Page(title = "Recipes", onBack = { controller.open(Screen.Home) }) {
+        scheduling?.let { recipe ->
+            Text("Schedule '${recipe.name}' daily", color = TextColor, fontSize = 14.sp)
+            Spacer(Modifier.height(6.dp))
+            Field(hour, { hour = it }, "Hour (0-23)", singleLine = true)
+            Spacer(Modifier.height(6.dp))
+            Field(minute, { minute = it }, "Minute (0-59)", singleLine = true)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PrimaryButton("Save schedule", {
+                    controller.scheduleRecipe(
+                        recipe,
+                        hour.toIntOrNull() ?: 7,
+                        minute.toIntOrNull() ?: 0,
+                    )
+                    scheduling = null
+                })
+                QuietButton("Cancel", { scheduling = null })
+            }
+            Spacer(Modifier.height(16.dp))
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.recipes.forEach { recipe ->
                 RecipeCard(
                     recipe = recipe,
                     onRun = { controller.run(recipe) },
+                    onSchedule = { scheduling = recipe },
                     onDelete = if (recipe.id.startsWith("user-")) {
                         { controller.deleteRecipe(recipe.id) }
                     } else {
@@ -425,12 +467,36 @@ private fun RecipesScreen(controller: AppController, state: UiState) {
                 )
             }
         }
+        if (state.schedules.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Text("Scheduled", color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            state.schedules.forEach { schedule ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "%02d:%02d  %s".format(schedule.hour, schedule.minute, schedule.recipeName),
+                        color = Muted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    QuietButton("Delete", { controller.deleteSchedule(schedule.id) })
+                }
+            }
+        }
         Notice(state)
     }
 }
 
 @Composable
-private fun RecipeCard(recipe: Recipe, onRun: () -> Unit, onDelete: (() -> Unit)?) {
+private fun RecipeCard(
+    recipe: Recipe,
+    onRun: () -> Unit,
+    onSchedule: () -> Unit,
+    onDelete: (() -> Unit)?,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -449,6 +515,7 @@ private fun RecipeCard(recipe: Recipe, onRun: () -> Unit, onDelete: (() -> Unit)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PrimaryButton("Run", onRun)
+            QuietButton("Schedule", onSchedule)
             if (onDelete != null) QuietButton("Delete", onDelete)
         }
     }
@@ -494,6 +561,35 @@ private fun DeveloperScreen(controller: AppController, state: UiState) {
         }
         Spacer(Modifier.height(10.dp))
         QuietButton("Test native A*", controller::testNativeAStar)
+        Spacer(Modifier.height(16.dp))
+        Text("Automation", color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(8.dp))
+        var allowExternal by remember { mutableStateOf(controller.externalAutomationAllowed()) }
+        QuietButton(
+            if (allowExternal) "Disable external automation" else "Enable external automation",
+            {
+                controller.setExternalAutomation(!allowExternal)
+                allowExternal = !allowExternal
+            },
+        )
+        if (allowExternal) {
+            Spacer(Modifier.height(8.dp))
+            Text("Token", color = Muted, fontSize = 11.sp)
+            Text(controller.externalAutomationToken(), color = Faint, fontSize = 11.sp, fontFamily = mono)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "adb shell am broadcast -a com.droidpath.companion.RUN_RECIPE " +
+                    "--es token <token> --es recipe \"Night Light\"",
+                color = Faint,
+                fontSize = 10.sp,
+                fontFamily = mono,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuietButton("Battery optimization", controller::requestBatteryOptimizationExemption)
+            QuietButton("Exact alarms", controller::openExactAlarmSettings)
+        }
         Notice(state)
     }
 }

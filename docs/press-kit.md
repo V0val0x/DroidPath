@@ -47,7 +47,7 @@ needs. Facts only: nothing here is aspirational.
 | --- | --- |
 | 0.32 ms steady-state tree read vs 2,423.9 ms `uiautomator dump` (7,575x) | `docs/benchmarks.md`, Pixel 10a |
 | One LLM call for a multi-screen route instead of 4-10 | A* route execution in the Rust core |
-| 2.56x fewer tokens, 2.61x lower cost, 5/5 vs 5/5 success | `packages/computer-use-adapter/README.md` |
+| 2.56x fewer tokens, 2.61x lower cost, 5/5 vs 5/5 success | `docs/computer-use.md` |
 | 0.045 ms added relay latency on loopback | measured: 0.182 ms direct, 0.227 ms relay |
 
 ## Assets
@@ -79,7 +79,7 @@ Channels that can be closed from this repository or an account:
 - [x] PyPI: `droidpath` 2.5.0 (trusted publishing)
 - [x] MCP Registry: `io.github.V0val0x/droidpath` 2.4.0 (2.5.0 manifest in `server.json`)
 - [ ] Companion APK distribution (F-Droid / Play policy review)
-- [ ] PyPI: `droidpath-computer-use` (needs its own pending publisher)
+- [x] PyPI: computer-use adapter ships inside `droidpath` as the `computer-use` extra
 - [ ] Smithery / mcp.so / PulseMCP / MCP Market (needs an account)
 - [ ] awesome-mcp-servers and other awesome lists (pull request)
 - [ ] Hacker News / Reddit / LinkedIn launch posts (human-reviewed drafts)

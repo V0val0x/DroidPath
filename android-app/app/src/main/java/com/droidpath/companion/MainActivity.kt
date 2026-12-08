@@ -15,6 +15,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DebugSelfCheck.maybeRun(applicationContext, intent)
         enableEdgeToEdge()
         setContent {
             val scope = rememberCoroutineScope()
@@ -30,5 +31,11 @@ class MainActivity : ComponentActivity() {
             }
             CompanionApp(controller)
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        DebugSelfCheck.maybeRun(applicationContext, intent)
     }
 }

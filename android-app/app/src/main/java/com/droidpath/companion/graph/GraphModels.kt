@@ -42,6 +42,13 @@ data class GraphEdge(
     var lastTraversedAt: String = isoNow(),
 )
 
+/** One hop returned by the native A* result. */
+data class NativePath(
+    val from: ULong,
+    val to: ULong,
+    val signature: String,
+)
+
 /** ISO-8601 seconds in UTC, the format the Rust graph models expect. */
 fun isoNow(): String {
     val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
