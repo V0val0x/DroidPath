@@ -9,16 +9,26 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - name: Check the tag matches the SDK version
+        if: github.ref_type == 'tag'
+        working-directory: packages/droidpath-sdk-python
+        run: |
+          tag="${GITHUB_REF_NAME#python-sdk-}"
+          tag="${tag#v}"
+          version="$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match the SDK version ${version} in pyproject.toml; PyPI would reject the upload as already existing."
+            exit 1
+          fi
       - name: Build sdist and wheel
         working-directory: packages/droidpath-sdk-python
         run: |
@@ -29,7 +39,7 @@ jobs:
           python -m venv /tmp/sdk-check
           /tmp/sdk-check/bin/pip install packages/droidpath-sdk-python/dist/*.whl
           /tmp/sdk-check/bin/python -c "import droidpath; print(droidpath.__version__)"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: droidpath-python-sdk
           path: packages/droidpath-sdk-python/dist/*
@@ -37,11 +47,14 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     environment:
       name: pypi
       url: https://pypi.org/p/droidpath
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: droidpath-python-sdk
           path: dist
