@@ -409,6 +409,49 @@ impl ShadowDomState {
         })
     }
 
+    /// Sequence number of the current tree, or `None` before the first snapshot.
+    pub async fn snapshot_seq(&self) -> Option<u64> {
+        self.inner
+            .read()
+            .await
+            .current_index
+            .as_ref()
+            .map(|idx| idx.seq)
+    }
+
+    /// Waits for a snapshot newer than `seq0`.
+    ///
+    /// Unlike [`Self::wait_for_snapshot`], an already cached tree does not
+    /// satisfy the wait: the caller asked for a refresh, so only a snapshot
+    /// with a higher sequence number counts.
+    pub async fn wait_for_snapshot_after(
+        &self,
+        seq0: u64,
+        timeout_secs: f64,
+    ) -> Option<Arc<ShadowTreeIndex>> {
+        let deadline = Instant::now() + Duration::from_secs_f64(timeout_secs.max(0.0));
+        loop {
+            let notified = self.snapshot_notify.notified();
+            {
+                let inner = self.inner.read().await;
+                if inner.has_session_snapshot && !inner.is_disconnected {
+                    if let Some(ref idx) = inner.current_index {
+                        if idx.seq > seq0 {
+                            return Some(Arc::clone(idx));
+                        }
+                    }
+                }
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return None;
+            }
+            if tokio::time::timeout(remaining, notified).await.is_err() {
+                return None;
+            }
+        }
+    }
+
     pub async fn is_fresh(&self, max_age_secs: f64) -> bool {
         let inner = self.inner.read().await;
         if inner.is_disconnected || !inner.has_session_snapshot || inner.current_index.is_none() {

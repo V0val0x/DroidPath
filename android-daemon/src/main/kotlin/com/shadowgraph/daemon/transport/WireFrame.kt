@@ -81,6 +81,7 @@ sealed class InboundCommand {
     data object Ping : InboundCommand()
     data class SetDebounce(val debounceMs: Long) : InboundCommand()
     data object Shutdown : InboundCommand()
+    data object ReleaseUiAutomation : InboundCommand()
     data class Tap(val id: Long, val x: Int, val y: Int) : InboundCommand()
     data class Swipe(
         val id: Long,

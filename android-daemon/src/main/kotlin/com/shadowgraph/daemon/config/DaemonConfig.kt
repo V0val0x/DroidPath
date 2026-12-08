@@ -13,6 +13,7 @@ data class DaemonConfig(
     val connectRetries: Int = DEFAULT_CONNECT_RETRIES,
     val connectRetryDelayMs: Long = DEFAULT_CONNECT_RETRY_DELAY_MS,
     val waitBoot: Boolean = false,
+    val allowUiAutomationRelease: Boolean = false,
     val verbose: Boolean = false,
     val relayUrl: String? = null,
     val relayDeviceId: String? = null,
@@ -59,6 +60,7 @@ data class DaemonConfig(
             var connectRetryDelayMs = DEFAULT_CONNECT_RETRY_DELAY_MS
             var waitBoot = false
             var verbose = false
+            var allowUiAutomationRelease = false
             var relayUrl = System.getenv("DROIDPATH_RELAY_URL")?.trim()?.takeIf { it.isNotEmpty() }
             var relayDeviceId = System.getenv("DROIDPATH_RELAY_DEVICE_ID")?.trim()?.takeIf { it.isNotEmpty() }
             var relayToken = System.getenv("DROIDPATH_RELAY_DEVICE_TOKEN")?.trim()?.takeIf { it.isNotEmpty() }
@@ -102,6 +104,8 @@ data class DaemonConfig(
                     "--connect-retry-delay-ms" -> connectRetryDelayMs = nextValue().toLongOrNull()
                         ?: throw IllegalArgumentException("Invalid --connect-retry-delay-ms value")
                     "--wait-boot" -> waitBoot = parseBoolFlag(key, inlineVal)
+                    "--allow-uiautomation-release" ->
+                        allowUiAutomationRelease = parseBoolFlag(key, inlineVal)
                     "--include-unimportant" -> includeUnimportant = parseBoolFlag(key, inlineVal)
                     "--include-invisible" -> includeInvisible = parseBoolFlag(key, inlineVal)
                     "--meaningful-only" -> meaningfulOnly = parseBoolFlag(key, inlineVal)
@@ -129,6 +133,7 @@ data class DaemonConfig(
                 connectRetries = connectRetries,
                 connectRetryDelayMs = connectRetryDelayMs,
                 waitBoot = waitBoot,
+                allowUiAutomationRelease = allowUiAutomationRelease,
                 verbose = verbose,
                 relayUrl = relayUrl,
                 relayDeviceId = relayDeviceId,
@@ -146,6 +151,7 @@ data class DaemonConfig(
             appendLine("  --connect-retries=<0..30>        UiAutomation connect retries for headless/emulator boot (default: $DEFAULT_CONNECT_RETRIES)")
             appendLine("  --connect-retry-delay-ms=<50..5000> Initial backoff delay between connect retries (default: $DEFAULT_CONNECT_RETRY_DELAY_MS)")
             appendLine("  --wait-boot                      Wait for sys.boot_completed=1 before connecting UiAutomation")
+            appendLine("  --allow-uiautomation-release     Allow release_uiautomation to hand UiAutomation to uiautomator")
             appendLine("  --include-unimportant            Include non-important accessibility views")
             appendLine("  --include-invisible              Include invisible-to-user nodes")
             appendLine("  --meaningful-only                Filter to interactive/text/resourceId nodes (AndroidUINode style)")

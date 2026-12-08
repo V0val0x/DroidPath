@@ -1,0 +1,222 @@
+{
+  "mode": "live+replay",
+  "timestamp": "2026-12-08T15:22:08.508Z",
+  "mcpBinary": "target/release/droidpath-mcp",
+  "costModel": "$3.00 / 1M input tokens (Claude Sonnet class API rate)",
+  "measuredLocalRpc": {
+    "graphStatsMs": 0.64,
+    "toolsListMs": 0.45,
+    "toolCount": 12,
+    "seedGraphStats": {
+      "current_package": "",
+      "current_state_hash": null,
+      "daemon_state": "disconnected",
+      "edge_count": 19,
+      "has_fresh_shadow_dom": false,
+      "hydrated_vertex_count": 0,
+      "seed_vertex_count": 20,
+      "storage_path": "/var/folders/h0/6jcngggj6px0dhz1ztxc0fbh0000gn/T/droidpath-bench-azRitO/bench_graph.json",
+      "vertex_count": 20
+    },
+    "compactTreeBytes": 4537,
+    "compactTreeTokens": 1135
+  },
+  "summary": {
+    "taskCount": 5,
+    "droidpath": {
+      "avgLlmCalls": 1,
+      "avgTokensPerTask": 39,
+      "avgTaskMs": 465,
+      "costPer1kTasksUsd": 0.12
+    },
+    "pureVision": {
+      "avgLlmCalls": 4.2,
+      "avgTokensPerTask": 7673,
+      "avgTaskMs": 9954,
+      "costPer1kTasksUsd": 23.02
+    },
+    "appiumXml": {
+      "avgLlmCalls": 4.2,
+      "avgTokensPerTask": 29400,
+      "avgTaskMs": 8946,
+      "costPer1kTasksUsd": 88.2
+    }
+  },
+  "tasks": [
+    {
+      "taskId": "settings_night_light",
+      "name": "Enable Night Light (Display)",
+      "hops": 3,
+      "droidpath": {
+        "llmCalls": 1,
+        "tokens": 39,
+        "estimatedTotalMs": 436
+      },
+      "pureVision": {
+        "llmCalls": 4,
+        "tokens": 7308,
+        "estimatedTotalMs": 9480
+      },
+      "appiumXml": {
+        "llmCalls": 4,
+        "tokens": 28000,
+        "estimatedTotalMs": 8520
+      }
+    },
+    {
+      "taskId": "settings_wifi_panel",
+      "name": "Open Wi-Fi Settings (Network)",
+      "hops": 4,
+      "droidpath": {
+        "llmCalls": 1,
+        "tokens": 39,
+        "estimatedTotalMs": 581
+      },
+      "pureVision": {
+        "llmCalls": 5,
+        "tokens": 9135,
+        "estimatedTotalMs": 11850
+      },
+      "appiumXml": {
+        "llmCalls": 5,
+        "tokens": 35000,
+        "estimatedTotalMs": 10650
+      }
+    },
+    {
+      "taskId": "settings_battery_saver",
+      "name": "Navigate to Battery Saver",
+      "hops": 3,
+      "droidpath": {
+        "llmCalls": 1,
+        "tokens": 39,
+        "estimatedTotalMs": 436
+      },
+      "pureVision": {
+        "llmCalls": 4,
+        "tokens": 7308,
+        "estimatedTotalMs": 9480
+      },
+      "appiumXml": {
+        "llmCalls": 4,
+        "tokens": 28000,
+        "estimatedTotalMs": 8520
+      }
+    },
+    {
+      "taskId": "settings_notifications",
+      "name": "Open App Notifications",
+      "hops": 3,
+      "droidpath": {
+        "llmCalls": 1,
+        "tokens": 39,
+        "estimatedTotalMs": 436
+      },
+      "pureVision": {
+        "llmCalls": 4,
+        "tokens": 7308,
+        "estimatedTotalMs": 9480
+      },
+      "appiumXml": {
+        "llmCalls": 4,
+        "tokens": 28000,
+        "estimatedTotalMs": 8520
+      }
+    },
+    {
+      "taskId": "settings_about_phone",
+      "name": "Scroll to About Phone",
+      "hops": 3,
+      "droidpath": {
+        "llmCalls": 1,
+        "tokens": 39,
+        "estimatedTotalMs": 436
+      },
+      "pureVision": {
+        "llmCalls": 4,
+        "tokens": 7308,
+        "estimatedTotalMs": 9480
+      },
+      "appiumXml": {
+        "llmCalls": 4,
+        "tokens": 28000,
+        "estimatedTotalMs": 8520
+      }
+    }
+  ],
+  "liveDeviceProbe": {
+    "device": {
+      "serial": "61061JEA307110",
+      "model": "Pixel_10a"
+    },
+    "droidpathUiTree": {
+      "ok": true,
+      "firstConnectMs": 65.4,
+      "ms": 37.68,
+      "bytes": 11692,
+      "nodeCount": 59,
+      "approxTokens": 2923
+    },
+    "droidpathHybridVision": {
+      "ok": true,
+      "ms": 826.45,
+      "jpegBytes": 38742,
+      "base64Chars": 51656,
+      "width": 540,
+      "height": 1212,
+      "nodeCount": 59
+    },
+    "liveE2eTasks": {
+      "tasks": [
+        {
+          "target": "Display",
+          "coldMs": 415.1,
+          "coldStatus": "arrived",
+          "coldOk": true,
+          "scrollsPerformed": null,
+          "warmMs": 291,
+          "warmStatus": "arrived",
+          "warmOk": true,
+          "stepsExecuted": 1
+        },
+        {
+          "target": "Battery",
+          "coldMs": 674.6,
+          "coldStatus": "arrived",
+          "coldOk": true,
+          "scrollsPerformed": null,
+          "warmMs": 717.1,
+          "warmStatus": "arrived",
+          "warmOk": true,
+          "stepsExecuted": 1
+        },
+        {
+          "target": "About phone",
+          "coldMs": 713.7,
+          "coldStatus": "arrived",
+          "coldOk": true,
+          "scrollsPerformed": null,
+          "warmMs": 680.8,
+          "warmStatus": "arrived",
+          "warmOk": true,
+          "stepsExecuted": 1
+        }
+      ],
+      "coldSuccessRatePct": 100,
+      "warmSuccessRatePct": 100,
+      "avgColdMs": 601,
+      "avgWarmMs": 563
+    },
+    "screencap": {
+      "ok": true,
+      "ms": 704.4,
+      "bytes": 230246
+    },
+    "xmlDump": {
+      "ok": true,
+      "ms": 2504.7,
+      "bytes": 29357,
+      "approxTokens": 7340
+    }
+  }
+}

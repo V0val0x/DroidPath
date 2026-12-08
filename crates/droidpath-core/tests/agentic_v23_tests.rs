@@ -55,10 +55,10 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
     let oa_arr = openai.as_array().expect("openai array");
     let an_arr = anthropic.as_array().expect("anthropic array");
     let mcp_arr = mcp["tools"].as_array().expect("mcp tools array");
-    assert_eq!(oa_arr.len(), 9);
-    assert_eq!(an_arr.len(), 9);
-    assert_eq!(mcp_arr.len(), 9);
-    assert_eq!(all["tool_count"].as_u64(), Some(9));
+    assert_eq!(oa_arr.len(), 12);
+    assert_eq!(an_arr.len(), 12);
+    assert_eq!(mcp_arr.len(), 12);
+    assert_eq!(all["tool_count"].as_u64(), Some(12));
 
     for item in oa_arr {
         assert_eq!(item["type"], "function");
@@ -134,7 +134,7 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
     assert!(all_resp.starts_with("HTTP/1.1 200 OK"));
     let parsed_all: Value =
         serde_json::from_str(all_resp.split("\r\n\r\n").nth(1).unwrap()).unwrap();
-    assert_eq!(parsed_all["tool_count"], json!(9));
+    assert_eq!(parsed_all["tool_count"], json!(12));
 
     http.stop().await;
     assert!(http.bound_addr().await.is_none());
@@ -183,16 +183,27 @@ async fn test_hybrid_vision_wire_codec_and_flag_secure_blocking() {
             )
             .await
             .unwrap();
-        writer
-            .write_all(
-                b"{\"type\":\"snapshot\",\"seq\":1,\"ts_ms\":1000,\"reason\":\"initial\",\"package\":\"com.android.settings\",\"window_id\":1,\"secure_screen\":false,\"node_count\":1,\"nodes\":[{\"index\":0,\"text\":\"Display\",\"resource_id\":\"com.android.settings:id/title\",\"content_desc\":\"\",\"class\":\"TextView\",\"clickable\":true,\"scrollable\":false,\"bounds\":\"[0,100][1080,220]\",\"center_x\":540,\"center_y\":160,\"node_id\":1,\"parent_id\":null,\"window_id\":1,\"child_index\":0,\"depth\":1,\"package_name\":\"com.android.settings\",\"editable\":false,\"focused\":false,\"checked\":false,\"enabled\":true,\"visible\":true}]}\n",
-            )
-            .await
-            .unwrap();
+        let snapshot_a: &[u8] = b"{\"type\":\"snapshot\",\"seq\":1,\"ts_ms\":1000,\"reason\":\"initial\",\"package\":\"com.android.settings\",\"window_id\":1,\"secure_screen\":false,\"node_count\":1,\"nodes\":[{\"index\":0,\"text\":\"Display\",\"resource_id\":\"com.android.settings:id/title\",\"content_desc\":\"\",\"class\":\"TextView\",\"clickable\":true,\"scrollable\":false,\"bounds\":\"[0,100][1080,220]\",\"center_x\":540,\"center_y\":160,\"node_id\":1,\"parent_id\":null,\"window_id\":1,\"child_index\":0,\"depth\":1,\"package_name\":\"com.android.settings\",\"editable\":false,\"focused\":false,\"checked\":false,\"enabled\":true,\"visible\":true}]}\n";
+        writer.write_all(snapshot_a).await.unwrap();
         writer.flush().await.unwrap();
+        let snapshot_template = String::from_utf8(snapshot_a.to_vec()).unwrap();
+        let mut next_seq: u64 = 1;
 
         let mut lines = BufReader::new(reader).lines();
         while let Ok(Some(line)) = lines.next_line().await {
+            if line.contains("\"cmd\":\"snapshot\"") {
+                // A forced refresh gets a newer sequence number, which is what
+                // android_get_ui_tree must wait for instead of serving the cache.
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                next_seq += 1;
+                let text = if next_seq == 2 { "Wi-Fi" } else { "Display" };
+                let msg = snapshot_template
+                    .replace("\"seq\":1", &format!("\"seq\":{next_seq}"))
+                    .replace("\"reason\":\"initial\"", "\"reason\":\"refresh\"")
+                    .replace("\"text\":\"Display\"", &format!("\"text\":\"{text}\""));
+                writer.write_all(msg.as_bytes()).await.unwrap();
+                writer.flush().await.unwrap();
+            }
             if line.contains("\"capture_vision\"") {
                 capture_calls_srv.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 let v: Value = serde_json::from_str(&line).unwrap();
@@ -231,6 +242,19 @@ async fn test_hybrid_vision_wire_codec_and_flag_secure_blocking() {
     let plain_json = res_plain.to_json_value();
     assert_eq!(plain_json["content"].as_array().unwrap().len(), 1);
     assert_eq!(capture_calls.load(std::sync::atomic::Ordering::SeqCst), 0);
+    // The daemon answered the forced snapshot 300 ms later with seq 2, so the
+    // tool must return that screen, not the cached first one.
+    let plain_text = res_plain.text.clone();
+    assert!(
+        serde_json::from_str::<Value>(&plain_text)
+            .unwrap()
+            .is_array(),
+        "a fresh tree keeps the plain array shape: {plain_text}"
+    );
+    assert!(
+        plain_text.contains("Wi-Fi") && !plain_text.contains("Display"),
+        "android_get_ui_tree served the stale screen: {plain_text}"
+    );
 
     // 2) Opt-in include_vision=true returns multimodal [text, image] blocks
     let mut args_vis = Map::new();
@@ -579,5 +603,170 @@ async fn test_tap_element_returns_feedback_when_shadow_dom_fresh_without_uiautom
     );
 
     manager.stop().await;
+    server_task.abort();
+}
+
+#[tokio::test]
+async fn test_launch_app_validates_package_before_touching_adb() {
+    let tmp = std::env::temp_dir().join(format!(
+        "droidpath_launch_test_{}.json",
+        uuid::Uuid::new_v4()
+    ));
+    let manager = DroidPathManager::new(0, tmp, None, DroidPathAdbRunner::default(), None, None);
+    let core = DroidPathMcpServerCore::new(manager);
+    let mut args = Map::new();
+
+    let missing = core.execute_tool("android_launch_app", &args).await;
+    assert!(missing.is_error);
+    assert!(missing.text.contains("Missing 'package'"));
+
+    args.insert(
+        "package".to_string(),
+        json!("com.android.settings; rm -rf /"),
+    );
+    let invalid = core.execute_tool("android_launch_app", &args).await;
+    assert!(invalid.is_error);
+    assert!(invalid.text.contains("Invalid Android package name"));
+
+    args.insert("package".to_string(), json!("com.android.settings"));
+    let ok = core.execute_tool("android_launch_app", &args).await;
+    assert!(!ok.text.contains("Invalid Android package name"));
+
+    // A hazardous package stops at the gate before any adb call.
+    args.insert("package".to_string(), json!("com.pay.app"));
+    let gated = core.execute_tool("android_launch_app", &args).await;
+    let payload: Value = serde_json::from_str(&gated.text).unwrap();
+    assert_eq!(
+        payload["status"],
+        json!("requires_confirmation"),
+        "{}",
+        gated.text
+    );
+}
+
+#[tokio::test]
+async fn test_get_ui_tree_marks_stale_when_refresh_times_out() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+
+    let server_task = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let (reader, mut writer) = stream.into_split();
+        writer
+            .write_all(
+                b"{\"type\":\"hello\",\"protocol_version\":1,\"format\":\"ndjson/1\",\"sdk_int\":34,\"device_model\":\"Pixel\",\"pid\":100,\"capabilities\":[\"input\"]}\n",
+            )
+            .await
+            .unwrap();
+        writer
+            .write_all(
+                b"{\"type\":\"snapshot\",\"seq\":1,\"ts_ms\":1000,\"reason\":\"initial\",\"package\":\"com.android.settings\",\"window_id\":1,\"secure_screen\":false,\"node_count\":1,\"nodes\":[{\"index\":0,\"text\":\"Display\",\"resource_id\":\"com.android.settings:id/title\",\"content_desc\":\"\",\"class\":\"TextView\",\"clickable\":true,\"scrollable\":false,\"bounds\":\"[0,100][1080,220]\",\"center_x\":540,\"center_y\":160,\"node_id\":1,\"parent_id\":null,\"window_id\":1,\"child_index\":0,\"depth\":1,\"package_name\":\"com.android.settings\",\"editable\":false,\"focused\":false,\"checked\":false,\"enabled\":true,\"visible\":true}]}\n",
+            )
+            .await
+            .unwrap();
+        writer.flush().await.unwrap();
+        // Drain the client's snapshot request without answering it: the tool
+        // must time out and mark the cached tree as stale.
+        let mut lines = BufReader::new(reader).lines();
+        while let Ok(Some(_)) = lines.next_line().await {}
+    });
+
+    let tmp = std::env::temp_dir().join(format!(
+        "droidpath_stale_test_{}.json",
+        uuid::Uuid::new_v4()
+    ));
+    let manager = DroidPathManager::new(port, tmp, None, DroidPathAdbRunner::default(), None, None);
+    manager.ensure_started(Some("mock-serial"), false).await;
+    assert!(
+        manager
+            .bridge
+            .client
+            .wait_for_hello(Duration::from_secs(2))
+            .await
+    );
+    assert!(manager.bridge.ensure_shadow_stream_ready(2.0, 15.0).await);
+
+    let core = DroidPathMcpServerCore::new(Arc::clone(&manager));
+    let mut args = Map::new();
+    args.insert("device_serial".to_string(), json!("mock-serial"));
+    let res = core.execute_tool("android_get_ui_tree", &args).await;
+    assert!(!res.is_error);
+    let payload: Value = serde_json::from_str(&res.text).unwrap();
+    assert_eq!(
+        payload["stale"],
+        json!(true),
+        "a timed-out refresh must be marked stale: {}",
+        res.text
+    );
+    assert!(payload["age_ms"].as_u64().is_some());
+    assert_eq!(payload["nodes"].as_array().unwrap().len(), 1);
+    server_task.abort();
+}
+
+#[tokio::test]
+async fn test_wait_for_appears_and_times_out() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server_task = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let (reader, mut writer) = stream.into_split();
+        writer
+            .write_all(
+                b"{\"type\":\"hello\",\"protocol_version\":1,\"format\":\"ndjson/1\",\"sdk_int\":34,\"device_model\":\"Pixel\",\"pid\":100,\"capabilities\":[\"input\"]}\n",
+            )
+            .await
+            .unwrap();
+        writer
+            .write_all(
+                b"{\"type\":\"snapshot\",\"seq\":1,\"ts_ms\":1000,\"reason\":\"initial\",\"package\":\"com.android.settings\",\"window_id\":1,\"secure_screen\":false,\"node_count\":1,\"nodes\":[{\"index\":0,\"text\":\"Display\",\"resource_id\":\"com.android.settings:id/title\",\"content_desc\":\"\",\"class\":\"TextView\",\"clickable\":true,\"scrollable\":false,\"bounds\":\"[0,100][1080,220]\",\"center_x\":540,\"center_y\":160,\"node_id\":1,\"parent_id\":null,\"window_id\":1,\"child_index\":0,\"depth\":1,\"package_name\":\"com.android.settings\",\"editable\":false,\"focused\":false,\"checked\":false,\"enabled\":true,\"visible\":true}]}\n",
+            )
+            .await
+            .unwrap();
+        writer.flush().await.unwrap();
+        let mut lines = BufReader::new(reader).lines();
+        let mut seq = 1u64;
+        while let Ok(Some(line)) = lines.next_line().await {
+            if line.contains("\"cmd\":\"snapshot\"") {
+                seq += 1;
+                let msg = format!(
+                    "{{\"type\":\"snapshot\",\"seq\":{seq},\"ts_ms\":1000,\"reason\":\"refresh\",\"package\":\"com.android.settings\",\"window_id\":1,\"secure_screen\":false,\"node_count\":1,\"nodes\":[{{\"index\":0,\"text\":\"Display\",\"resource_id\":\"com.android.settings:id/title\",\"content_desc\":\"\",\"class\":\"TextView\",\"clickable\":true,\"scrollable\":false,\"bounds\":\"[0,100][1080,220]\",\"center_x\":540,\"center_y\":160,\"node_id\":1,\"parent_id\":null,\"window_id\":1,\"package_name\":\"com.android.settings\",\"editable\":false,\"focused\":false,\"checked\":false,\"enabled\":true,\"visible\":true}}]}}\n"
+                );
+                writer.write_all(msg.as_bytes()).await.unwrap();
+                writer.flush().await.unwrap();
+            }
+        }
+    });
+
+    let tmp =
+        std::env::temp_dir().join(format!("droidpath_wait_test_{}.json", uuid::Uuid::new_v4()));
+    let manager = DroidPathManager::new(port, tmp, None, DroidPathAdbRunner::default(), None, None);
+    manager.ensure_started(Some("mock-serial"), false).await;
+    assert!(
+        manager
+            .bridge
+            .client
+            .wait_for_hello(Duration::from_secs(2))
+            .await
+    );
+    assert!(manager.bridge.ensure_shadow_stream_ready(2.0, 15.0).await);
+    let core = DroidPathMcpServerCore::new(Arc::clone(&manager));
+
+    let mut args = Map::new();
+    args.insert("text".to_string(), json!("Display"));
+    args.insert("device_serial".to_string(), json!("mock-serial"));
+    let appeared = core.execute_tool("android_wait_for", &args).await;
+    assert!(!appeared.is_error);
+    let appeared_json: Value = serde_json::from_str(&appeared.text).unwrap();
+    assert_eq!(appeared_json["status"], json!("appeared"));
+
+    let mut miss = Map::new();
+    miss.insert("text".to_string(), json!("NoSuchLabel"));
+    miss.insert("timeout_ms".to_string(), json!(300));
+    miss.insert("device_serial".to_string(), json!("mock-serial"));
+    let timed_out = core.execute_tool("android_wait_for", &miss).await;
+    assert!(!timed_out.is_error);
+    let timed_out_json: Value = serde_json::from_str(&timed_out.text).unwrap();
+    assert_eq!(timed_out_json["status"], json!("timeout"));
+
     server_task.abort();
 }

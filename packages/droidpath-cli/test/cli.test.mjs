@@ -1255,17 +1255,17 @@ test("CLI schemas command exports OpenAI, Anthropic, MCP, and bundled JSON schem
       assert.equal(code, 0);
       const parsed = JSON.parse(lines.join("\n"));
       if (fmt === "openai") {
-        assert.equal(parsed.length, 9);
+        assert.equal(parsed.length, 12);
         assert.equal(parsed[0].type, "function");
       } else if (fmt === "anthropic") {
-        assert.equal(parsed.length, 9);
+        assert.equal(parsed.length, 12);
         assert.ok(parsed[0].input_schema);
       } else if (fmt === "mcp") {
-        assert.equal(parsed.tools.length, 9);
+        assert.equal(parsed.tools.length, 12);
       } else {
-        assert.equal(parsed.tool_count, 9);
-        assert.equal(parsed.openai.length, 9);
-        assert.equal(parsed.anthropic.length, 9);
+        assert.equal(parsed.tool_count, 12);
+        assert.equal(parsed.openai.length, 12);
+        assert.equal(parsed.anthropic.length, 12);
       }
     }
 
@@ -1276,7 +1276,7 @@ test("CLI schemas command exports OpenAI, Anthropic, MCP, and bundled JSON schem
     });
     assert.equal(code, 0);
     const written = JSON.parse(readFileSync(outFile, "utf8"));
-    assert.equal(written.length, 9);
+    assert.equal(written.length, 12);
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

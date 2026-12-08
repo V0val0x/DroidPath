@@ -9,7 +9,7 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - run: python3 scripts/update_star_badge.py
         env:
           GITHUB_TOKEN: ${{ github.token }}

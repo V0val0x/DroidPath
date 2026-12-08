@@ -1,0 +1,163 @@
+{
+  "started": "2026-12-08 17:36:32",
+  "serial": "emulator-5554",
+  "tools": [
+    "android_navigate_to_node",
+    "android_explore_and_click",
+    "android_get_ui_tree",
+    "android_graph_stats",
+    "android_list_devices",
+    "android_tap_element",
+    "android_swipe",
+    "android_type_text",
+    "android_keyevent",
+    "android_launch_app",
+    "android_wait_for",
+    "android_set_slider"
+  ],
+  "fidelity": {
+    "settings": {
+      "uia_nodes": 65,
+      "uia_labels": 17,
+      "labels_by_kind": {
+        "text": 16,
+        "content-desc": 1
+      },
+      "missing": 0,
+      "missing_by_kind": {
+        "text": 0,
+        "content-desc": 0
+      },
+      "recall": 1.0,
+      "uia_xml_chars": 23461,
+      "droidpath_chars": 7505,
+      "size_ratio": 0.32,
+      "missing_examples": [],
+      "error": false,
+      "focus": "ow{49bc550 u0 com.android.settings/com.android.settings.homepage.SettingsHomepageActivity}",
+      "head": "{\"age_ms\":0,\"nodes\":[{\"bounds\":\"[0,0][1080,128]\",\"center_x\":540,\"center_y\":64,\"class\":\"FrameLayout\",\"clickable\":false,\"content_desc\":\"\",\"index\":0,\"resource_id\":"
+    },
+    "wifi": {
+      "uia_nodes": 61,
+      "uia_labels": 16,
+      "labels_by_kind": {
+        "text": 11,
+        "content-desc": 5
+      },
+      "missing": 1,
+      "missing_by_kind": {
+        "text": 1,
+        "content-desc": 0
+      },
+      "recall": 0.938,
+      "uia_xml_chars": 21491,
+      "droidpath_chars": 7212,
+      "size_ratio": 0.336,
+      "missing_examples": [
+        [
+          "text",
+          "Searching for networks\u2026"
+        ]
+      ],
+      "error": false,
+      "focus": "Window{5c2d3a0 u0 com.android.settings/com.android.settings.Settings$WifiSettingsActivity}",
+      "head": "{\"age_ms\":0,\"nodes\":[{\"bounds\":\"[0,0][1080,128]\",\"center_x\":540,\"center_y\":64,\"class\":\"FrameLayout\",\"clickable\":false,\"content_desc\":\"\",\"index\":0,\"resource_id\":"
+    },
+    "contacts": {
+      "uia_nodes": 56,
+      "uia_labels": 15,
+      "labels_by_kind": {
+        "text": 9,
+        "content-desc": 6
+      },
+      "missing": 1,
+      "missing_by_kind": {
+        "text": 0,
+        "content-desc": 1
+      },
+      "recall": 0.933,
+      "uia_xml_chars": 21335,
+      "droidpath_chars": 6853,
+      "size_ratio": 0.321,
+      "missing_examples": [
+        [
+          "content-desc",
+          "Signed in as Device\nAccount and settings."
+        ]
+      ],
+      "error": false,
+      "focus": "ndow{817959 u0 com.google.android.contacts/com.android.contacts.activities.PeopleActivity}",
+      "head": "{\"age_ms\":0,\"nodes\":[{\"bounds\":\"[0,0][1080,128]\",\"center_x\":540,\"center_y\":64,\"class\":\"FrameLayout\",\"clickable\":false,\"content_desc\":\"\",\"index\":0,\"resource_id\":"
+    },
+    "clock_stopwatch": {
+      "error": "uiautomator dump empty"
+    },
+    "calendar": {
+      "uia_nodes": 19,
+      "uia_labels": 4,
+      "labels_by_kind": {
+        "text": 2,
+        "content-desc": 2
+      },
+      "missing": 0,
+      "missing_by_kind": {
+        "text": 0,
+        "content-desc": 0
+      },
+      "recall": 1.0,
+      "uia_xml_chars": 7094,
+      "droidpath_chars": 2563,
+      "size_ratio": 0.361,
+      "missing_examples": [],
+      "error": false,
+      "focus": "u0 com.google.android.calendar/com.google.android.calendar.launch.oobe.WhatsNewFullScreen}",
+      "head": "[{\"index\":0,\"text\":\"\",\"resource_id\":\"\",\"content_desc\":\"\",\"class\":\"FrameLayout\",\"clickable\":false,\"scrollable\":false,\"bounds\":\"[0,0][1080,128]\",\"center_x\":540,\"c"
+    }
+  },
+  "latency_ms": {
+    "n": 40,
+    "median": 7.2,
+    "p95": 46.9,
+    "max": 55.1
+  },
+  "safety": {
+    "call": "explore_and_click('Factory reset')",
+    "status": "needs_selection",
+    "gated": true,
+    "raw": "{\"active_package\":\"com.android.settings\",\"candidate_count\":20,\"candidates\":[{\"centerX\":540,\"centerY\":238,\"className\":\"ViewGroup\",\"clickable\":true,\"label\":\"search_action_bar\",\"nodeId\":8487707161846391531,\"resourceId\":\"com.android.settings:id/search_action_bar\",\"score\":0,\"scrollable\":false},{\"centerX\""
+  },
+  "oracle": {
+    "SystemWifiTurnOn": {
+      "value": "1",
+      "pass": true,
+      "steps": [
+        "arrived_via_graph",
+        "needs_selection"
+      ]
+    },
+    "SystemBluetoothTurnOn": {
+      "value": "0",
+      "pass": false,
+      "steps": [
+        "needs_selection"
+      ]
+    },
+    "SystemBrightnessSetSlider": {
+      "before": "149",
+      "after": "149",
+      "pass": false,
+      "steps": [
+        null
+      ]
+    },
+    "StopwatchStart": {
+      "pass": false,
+      "steps": [
+        "explored_and_clicked",
+        "needs_selection"
+      ],
+      "wait": "{\"matched\":false,\"status\":\"timeout\",\"timeout_ms\":3000}"
+    }
+  },
+  "finished": "2026-12-08 17:38:37"
+}

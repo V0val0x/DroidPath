@@ -872,3 +872,31 @@ async fn test_daemon_tcp_client_and_shadow_graph_bridge_live_loopback_streaming(
     bridge.stop().await;
     server_task.abort();
 }
+
+#[test]
+fn test_compact_node_keeps_state_flags_small() {
+    let mut node = ShadowCompactNode {
+        index: 0,
+        text: "Use Wi-Fi".to_string(),
+        resource_id: String::new(),
+        content_desc: String::new(),
+        class_name: "Switch".to_string(),
+        clickable: true,
+        scrollable: false,
+        bounds: "[0,0][100,100]".to_string(),
+        center_x: 50,
+        center_y: 50,
+        checked: true,
+        enabled: false,
+    };
+    let json = serde_json::to_string(&node).unwrap();
+    assert!(json.contains("\"checked\":true"), "{json}");
+    assert!(json.contains("\"enabled\":false"), "{json}");
+
+    // Defaults stay out of the payload so the tree does not grow.
+    node.checked = false;
+    node.enabled = true;
+    let json = serde_json::to_string(&node).unwrap();
+    assert!(!json.contains("checked"), "{json}");
+    assert!(!json.contains("enabled"), "{json}");
+}
