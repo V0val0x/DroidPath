@@ -295,12 +295,13 @@ test("runCli --version, --help, and doctor --json succeed cleanly", async () => 
   const io = { out: (s) => lines.push(s), err: () => {} };
 
   assert.equal(await runCli(["--version"], io), 0);
-  assert.match(lines[0], /droidpath 2\.3\.0/);
+  const pkgVersion = JSON.parse(readFileSync(path.join(__testDir, "..", "package.json"), "utf8")).version;
+  assert.equal(lines[0], `droidpath ${pkgVersion}`);
 
   lines.length = 0;
   assert.equal(await runCli(["doctor", "--json"], io), 0);
   const report = JSON.parse(lines.join("\n"));
-  assert.equal(report.cliVersion, "2.3.0");
+  assert.equal(report.cliVersion, pkgVersion);
   assert.equal(report.daemonJar.found, true);
 });
 
@@ -1365,4 +1366,10 @@ test("`droidpath mcp --stdio` hands stdout to the server untouched (no banner no
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("CLI_VERSION follows package.json (no hard-coded version drift)", async () => {
+  const { CLI_VERSION } = await import("../src/index.mjs");
+  const pkg = JSON.parse(readFileSync(path.join(__testDir, "..", "package.json"), "utf8"));
+  assert.equal(CLI_VERSION, pkg.version);
 });
