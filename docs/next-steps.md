@@ -13,11 +13,14 @@ Status key: not started / in progress / done.
 | --- | --- |
 | Python SDK, computer-use adapter, relay, PyPI `droidpath` 2.5.0 | done |
 | Companion Phase 0–3 (skeleton, Shizuku runtime, consumer shell, standalone mode, onboarding) | done |
-| Companion Phase 4 (on-device A* through JNI): the bridge works on a fixture graph | in progress |
-| Companion Phase 5 (daily-use retention) | not started |
-| Companion Phase 6 (distribution) | not started |
+| Companion Phase 4 (on-device A* through JNI) | done |
+| Companion Phase 5 (daily-use retention) | in progress: recording and schedules work, the dogfood week is open |
+| Companion Phase 6 (distribution) | in progress: signing config, Obtainium file, F-Droid draft, localisation, privacy policy and ADR-003 are in; the keystore and the F-Droid request are open |
 
 ## Step 1 — Close Phase 4: on-device A*
+
+Status: done (2026-12-08). Timings in [phase4-report.md](companion/phase4-report.md):
+two-hop A* on the device in 1 ms, replay 477/460 ms.
 
 The device keeps no persisted graph today. Neither the daemon nor the
 Companion records edges, and recipes replay steps by label and coordinates.
@@ -51,6 +54,9 @@ needs a graph before it needs a router.
 
 ## Step 2 — `android_type_text` in relay and standalone mode
 
+Status: done. The daemon protocol has `type_text` with `ACTION_SET_TEXT`, and
+`android_type_text` works in relay and standalone mode.
+
 - Daemon: add a `type_text` command to the NDJSON protocol, executed through
   `InputInjector` under the same safety rules as
   `DroidPathAdbRunner::build_safe_type_text_command`. Mirror every
@@ -63,6 +69,10 @@ needs a graph before it needs a router.
 - Verify on the Pixel 10a in both modes.
 
 ## Step 3 — Documentation and repository hygiene
+
+Status: done except Dependabot triage, which is partially done: four green
+pull requests merged, #9 rebased, and five still fail CI because the major
+bumps need code migration.
 
 - [Companion roadmap](companion/roadmap.md): mark Phase 0 as done and replace
   the "First two weeks" section, whose phase numbers are out of date, with a
@@ -81,6 +91,10 @@ needs a graph before it needs a router.
 
 ## Step 4 — Phase 5: daily use
 
+Status: in progress. Recording, schedules, notifications, the external
+`RUN_RECIPE` endpoint and boot re-arming are implemented. The dogfood week is
+the exit criterion and is still open.
+
 | Item | Work |
 | --- | --- |
 | User recipes | Record mode: each tap or swipe in the Live tree becomes a step; the recipe is saved with a name and can be edited |
@@ -93,6 +107,10 @@ The exit criterion is a week-long dogfood cohort, which is time rather than
 code. The week can start as soon as recording and schedules work.
 
 ## Step 5 — Phase 6: distribution
+
+Status: in progress. Items 2 (file), 4, 5 and 6 are done, item 1 has the
+signing configuration but no keystore yet, and item 3 has the metadata draft
+but no filed request. See [companion/distribution.md](companion/distribution.md).
 
 1. Signing: a release keystore kept outside the repository, a Gradle signing
    configuration that reads it from environment variables, and a signed APK
