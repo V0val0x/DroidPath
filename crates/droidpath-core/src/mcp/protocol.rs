@@ -669,6 +669,50 @@ impl DroidPathMcpServerCore {
                     open_world_hint: false,
                 },
             },
+            McpToolDefinition {
+                name: "android_long_press",
+                description: "Long-presses a node found by label, or raw x/y, for duration_ms (default 600). Use for context menus and drag handles.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "label": {
+                            "type": "string",
+                            "description": "Visible text or content description of the node to long-press (case-insensitive substring). Takes precedence over x/y."
+                        },
+                        "x": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Horizontal position in screen pixels from the left edge. Requires y; used when label is not given."
+                        },
+                        "y": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Vertical position in screen pixels from the top edge. Requires x; used when label is not given."
+                        },
+                        "duration_ms": {
+                            "type": "integer",
+                            "minimum": 300,
+                            "maximum": 5000,
+                            "default": 600,
+                            "description": "Press duration in milliseconds (300 to 5000). Default: 600."
+                        },
+                        "device_serial": serial_prop,
+                        "confirmed": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
+                        }
+                    },
+                    "required": []
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Long-Press Android Element or Coordinates",
+                    read_only_hint: false,
+                    destructive_hint: true,
+                    idempotent_hint: false,
+                    open_world_hint: true,
+                },
+            },
         ]
     }
 
@@ -677,7 +721,11 @@ impl DroidPathMcpServerCore {
         // an agent can verify the screen instead of trusting its own action.
         let tracked = matches!(
             name,
-            "android_tap_element" | "android_swipe" | "android_type_text" | "android_keyevent"
+            "android_tap_element"
+                | "android_swipe"
+                | "android_type_text"
+                | "android_keyevent"
+                | "android_long_press"
         );
         let before = if tracked {
             self.state_signature().await
@@ -1227,6 +1275,97 @@ impl DroidPathMcpServerCore {
                         "Tapped '{display_name}' at ({}, {}).",
                         m.center_x, m.center_y
                     ),
+                    false,
+                ))
+            }
+
+            "android_long_press" => {
+                let label = get_str("label").map(str::trim).filter(|s| !s.is_empty());
+                let (x_arg, y_arg) = (get_i32("x"), get_i32("y"));
+                if label.is_none() && (x_arg.is_none() || y_arg.is_none()) {
+                    return Ok(McpToolResult::text(
+                        "Provide 'label' or both 'x' and 'y'.",
+                        true,
+                    ));
+                }
+                if label.is_none() && (x_arg.unwrap_or(0) < 0 || y_arg.unwrap_or(0) < 0) {
+                    return Ok(McpToolResult::text("Coordinates must be >= 0.", true));
+                }
+                let duration_ms = match arguments.get("duration_ms") {
+                    None | Some(Value::Null) => 600,
+                    Some(v) => match v.as_i64() {
+                        Some(n) if (300..=5000).contains(&n) => n as u32,
+                        _ => {
+                            return Ok(McpToolResult::text(
+                                "duration_ms must be between 300 and 5000.",
+                                true,
+                            ))
+                        }
+                    },
+                };
+                let serial = self.resolve_serial(get_serial()).await?;
+
+                let (x, y) = if let Some(label) = label {
+                    self.manager.ensure_started(Some(&serial), false).await;
+                    let _ = self
+                        .manager
+                        .bridge
+                        .ensure_shadow_stream_ready(0.8, 15.0)
+                        .await;
+                    let node = match self.manager.find_node_by_text(label, true).await {
+                        Some(n) => Some(n),
+                        None => self.manager.find_node_by_content_desc(label).await,
+                    };
+                    let Some(node) = node else {
+                        let fb = self
+                            .build_live_feedback("element_not_found", Some(label), None)
+                            .await;
+                        return Ok(McpToolResult::text(
+                            json!({
+                                "status": "element_not_found",
+                                "message": "No matching UI element found.",
+                                "feedback": fb
+                            })
+                            .to_string(),
+                            true,
+                        ));
+                    };
+                    let hazard = HazardousActionClassifier::assess_node(&node);
+                    if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
+                        return Ok(McpToolResult::text(
+                            json!({
+                                "status": "requires_confirmation",
+                                "is_hazardous": true,
+                                "hazard_category": hazard
+                                    .category
+                                    .unwrap_or(HazardCategory::Destructive)
+                                    .as_str(),
+                                "hazard_reason": hazard.reason(),
+                                "blocked_action": format!("long_press {label}"),
+                            })
+                            .to_string(),
+                            false,
+                        ));
+                    }
+                    (node.center_x, node.center_y)
+                } else {
+                    // Raw coordinates have no node to assess, so no hazard check here.
+                    (x_arg.unwrap_or(0), y_arg.unwrap_or(0))
+                };
+
+                self.manager
+                    .action_executor()
+                    .dispatch_long_press(&serial, x, y, duration_ms)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                Ok(McpToolResult::text(
+                    json!({
+                        "status": "pressed",
+                        "x": x,
+                        "y": y,
+                        "duration_ms": duration_ms
+                    })
+                    .to_string(),
                     false,
                 ))
             }

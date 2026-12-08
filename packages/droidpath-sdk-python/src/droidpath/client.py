@@ -699,6 +699,44 @@ class DroidPathClient:
             timeout=timeout,
         )
 
+    def long_press(
+        self,
+        label: Optional[str] = None,
+        *,
+        x: Optional[int] = None,
+        y: Optional[int] = None,
+        duration_ms: int = 600,
+        device_serial: Optional[str] = None,
+        confirmed: bool = False,
+        timeout: Optional[float] = None,
+    ) -> ToolResult:
+        """Long-press a node found by ``label``, or raw ``x``/``y``, for ``duration_ms``."""
+        if (x is None) != (y is None):
+            raise ValueError("x and y must be provided together")
+        if label is None and x is None:
+            raise ValueError("provide label or both x and y")
+        if label is not None:
+            _require_text("label", label)
+        if x is not None:
+            _require_int("x", x, 0)
+            _require_int("y", y if y is not None else -1, 0)
+        _require_int("duration_ms", duration_ms, 300, 5000)
+        _require_bool("confirmed", confirmed)
+        return self.call_tool(
+            "android_long_press",
+            _drop_none(
+                {
+                    "label": label,
+                    "x": x,
+                    "y": y,
+                    "duration_ms": duration_ms,
+                    "confirmed": True if confirmed else None,
+                    "device_serial": device_serial,
+                }
+            ),
+            timeout=timeout,
+        )
+
     def launch_app(
         self,
         package: str,

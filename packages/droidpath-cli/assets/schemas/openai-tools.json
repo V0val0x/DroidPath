@@ -400,5 +400,48 @@
       }
     },
     "type": "function"
+  },
+  {
+    "function": {
+      "description": "Long-presses a node found by label, or raw x/y, for duration_ms (default 600). Use for context menus and drag handles.",
+      "name": "android_long_press",
+      "parameters": {
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false.",
+            "type": "boolean"
+          },
+          "device_serial": {
+            "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
+            "type": "string"
+          },
+          "duration_ms": {
+            "default": 600,
+            "description": "Press duration in milliseconds (300 to 5000). Default: 600.",
+            "maximum": 5000,
+            "minimum": 300,
+            "type": "integer"
+          },
+          "label": {
+            "description": "Visible text or content description of the node to long-press (case-insensitive substring). Takes precedence over x/y.",
+            "type": "string"
+          },
+          "x": {
+            "description": "Horizontal position in screen pixels from the left edge. Requires y; used when label is not given.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "y": {
+            "description": "Vertical position in screen pixels from the top edge. Requires x; used when label is not given.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      }
+    },
+    "type": "function"
   }
 ]

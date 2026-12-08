@@ -477,6 +477,29 @@ impl DroidPathActionExecutor {
         Ok(())
     }
 
+    /// Long-press at (x, y) for `duration_ms`, implemented as a zero-length
+    /// `input swipe` (the same gesture the system uses for a long press).
+    pub async fn dispatch_long_press(
+        &self,
+        serial: &str,
+        x: i32,
+        y: i32,
+        duration_ms: u32,
+    ) -> Result<(), DroidPathAdbError> {
+        let xs = x.to_string();
+        let ys = y.to_string();
+        let dur = duration_ms.to_string();
+        self.adb_runner
+            .execute(
+                &[
+                    "-s", serial, "shell", "input", "swipe", &xs, &ys, &xs, &ys, &dur,
+                ],
+                duration_ms as f64 / 1000.0 + 4.0,
+            )
+            .await?;
+        Ok(())
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub async fn dispatch_swipe(
         &self,

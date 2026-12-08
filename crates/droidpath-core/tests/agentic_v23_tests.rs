@@ -55,10 +55,10 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
     let oa_arr = openai.as_array().expect("openai array");
     let an_arr = anthropic.as_array().expect("anthropic array");
     let mcp_arr = mcp["tools"].as_array().expect("mcp tools array");
-    assert_eq!(oa_arr.len(), 12);
-    assert_eq!(an_arr.len(), 12);
-    assert_eq!(mcp_arr.len(), 12);
-    assert_eq!(all["tool_count"].as_u64(), Some(12));
+    assert_eq!(oa_arr.len(), 13);
+    assert_eq!(an_arr.len(), 13);
+    assert_eq!(mcp_arr.len(), 13);
+    assert_eq!(all["tool_count"].as_u64(), Some(13));
 
     for item in oa_arr {
         assert_eq!(item["type"], "function");
@@ -134,7 +134,7 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
     assert!(all_resp.starts_with("HTTP/1.1 200 OK"));
     let parsed_all: Value =
         serde_json::from_str(all_resp.split("\r\n\r\n").nth(1).unwrap()).unwrap();
-    assert_eq!(parsed_all["tool_count"], json!(12));
+    assert_eq!(parsed_all["tool_count"], json!(13));
 
     http.stop().await;
     assert!(http.bound_addr().await.is_none());
@@ -769,4 +769,31 @@ async fn test_wait_for_appears_and_times_out() {
     assert_eq!(timed_out_json["status"], json!("timeout"));
 
     server_task.abort();
+}
+
+#[tokio::test]
+async fn test_long_press_validates_inputs_before_adb() {
+    let tmp = std::env::temp_dir().join(format!("droidpath_lp_{}.json", uuid::Uuid::new_v4()));
+    let manager = DroidPathManager::new(0, tmp, None, DroidPathAdbRunner::default(), None, None);
+    let core = DroidPathMcpServerCore::new(manager);
+    let mut args = Map::new();
+
+    let missing = core.execute_tool("android_long_press", &args).await;
+    assert!(missing.is_error);
+    assert!(missing.text.contains("Provide 'label' or both 'x' and 'y'"));
+
+    args.insert("x".into(), json!(-5));
+    args.insert("y".into(), json!(100));
+    let neg = core.execute_tool("android_long_press", &args).await;
+    assert!(neg.is_error && neg.text.contains("Coordinates must be >= 0"));
+
+    args.insert("x".into(), json!(100));
+    args.insert("duration_ms".into(), json!(10_000));
+    let long = core.execute_tool("android_long_press", &args).await;
+    assert!(
+        long.is_error
+            && long
+                .text
+                .contains("duration_ms must be between 300 and 5000")
+    );
 }

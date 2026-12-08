@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -46,7 +47,7 @@ def test_initialize_metadata(fake_client: DroidPathClient) -> None:
 
 def test_list_tools_returns_all_ten(fake_client: DroidPathClient) -> None:
     tools = fake_client.list_tools()
-    assert len(tools) == 12
+    assert len(tools) == 13
     assert {tool.name for tool in tools} == {
         "android_navigate_to_node",
         "android_explore_and_click",
@@ -60,6 +61,7 @@ def test_list_tools_returns_all_ten(fake_client: DroidPathClient) -> None:
         "android_launch_app",
         "android_wait_for",
         "android_set_slider",
+        "android_long_press",
     }
     assert all(tool.input_schema["type"] == "object" for tool in tools)
 
@@ -200,7 +202,7 @@ def test_initialize_method_not_found_is_tolerated() -> None:
     )
     try:
         assert client.server_info is None
-        assert len(client.list_tools()) == 12
+        assert len(client.list_tools()) == 13
     finally:
         client.close()
 
@@ -263,3 +265,31 @@ def test_unknown_tool_error_payload_shape(fake_client: DroidPathClient) -> None:
     result = fake_client.call_tool("unknown_tool", {"a": 1})
     assert isinstance(result.data, dict)
     assert result.data["name"] == "unknown_tool"
+
+
+def test_long_press_sends_arguments(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    log = tmp_path / "rpc.log"
+    monkeypatch.setenv("FAKE_RPC_LOG", str(log))
+    client = DroidPathClient(args=[sys.executable, str(FAKE_SERVER)], timeout=5.0)
+    try:
+        client.long_press("Wi-Fi")
+        client.long_press(x=10, y=20, duration_ms=900, confirmed=True)
+        with pytest.raises(ValueError):
+            client.long_press(duration_ms=600)
+        with pytest.raises(ValueError):
+            client.long_press("Wi-Fi", duration_ms=100)
+    finally:
+        client.close()
+    calls = [
+        json.loads(line)["params"]
+        for line in log.read_text(encoding="utf-8").splitlines()
+        if json.loads(line).get("method") == "tools/call"
+    ]
+    assert [c["name"] for c in calls] == ["android_long_press"] * 2
+    assert calls[0]["arguments"] == {"label": "Wi-Fi", "duration_ms": 600}
+    assert calls[1]["arguments"] == {
+        "x": 10,
+        "y": 20,
+        "duration_ms": 900,
+        "confirmed": True,
+    }

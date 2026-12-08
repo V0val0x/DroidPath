@@ -1262,7 +1262,7 @@ test("CLI schemas command exports OpenAI, Anthropic, MCP, and bundled JSON schem
         assert.equal(parsed.length, 12);
         assert.ok(parsed[0].input_schema);
       } else if (fmt === "mcp") {
-        assert.equal(parsed.tools.length, 12);
+        assert.equal(parsed.tools.length, 13);
       } else {
         assert.equal(parsed.tool_count, 12);
         assert.equal(parsed.openai.length, 12);
