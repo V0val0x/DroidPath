@@ -24,6 +24,7 @@ TOOL_NAMES = [
     "android_wait_for",
     "android_set_slider",
     "android_long_press",
+    "android_open_url",
 ]
 
 LOG_PATH = os.environ.get("FAKE_RPC_LOG")

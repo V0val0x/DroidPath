@@ -47,7 +47,7 @@ def test_initialize_metadata(fake_client: DroidPathClient) -> None:
 
 def test_list_tools_returns_all_ten(fake_client: DroidPathClient) -> None:
     tools = fake_client.list_tools()
-    assert len(tools) == 13
+    assert len(tools) == 14
     assert {tool.name for tool in tools} == {
         "android_navigate_to_node",
         "android_explore_and_click",
@@ -62,6 +62,7 @@ def test_list_tools_returns_all_ten(fake_client: DroidPathClient) -> None:
         "android_wait_for",
         "android_set_slider",
         "android_long_press",
+        "android_open_url",
     }
     assert all(tool.input_schema["type"] == "object" for tool in tools)
 
@@ -202,7 +203,7 @@ def test_initialize_method_not_found_is_tolerated() -> None:
     )
     try:
         assert client.server_info is None
-        assert len(client.list_tools()) == 13
+        assert len(client.list_tools()) == 14
     finally:
         client.close()
 
@@ -292,4 +293,29 @@ def test_long_press_sends_arguments(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         "y": 20,
         "duration_ms": 900,
         "confirmed": True,
+    }
+
+
+def test_open_url_sends_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    log = tmp_path / "rpc.log"
+    monkeypatch.setenv("FAKE_RPC_LOG", str(log))
+    client = DroidPathClient(args=[sys.executable, str(FAKE_SERVER)], timeout=5.0)
+    try:
+        client.open_url("https://example.com/a?b=1")
+        client.open_url("https://pay.example.com/checkout", device_serial="emu-1", confirmed=True)
+        with pytest.raises(ValueError):
+            client.open_url("")
+    finally:
+        client.close()
+    calls = [
+        json.loads(line)["params"]
+        for line in log.read_text(encoding="utf-8").splitlines()
+        if json.loads(line).get("method") == "tools/call"
+    ]
+    assert [c["name"] for c in calls] == ["android_open_url"] * 2
+    assert calls[0]["arguments"] == {"url": "https://example.com/a?b=1"}
+    assert calls[1]["arguments"] == {
+        "url": "https://pay.example.com/checkout",
+        "confirmed": True,
+        "device_serial": "emu-1",
     }

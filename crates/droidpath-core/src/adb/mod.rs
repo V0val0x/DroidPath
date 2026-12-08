@@ -500,6 +500,37 @@ impl DroidPathActionExecutor {
         Ok(())
     }
 
+    /// Open `url` with an `android.intent.action.VIEW` intent and return the
+    /// raw `am start` output.
+    ///
+    /// adb re-parses the shell arguments with `sh`, so the URL is passed as a
+    /// single-quoted argument. That is only safe because the caller must have
+    /// run `validate_open_url`, which rejects `'` and every other shell
+    /// metacharacter.
+    pub async fn start_view_intent(
+        &self,
+        serial: &str,
+        url: &str,
+    ) -> Result<String, DroidPathAdbError> {
+        let quoted = format!("'{url}'");
+        self.adb_runner
+            .execute(
+                &[
+                    "-s",
+                    serial,
+                    "shell",
+                    "am",
+                    "start",
+                    "-a",
+                    "android.intent.action.VIEW",
+                    "-d",
+                    &quoted,
+                ],
+                8.0,
+            )
+            .await
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub async fn dispatch_swipe(
         &self,

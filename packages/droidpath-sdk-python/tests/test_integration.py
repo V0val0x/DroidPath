@@ -17,7 +17,7 @@ pytestmark = pytest.mark.integration
 
 def test_tools_list_matches_the_documented_surface(integration_client: DroidPathClient) -> None:
     tools = integration_client.list_tools()
-    assert len(tools) == 13
+    assert len(tools) == 14
     for tool in tools:
         assert tool.description
         assert tool.input_schema["type"] == "object"

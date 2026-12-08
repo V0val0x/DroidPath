@@ -13,6 +13,7 @@ use crate::spatial_graph::{
     HazardousActionClassifier,
 };
 
+use super::url_guard::validate_open_url;
 use super::xml_fallback::DroidPathUITreeFallbackParser;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -713,6 +714,34 @@ impl DroidPathMcpServerCore {
                     open_world_hint: true,
                 },
             },
+            McpToolDefinition {
+                name: "android_open_url",
+                description: "Opens a URL or deep link (https, market://, geo:, tel:, mailto: or an app's custom scheme) on the first connected ADB device (or device_serial) through an Android VIEW intent. file:, content:, javascript:, intent: and data: URLs are rejected, as are URLs with spaces or shell metacharacters ('&' is allowed only after '?'). Checkout-like or otherwise hazardous URLs stop with requires_confirmation unless confirmed=true. It goes through adb, so it needs a USB or relay developer setup.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "url": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "description": "URL or deep link to open, e.g. 'https://example.com/a?b=1' or 'market://details?id=org.fdroid.fdroid'."
+                        },
+                        "device_serial": serial_prop,
+                        "confirmed": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Set true only after the user explicitly approved opening a hazardous URL. Default: false."
+                        }
+                    },
+                    "required": ["url"]
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Open URL or Deep Link on Android",
+                    read_only_hint: false,
+                    destructive_hint: false,
+                    idempotent_hint: false,
+                    open_world_hint: true,
+                },
+            },
         ]
     }
 
@@ -1367,6 +1396,52 @@ impl DroidPathMcpServerCore {
                     })
                     .to_string(),
                     false,
+                ))
+            }
+
+            "android_open_url" => {
+                let url = match validate_open_url(get_str("url").unwrap_or("")) {
+                    Ok(u) => u,
+                    Err(reason) => return Ok(McpToolResult::text(reason, true)),
+                };
+                let hazard = HazardousActionClassifier::assess(
+                    None,
+                    &format!("open {url}"),
+                    Some(&url),
+                    None,
+                );
+                if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
+                    return Ok(McpToolResult::text(
+                        json!({
+                            "status": "requires_confirmation",
+                            "is_hazardous": true,
+                            "hazard_category": hazard
+                                .category
+                                .unwrap_or(HazardCategory::Destructive)
+                                .as_str(),
+                            "hazard_reason": hazard.reason(),
+                            "blocked_action": format!("open {url}"),
+                        })
+                        .to_string(),
+                        false,
+                    ));
+                }
+                let serial = self.resolve_serial(get_serial()).await?;
+                let am_output = self
+                    .manager
+                    .action_executor()
+                    .start_view_intent(&serial, &url)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                let failed = am_output.contains("Error:");
+                Ok(McpToolResult::text(
+                    json!({
+                        "status": if failed { "error" } else { "started" },
+                        "url": url,
+                        "am_output": am_output.trim(),
+                    })
+                    .to_string(),
+                    failed,
                 ))
             }
 

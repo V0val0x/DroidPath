@@ -737,6 +737,34 @@ class DroidPathClient:
             timeout=timeout,
         )
 
+    def open_url(
+        self,
+        url: str,
+        *,
+        device_serial: Optional[str] = None,
+        confirmed: bool = False,
+        timeout: Optional[float] = None,
+    ) -> ToolResult:
+        """Open ``url`` (web link or deep link) on the device through a VIEW intent.
+
+        The server validates the URL (no ``file:``/``content:``/``javascript:``
+        schemes, no shell metacharacters) and gates hazardous URLs behind
+        ``requires_confirmation`` unless ``confirmed`` is true.
+        """
+        _require_text("url", url)
+        _require_bool("confirmed", confirmed)
+        return self.call_tool(
+            "android_open_url",
+            _drop_none(
+                {
+                    "url": url,
+                    "confirmed": True if confirmed else None,
+                    "device_serial": device_serial,
+                }
+            ),
+            timeout=timeout,
+        )
+
     def launch_app(
         self,
         package: str,

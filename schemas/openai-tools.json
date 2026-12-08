@@ -443,5 +443,34 @@
       }
     },
     "type": "function"
+  },
+  {
+    "function": {
+      "description": "Opens a URL or deep link (https, market://, geo:, tel:, mailto: or an app's custom scheme) on the first connected ADB device (or device_serial) through an Android VIEW intent. file:, content:, javascript:, intent: and data: URLs are rejected, as are URLs with spaces or shell metacharacters ('&' is allowed only after '?'). Checkout-like or otherwise hazardous URLs stop with requires_confirmation unless confirmed=true. It goes through adb, so it needs a USB or relay developer setup.",
+      "name": "android_open_url",
+      "parameters": {
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "description": "Set true only after the user explicitly approved opening a hazardous URL. Default: false.",
+            "type": "boolean"
+          },
+          "device_serial": {
+            "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL or deep link to open, e.g. 'https://example.com/a?b=1' or 'market://details?id=org.fdroid.fdroid'.",
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      }
+    },
+    "type": "function"
   }
 ]

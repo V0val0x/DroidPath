@@ -55,10 +55,10 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
     let oa_arr = openai.as_array().expect("openai array");
     let an_arr = anthropic.as_array().expect("anthropic array");
     let mcp_arr = mcp["tools"].as_array().expect("mcp tools array");
-    assert_eq!(oa_arr.len(), 13);
-    assert_eq!(an_arr.len(), 13);
-    assert_eq!(mcp_arr.len(), 13);
-    assert_eq!(all["tool_count"].as_u64(), Some(13));
+    assert_eq!(oa_arr.len(), 14);
+    assert_eq!(an_arr.len(), 14);
+    assert_eq!(mcp_arr.len(), 14);
+    assert_eq!(all["tool_count"].as_u64(), Some(14));
 
     for item in oa_arr {
         assert_eq!(item["type"], "function");
@@ -134,7 +134,7 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
     assert!(all_resp.starts_with("HTTP/1.1 200 OK"));
     let parsed_all: Value =
         serde_json::from_str(all_resp.split("\r\n\r\n").nth(1).unwrap()).unwrap();
-    assert_eq!(parsed_all["tool_count"], json!(13));
+    assert_eq!(parsed_all["tool_count"], json!(14));
 
     http.stop().await;
     assert!(http.bound_addr().await.is_none());
@@ -795,5 +795,56 @@ async fn test_long_press_validates_inputs_before_adb() {
             && long
                 .text
                 .contains("duration_ms must be between 300 and 5000")
+    );
+}
+
+fn open_url_core() -> DroidPathMcpServerCore {
+    let tmp = std::env::temp_dir().join(format!("droidpath_url_{}.json", uuid::Uuid::new_v4()));
+    let manager = DroidPathManager::new(0, tmp, None, DroidPathAdbRunner::default(), None, None);
+    DroidPathMcpServerCore::new(manager)
+}
+
+#[tokio::test]
+async fn test_open_url_validates_and_gates_before_adb() {
+    let core = open_url_core();
+    let mut args = Map::new();
+
+    let missing = core.execute_tool("android_open_url", &args).await;
+    assert!(missing.is_error);
+    assert!(missing.text.contains("Missing 'url'"));
+
+    for bad in ["file:///sdcard/x", "https://a.b/;reboot", "https://a.b/'x"] {
+        args.insert("url".into(), json!(bad));
+        let r = core.execute_tool("android_open_url", &args).await;
+        assert!(r.is_error, "{bad}: {}", r.text);
+        assert!(!r.text.contains("requires_confirmation"), "{bad}");
+    }
+
+    // A checkout-like URL stops at the gate before any adb call.
+    args.insert("url".into(), json!("https://pay.example.com/checkout"));
+    let gated = core.execute_tool("android_open_url", &args).await;
+    assert!(!gated.is_error, "{}", gated.text);
+    let payload: Value = serde_json::from_str(&gated.text).unwrap();
+    assert_eq!(
+        payload["status"],
+        json!("requires_confirmation"),
+        "{}",
+        gated.text
+    );
+    assert_eq!(payload["is_hazardous"], json!(true));
+}
+
+#[tokio::test]
+async fn test_open_url_confirmed_passes_the_gate() {
+    let core = open_url_core();
+    let mut args = Map::new();
+    args.insert("url".into(), json!("https://pay.example.com/checkout"));
+    args.insert("confirmed".into(), json!(true));
+    let r = core.execute_tool("android_open_url", &args).await;
+    // No device is attached, so it fails at adb, but not at the gate.
+    assert!(
+        !r.text.contains("requires_confirmation"),
+        "confirmed call was still gated: {}",
+        r.text
     );
 }
