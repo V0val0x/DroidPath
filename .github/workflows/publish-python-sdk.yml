@@ -29,7 +29,7 @@ jobs:
           python -m venv /tmp/sdk-check
           /tmp/sdk-check/bin/pip install packages/droidpath-sdk-python/dist/*.whl
           /tmp/sdk-check/bin/python -c "import droidpath; print(droidpath.__version__)"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: droidpath-python-sdk
           path: packages/droidpath-sdk-python/dist/*
