@@ -3,9 +3,9 @@
 
 <div align="center">
 
-### Sub-Millisecond Execution Infrastructure & API for Autonomous Android AI Agents
+### Millisecond-Scale Execution Infrastructure & API for Autonomous Android AI Agents
 
-*Shadow DOM Streaming · Persistent A\* Symbolic UI Router · 9 MCP Tools & Python SDK · Anthropic Computer-Use Adapter · Self-Hostable WebSocket Relay · Standalone Companion App + On-Device JNI A\**
+*Shadow DOM Streaming · Persistent A\* Symbolic UI Router · 12 MCP Tools & Python SDK · Anthropic Computer-Use Adapter · Self-Hostable WebSocket Relay · Standalone Companion App + On-Device JNI A\**
 
 [![PyPI](https://img.shields.io/pypi/v/droidpath?color=brightgreen&label=PyPI)](https://pypi.org/project/droidpath/)
 [![GitHub Release](./assets/badges/release.svg)](https://github.com/V0val0x/DroidPath/releases)
@@ -57,7 +57,7 @@ Traditional Android automation tools were built for brittle QA scripts, and pure
 - **Plug-and-Play Agent Schemas (OpenAI · Anthropic · MCP):** Export ready-to-use JSON function-calling schemas via CLI (`droidpath schemas`), live HTTP (`GET /schemas/openai.json`, `/schemas/anthropic.json`, `/schemas/mcp.json`), or static files in [`schemas/`](./schemas/) — zero custom parsers required.
 - **Opt-In Hybrid UI Tree + Vision Streaming:** Need visual context for icons or canvases? Pass `include_vision: true` to `android_get_ui_tree` to receive both the structured UI tree and a downscaled, heavily compressed JPEG as multimodal MCP content (`text` + `image`). Strictly **off by default** and **hard-blocked on `FLAG_SECURE` screens**.
 - **Self-Correcting Agentic Feedback Loop:** When an element isn't found or a route deviates, DroidPath never returns a bare `"Error"`. It returns structured, **PII-redacted telemetry** (`screen_delta`, newly appeared nodes, ranked `closest_candidates`, and `suggested_next_actions`) so agents recover in 1 turn.
-- **Official Python SDK (`droidpath`):** Stdlib-only typed client over all 9 MCP tools with portable parameterized macros (`MacroStore`), SQLite episodic/factual `AgentMemory` + `DroidPathAgent`, CDP `BrowserSession`, and `UsageGuard` entitlements.
+- **Official Python SDK (`droidpath`):** Stdlib-only typed client over all 12 MCP tools with portable parameterized macros (`MacroStore`), SQLite episodic/factual `AgentMemory` + `DroidPathAgent`, CDP `BrowserSession`, and `UsageGuard` entitlements.
 - **Anthropic Computer-Use Adapter (`droidpath-computer-use`):** Drop-in `computer_toolset_20260801` and `computer_20250124` backend combining live UI trees + compressed JPEGs with DroidPath safety gates.
 - **Self-Hostable WebSocket Cloud Relay (`droidpath-relay`, `--relay`):** Outbound WebSocket NAT traversal from `android-daemon --relay` to `droidpath-mcp --relay` with separate device/client tokens, zero inbound ports, no `adb forward`, and sub-ms loopback relay overhead.
 - **Headless Docker-Android Fleets:** Scale parallel autonomous agents inside headless Linux containers with ephemeral non-colliding daemon ports (`--daemon-port 0`), `ADB_SERVER_SOCKET` routing, `sys.boot_completed` synchronization, and graceful `SIGTERM` shutdown.
@@ -70,15 +70,15 @@ Traditional Android automation tools were built for brittle QA scripts, and pure
 Measured live over USB ADB on an unlocked **Google Pixel 10a (`com.android.settings`, 54 interactive nodes)** using `node scripts/benchmark_agentic.mjs --mode live --json` against compiled `target/release/droidpath-mcp`:
 
 **Live Pixel 10a Hardware Primitives & End-to-End Suite:**
-- **Shadow DOM Read Latency:** **`0.32 ms`** steady-state (`41.89 ms` cold connect) vs **`2,423.9 ms`** `adb uiautomator dump` (**7,575× faster** · `10.7 KB` vs `29.4 KB` XML)
-- **Live E2E Multi-Step Navigation (`Display`, `Battery`, `About phone`):** **`100%` success (3/3)** at **`603 ms` avg Cold-Start** (Seed Graph hydration) and **`561 ms` avg Warm A\***
+- **Shadow DOM Read Latency:** **`37.68 ms`** steady-state (`65.40 ms` cold connect) vs **`2,504.7 ms`** `adb uiautomator dump` (**66× faster** · `11.7 KB` vs `29.4 KB` XML). Raw log: [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json)
+- **Live E2E Multi-Step Navigation (`Display`, `Battery`, `About phone`):** **`100%` success (3/3)** at **`601 ms` avg Cold-Start** (Seed Graph hydration) and **`563 ms` avg Warm A\***
 - **Opt-In Hybrid Vision (`include_vision: true`, `540×1212` JPEG q45 + 54 nodes):** **`452.33 ms` · `38.6 KB` JPEG** vs **`658.1 ms` · `235.3 KB` raw PNG** from `adb screencap -p` (**6.1× smaller payload**)
 
 **Multi-Step Architecture & Cost Comparison (`$3.00 / 1M` input tokens · Replay Model):**
 
 | Architecture | Avg LLM Calls / Task | Avg Tokens / Task | Avg Task Time | Est. Cost / 1k Tasks | Live Success Rate |
 |---|---:|---:|---:|---:|---:|
-| **DroidPath (Shadow DOM + A\* Router)** | **1.0** | **39** *(warm A\*)* / **~1,135** *(cold tree)* | **464 ms** *(561 ms live)* | **$0.12** | **100% (3/3 live)** |
+| **DroidPath (Shadow DOM + A\* Router)** | **1.0** | **39** *(warm A\*)* / **~1,135** *(cold tree)* | **465 ms** *(563 ms live)* | **$0.12** | **100% (3/3 live)** |
 | **Pure Vision (Screenshots + VLM)** | 4.2 | 7,673 | 9,954 ms | $23.02 *(192× higher)* | — |
 | **Appium / `uiautomator` XML** | 4.2 | 29,400 | 8,946 ms | $88.20 *(735× higher)* | — |
 
@@ -118,7 +118,7 @@ droidpath-mcp schemas --format openai       # Print standardized OpenAI function
 
 ## Python SDK (`droidpath`)
 
-The official stdlib-only SDK wraps all 9 MCP tools with typed methods, portable parameterized macros, SQLite agent memory, and a Chrome DevTools browser bridge:
+The official stdlib-only SDK wraps all 12 MCP tools with typed methods, portable parameterized macros, SQLite agent memory, and a Chrome DevTools browser bridge:
 
 ```bash
 pip install droidpath
@@ -255,9 +255,9 @@ See [**docs/headless-docker.md**](docs/headless-docker.md) for fleet scaling and
 
 ---
 
-## Standardized Agent Tool Surface (9 Tools)
+## Standardized Agent Tool Surface (12 Tools)
 
-All 9 tools are exposed consistently across MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`), and Anthropic (`schemas/anthropic-tools.json`):
+All 12 tools are exposed consistently across MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`), and Anthropic (`schemas/anthropic-tools.json`):
 
 | Tool | Role |
 |---|---|
@@ -270,6 +270,9 @@ All 9 tools are exposed consistently across MCP (`tools/list`), OpenAI (`schemas
 | `android_swipe` | Zero-fling daemon touch swipe / drag with graph recording. |
 | `android_type_text` | ASCII & Unicode text entry (safe shell quoting / clipboard paste) + optional ENTER. |
 | `android_keyevent` | System & hardware keyevents (`HOME`, `BACK`, `ENTER`, `APP_SWITCH`, etc.). |
+| `android_launch_app` | Opens an installed app by package name and returns the foreground window (hazardous packages need confirmation). *(next release)* |
+| `android_wait_for` | Waits until a text or content-desc label appears or disappears, so an agent verifies the screen changed instead of assuming it. *(next release)* |
+| `android_set_slider` | Sets a slider (brightness, volume) to an exact fraction; a raw swipe does not land reliably. *(next release)* |
 
 ---
 
@@ -296,7 +299,7 @@ All 9 tools are exposed consistently across MCP (`tools/list`), OpenAI (`schemas
             ▼                                          ▼
 ┌────────────────────────────────────────────────────────────────────────────┐
 │  android-daemon.jar (app_process) · Companion APK (Standalone + JNI A*)    │
-│  • Event-Driven UiAutomation / AccessibilityService Shadow DOM (<1 ms)     │
+│  • Event-Driven UiAutomation / AccessibilityService Shadow DOM (live push) │
 │  • Native Zero-Fling Input Injection & Opt-In Compressed Hybrid Vision     │
 └────────────────────────────────────────────────────────────────────────────┘
 ```

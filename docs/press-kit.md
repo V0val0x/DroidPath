@@ -7,7 +7,7 @@ needs. Facts only: nothing here is aspirational.
 
 - **Name:** DroidPath
 - **Tagline:** Android execution layer for AI agents
-- **One-liner:** Sub-millisecond Android control for AI agents through a live
+- **One-liner:** Millisecond-scale Android control for AI agents through a live
   accessibility stream and a persistent A* UI graph.
 - **Maintainer:** [V0val0x](https://github.com/V0val0x) on GitHub
 - **License:** MIT
@@ -17,7 +17,7 @@ needs. Facts only: nothing here is aspirational.
 ## Short descriptions
 
 - **10 words:** Android control for AI agents, without screenshot guessing.
-- **25 words:** DroidPath streams Android's accessibility tree in sub-millisecond
+- **25 words:** DroidPath streams Android's accessibility tree in millisecond-scale
   time, routes multi-screen flows with a persistent A* graph, and exposes nine
   MCP tools.
 - **50 words:** DroidPath is an open-source execution layer for Android agents.
@@ -28,8 +28,8 @@ needs. Facts only: nothing here is aspirational.
 
 ## Facts
 
-- Nine MCP tools: navigate, explore-and-click, UI tree, graph stats, device
-  list, tap, swipe, type text, keyevent.
+- Twelve MCP tools: navigate, explore-and-click, UI tree, graph stats, device
+  list, tap, swipe, type text, keyevent, launch app, wait for, set slider.
 - Hosts: Windows, macOS, Linux. Device: Android 8.0+ with USB debugging.
 - No root, no Play Store app, no account. The daemon runs through `adb`.
 - Optional hybrid vision: compressed JPEG plus the structured tree, blocked on
@@ -45,7 +45,7 @@ needs. Facts only: nothing here is aspirational.
 
 | Claim | Evidence |
 | --- | --- |
-| 0.32 ms steady-state tree read vs 2,423.9 ms `uiautomator dump` (7,575x) | `docs/benchmarks.md`, Pixel 10a |
+| 37.68 ms steady-state tree read vs 2,504.7 ms `uiautomator dump` (66x) | `benchmarks/logs/agentic_live_2026-12-08.json`, Pixel 10a |
 | One LLM call for a multi-screen route instead of 4-10 | A* route execution in the Rust core |
 | 2.56x fewer tokens, 2.61x lower cost, 5/5 vs 5/5 success | `packages/computer-use-adapter/README.md` |
 | 0.045 ms added relay latency on loopback | measured: 0.182 ms direct, 0.227 ms relay |

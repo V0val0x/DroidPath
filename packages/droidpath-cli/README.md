@@ -1,6 +1,6 @@
 # droidpath
 
-Zero-friction CLI & MCP launcher for **[DroidPath](https://github.com/V0val0x/DroidPath)** — autonomous Android UI control powered by an on-device `<1ms` Shadow DOM daemon, persistent A* Spatial Graph router, Zero-PII Cross-Device Settings Seed Graph with automatic Seed-to-Real hydration, and mandatory privacy/HITL safety gates.
+Zero-friction CLI & MCP launcher for **[DroidPath](https://github.com/V0val0x/DroidPath)** — autonomous Android UI control powered by an on-device Shadow DOM daemon, persistent A* Spatial Graph router, Zero-PII Cross-Device Settings Seed Graph with automatic Seed-to-Real hydration, and mandatory privacy/HITL safety gates.
 
 ## Recommended Installation (Works Today via GitHub Releases)
 
