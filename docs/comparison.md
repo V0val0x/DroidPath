@@ -7,7 +7,7 @@ not which project is "best".
 | --- | --- | --- | --- | --- | --- |
 | Primary user | Autonomous AI agents | QA engineers, test suites | QA and product teams | Scripts and ops | General-purpose vision agents |
 | Observation | Incremental Shadow DOM diffs from an on-device daemon | WebDriver XML tree per request | YAML-driven view hierarchy | Full XML dump per call | JPEG/PNG every turn |
-| Latency | Sub-millisecond steady-state tree reads | Round trip per command | Round trip per step | ~2.4 s per dump on a Pixel 10a | Network + image tokens every turn |
+| Latency | ~38 ms steady-state tree reads (Pixel 10a) | Round trip per command | Round trip per step | ~2.4 s per dump on a Pixel 10a | Network + image tokens every turn |
 | Multi-screen routing | Persistent A* graph executed on-device-side | Test code drives each step | Flow file drives each step | Manual scripts | Model reasons over each screenshot |
 | LLM calls per flow | One for a known route | None (code), or one per model step | None (script), or one per model step | None | One per action |
 | Structured failure feedback | PII-redacted deltas, closest candidates, next actions | WebDriver error | Step failure | stderr / empty XML | Whatever the model notices |
