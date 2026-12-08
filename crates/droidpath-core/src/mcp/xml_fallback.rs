@@ -22,7 +22,7 @@ impl DroidPathUITreeFallbackParser {
 
         loop {
             match reader.read_event() {
-                Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == b"node" => {
+                Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == "node" => {
                     let mut text = String::new();
                     let mut resource_id = String::new();
                     let mut content_desc = String::new();
@@ -36,19 +36,19 @@ impl DroidPathUITreeFallbackParser {
                     for attr in e.attributes().flatten() {
                         let key = attr.key.as_ref();
                         let val = attr
-                            .unescape_value()
+                            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
                             .map(|v| v.into_owned())
-                            .unwrap_or_else(|_| String::from_utf8_lossy(&attr.value).into_owned());
+                            .unwrap_or_else(|_| attr.value.to_string());
                         match key {
-                            b"text" => text = val.trim().to_string(),
-                            b"resource-id" => resource_id = val.trim().to_string(),
-                            b"content-desc" => content_desc = val.trim().to_string(),
-                            b"class" => class_raw = val,
-                            b"clickable" => clickable = val == "true",
-                            b"scrollable" => scrollable = val == "true",
-                            b"checked" => checked = val == "true",
-                            b"enabled" => enabled = val == "true",
-                            b"bounds" => bounds = val,
+                            "text" => text = val.trim().to_string(),
+                            "resource-id" => resource_id = val.trim().to_string(),
+                            "content-desc" => content_desc = val.trim().to_string(),
+                            "class" => class_raw = val,
+                            "clickable" => clickable = val == "true",
+                            "scrollable" => scrollable = val == "true",
+                            "checked" => checked = val == "true",
+                            "enabled" => enabled = val == "true",
+                            "bounds" => bounds = val,
                             _ => {}
                         }
                     }
