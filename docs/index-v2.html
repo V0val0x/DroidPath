@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DroidPath — a route planner for Android agents</title>
-<meta name="description" content="DroidPath gives AI agents a live, structured view of an Android screen and a persistent graph of how screens connect, so multi-step tasks run as one planned route. Rust core, Kotlin daemon, nine MCP tools, Python SDK. MIT.">
+<meta name="description" content="DroidPath gives AI agents a live, structured view of an Android screen and a persistent graph of how screens connect, so multi-step tasks run as one planned route. Rust core, Kotlin daemon, twelve MCP tools (nine in the 2.5.0 release), Python SDK. MIT.">
 <link rel="canonical" href="https://v0val0x.github.io/DroidPath/index-v2.html">
 <meta name="theme-color" content="#f3eee3">
 <meta property="og:type" content="website">
@@ -96,6 +96,7 @@ h2{font:800 clamp(30px,4.2vw,50px)/1.05 var(--serif);letter-spacing:-.03em;margi
 .ticket h3{font:500 14px var(--mono);margin:0 0 6px;color:var(--blue);word-break:break-word}
 .ticket p{margin:0;font-size:14.5px;color:var(--ink-2);line-height:1.5}
 .ticket.hot h3{color:var(--orange)}
+.ticket small{font:400 11px var(--mono);color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
 
 /* two col */
 .two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
@@ -219,8 +220,8 @@ footer a{margin-right:16px}
 <section id="tools">
   <div class="wrap">
     <div class="eyebrow">Tool surface</div>
-    <h2>Nine MCP tools. Same surface for OpenAI and Anthropic schemas.</h2>
-    <p class="sub">Exposed over MCP (<code>stdio</code> or HTTP/SSE). Static JSON schemas for OpenAI and Anthropic function calling ship in the repo.</p>
+    <h2>Twelve MCP tools. Same surface for OpenAI and Anthropic schemas.</h2>
+    <p class="sub">Exposed over MCP (<code>stdio</code> or HTTP/SSE). Static JSON schemas for OpenAI and Anthropic function calling ship in the repo. The release currently installed by the script ships the first nine; the last three are on <code>main</code> and arrive with the next release.</p>
     <div class="tools">
       <div class="ticket hot"><h3>android_navigate_to_node</h3><p>Multi-hop A* route to a screen or element; <code>auto_explore</code> falls back to live search.</p></div>
       <div class="ticket hot"><h3>android_explore_and_click</h3><p>Find and tap one element on the current screen, with bounded auto-scroll and edge recording.</p></div>
@@ -231,6 +232,9 @@ footer a{margin-right:16px}
       <div class="ticket"><h3>android_swipe</h3><p>Touch swipe or drag with graph recording.</p></div>
       <div class="ticket"><h3>android_type_text</h3><p>ASCII and Unicode entry with optional ENTER.</p></div>
       <div class="ticket"><h3>android_keyevent</h3><p>HOME, BACK, ENTER, APP_SWITCH and other key codes.</p></div>
+      <div class="ticket"><h3>android_launch_app <small>· next release</small></h3><p>Open an app by package name and get the foreground window back.</p></div>
+      <div class="ticket"><h3>android_wait_for <small>· next release</small></h3><p>Wait for a label to appear or vanish, so the agent verifies instead of assuming.</p></div>
+      <div class="ticket"><h3>android_set_slider <small>· next release</small></h3><p>Set brightness or volume to an exact fraction.</p></div>
     </div>
   </div>
 </section>

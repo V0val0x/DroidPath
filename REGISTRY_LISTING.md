@@ -24,14 +24,14 @@ Persistent A* UI router and live accessibility (Shadow DOM) MCP server for auton
 DroidPath gives an AI agent a live, structured view of an Android screen and a persistent graph of
 how screens connect. A Kotlin daemon streams the accessibility tree; a Rust core records screens and
 taps into `shadow_graph.json` and plans multi-step routes with A*. Hazardous actions (payments,
-sends, deletes) stop at `requires_confirmation`, and secure screens pause the agent. Nine MCP tools
+sends, deletes) stop at `requires_confirmation`, and secure screens pause the agent. Twelve MCP tools
 over stdio or HTTP/SSE. Windows, Linux, macOS. MIT.
 
 ## Tags / keywords
 
 android, mcp, accessibility, ui-automation, agents, a-star, routing, adb, rust, kotlin, computer-use, python-sdk
 
-## Tools (v2.5.0, nine)
+## Tools (twelve on main; the 2.5.0 release has the first nine)
 
 | Tool | One-line description |
 |---|---|
@@ -44,9 +44,11 @@ android, mcp, accessibility, ui-automation, agents, a-star, routing, adb, rust, 
 | `android_swipe` | Touch swipe or drag with graph recording. |
 | `android_type_text` | ASCII/Unicode text entry with optional ENTER. |
 | `android_keyevent` | System and hardware key events. |
+| `android_launch_app` | Open an app by package name; returns the foreground window. Next release. |
+| `android_wait_for` | Wait for a label to appear or disappear. Next release. |
+| `android_set_slider` | Set a slider (brightness, volume) to an exact fraction. Next release. |
 
-Note: the working tree on `feat/companion-2.6` also contains an `android_launch_app` tool. It is
-not in v2.5.0, so it is left out of the list above. Add it when it ships.
+Use the nine-tool list for the already published 2.5.0 entry and the twelve-tool list once the next release is out.
 
 ## Install snippets
 
