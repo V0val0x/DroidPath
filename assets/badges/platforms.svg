@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="268" height="20" role="img" aria-label="platform: Windows · Linux · macOS · Android">
+  <title>platform: Windows · Linux · macOS · Android</title>
+  <clipPath id="r"><rect width="268" height="20" rx="3" fill="#fff"/></clipPath>
+  <g clip-path="url(#r)">
+    <rect width="65" height="20" fill="#1F242D"/>
+    <rect x="65" width="203" height="20" fill="#0969DA"/>
+    <rect width="268" height="20" fill="url(#s)" opacity="0.06"/>
+  </g>
+  <defs>
+    <linearGradient id="s" x2="0" y2="100%">
+      <stop offset="0" stop-color="#fff" stop-opacity=".7"/>
+      <stop offset="1" stop-opacity=".1"/>
+    </linearGradient>
+  </defs>
+  
+  <g fill="#fff" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" font-weight="600">
+    <text x="32.5" y="14" fill="#E6EDF3">platform</text>
+    <text x="166.5" y="14" fill="#FFFFFF">Windows · Linux · macOS · Android</text>
+  </g>
+</svg>
