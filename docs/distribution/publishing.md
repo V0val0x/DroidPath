@@ -3,6 +3,10 @@
 Goal: `npx -y droidpath mcp --stdio` works, and the MCP Registry entry offers a one-line install.
 Everything below needs the maintainer's accounts. Nothing here has been run.
 
+Version bump note: the version also lives in `Cargo.toml` (and the matching `Cargo.lock` entries), `android-daemon/build.gradle.kts`,
+`packages/droidpath-sdk-python/pyproject.toml`, `apps/droidpath-desktop/package.json`. The CLI refuses a bundled daemon jar that does not
+contain the binary's version, so rebuild and sync the jar (`android-daemon/scripts/build-dex.sh`, `node packages/droidpath-cli/scripts/sync-daemon.mjs`) after the bump.
+
 ## State when this was written
 
 - npm: the name `droidpath` returned 404 (not registered) on 2026-12-08, so it is free to claim.
@@ -23,19 +27,24 @@ Everything below needs the maintainer's accounts. Nothing here has been run.
    cd packages/droidpath-cli
    npm publish --access public
    ```
-4. In `server.json`, set the new `version` and add a `packages` block. The registry's documented shape is:
+4. In `server.json`, set the new `version` and add a `packages` block. Shape checked against the registry's server schema
+   (`runtimeHint`, `transport`, and `packageArguments` with a positional `value` are all defined there):
    ```json
    "packages": [
      {
        "registryType": "npm",
        "identifier": "droidpath",
        "version": "2.5.1",
-       "transport": { "type": "stdio" }
+       "runtimeHint": "npx",
+       "transport": { "type": "stdio" },
+       "packageArguments": [
+         { "type": "positional", "value": "mcp" }
+       ]
      }
    ]
    ```
-   DroidPath must be started as `mcp --stdio`, so the entry also needs those arguments. The registry page this was checked
-   against does not show `packageArguments`; confirm that field against the current server schema before publishing.
+   `droidpath mcp` already defaults to stdio. The `version` here must be an exact npm version that is already published
+   (ranges and `latest` are rejected) and that contains `mcpName`.
 5. Publish to the registry:
    ```
    mcp-publisher validate

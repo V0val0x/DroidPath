@@ -270,9 +270,9 @@ All 12 tools are exposed consistently across MCP (`tools/list`), OpenAI (`schema
 | `android_swipe` | Zero-fling daemon touch swipe / drag with graph recording. |
 | `android_type_text` | ASCII & Unicode text entry (safe shell quoting / clipboard paste) + optional ENTER. |
 | `android_keyevent` | System & hardware keyevents (`HOME`, `BACK`, `ENTER`, `APP_SWITCH`, etc.). |
-| `android_launch_app` | Opens an installed app by package name and returns the foreground window (hazardous packages need confirmation). |
-| `android_wait_for` | Waits until a text or content-desc label appears or disappears, so an agent verifies the screen changed instead of assuming it. |
-| `android_set_slider` | Sets a slider (brightness, volume) to an exact fraction; a raw swipe does not land reliably. |
+| `android_launch_app` | Opens an installed app by package name and returns the foreground window (hazardous packages need confirmation). *(next release)* |
+| `android_wait_for` | Waits until a text or content-desc label appears or disappears, so an agent verifies the screen changed instead of assuming it. *(next release)* |
+| `android_set_slider` | Sets a slider (brightness, volume) to an exact fraction; a raw swipe does not land reliably. *(next release)* |
 
 ---
 
