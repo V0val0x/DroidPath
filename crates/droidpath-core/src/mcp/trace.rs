@@ -31,6 +31,8 @@ use crate::spatial_graph::ScreenLayoutHasher;
 
 const PREVIEW_MAX_CHARS: usize = 2000;
 const MAX_TYPED: usize = 64;
+/// Candidate labels in explore results are cut to this many characters.
+const CANDIDATE_PREFIX_CHARS: usize = 64;
 /// Typed strings shorter than this are not scrubbed from later lines.
 const MIN_TYPED_CHARS: usize = 3;
 
@@ -113,14 +115,32 @@ impl TraceWriter {
         {
             let typed = self.typed.lock().unwrap_or_else(|e| e.into_inner());
             for t in typed.iter() {
-                let json = serde_json::to_string(t).unwrap_or_default();
-                let escaped = json
-                    .get(1..json.len().saturating_sub(1))
-                    .unwrap_or("")
-                    .to_string();
-                for v in [t.clone(), escaped, t.replace(' ', "%s")] {
-                    if !v.is_empty() && !variants.contains(&v) {
-                        variants.push(v);
+                // Base forms: the raw text, its PII-redacted form (tool output
+                // may already be redacted), and their 64-char prefixes (the
+                // needs_selection candidates truncate labels to 64 chars).
+                let redacted = ScreenLayoutHasher::redact_pii(t);
+                let mut bases: Vec<String> = vec![t.clone(), redacted.clone()];
+                for src in [t.as_str(), redacted.as_str()] {
+                    if src.chars().count() > CANDIDATE_PREFIX_CHARS {
+                        bases.push(src.chars().take(CANDIDATE_PREFIX_CHARS).collect());
+                    }
+                }
+                bases.push(ScreenLayoutHasher::redact_pii(
+                    &t.chars().take(CANDIDATE_PREFIX_CHARS).collect::<String>(),
+                ));
+                for base in bases {
+                    if base.chars().count() < MIN_TYPED_CHARS {
+                        continue;
+                    }
+                    let json = serde_json::to_string(&base).unwrap_or_default();
+                    let escaped = json
+                        .get(1..json.len().saturating_sub(1))
+                        .unwrap_or("")
+                        .to_string();
+                    for v in [base.clone(), escaped, base.replace(' ', "%s")] {
+                        if !v.is_empty() && !variants.contains(&v) {
+                            variants.push(v);
+                        }
                     }
                 }
             }

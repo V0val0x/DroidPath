@@ -344,3 +344,43 @@ async fn test_trace_short_typed_strings_are_not_used_for_scrubbing() {
     let events = read_events(&writer);
     assert!(events[1].top_labels.iter().any(|l| l == "Search"));
 }
+
+#[tokio::test]
+async fn test_trace_scrubs_typed_text_before_pii_redaction_in_labels() {
+    let typed = "door code 4711 Hauptstrasse 5";
+    let (core, writer, manager) = traced_core();
+    core.execute_tool("android_type_text", &type_args(typed))
+        .await;
+    inject_tree(&manager, 2, &[("Settings", false), (typed, true)]).await;
+    core.execute_tool("android_get_ui_tree", &Map::new()).await;
+    let events = read_events(&writer);
+    let ev = &events[1];
+    let joined = ev.top_labels.join("|");
+    for bad in ["4711", "Hauptstrasse", "<OTP>", "door code"] {
+        assert!(!joined.contains(bad), "leaked {bad:?}: {joined}");
+    }
+    assert!(ev.top_labels.iter().any(|l| l == "Settings"));
+}
+
+#[tokio::test]
+async fn test_trace_scrubs_truncated_copy_of_long_typed_text() {
+    let typed = "Hi Anna, my new address is Hauptstrasse 5, Linz, call me after six";
+    assert!(typed.chars().count() > 64);
+    let prefix: String = typed.chars().take(64).collect();
+    let (core, writer, _manager) = traced_core();
+    core.execute_tool("android_type_text", &type_args(typed))
+        .await;
+    // android_keyevent echoes its argument in the error text, standing in for
+    // the 64-char needs_selection candidate labels.
+    let mut key = Map::new();
+    key.insert("keycode".into(), json!(prefix));
+    core.execute_tool("android_keyevent", &key).await;
+    let events = read_events(&writer);
+    let raw = std::fs::read_to_string(writer.path()).unwrap();
+    assert!(!raw.contains("Hauptstrasse"), "{raw}");
+    assert!(
+        !events[1].result_preview.contains("Anna"),
+        "{:?}",
+        events[1]
+    );
+}

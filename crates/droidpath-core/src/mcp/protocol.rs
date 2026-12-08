@@ -807,7 +807,7 @@ impl DroidPathMcpServerCore {
             self.top_labels(5)
                 .await
                 .iter()
-                .map(|l| trace.scrub(&ScreenLayoutHasher::redact_pii(l)))
+                .map(|l| ScreenLayoutHasher::redact_pii(&trace.scrub(l)))
                 .collect()
         };
         let result_preview = if is_type_text {
