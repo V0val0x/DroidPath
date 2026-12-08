@@ -1,7 +1,7 @@
 # droidpath — Python SDK
 
 Official Python client for [DroidPath](https://github.com/V0val0x/DroidPath), the
-sub-millisecond Shadow DOM execution layer for autonomous Android agents.
+low-latency Shadow DOM execution layer for autonomous Android agents.
 
 It spawns `droidpath-mcp --stdio`, performs the MCP handshake, and exposes all
 nine DroidPath tools as typed Python methods. No MCP client framework required.

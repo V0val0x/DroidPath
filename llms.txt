@@ -1,7 +1,7 @@
 # DroidPath
 
-> Sub-millisecond Android control for AI agents: a Shadow DOM accessibility
-> stream, a persistent A* UI graph, nine MCP tools, a Python SDK, an Anthropic
+> Fast, structured Android control for AI agents: a Shadow DOM accessibility
+> stream, a persistent A* UI graph, twelve MCP tools, a Python SDK, an Anthropic
 > computer-use adapter, and a self-hostable WebSocket relay.
 
 DroidPath is an execution layer for autonomous Android agents. It replaces
@@ -27,7 +27,7 @@ routing, while keeping hazardous actions behind human confirmation.
   daemon over loopback TCP or a relay.
 - Compiles screens into a persistent Spatial Graph and executes multi-hop
   workflows locally with A*: one LLM call instead of four to ten.
-- Exposes nine MCP tools, typed OpenAI/Anthropic/MCP schemas, opt-in hybrid
+- Exposes twelve MCP tools, typed OpenAI/Anthropic/MCP schemas, opt-in hybrid
   vision, and structured PII-redacted failure feedback.
 - Ships a Python SDK with portable macros, agent memory, and a macro-aware agent.
 - Gates payments, transfers, deletes and other hazardous actions behind
