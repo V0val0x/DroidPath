@@ -1,0 +1,506 @@
+# DroidPath: дорожная карта роста (2.5.2 → 3.0) — план реализации
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** превратить DroidPath из «ещё одного Android MCP» в единственный инструмент, который (1) доказанно дешевле и надёжнее скриншотных агентов на публичном бенчмарке, (2) запоминает и раздаёт маршруты по приложениям (Route Packs) и (3) превращает сценарии агента в детерминированные тесты для CI.
+
+**Architecture:** все новые возможности строятся на уже существующих частях: MCP-диспетчер `DroidPathMcpServerCore::execute_tool_inner` (`crates/droidpath-core/src/mcp/protocol.rs`), граф `SpatialGraphEngine` с `export_graph_json` / `merge_seed_graph` (`crates/droidpath-core/src/spatial_graph/engine.rs`), классификатор `HazardousActionClassifier` и редактор `ScreenLayoutHasher::redact_pii`, Python SDK `DroidPathClient` (`packages/droidpath-sdk-python/src/droidpath/client.py`). Новый код — отдельные небольшие модули рядом с ними, без переписывания больших файлов.
+
+**Tech Stack:** Rust 2021 (tokio, serde_json, chrono, uuid — уже в зависимостях), Python ≥3.9 только stdlib в SDK, Node CLI (`packages/droidpath-cli`), Kotlin daemon, GitHub Actions, `reactivecircus/android-emulator-runner@v2`, `charmbracelet/vhs` для терминального демо, AndroidWorld (google-research/android_world) для бенчмарка.
+
+**Spec:** этого документа (раздел «Стратегия» ниже) + `benchmarks/androidworld/RESULTS_2026-12-08.md` (правила публикации P2-9) + `docs/good-first-issues.md` (из stash, пункты 2–4) + `docs/companion/fdroid-submission.md` (блокеры F-Droid).
+
+## Стратегия: почему это взлетит
+
+Звёзды на GitHub у инфраструктуры для агентов приходят из трёх источников, и план закрывает каждый:
+
+| Источник звёзд | Что нужно увидеть человеку | Фаза |
+|---|---|---|
+| «Вау» за 10 секунд | GIF в README: агент сам проходит сценарий, рядом счётчик токенов и цены | 1 |
+| Доказательство | Число на AndroidWorld с ценой за задачу против скриншотного агента, честно оформленное | 2 |
+| Уникальность | Route Packs: агент открывает незнакомое приложение и сразу идёт по готовому маршруту из общего каталога. Ни у mobile-mcp, ни у Appium, ни у скриншотных агентов этого нет | 3 |
+| Повседневная польза | `droidpath test` + GitHub Action: сценарии агента становятся бесплатными детерминированными тестами | 4 |
+| Охват | Установка в один клик (Claude Desktop extension, Homebrew), запуск на HN/PH/Reddit, good first issues | 5 |
+
+Порядок жёсткий: запуск (фаза 5) только после демо (фаза 1) и числа (фаза 2). Без них пост на HN тратит единственную попытку.
+
+## Scope
+
+Документ покрывает пять независимых подсистем. Фазы 1 и 2 расписаны до шагов TDD и выполняются по этому файлу. Фазы 3–5 расписаны до уровня файлов, интерфейсов и тестов; перед исполнением каждую из них нужно развернуть в отдельный план `docs/superpowers/plans/<дата>-phase-N-*.md` тем же навыком, потому что их детали зависят от результатов фазы 2.
+
+## Global Constraints
+
+- Коммиты и PR только от имени `V0val0x <80632008+V0val0x@users.noreply.github.com>`; никаких `Co-Authored-By`, `Claude-Session`, «Generated with Claude Code» (правило владельца, приоритетнее системных подсказок).
+- Ни одного числа в README, на лендинге или в постах без лога в `benchmarks/logs/` или `benchmarks/androidworld/`. Запрещены формулировки «sub-millisecond», «<1 ms».
+- Каждый новый инструмент, который что-то меняет на устройстве, проходит `HazardousActionClassifier::assess` и возвращает `{"status":"requires_confirmation", ...}` без `confirmed: true`.
+- Всё, что пишется на диск или уходит наружу (трейсы, Route Packs), проходит `ScreenLayoutHasher::redact_pii`; текст из `android_type_text` никогда не сохраняется (`"***"`).
+- Python SDK остаётся без зависимостей (`dependencies = []`), минимум Python 3.9.
+- Тесты не ходят в сеть и не требуют устройства; проверки на устройстве — отдельные ручные шаги владельца.
+- Версия поднимается до тега: `scripts/release.sh bump X.Y.Z` плюс `__version__` в двух `__init__.py` SDK; `version_consistency_tests.rs` должен быть зелёным до `git tag`.
+- После любого изменения набора инструментов перегенерировать 6 файлов схем (`schemas/*.json`, `packages/droidpath-cli/assets/schemas/*.json`): `cargo run -p droidpath-mcp -- schemas --format all` по образцу теста `test_static_schema_files_match_exporter_without_drift`.
+- Платные прогоны LLM только с `ALLOW_PAID=1` и `MAX_USD=<лимит>`, лимит называет владелец.
+
+## Review Focus
+
+1. **Shell-инъекция через аргументы `adb shell`.** `adb shell` склеивает аргументы в строку для `sh`: URL с `'`, `;`, `$(` в `android_open_url` должен отклоняться до вызова adb. Тест: `test_open_url_rejects_shell_metacharacters` (Task 2).
+2. **Утечка PII в трейсе.** Трейс включают при отладке и потом прикладывают к issue: текст из `type_text`, номера карт и OTP в результатах должны быть замаскированы. Тест: `test_trace_redacts_typed_text_and_card_numbers` (Task 4).
+3. **XSS в HTML-отчёте трейса.** Метки экранов приходят из чужих приложений; `<script>` в метке не должен исполниться. Тест: `test_trace_report_escapes_html` (Task 5).
+4. **Route Pack из интернета.** Импорт чужого пакета не должен добавить опасные рёбра (оплата, удаление) и не должен падать на мусорном JSON. Тесты: `route_pack_drops_hazardous_edges`, `route_pack_rejects_unknown_schema` (Фаза 3, Task 12).
+5. **Долгое нажатие вне экрана и абсурдная длительность.** `duration_ms` вне 300–5000 и координаты < 0 возвращают ошибку без вызова adb. Тест: `test_long_press_validates_inputs_before_adb` (Task 1).
+
+---
+
+## Карта файлов
+
+| Файл | Действие | Ответственность |
+|---|---|---|
+| `crates/droidpath-core/src/adb/mod.rs` | Modify | `dispatch_long_press`, `start_view_intent`, `screen_info` |
+| `crates/droidpath-core/src/mcp/protocol.rs` | Modify | 3 определения инструментов + 3 ветки `match` + вызов трейса в `execute_tool` |
+| `crates/droidpath-core/src/mcp/url_guard.rs` | Create | валидация URL для `android_open_url` |
+| `crates/droidpath-core/src/mcp/screen_info.rs` | Create | парсеры `wm size`, `wm density`, ориентации |
+| `crates/droidpath-core/src/mcp/trace.rs` | Create | JSONL-трейс вызовов инструментов |
+| `crates/droidpath-core/src/mcp/trace_report.rs` | Create | самодостаточный HTML-отчёт по трейсу |
+| `crates/droidpath-core/src/mcp/mod.rs` | Modify | `pub mod` для новых модулей |
+| `crates/droidpath-mcp/src/main.rs` | Modify | флаг `--trace <dir>`, подкоманда `trace view` |
+| `crates/droidpath-core/tests/agentic_v23_tests.rs` | Modify | тесты новых инструментов |
+| `crates/droidpath-core/tests/trace_tests.rs` | Create | тесты трейса и отчёта |
+| `crates/droidpath-core/tests/bridge_mcp_tests.rs:340` | Modify | число инструментов |
+| `packages/droidpath-sdk-python/src/droidpath/client.py` | Modify | `long_press`, `open_url`, `screen_info` |
+| `packages/droidpath-sdk-python/tests/{test_unit.py,test_integration.py,fake_mcp_server.py}` | Modify | число инструментов и фейковые ответы |
+| `docs/demo/nightlight.tape` | Create | сценарий VHS для GIF |
+| `benchmarks/androidworld/*` | Create (из stash) | харнесс AndroidWorld |
+| `crates/droidpath-core/src/spatial_graph/route_pack.rs` | Create (фаза 3) | формат и фильтры Route Pack |
+| `packages/droidpath-sdk-python/src/droidpath/testing.py` | Create (фаза 4) | раннер детерминированных сценариев |
+| `action.yml` | Create (фаза 4) | GitHub Action |
+
+---
+
+# Фаза 1. Релиз 2.5.2: недостающие инструменты, трейс, демо
+
+Цель фазы: закрыть самые частые «а умеет ли он…» (долгое нажатие, открыть ссылку, размер экрана), дать отладку, которой нет у конкурентов, и снять GIF для README. Итог — релиз 2.5.2 с 15 инструментами.
+
+### Task 1: `android_long_press`
+
+**Files:**
+- Modify: `crates/droidpath-core/src/adb/mod.rs` (рядом с `dispatch_swipe`, ~строка 481)
+- Modify: `crates/droidpath-core/src/mcp/protocol.rs` (`tool_definitions` ~263; `execute_tool_inner` рядом с `"android_tap_element"`)
+- Modify: `crates/droidpath-core/tests/agentic_v23_tests.rs`, `crates/droidpath-core/tests/bridge_mcp_tests.rs:340`
+- Modify: `packages/droidpath-sdk-python/src/droidpath/client.py`, `packages/droidpath-sdk-python/tests/{fake_mcp_server.py,test_unit.py,test_integration.py}`
+- Modify: 6 файлов схем
+
+**Interfaces:**
+- Consumes: `DroidPathAdbRunner::execute(&self, args: &[&str], timeout_secs: f64)`, поиск узла так же, как в `"android_tap_element"` (по `label`), `HazardousActionClassifier::assess`.
+- Produces: `pub async fn dispatch_long_press(&self, serial: &str, x: i32, y: i32, duration_ms: u32) -> Result<(), DroidPathAdbError>`; MCP-инструмент `android_long_press` с параметрами `label?: string`, `x?: integer`, `y?: integer`, `duration_ms?: integer (default 600, 300..=5000)`, `device_serial?: string`, `confirmed?: boolean`; SDK `DroidPathClient.long_press(self, label: Optional[str] = None, *, x: Optional[int] = None, y: Optional[int] = None, duration_ms: int = 600, device_serial: Optional[str] = None, confirmed: bool = False, timeout: Optional[float] = None) -> ToolResult`.
+
+- [ ] **Step 1: Write the failing test** в `agentic_v23_tests.rs`, по образцу `test_launch_app_validates_package_before_touching_adb`:
+
+```rust
+#[tokio::test]
+async fn test_long_press_validates_inputs_before_adb() {
+    let tmp = std::env::temp_dir().join(format!("droidpath_lp_{}.json", uuid::Uuid::new_v4()));
+    let manager = DroidPathManager::new(0, tmp, None, DroidPathAdbRunner::default(), None, None);
+    let core = DroidPathMcpServerCore::new(manager);
+    let mut args = Map::new();
+
+    let missing = core.execute_tool("android_long_press", &args).await;
+    assert!(missing.is_error);
+    assert!(missing.text.contains("Provide 'label' or both 'x' and 'y'"));
+
+    args.insert("x".into(), json!(-5));
+    args.insert("y".into(), json!(100));
+    let neg = core.execute_tool("android_long_press", &args).await;
+    assert!(neg.is_error && neg.text.contains("Coordinates must be >= 0"));
+
+    args.insert("x".into(), json!(100));
+    args.insert("duration_ms".into(), json!(10_000));
+    let long = core.execute_tool("android_long_press", &args).await;
+    assert!(long.is_error && long.text.contains("duration_ms must be between 300 and 5000"));
+}
+```
+
+Обновить `bridge_mcp_tests.rs:340` на `assert_eq!(tools.len(), 13);`.
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `cargo test -p droidpath-core --test agentic_v23_tests test_long_press_validates_inputs_before_adb --test bridge_mcp_tests`
+Expected: FAIL — `Unknown tool` в тексте и `left: 12, right: 13`.
+
+- [ ] **Step 3: Implement** `dispatch_long_press` как `input swipe x y x y duration_ms` (тот же жест, что системное долгое нажатие), таймаут `duration_ms/1000 + 4.0`. В `tool_definitions` добавить определение (описание: «Long-presses a node found by label, or raw x/y, for duration_ms (default 600). Use for context menus and drag handles.»). В `execute_tool_inner`: валидация в порядке теста до любого adb; при `label` — найти узел тем же путём, что `android_tap_element`, и взять `center_x/center_y`; для найденного узла вызвать `HazardousActionClassifier::assess_node(&node)` и вернуть `requires_confirmation`, если `is_hazardous && !confirmed`. Ответ: `{"status":"pressed","x":..,"y":..,"duration_ms":..}` плюс `feedback` как у tap.
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `cargo test -p droidpath-core`
+Expected: PASS, включая `test_static_schema_files_match_exporter_without_drift` только после регенерации схем: `cargo run -p droidpath-mcp -- schemas --format all` (скопировать вывод в 6 файлов, как требует тест).
+
+- [ ] **Step 5: SDK.** В `fake_mcp_server.py` добавить `"android_long_press"` в список; в `test_unit.py:49,203` и `test_integration.py:20` — `13`. Добавить тест `test_long_press_sends_arguments` (проверяет по `FAKE_RPC_LOG`, что ушло `{"label":"Wi-Fi","duration_ms":600}`), затем метод `long_press` с `_require_int("duration_ms", duration_ms, 300, 5000)`.
+
+Run: `cd packages/droidpath-sdk-python && python -m pytest tests -q`
+Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add crates packages schemas
+git commit -m "feat(tools): add android_long_press"
+```
+
+### Task 2: `android_open_url`
+
+**Files:**
+- Create: `crates/droidpath-core/src/mcp/url_guard.rs`
+- Modify: `crates/droidpath-core/src/mcp/mod.rs`, `protocol.rs`, `adb/mod.rs`, тесты и SDK как в Task 1
+
+**Interfaces:**
+- Produces: `pub fn validate_open_url(raw: &str) -> Result<String, String>` (возвращает обрезанный URL); `pub async fn start_view_intent(&self, serial: &str, url: &str) -> Result<String, DroidPathAdbError>`; инструмент `android_open_url(url: string, device_serial?, confirmed?)`; SDK `open_url(self, url: str, *, device_serial=None, confirmed=False, timeout=None) -> ToolResult`.
+
+- [ ] **Step 1: Write the failing tests** (unit-тесты в `url_guard.rs`):
+
+```rust
+#[test]
+fn accepts_web_and_app_links() {
+    assert_eq!(validate_open_url(" https://example.com/a?b=1 ").unwrap(), "https://example.com/a?b=1");
+    assert!(validate_open_url("market://details?id=org.fdroid.fdroid").is_ok());
+    assert!(validate_open_url("geo:48.30,14.29").is_ok());
+}
+#[test]
+fn rejects_local_and_script_schemes() {
+    for bad in ["file:///sdcard/x", "content://sms/inbox", "javascript:alert(1)", "intent:#Intent;end", ""] {
+        assert!(validate_open_url(bad).is_err(), "{bad}");
+    }
+}
+#[test]
+fn test_open_url_rejects_shell_metacharacters() {
+    for bad in ["https://a.b/'x", "https://a.b/;reboot", "https://a.b/$(id)", "https://a.b/`id`", "https://a.b/\nx", "https://a.b/ x"] {
+        assert!(validate_open_url(bad).is_err(), "{bad:?}");
+    }
+}
+```
+
+И интеграционный тест в `agentic_v23_tests.rs`: `android_open_url` с `https://pay.example.com/checkout` возвращает `requires_confirmation` (решение: оценивать `HazardousActionClassifier::assess(None, &format!("open {url}"), Some(url), None)`), счётчик инструментов → 14.
+
+- [ ] **Step 2: Run** `cargo test -p droidpath-core url_guard` — Expected: FAIL (модуля нет).
+
+- [ ] **Step 3: Implement** `validate_open_url`: длина ≤ 2048; разрешённые схемы `http`, `https`, `market`, `geo`, `tel`, `mailto` и кастомные `^[a-z][a-z0-9+.-]{1,30}://` кроме `file`, `content`, `javascript`, `intent`, `data`; запрещённые символы: пробелы и управляющие, `'`, `"`, `` ` ``, `$`, `;`, `|`, `&` вне query (решение: `&` разрешён только после `?`), `<`, `>`, `\`. `start_view_intent` вызывает `adb -s S shell am start -a android.intent.action.VIEW -d '<url>'` — URL в одинарных кавычках безопасен, потому что `'` запрещён валидатором. Ответ инструмента: `{"status":"started","url":...,"am_output":...}`; если вывод `am` содержит `Error:` — `is_error: true`.
+
+- [ ] **Step 4: Run** `cargo test -p droidpath-core` после регенерации схем — Expected: PASS.
+
+- [ ] **Step 5: SDK** — тест `test_open_url_sends_url`, метод `open_url` с `_require_text("url", url)`, счётчики → 14. Run: `python -m pytest tests -q` — PASS.
+
+- [ ] **Step 6: Commit** `git commit -m "feat(tools): add android_open_url with a strict URL guard"`
+
+### Task 3: `android_get_screen_info`
+
+**Files:**
+- Create: `crates/droidpath-core/src/mcp/screen_info.rs`
+- Modify: `protocol.rs`, `mod.rs`, тесты, SDK
+
+**Interfaces:**
+- Produces: `pub struct ScreenInfo { pub width: i32, pub height: i32, pub density_dpi: i32, pub rotation: u8, pub orientation: &'static str }` (`Serialize`); `pub fn parse_wm_size(out: &str) -> Option<(i32, i32)>` (берёт `Override size`, если есть, иначе `Physical size`); `pub fn parse_wm_density(out: &str) -> Option<i32>` (так же с `Override density`); `pub fn parse_rotation(dumpsys_input: &str) -> Option<u8>` (`SurfaceOrientation: N`); инструмент `android_get_screen_info(device_serial?)` без опасных действий; SDK `screen_info(self, *, device_serial=None, timeout=None) -> ToolResult`.
+
+- [ ] **Step 1: Failing unit tests:**
+
+```rust
+#[test]
+fn prefers_override_size() {
+    assert_eq!(parse_wm_size("Physical size: 1080x2424\nOverride size: 720x1616\n"), Some((720, 1616)));
+    assert_eq!(parse_wm_size("Physical size: 1080x2424\n"), Some((1080, 2424)));
+    assert_eq!(parse_wm_size("garbage"), None);
+}
+#[test]
+fn parses_density_and_rotation() {
+    assert_eq!(parse_wm_density("Physical density: 420\nOverride density: 360"), Some(360));
+    assert_eq!(parse_rotation("  SurfaceOrientation: 1\n"), Some(1));
+}
+```
+
+`orientation`: 0/2 → `"portrait"`, 1/3 → `"landscape"`. Счётчик инструментов → 15.
+
+- [ ] **Step 2: Run** `cargo test -p droidpath-core screen_info` — FAIL.
+- [ ] **Step 3: Implement** парсеры и ветку инструмента: три вызова adb (`wm size`, `wm density`, `dumpsys input`), при неудаче ротации — `rotation: 0` и поле `"rotation_unknown": true`. В relay-режиме (`self.relay_mode`) вернуть ошибку `"android_get_screen_info needs a local adb connection"`.
+- [ ] **Step 4: Run** `cargo test -p droidpath-core` (после схем) — PASS.
+- [ ] **Step 5: SDK** — `test_screen_info_call`, метод, счётчики → 15, `pytest` PASS.
+- [ ] **Step 6: Commit** `git commit -m "feat(tools): add android_get_screen_info"`
+
+### Task 4: Трейс вызовов инструментов (JSONL)
+
+Это главный инструмент отладки и источник «доказательств» для issue и постов: каждое действие агента с длительностью и сменой экрана.
+
+**Files:**
+- Create: `crates/droidpath-core/src/mcp/trace.rs`
+- Create: `crates/droidpath-core/tests/trace_tests.rs`
+- Modify: `crates/droidpath-core/src/mcp/protocol.rs` (`DroidPathMcpServerCore`: поле `trace: Option<Arc<TraceWriter>>`, метод `with_trace`; `execute_tool` ~675), `crates/droidpath-mcp/src/main.rs` (флаг `--trace <dir>` и `DROIDPATH_TRACE_DIR`)
+
+**Interfaces:**
+- Produces:
+  - `#[derive(Serialize, Deserialize, Clone)] pub struct TraceEvent { pub seq: u64, pub ts: DateTime<Utc>, pub tool: String, pub arguments: Value, pub is_error: bool, pub duration_ms: u64, pub result_preview: String, pub state_before: Option<String>, pub state_after: Option<String>, #[serde(default)] pub top_labels: Vec<String> }` — `state_*` это hex `layout_hash` из существующего `state_signature()`; `top_labels` — до 5 видимых меток после вызова (через `redact_pii`).
+  - В `protocol.rs` вынести цикл сбора меток из `state_after()` в `async fn top_labels(&self, max: usize) -> Vec<String>` и переиспользовать в обоих местах. Трейс **не** вызывает `state_after()`: тот запрашивает снимок и ждёт до 0.4 с, а трейс не должен замедлять инструменты.
+  - `pub struct TraceWriter` с `pub fn create(dir: &Path) -> std::io::Result<Self>` (файл `trace-<UTC yyyymmddTHHMMSS>-<uuid8>.jsonl`), `pub fn path(&self) -> &Path`, `pub async fn record(&self, event: TraceEvent)`.
+  - `pub fn redact_arguments(tool: &str, args: &Map<String, Value>) -> Value`; `pub fn preview(text: &str) -> String` (≤ 2000 символов после `redact_pii`).
+  - `DroidPathMcpServerCore::with_trace(self, writer: Arc<TraceWriter>) -> Self`.
+
+- [ ] **Step 1: Failing tests** в `trace_tests.rs`:
+
+```rust
+#[test]
+fn test_trace_redacts_typed_text_and_card_numbers() {
+    let mut args = Map::new();
+    args.insert("text".into(), json!("hunter2"));
+    let red = redact_arguments("android_type_text", &args);
+    assert_eq!(red["text"], json!("***"));
+    assert!(!preview("card 4111 1111 1111 1111 ok").contains("4111 1111"));
+}
+
+#[tokio::test]
+async fn test_trace_writes_one_line_per_call() {
+    let dir = tempdir_unique();
+    let writer = Arc::new(TraceWriter::create(&dir).unwrap());
+    let core = DroidPathMcpServerCore::new(test_manager()).with_trace(writer.clone());
+    core.execute_tool("android_graph_stats", &Map::new()).await;
+    core.execute_tool("android_launch_app", &Map::new()).await; // ошибка валидации тоже пишется
+    let lines: Vec<TraceEvent> = std::fs::read_to_string(writer.path()).unwrap()
+        .lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0].seq, 1);
+    assert_eq!(lines[1].tool, "android_launch_app");
+    assert!(lines[1].is_error);
+}
+```
+
+`tempdir_unique` и `test_manager` — локальные хелперы в файле теста (temp-путь с uuid, менеджер как в `test_launch_app_validates_package_before_touching_adb`).
+
+- [ ] **Step 2: Run** `cargo test -p droidpath-core --test trace_tests` — FAIL.
+Добавить в тот же файл `test_trace_does_not_slow_down_calls`: 20 вызовов `android_graph_stats` с трейсом выполняются не дольше, чем без трейса + 200 мс суммарно.
+
+- [ ] **Step 3: Implement.** Запись через `tokio::sync::Mutex<std::fs::File>` с `writeln!` и `flush` на каждое событие (трейс должен переживать падение). `redact_arguments`: для `android_type_text` поле `text` → `"***"`; все строковые значения через `ScreenLayoutHasher::redact_pii`. В `execute_tool`: замерить `Instant`, взять `state_signature()` до и после (уже есть), записать событие; ошибки записи трейса только в `eprintln!`, вызов инструмента не ломают. В `main.rs`: `--trace <dir>` создаёт каталог и печатает путь файла в stderr при старте.
+- [ ] **Step 4: Run** `cargo test -p droidpath-core` — PASS.
+- [ ] **Step 5: Commit** `git commit -m "feat(trace): record every tool call to a redacted JSONL trace"`
+
+### Task 5: HTML-отчёт трейса (`droidpath-mcp trace view`)
+
+**Files:**
+- Create: `crates/droidpath-core/src/mcp/trace_report.rs`
+- Modify: `crates/droidpath-mcp/src/main.rs` (подкоманда `trace view <file.jsonl> [--out <file.html>]`, по умолчанию рядом с трейсом с расширением `.html`), `trace_tests.rs`
+
+**Interfaces:**
+- Consumes: `TraceEvent` (Task 4).
+- Produces: `pub fn render_html(events: &[TraceEvent]) -> String`; `pub fn load_trace(path: &Path) -> Result<Vec<TraceEvent>, String>` (пропускает битые строки, считает их в `skipped`).
+
+- [ ] **Step 1: Failing tests:**
+
+```rust
+#[test]
+fn test_trace_report_escapes_html() {
+    let ev = sample_event(1, "android_tap_element", "<script>alert(1)</script>");
+    let html = render_html(&[ev]);
+    assert!(!html.contains("<script>alert(1)</script>"));
+    assert!(html.contains("&lt;script&gt;"));
+}
+#[test]
+fn report_summarises_calls_errors_and_time() {
+    let html = render_html(&[sample_event(1, "a", "x"), sample_error(2, "b")]);
+    assert!(html.contains("2 calls"));
+    assert!(html.contains("1 error"));
+    assert!(!html.contains("http://") && !html.contains("https://")); // без внешних ресурсов
+}
+```
+
+- [ ] **Step 2: Run** — FAIL.
+- [ ] **Step 3: Implement** одну HTML-страницу со встроенным CSS: шапка (вызовы, ошибки, суммарное время, число смен экрана), таблица-лента (seq, время, инструмент, аргументы, длительность, `state_before → state_after`, превью результата в `<details>`), ошибки подсвечены. Экранирование — своя функция `escape_html(&str) -> String` для `& < > " '`. Никакого JS.
+- [ ] **Step 4: Run** `cargo test -p droidpath-core --test trace_tests` — PASS. Ручная проверка: `droidpath-mcp trace view <файл>` открывается в браузере без сети.
+- [ ] **Step 5: Commit** `git commit -m "feat(trace): render a self-contained HTML report with 'trace view'"`
+
+### Task 6: Демо-GIF, документация и релиз 2.5.2
+
+**Files:**
+- Create: `docs/demo/nightlight.tape`, `docs/demo/README.md`, `assets/demo/nightlight.gif` (генерируется владельцем)
+- Modify: `README.md`, `README_RU.md` (таблица инструментов 12→15, «9 в релизе» → «15 в релизе 2.5.2», раздел Trace), `docs/index.html` (те же числа, убрать пометки «next release»), `CHANGELOG.md`, `llms.txt`, `REGISTRY_LISTING.md`, `server.json`
+
+- [ ] **Step 1: VHS-сценарий** `docs/demo/nightlight.tape`: `Output assets/demo/nightlight.gif`, `Set Width 1200`, `Set Height 640`, `Set FontSize 18`; команды: `python docs/demo/nightlight.py` — скрипт на SDK, который печатает по шагам `launch_app com.android.settings → navigate_to_node "Night Light" → set toggle → wait_for` с временем каждого шага и итогом «N tool calls, M tokens, $X». Числа токенов берутся из ответов, не вписываются руками.
+- [ ] **Step 2: Владелец записывает** на Pixel 10a: `vhs docs/demo/nightlight.tape` и параллельно `adb shell screenrecord --time-limit 30 /sdcard/demo.mp4`; склеить «телефон слева, терминал справа» (`ffmpeg -i phone.mp4 -i term.gif -filter_complex hstack`). Проверка: GIF ≤ 8 МБ, читается на мобильном GitHub.
+- [ ] **Step 3: Документация.** Вставить GIF первым элементом после заголовка README и README_RU; обновить числа инструментов; добавить раздел «Trace & replay» с командой `droidpath-mcp --trace ~/.droidpath/traces` и `droidpath-mcp trace view`.
+- [ ] **Step 4: Релиз.** `scripts/release.sh bump 2.5.2`; `__version__ = "2.5.2"` в `packages/droidpath-sdk-python/src/droidpath/__init__.py` и `src/droidpath_computer_use/__init__.py`; запись в CHANGELOG `[2.5.2]`; пересобрать `packages/droidpath-cli/assets/android-daemon.jar`.
+Run: `cargo test -p droidpath-core --test version_consistency_tests && node --test packages/droidpath-cli/test/cli.test.mjs && (cd packages/droidpath-sdk-python && python -m pytest tests -q)`
+Expected: всё PASS.
+- [ ] **Step 5: Commit, PR, тег после мержа** (`git tag v2.5.2 <merge-sha> && git push origin v2.5.2`), затем `npm publish`, `mcp-publisher publish`, Glama «Sync», проверка mcprush через сутки.
+
+---
+
+# Фаза 2. Доказательство: AndroidWorld
+
+Цель: публикуемое число успешности tree-first агента на AndroidWorld и цена за задачу рядом со скриншотным агентом m3a на тех же задачах. Это главный аргумент для HN и для статьи.
+
+Правила публикации берутся без изменений из `benchmarks/androidworld/RESULTS_2026-12-08.md` (P2-9): vision-only задачи отдельно, арм с ошибками API невалиден, никаких чисел без логов.
+
+### Task 7: Перенести харнесс в репозиторий
+
+**Files:**
+- Create (из `stash@{0}^3`): `benchmarks/androidworld/{README.md,AUDIT_FREE.md,droidpath_agent.py,run_eval.py,summarize.py,test_droidpath_agent.py,claude_wrapper.py}`
+- Create: `benchmarks/androidworld/.gitignore` (`runs/`, `logs/`, `*.pkl.gz`)
+
+- [ ] **Step 1:** `git checkout 'stash@{0}^3' -- <файлы выше>`; проверить `grep -nE 'sk-ant|API_KEY=|/Users/' benchmarks/androidworld/*.py` — Expected: пусто (ключи только из окружения).
+- [ ] **Step 2:** `python -m pytest benchmarks/androidworld/test_droidpath_agent.py -q` — Expected: PASS без устройства и сети (тест использует фейки). Если тест требует `android_world`, пометить его `pytest.importorskip("android_world")`.
+- [ ] **Step 3: Commit** `git commit -m "bench(androidworld): add the DroidPath agent harness"`
+
+### Task 8: Проверка перед завершением задачи
+
+Пилот показал: агент объявляет `task_complete`, ничего не проверив.
+
+**Files:**
+- Modify: `benchmarks/androidworld/droidpath_agent.py` (`DroidPathAgent.step`, ~строка 176), `test_droidpath_agent.py`
+
+**Interfaces:**
+- Produces: `VERIFY_TOOLS = frozenset({"android_wait_for", "android_get_ui_tree"})`; `def completion_allowed(history: Sequence[str]) -> bool` — `True`, только если после последнего изменяющего действия (tap, long_press, type_text, swipe, keyevent, set_slider, launch_app, open_url, navigate_to_node, explore_and_click) был хотя бы один вызов из `VERIFY_TOOLS`; при `False` агент получает сообщение `"Verify the result with android_wait_for or android_get_ui_tree before finishing."` и шаг не завершается (не более 2 отказов на эпизод, потом завершение принимается).
+
+- [ ] **Step 1: Failing tests:**
+
+```python
+def test_completion_requires_verification_after_last_action():
+    assert not completion_allowed(["android_launch_app", "android_tap_element"])
+    assert completion_allowed(["android_tap_element", "android_wait_for"])
+    assert not completion_allowed(["android_wait_for", "android_tap_element"])
+    assert completion_allowed([])  # ничего не меняли — проверять нечего
+
+def test_agent_nudges_at_most_twice(fake_env_agent):
+    result = fake_env_agent.run_scripted(["android_tap_element", "COMPLETE", "COMPLETE", "COMPLETE"])
+    assert result.nudges == 2 and result.done
+```
+
+- [ ] **Step 2: Run** `python -m pytest benchmarks/androidworld/test_droidpath_agent.py -q` — FAIL.
+- [ ] **Step 3: Implement** `completion_allowed` и счётчик `self._nudges` в `step`.
+- [ ] **Step 4: Run** — PASS.
+- [ ] **Step 5: Commit** `git commit -m "bench(androidworld): require verification before task_complete"`
+
+### Task 9: Расхождение дерева с чекерами (wifi, stopwatch)
+
+Это отладка, а не фича: использовать superpowers:systematic-debugging. План задаёт гипотезы, измерение и критерий готовности; конкретный фикс зависит от найденной причины.
+
+**Files:**
+- Use: `benchmarks/free/tree_diff.py`
+- Likely modify: daemon-сборщик узлов в `android-daemon/` (поиск: `grep -rn "contentDescription\|getStateDescription" android-daemon`), `crates/droidpath-core/src/protocol/node.rs` (если нужно новое поле)
+- Test: новый Kotlin unit-тест рядом со сборщиком; Rust-тест декодера, если меняется wire-формат
+
+- [ ] **Step 1: Измерить.** На эмуляторе AndroidWorld (Pixel 6, API 33): `python benchmarks/free/tree_diff.py --serial emulator-5554 --intent android.settings.WIFI_SETTINGS` и то же для `com.google.android.deskclock` (секундомер запущен). Сохранить вывод в `benchmarks/free/logs/tree_diff_<screen>.txt`.
+- [ ] **Step 2: Проверить три гипотезы** по выводу: (a) daemon отбрасывает `content_desc`, когда есть `text`; (b) не передаётся `stateDescription` (Android 11+), где у переключателей лежит «On/Off»; (c) не передаётся `checked` для `Switch` внутри строки списка, потому что он не `clickable`.
+- [ ] **Step 3: Failing test** на подтверждённую причину (Kotlin: узел с `text="Stop"`, `contentDescription="Pause"` сериализуется с обоими полями; или Rust: `ShadowCompactNode` содержит `state_description`).
+- [ ] **Step 4: Fix, затем повторить Step 1.** Критерий готовности: по 5 экранам из `benchmarks/free/logs/trees/` полнота меток DroidPath относительно uiautomator ≥ 0.95, а метки, которые читают чекеры wifi и stopwatch, присутствуют.
+- [ ] **Step 5: Commit** с описанием причины в сообщении.
+
+### Task 10: Арм с гибридным зрением для vision-only задач
+
+**Files:**
+- Modify: `benchmarks/androidworld/droidpath_agent.py`, `run_eval.py`, `summarize.py`, тесты
+
+**Interfaces:**
+- Produces: `VISION_ONLY_TASKS: frozenset[str]` — 13 имён из раздела P2-9 RESULTS; флаг `run_eval.py --vision-fallback`: для задач из множества агент вызывает `android_get_ui_tree` с `include_vision: true`; `summarize.py` выводит три таблицы: tree-only feasible, vision-only (с фоллбэком), невалидные эпизоды.
+
+- [ ] **Step 1: Failing test** `test_summary_never_mixes_vision_only_into_tree_score` — эпизод из `VISION_ONLY_TASKS` не входит в знаменатель tree-only.
+- [ ] **Step 2–4:** реализация, `pytest` PASS.
+- [ ] **Step 5: Commit** `git commit -m "bench(androidworld): report vision-only tasks separately with an opt-in vision fallback"`
+
+### Task 11: Прогоны и публикация
+
+- [ ] **Step 1: Пилот (20 эпизодов, 10 шаблонов × 2, seed 30)** — три арма: m3a, droidpath, droidpath+vision-fallback. Команда в `benchmarks/androidworld/README.md`; `ALLOW_PAID=1 MAX_USD=<лимит владельца>`. Арм с ошибками API («credit balance too low») помечается INVALID и перезапускается, а не публикуется.
+- [ ] **Step 2: Решение по порогу.** Если droidpath на tree-only задачах ≥ 70% и дешевле m3a минимум в 3 раза — полный прогон 116 шаблонов. Если нет — вернуться к Task 9 с логами провалов (по одному `traces/episode_*.json` на категорию).
+- [ ] **Step 3: Публикация.** `benchmarks/androidworld/RESULTS_<дата>.md` (seed, модель, AVD, число эпизодов, успех по каждому арму, токены и $ на задачу, список невалидных), строка в `docs/benchmarks.md`, одна строка в README с ссылкой на файл. Формулировка: «X% on AndroidWorld tree-feasible tasks at $Y per task (screenshot baseline: Z% at $W), n=N» — только если все числа есть в файле результатов.
+- [ ] **Step 4: Commit** `git commit -m "bench(androidworld): publish results for <date>"`
+
+---
+
+# Фаза 3. Route Packs — уникальная фича (развернуть в отдельный план)
+
+Идея: граф, который DroidPath уже строит для каждого приложения, становится переносимым и общим. Агент на чужом устройстве импортирует пакет маршрутов для `com.whatsapp` и сразу идёт A* к «Настройки → Конфиденциальность», не исследуя приложение. Это сетевой эффект: чем больше пакетов, тем ценнее инструмент, и каждый пакет — PR в публичный каталог.
+
+Основа уже есть: `SpatialGraphEngine::snapshot`, `merge_seed_graph(SpatialGraphSnapshot) -> SeedMergeReport`, `SeedGraphCatalog::android_settings_seed_graph()`, хэши экранов, совместимые между устройствами, `redacted_for_storage()`.
+
+### Task 12: Формат и фильтры Route Pack
+
+**Files:** Create `crates/droidpath-core/src/spatial_graph/route_pack.rs`; Modify `spatial_graph/mod.rs`; Test `crates/droidpath-core/tests/route_pack_tests.rs`.
+
+**Interfaces:**
+- `pub const ROUTE_PACK_SCHEMA: &str = "droidpath.routepack/1";`
+- `#[serde(rename_all = "camelCase")] pub struct RoutePack { pub schema: String, pub package: String, pub app_version_code: Option<i64>, pub app_version_name: Option<String>, pub locale: Option<String>, pub droidpath_version: String, pub created_at: DateTime<Utc>, pub graph: SpatialGraphSnapshot }`
+- `pub fn build_route_pack(snapshot: &SpatialGraphSnapshot, package: &str, meta: RoutePackMeta) -> Result<RoutePack, RoutePackError>` — вершины только с `active_package == package`, рёбра только между ними, без `is_hazardous`, `visit_count`/`traversal_count` обнулены, метки и алиасы повторно через `redact_pii`, `current_state_hash: None`.
+- `pub fn validate_route_pack(pack: &RoutePack) -> Result<(), RoutePackError>` — схема, ≤ 2000 вершин, все рёбра ссылаются на вершины пакета, нет опасных рёбер.
+- `pub fn route_pack_to_seed(pack: RoutePack) -> SpatialGraphSnapshot` — все вершины и рёбра `is_seed = true`.
+- `#[derive(thiserror::Error)] pub enum RoutePackError { UnknownSchema(String), PackageMismatch, TooLarge(usize), DanglingEdge(Uuid), HazardousEdge(Uuid), Json(String) }`
+
+**Тесты:** `route_pack_keeps_only_target_package`, `route_pack_drops_hazardous_edges`, `route_pack_rejects_unknown_schema`, `route_pack_round_trip_merges_as_seed` (после `merge_seed_graph` `resolve_target_vertices` находит экран пакета по метке), `route_pack_redacts_pii_in_labels` (метка с телефоном `+43 660 1234567` не попадает в пакет).
+
+### Task 13: CLI и автозагрузка
+
+**Files:** Modify `crates/droidpath-mcp/src/main.rs`, `crates/droidpath-core/src/manager/mod.rs` (рядом с `merge_seed_graph` в инициализации, ~строка 130).
+
+**Interfaces:** подкоманды `droidpath-mcp routes export --package <pkg> [--out <file>]`, `routes import <file>`, `routes validate <file>...` (код выхода 1 при любой ошибке, для CI каталога), `routes list`; при старте сервер мержит все `~/.droidpath/routes/*.json` (флаг `--routes-dir`, переменная `DROIDPATH_ROUTES_DIR`), битые пакеты пропускает с предупреждением в stderr. MCP-инструмент `android_graph_stats` получает поле `route_packs: [{package, vertices, edges}]`.
+
+**Тесты:** интеграционный тест в `layer3_tests.rs`: экспорт → импорт в чистый движок → `android_navigate_to_node` строит путь без исследования (используя существующий фейковый daemon из `agentic_v23_tests.rs`).
+
+### Task 14: Публичный каталог `V0val0x/droidpath-routes`
+
+Отдельный репозиторий: `packs/<package>/<versionCode>.json`, `CONTRIBUTING.md` («как записать пакет за 5 минут»: `droidpath-mcp --trace … ` → пройти экраны → `routes export`), CI `routes validate packs/**/*.json` на бинаре из последнего релиза, `index.json` генерируется в CI для SDK-метода `DroidPathClient.install_routes(package: str) -> int` (скачивание через `urllib.request` из `raw.githubusercontent.com`, проверка SHA-256 из `index.json`). Стартовый набор — 10 пакетов от владельца: Settings (уже seed), Chrome, Gmail, YouTube, Google Maps, WhatsApp, Telegram, Spotify, Clock, Camera.
+
+---
+
+# Фаза 4. `droidpath test` и GitHub Action (развернуть в отдельный план)
+
+Идея: сценарий, который агент прошёл один раз, сохраняется как детерминированный тест без LLM — бесплатный, быстрый, запускается в CI на эмуляторе. Это «Playwright для Android, который пишет агент».
+
+### Task 15: Формат сценария и раннер в SDK
+
+**Files:** Create `packages/droidpath-sdk-python/src/droidpath/testing.py`, `tests/test_testing.py`; Modify `pyproject.toml` (`[project.scripts] droidpath-test = "droidpath.testing:main"`).
+
+**Interfaces:**
+- Формат — JSON (stdlib, без PyYAML): `{"name": str, "device_serial"?: str, "steps": [{"tool": "<android_* name>", "args": {...}, "expect"?: {"appears"?: str, "disappears"?: str, "timeout_s"?: float}}]}`.
+- `@dataclass(frozen=True) class StepResult: index: int; tool: str; ok: bool; duration_ms: int; message: str`
+- `@dataclass(frozen=True) class TestReport: name: str; passed: bool; steps: List[StepResult]` с `to_junit_xml(self) -> str`.
+- `def load_spec(path: Path) -> Dict[str, Any]` (валидация: известные инструменты, `confirmed: true` запрещён в сценарии — опасные действия в CI не выполняются).
+- `def run_spec(client: DroidPathClient, spec: Mapping[str, Any]) -> TestReport` — `expect` превращается в `client.wait_for(...)`.
+- `def from_trace(trace_path: Path) -> Dict[str, Any]` — строит сценарий из JSONL-трейса фазы 1: изменяющие вызовы без ошибок становятся шагами, после каждого добавляется `expect.appears` = первая метка из `top_labels`, которой не было в `top_labels` предыдущего события (если такой нет — шаг без `expect`).
+- CLI: `droidpath-test run <spec.json>... [--junit out.xml]`, `droidpath-test record <trace.jsonl> -o <spec.json>`.
+
+**Тесты** (на `fake_mcp_server.py`): `test_run_spec_passes_and_writes_junit`, `test_failed_expect_marks_step_and_stops`, `test_spec_with_confirmed_true_is_rejected`, `test_from_trace_skips_errors_and_reads`.
+
+### Task 16: GitHub Action
+
+**Files:** Create `action.yml` (composite) в корне, `docs/github-action.md`, `.github/workflows/action-selftest.yml`.
+
+**Interfaces:** входы `specs` (glob), `api-level` (default `33`), `droidpath-version` (default `latest`), `upload-traces` (default `true`); шаги: `reactivecircus/android-emulator-runner@v2` → установка `droidpath` (npm) и SDK (pip) → `droidpath-mcp deploy` → `droidpath-test run $specs --junit droidpath-junit.xml` с `--trace` → `actions/upload-artifact@v7` для JUnit, трейсов и HTML-отчётов. Self-test workflow гоняет `examples/specs/settings-night-light.json` на эмуляторе по `workflow_dispatch` и раз в неделю. После стабилизации — публикация в GitHub Marketplace (это отдельный канал обнаружения).
+
+---
+
+# Фаза 5. Дистрибуция и запуск (развернуть в отдельный план)
+
+### Task 17: Установка в один клик
+- Claude Desktop extension: пакет `.mcpb` (manifest + бинарь на платформу) собирается в `release.yml` и прикладывается к релизу; перед реализацией сверить актуальный формат манифеста по официальной документации MCPB — в этом плане он не фиксируется.
+- Homebrew: репозиторий `V0val0x/homebrew-tap`, формула `droidpath.rb` с URL и SHA-256 из `checksums.txt`; шаг в `release.yml` открывает PR в tap после релиза.
+- Кнопки «Install in Cursor / VS Code» (deeplink с JSON-конфигом) в README рядом с командой `npx droidpath`.
+
+### Task 18: Запуск
+- Предусловия (все обязательны): GIF из Task 6, опубликованное число из Task 11, ≥ 10 Route Packs в каталоге (Task 14), открыты 10 good first issues из `docs/good-first-issues.md` (из stash; пункты 1–3 уже сделаны в Task 1–2 и при `android_launch_app`, их заменить новыми: поддержка Samsung/Xiaomi в `docs/compatibility.md`, Route Pack для приложения на выбор, пример `needs_selection` в SDK), включены GitHub Discussions.
+- Порядок: Show HN (вторник–четверг, 14:00–16:00 UTC; заголовок «Show HN: DroidPath — Android control for AI agents that remembers routes») → через 2–3 дня r/androiddev, r/LocalLLaMA, r/ClaudeAI → через неделю Product Hunt → статья на Хабре (`docs/habr_article.md` обновить под 2.5.2 и числа фазы 2).
+- Тексты брать из `docs/distribution/directories.md` и обновлять числами из логов; `docs/launch/drafts.md` и `docs/data-room/README.md` из stash не использовать (устаревшие утверждения).
+- Обновить PR #20300 в `punkpeye/awesome-mcp-servers` (число инструментов, описание), добавить проект в awesome-android-agents и awesome-mobile-automation.
+
+### Task 19: F-Droid (после 2027-02-15)
+Блокеры из `docs/companion/fdroid-submission.md`: добавить `dependenciesInfo { includeInApk = false; includeInBundle = false }` в `android-app/app/build.gradle.kts`, `rust-toolchain.toml` с закреплённой версией, `cargo build --locked`, единая версия NDK (r30) в CI и рецепте, повышение `versionCode` при каждом релизе Companion, проверка владельца домена `droidpath.com` (иначе сменить `applicationId` до первой публикации), свежие скриншоты в `fastlane/metadata/android/*/images/phoneScreenshots/`.
+
+---
+
+## Метрики успеха
+
+| Метрика | Через 2 недели | Через 6 недель |
+|---|---|---|
+| Релиз | 2.5.2 (15 инструментов, trace) | 3.0 (Route Packs, `droidpath test`, Action) |
+| AndroidWorld | пилот 20 эпизодов, валидный | полный прогон опубликован |
+| Route Packs в каталоге | — | ≥ 10 |
+| Звёзды | база до запуска | рост после HN; цель зависит от отклика, фиксировать фактические числа еженедельно в `docs/distribution/` |
+| Внешние контрибьюторы | 10 good first issues открыто | ≥ 3 смерженных PR от других людей |
+
+## Порядок исполнения и зависимости
+
+1. Фаза 1: Task 1 → 2 → 3 (каждая меняет счётчик инструментов, поэтому последовательно) → 4 → 5 → 6.
+2. Фаза 2: Task 7 → 8, параллельно Task 9 (требует эмулятор, делает владелец или агент на его Mac) → 10 → 11.
+3. Фаза 3 начинается после Task 4 (трейс нужен для записи пакетов) и может идти параллельно с фазой 2.
+4. Фаза 4 зависит от Task 4 (`from_trace`) и Task 12 (сценарии используют маршруты).
+5. Фаза 5 — последней; Task 19 по календарю.
+
+Что может сделать агент в облаке без устройства и cargo: Python-части (Task 1–3 шаг SDK, Task 7, 8, 10, 15), документацию, workflow-файлы. Rust-задачи требуют `cargo test` на Mac владельца или в CI на PR; агент пишет код и тесты, CI на PR — проверка.
