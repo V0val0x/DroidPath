@@ -65,3 +65,13 @@ echo "Using ANDROID_HOME=$ANDROID_HOME"
 
 DIST_JAR="$PROJECT_DIR/build/dist/android-daemon.jar"
 echo "Build complete: $DIST_JAR ($(wc -c < "$DIST_JAR" | tr -d ' ') bytes)"
+
+# The MCP binary resolves android-daemon.jar from its own directory first, so
+# a stale copy there silently launches an old daemon (for example one without
+# --connect-retries). Keep the copies next to the cargo binaries in sync.
+for TARGET_DIR in "$PROJECT_DIR/../target/debug" "$PROJECT_DIR/../target/release"; do
+  if [[ -d "$TARGET_DIR" ]]; then
+    cp "$DIST_JAR" "$TARGET_DIR/android-daemon.jar"
+    echo "Synced daemon jar -> $TARGET_DIR/android-daemon.jar"
+  fi
+done

@@ -44,6 +44,7 @@ object CommandParser {
             "snapshot" -> InboundCommand.Snapshot
             "ping" -> InboundCommand.Ping
             "shutdown" -> InboundCommand.Shutdown
+            "release_uiautomation" -> InboundCommand.ReleaseUiAutomation
             "set_debounce" -> {
                 val ms = (fields["ms"] as? Long)
                     ?: return InboundCommand.Unknown(line, "missing_or_invalid_ms")

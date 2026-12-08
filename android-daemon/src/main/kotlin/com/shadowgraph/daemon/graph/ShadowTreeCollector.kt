@@ -77,6 +77,13 @@ class ShadowTreeCollector(private val config: DaemonConfig) {
                         (if (isApp) 1 else 0)
 
                     val root = window.root
+                    if (config.verbose) {
+                        System.err.println(
+                            "[ShadowGraph] window id=$winId type=${window.type} " +
+                                "active=$isActive focused=$isFocused layer=${window.layer} " +
+                                "root=${root != null} pkg=${root?.packageName}"
+                        )
+                    }
                     if (root != null) {
                         val rootPkg = root.packageName?.toString()?.trim().orEmpty()
                         if (priority > bestAnyPriority) {

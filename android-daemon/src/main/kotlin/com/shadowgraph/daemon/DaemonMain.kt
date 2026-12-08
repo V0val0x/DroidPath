@@ -370,6 +370,31 @@ object DaemonMain {
                         InboundCommand.Shutdown -> {
                             shutdown("client_command")
                         }
+                        InboundCommand.ReleaseUiAutomation -> {
+                            if (!config.allowUiAutomationRelease) {
+                                server.sendError(
+                                    session,
+                                    WireError(
+                                        code = "RELEASE_NOT_ALLOWED",
+                                        message = "Start the daemon with --allow-uiautomation-release first.",
+                                        timestampMs = System.currentTimeMillis()
+                                    )
+                                )
+                            } else {
+                                if (config.verbose) {
+                                    System.err.println("[ShadowGraph] Releasing UiAutomation on client request")
+                                }
+                                host.disconnect()
+                                server.sendError(
+                                    session,
+                                    WireError(
+                                        code = "UIAUTOMATION_RELEASED",
+                                        message = "UiAutomation released; restart the daemon to resume.",
+                                        timestampMs = System.currentTimeMillis()
+                                    )
+                                )
+                            }
+                        }
                         is InboundCommand.Tap -> {
                             submitInput(session, command.id, "tap") {
                                 val uia = host.uiAutomation
