@@ -774,7 +774,9 @@ async fn test_wait_for_appears_and_times_out() {
 #[tokio::test]
 async fn test_long_press_validates_inputs_before_adb() {
     let tmp = std::env::temp_dir().join(format!("droidpath_lp_{}.json", uuid::Uuid::new_v4()));
-    let manager = DroidPathManager::new(0, tmp, None, DroidPathAdbRunner::default(), None, None);
+    let adb = DroidPathAdbRunner::default();
+    adb.set_disabled(true);
+    let manager = DroidPathManager::new(0, tmp, None, adb, None, None);
     let core = DroidPathMcpServerCore::new(manager);
     let mut args = Map::new();
 
@@ -800,7 +802,10 @@ async fn test_long_press_validates_inputs_before_adb() {
 
 fn open_url_core() -> DroidPathMcpServerCore {
     let tmp = std::env::temp_dir().join(format!("droidpath_url_{}.json", uuid::Uuid::new_v4()));
-    let manager = DroidPathManager::new(0, tmp, None, DroidPathAdbRunner::default(), None, None);
+    // Disabled runner: tests must never reach a real adb or phone.
+    let adb = DroidPathAdbRunner::default();
+    adb.set_disabled(true);
+    let manager = DroidPathManager::new(0, tmp, None, adb, None, None);
     DroidPathMcpServerCore::new(manager)
 }
 
@@ -841,10 +846,12 @@ async fn test_open_url_confirmed_passes_the_gate() {
     args.insert("url".into(), json!("https://pay.example.com/checkout"));
     args.insert("confirmed".into(), json!(true));
     let r = core.execute_tool("android_open_url", &args).await;
-    // No device is attached, so it fails at adb, but not at the gate.
+    // The disabled runner rejects the adb call, which proves the gate was passed.
+    assert!(r.is_error, "{}", r.text);
     assert!(
-        !r.text.contains("requires_confirmation"),
-        "confirmed call was still gated: {}",
+        r.text.contains("local adb dispatch is disabled"),
+        "expected the disabled-adb error, got: {}",
         r.text
     );
+    assert!(!r.text.contains("requires_confirmation"), "{}", r.text);
 }
