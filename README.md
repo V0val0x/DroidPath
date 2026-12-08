@@ -16,7 +16,7 @@
 [![Platforms: Windows · Linux · macOS · Android](./assets/badges/platforms.svg)](https://github.com/V0val0x/DroidPath)
 [![License: MIT](./assets/badges/license.svg)](./LICENSE)
 
-**English** · [Русская версия (Russian)](README_RU.md) · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Launch Video](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use](docs/computer-use.md) · [Companion](android-app) · [Benchmarks](docs/benchmarks.md) · [Cloud Relay](docs/relay.md) · [Press Kit](docs/press-kit.md) · [Security](SECURITY.md)
+**English** · [Русская версия (Russian)](README_RU.md) · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Launch Video](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use](packages/computer-use-adapter/README.md) · [Companion](android-app) · [Benchmarks](docs/benchmarks.md) · [Cloud Relay](docs/relay.md) · [Press Kit](docs/press-kit.md) · [Security](SECURITY.md)
 
 [![Watch DroidPath Stage 1 Launch Video (60s, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4)
 
@@ -58,7 +58,7 @@ Traditional Android automation tools were built for brittle QA scripts, and pure
 - **Opt-In Hybrid UI Tree + Vision Streaming:** Need visual context for icons or canvases? Pass `include_vision: true` to `android_get_ui_tree` to receive both the structured UI tree and a downscaled, heavily compressed JPEG as multimodal MCP content (`text` + `image`). Strictly **off by default** and **hard-blocked on `FLAG_SECURE` screens**.
 - **Self-Correcting Agentic Feedback Loop:** When an element isn't found or a route deviates, DroidPath never returns a bare `"Error"`. It returns structured, **PII-redacted telemetry** (`screen_delta`, newly appeared nodes, ranked `closest_candidates`, and `suggested_next_actions`) so agents recover in 1 turn.
 - **Official Python SDK (`droidpath`):** Stdlib-only typed client over all 9 MCP tools with portable parameterized macros (`MacroStore`), SQLite episodic/factual `AgentMemory` + `DroidPathAgent`, CDP `BrowserSession`, and `UsageGuard` entitlements.
-- **Anthropic Computer-Use Adapter (`droidpath[computer-use]`):** Drop-in `computer_toolset_20260801` and `computer_20250124` backend combining live UI trees + compressed JPEGs with DroidPath safety gates.
+- **Anthropic Computer-Use Adapter (`droidpath-computer-use`):** Drop-in `computer_toolset_20260801` and `computer_20250124` backend combining live UI trees + compressed JPEGs with DroidPath safety gates.
 - **Self-Hostable WebSocket Cloud Relay (`droidpath-relay`, `--relay`):** Outbound WebSocket NAT traversal from `android-daemon --relay` to `droidpath-mcp --relay` with separate device/client tokens, zero inbound ports, no `adb forward`, and sub-ms loopback relay overhead.
 - **Headless Docker-Android Fleets:** Scale parallel autonomous agents inside headless Linux containers with ephemeral non-colliding daemon ports (`--daemon-port 0`), `ADB_SERVER_SOCKET` routing, `sys.boot_completed` synchronization, and graceful `SIGTERM` shutdown.
 - **Safety & Privacy by Construction:** Mandatory Human-in-the-Loop (`requires_confirmation`) gating for hazardous actions (payments, transfers, deletes), automatic `FLAG_SECURE` / biometric pause, on-device password masking, and Luhn card / OTP PII redaction before hashing or persistence.
@@ -82,7 +82,7 @@ Measured live over USB ADB on an unlocked **Google Pixel 10a (`com.android.setti
 | **Pure Vision (Screenshots + VLM)** | 4.2 | 7,673 | 9,954 ms | $23.02 *(192× higher)* | — |
 | **Appium / `uiautomator` XML** | 4.2 | 29,400 | 8,946 ms | $88.20 *(735× higher)* | — |
 
-**Reproducible Anthropic Computer-Use Benchmark (`packages/droidpath-sdk-python/benchmarks/compare_computer_use.py`):**
+**Reproducible Anthropic Computer-Use Benchmark (`packages/computer-use-adapter/benchmarks/compare_computer_use.py`):**
 Measured across **5 Settings tasks (`Open Night Light`, `Open Internet`, `Open Battery`, `Open Apps`, `Open About phone`), mock Android daemon, scripted oracle**:
 - **Tokens:** **`28,254 → 11,037`** (**`2.56×` fewer tokens**, `12` vision turns vs `5` DroidPath calls)
 - **Cost:** **`$0.10204 → $0.03911`** (**`2.61×` lower cost**)
@@ -155,7 +155,7 @@ The optional Companion APK runs DroidPath entirely on the phone. In **standalone
 
 Source: [`android-app/`](android-app) · Architecture: [ADR-001](docs/adr/ADR-001-droidpath-companion-architecture.md) · Roadmap: [docs/companion/roadmap.md](docs/companion/roadmap.md)
 
-## Anthropic Computer-Use Adapter (`droidpath[computer-use]`)
+## Anthropic Computer-Use Adapter (`droidpath-computer-use`)
 
 Drop-in [Anthropic computer-use](https://docs.anthropic.com/en/docs/build-with-claude/computer-use) backend supporting both `computer_toolset_20260801` and `computer_20250124`, pairing compressed JPEGs with DroidPath's structured UI tree and safety gates:
 
@@ -171,7 +171,7 @@ with DroidPathClient(deploy=True) as client:
     result = adapter.execute_tool_use(tool_use_block)
 ```
 
-See [docs/computer-use.md](docs/computer-use.md) for action mappings and benchmark reproduction.
+See [packages/computer-use-adapter/README.md](packages/computer-use-adapter/README.md) for action mappings and benchmark reproduction.
 
 ## Cloud Relay (Devices Behind NAT)
 
@@ -199,7 +199,7 @@ with DroidPathClient(
 ```
 
 CLI bridge: `droidpath-mcp --stdio --relay wss://relay.example.com --device-id pixel-8 --relay-token "$DROIDPATH_RELAY_CLIENT_TOKEN"`.
-*(Current limitation: `BrowserSession` requires a local `adb` companion and is unavailable in relay-only mode.)* See [**docs/relay.md**](docs/relay.md) for deployment and TLS setup.
+*(Current limitation: `android_type_text` and `BrowserSession` require a local `adb` companion and are unavailable in relay-only mode.)* See [**docs/relay.md**](docs/relay.md) for deployment and TLS setup.
 
 ## Agent Framework & SDK Integrations
 
@@ -318,8 +318,8 @@ node packages/droidpath-cli/scripts/sync-daemon.mjs
 
 # Python SDK & Anthropic Computer-Use Adapter
 pytest packages/droidpath-sdk-python/tests -q
-pytest packages/droidpath-sdk-python/tests -q
-python packages/droidpath-sdk-python/benchmarks/compare_computer_use.py
+pytest packages/computer-use-adapter/tests -q
+python packages/computer-use-adapter/benchmarks/compare_computer_use.py
 
 # Node CLI
 node --test packages/droidpath-cli/test/cli.test.mjs
