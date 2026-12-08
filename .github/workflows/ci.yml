@@ -22,6 +22,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
       - name: Install Linux Tauri system deps
         run: |
           sudo apt-get update
@@ -41,6 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: Run Rust unit & integration tests (droidpath-core + droidpath-mcp)
         run: cargo test -p droidpath-core -p droidpath-mcp
 
@@ -54,9 +56,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/droidpath-desktop/package-lock.json
       - name: Install Linux Tauri system deps
         if: runner.os == 'Linux'
         run: |
@@ -80,7 +85,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: packages/droidpath-sdk-python/pyproject.toml
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: Build MCP server and relay for SDK integration tests
         run: cargo build -p droidpath-mcp -p droidpath-relay
       - name: Install Python SDK with dev dependencies
@@ -125,6 +133,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
       - name: Run Kotlin unit tests & build JAR
         run: |
           chmod +x android-daemon/gradlew android-daemon/scripts/*.sh
@@ -139,6 +148,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
       - name: Install Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
