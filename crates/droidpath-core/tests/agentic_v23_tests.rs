@@ -753,6 +753,7 @@ async fn test_wait_for_appears_and_times_out() {
 
     let mut args = Map::new();
     args.insert("text".to_string(), json!("Display"));
+    args.insert("device_serial".to_string(), json!("mock-serial"));
     let appeared = core.execute_tool("android_wait_for", &args).await;
     assert!(!appeared.is_error);
     let appeared_json: Value = serde_json::from_str(&appeared.text).unwrap();
@@ -761,6 +762,7 @@ async fn test_wait_for_appears_and_times_out() {
     let mut miss = Map::new();
     miss.insert("text".to_string(), json!("NoSuchLabel"));
     miss.insert("timeout_ms".to_string(), json!(300));
+    miss.insert("device_serial".to_string(), json!("mock-serial"));
     let timed_out = core.execute_tool("android_wait_for", &miss).await;
     assert!(!timed_out.is_error);
     let timed_out_json: Value = serde_json::from_str(&timed_out.text).unwrap();
