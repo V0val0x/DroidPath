@@ -246,6 +246,27 @@ private fun LiveScreen(controller: AppController, state: UiState) {
             QuietButton("Refresh", controller::loadNodes)
         }
         Spacer(Modifier.height(10.dp))
+        Field(
+            value = state.navigateTarget,
+            onValueChange = controller::setNavigateTarget,
+            placeholder = "Navigate to (e.g. Night Light)",
+            singleLine = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PrimaryButton(if (state.navigating) "Navigating..." else "Navigate") {
+                if (!state.navigating) controller.navigate()
+            }
+            Text("Graph: ${state.graphStats}", color = Faint, fontSize = 12.sp)
+        }
+        state.navigationResult?.let { result ->
+            Spacer(Modifier.height(8.dp))
+            Text(result, color = Muted, fontSize = 12.sp, fontFamily = mono)
+        }
+        Spacer(Modifier.height(10.dp))
         if (state.nodes.isEmpty()) {
             Text("No nodes. Is the daemon running?", color = Muted, fontSize = 14.sp)
         } else {

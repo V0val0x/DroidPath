@@ -144,7 +144,13 @@ object DaemonJson {
                 while (!atEnd() && text[index].isDigit()) index++
             }
             val raw = text.substring(start, index)
-            return if (isDouble) raw.toDouble() else raw.toLong()
+            return if (isDouble) {
+                raw.toDouble()
+            } else {
+                // Layout hashes are u64 and often exceed Long.MAX_VALUE; the
+                // caller converts BigInteger to ULong without precision loss.
+                raw.toLongOrNull() ?: java.math.BigInteger(raw)
+            }
         }
 
         private fun parseLiteral(literal: String, value: Any?): Any? {

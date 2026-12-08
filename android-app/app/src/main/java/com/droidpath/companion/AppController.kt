@@ -49,6 +49,10 @@ data class UiState(
     val nodes: List<SnapshotNode> = emptyList(),
     val relay: RelaySettings.Config = RelaySettings.Config(),
     val notice: String? = null,
+    val navigateTarget: String = "",
+    val navigationResult: String? = null,
+    val navigating: Boolean = false,
+    val graphStats: String = "",
 )
 
 /**
@@ -61,6 +65,8 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     private val recipeStore = RecipeStore(File(appContext.filesDir, "recipes.json"))
     private val auditLog = AuditLog(File(appContext.filesDir, "audit.jsonl"))
     private val relaySettings = RelaySettings(appContext)
+    private val graphStore =
+        com.droidpath.companion.graph.SpatialGraphStore(File(appContext.filesDir, "shadow_graph.json"))
     private val onboardingPrefs =
         appContext.getSharedPreferences("onboarding", Context.MODE_PRIVATE)
 
@@ -223,18 +229,25 @@ class AppController(context: Context, private val scope: CoroutineScope) {
 
     fun loadNodes() {
         scope.launch {
-            val nodes = withContext(Dispatchers.IO) {
-                val client = DaemonLoopbackClient(port = activePort())
-                try {
-                    client.connect()
-                    client.snapshotNodes()
+            val (nodes, stats) = withContext(Dispatchers.IO) {
+                val loaded = try {
+                    val client = DaemonLoopbackClient(port = activePort())
+                    try {
+                        client.connect()
+                        client.snapshotNodes()
+                    } finally {
+                        client.close()
+                    }
                 } catch (error: Exception) {
                     emptyList()
-                } finally {
-                    client.close()
                 }
+                loaded to graphStats()
             }
-            state = state.copy(nodes = nodes, notice = if (nodes.isEmpty()) "Daemon unreachable" else null)
+            state = state.copy(
+                nodes = nodes,
+                graphStats = stats,
+                notice = if (nodes.isEmpty()) "Daemon unreachable" else null,
+            )
         }
     }
 
@@ -261,7 +274,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         val result = try {
             val graph = appContext.assets.open("native/sample_graph.json")
                 .bufferedReader().use { it.readText() }
-            com.droidpath.companion.native.NativeRouter.shortestPath(graph, 1L, 2L)
+            com.droidpath.companion.native.NativeRouter.shortestPath(graph, 1uL, 2uL)
         } catch (error: Exception) {
             null
         }
@@ -284,6 +297,55 @@ class AppController(context: Context, private val scope: CoroutineScope) {
 
     fun dismissNotice() {
         state = state.copy(notice = null)
+    }
+
+    fun setNavigateTarget(text: String) {
+        state = state.copy(navigateTarget = text)
+    }
+
+    /**
+     * Runs a goal through [com.droidpath.companion.graph.Navigator]: cached
+     * A* route first, live exploration second, recording every transition.
+     */
+    fun navigate() {
+        val target = state.navigateTarget.trim()
+        if (target.isEmpty()) {
+            state = state.copy(notice = "Enter a target to navigate to")
+            return
+        }
+        state = state.copy(navigating = true, navigationResult = null, notice = null)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val client = DaemonLoopbackClient(port = activePort())
+                try {
+                    client.connect()
+                    com.droidpath.companion.graph.Navigator(
+                        session = client,
+                        store = graphStore,
+                    ).navigate(target)
+                } catch (error: Exception) {
+                    com.droidpath.companion.graph.Navigator.Result.Failed(
+                        steps = emptyList(),
+                        summary = error.message ?: "daemon error",
+                    )
+                } finally {
+                    client.close()
+                }
+            }
+            state = state.copy(
+                navigating = false,
+                navigationResult = result.summary + result.steps.joinToString("") { step ->
+                    "\n${if (step.ok) "✓" else "✗"} ${step.description}: ${step.detail}"
+                },
+                graphStats = graphStats(),
+            )
+        }
+    }
+
+    /** Human-readable graph telemetry for the Live screen. */
+    fun graphStats(): String {
+        val graph = graphStore.load()
+        return "${graph.vertices.size} screens, ${graph.edges.size} transitions"
     }
 
     private fun shizukuLabel(): String = when (com.droidpath.companion.daemon.ShizukuDaemonController.availability()) {
