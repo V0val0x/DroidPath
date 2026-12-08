@@ -212,7 +212,7 @@ from langgraph.prebuilt import create_react_agent
 async with MultiServerMCPClient({
     "droidpath": {"command": "droidpath-mcp", "args": ["--stdio"], "transport": "stdio"}
 }) as client:
-    agent = create_react_agent("anthropic:claude-3-7-sonnet-latest", client.get_tools())
+    agent = create_react_agent("anthropic:claude-sonnet-5-5", client.get_tools())
     await agent.ainvoke({"messages": [("user", "Open Display settings and enable Night Light.")]})
 ```
 

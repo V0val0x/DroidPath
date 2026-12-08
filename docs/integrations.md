@@ -176,7 +176,7 @@ DROIDPATH_URL = "http://127.0.0.1:8766"
 tools = requests.get(f"{DROIDPATH_URL}/schemas/anthropic.json").json()
 
 msg = client.messages.create(
-    model="claude-3-7-sonnet-20250219",
+    model="claude-sonnet-5-5",
     max_tokens=1024,
     tools=tools,
     messages=[
@@ -209,7 +209,7 @@ async def main():
             }
         }
     ) as client:
-        agent = create_react_agent("anthropic:claude-3-7-sonnet-latest", client.get_tools())
+        agent = create_react_agent("anthropic:claude-sonnet-5-5", client.get_tools())
         result = await agent.ainvoke(
             {"messages": [("user", "Open Display settings and turn on Night Light.")]}
         )
