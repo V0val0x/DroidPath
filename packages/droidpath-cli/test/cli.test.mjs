@@ -1328,3 +1328,38 @@ test("headless allocateEphemeralPort and deployDaemon(port: 0, headless: true) w
   assert.equal(parsedBind.flags.authToken, "tok");
   assert.throws(() => parseCliArgs(["mcp", "--http", "--bind-host", "   "]), /--bind-host/);
 });
+
+test("package.json mcpName matches the registry name in server.json", () => {
+  const pkg = JSON.parse(readFileSync(path.join(__testDir, "..", "package.json"), "utf8"));
+  const server = JSON.parse(readFileSync(path.join(__testDir, "..", "..", "..", "server.json"), "utf8"));
+  assert.equal(pkg.mcpName, server.name);
+  assert.match(pkg.mcpName, /^io\.github\.V0val0x\//);
+});
+
+test("npm package ships the launcher, sources and bundled daemon jar", async () => {
+  const { stdout } = await execFileAsync("npm", ["pack", "--dry-run", "--json"], {
+    cwd: path.join(__testDir, ".."),
+  });
+  const files = JSON.parse(stdout)[0].files.map((f) => f.path);
+  assert.ok(files.includes("bin/droidpath.mjs"));
+  assert.ok(files.includes("assets/android-daemon.jar"));
+  assert.ok(files.some((f) => f.startsWith("src/")));
+  assert.ok(!files.some((f) => f.startsWith("test/")));
+});
+
+test("`droidpath mcp --stdio` hands stdout to the server untouched (no banner noise)", async () => {
+  if (process.platform === "win32") return;
+  const dir = mkdtempSync(path.join(os.tmpdir(), "droidpath-fakemcp-"));
+  try {
+    const fake = path.join(dir, "droidpath-mcp");
+    writeFileSync(fake, '#!/bin/sh\nprintf \'{"jsonrpc":"2.0","id":1,"result":{}}\\n\'\n', { mode: 0o755 });
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      [path.join(__testDir, "..", "bin", "droidpath.mjs"), "mcp", "--stdio", "--no-auto-deploy"],
+      { env: { ...process.env, DROIDPATH_MCP_BIN: fake, DROIDPATH_HOME: dir } }
+    );
+    assert.equal(stdout, '{"jsonrpc":"2.0","id":1,"result":{}}\n');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
