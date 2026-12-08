@@ -779,6 +779,17 @@ impl DroidPathMcpServerCore {
         };
         let seq = trace.next_seq();
         let started = std::time::Instant::now();
+        let is_type_text = name == "android_type_text";
+        let typed_chars = arguments
+            .get("text")
+            .and_then(Value::as_str)
+            .map(|t| t.chars().count())
+            .unwrap_or(0);
+        if is_type_text {
+            if let Some(typed) = arguments.get("text").and_then(Value::as_str) {
+                trace.remember_typed(typed);
+            }
+        }
         let state_before = self
             .state_signature()
             .await
@@ -788,21 +799,38 @@ impl DroidPathMcpServerCore {
             .state_signature()
             .await
             .map(|s| super::trace::hash_hex(s.1));
-        let top_labels = self
-            .top_labels(5)
-            .await
-            .iter()
-            .map(|l| ScreenLayoutHasher::redact_pii(l))
-            .collect();
+        // After typing, the focused field holds the typed text: record no
+        // screen-derived text for that call at all.
+        let top_labels: Vec<String> = if is_type_text {
+            Vec::new()
+        } else {
+            self.top_labels(5)
+                .await
+                .iter()
+                .map(|l| trace.scrub(&ScreenLayoutHasher::redact_pii(l)))
+                .collect()
+        };
+        let result_preview = if is_type_text {
+            if result.is_error {
+                format!(
+                    "error: {}",
+                    super::trace::preview(&trace.scrub(&result.text))
+                )
+            } else {
+                format!("ok: Typed {typed_chars} characters")
+            }
+        } else {
+            super::trace::preview(&trace.scrub(&result.text))
+        };
         trace
             .record(super::trace::TraceEvent {
                 seq,
                 ts: chrono::Utc::now(),
                 tool: name.to_string(),
-                arguments: super::trace::redact_arguments(name, arguments),
+                arguments: trace.scrub_value(&super::trace::redact_arguments(name, arguments)),
                 is_error: result.is_error,
                 duration_ms: started.elapsed().as_millis() as u64,
-                result_preview: super::trace::preview_for_tool(name, arguments, &result.text),
+                result_preview,
                 state_before,
                 state_after,
                 top_labels,

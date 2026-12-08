@@ -134,7 +134,7 @@ fn open_trace(cfg: &CliConfig) -> Result<Option<Arc<TraceWriter>>, String> {
     };
     let writer = TraceWriter::create(dir)
         .map_err(|e| format!("Cannot create trace in '{}': {e}", dir.display()))?;
-    DroidPathManager::log_stderr(&format!("Tool-call trace: {}", writer.path().display()));
+    DroidPathManager::log_stderr(&format!("Tool-call trace: {} (typed text is never recorded; other on-screen labels and tool results are, after PII redaction: review before sharing)", writer.path().display()));
     Ok(Some(Arc::new(writer)))
 }
 

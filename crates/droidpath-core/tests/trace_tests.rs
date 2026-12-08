@@ -4,7 +4,8 @@ use std::time::Instant;
 
 use droidpath_core::mcp::trace::{preview, redact_arguments};
 use droidpath_core::{
-    DroidPathAdbRunner, DroidPathManager, DroidPathMcpServerCore, TraceEvent, TraceWriter,
+    DroidPathAdbRunner, DroidPathManager, DroidPathMcpServerCore, ShadowUINode, TraceEvent,
+    TraceWriter, WireMessage, WireSnapshotPayload,
 };
 use serde_json::{json, Map};
 
@@ -90,13 +91,6 @@ async fn test_trace_never_contains_typed_text_even_if_result_echoes_it() {
     let raw = std::fs::read_to_string(writer.path()).unwrap();
     assert!(!raw.contains("hunter2-secret"), "{raw}");
     assert!(raw.contains("***"));
-    // Echo scrubbing directly: result text that mentions the typed text.
-    let echoed = droidpath_core::mcp::trace::preview_for_tool_public(
-        "android_type_text",
-        &args,
-        "typed hunter2-secret into field",
-    );
-    assert!(!echoed.contains("hunter2-secret"));
 }
 
 #[tokio::test]
@@ -161,4 +155,192 @@ async fn test_trace_does_not_slow_down_calls() {
         median_extra <= 25_000 || total_extra <= 500_000,
         "median extra {median_extra}us, total extra {total_extra}us"
     );
+}
+
+fn node(id: i64, text: &str, editable: bool) -> ShadowUINode {
+    ShadowUINode {
+        index: id as i32,
+        text: text.to_string(),
+        resource_id: String::new(),
+        content_desc: String::new(),
+        class_name: if editable { "EditText" } else { "TextView" }.to_string(),
+        clickable: false,
+        scrollable: false,
+        bounds: "[0,0,100,40]".to_string(),
+        center_x: 50,
+        center_y: 20,
+        node_id: id,
+        parent_id: None,
+        window_id: 1,
+        child_index: id as i32,
+        depth: 1,
+        package_name: "com.example.app".to_string(),
+        editable,
+        focused: editable,
+        checked: false,
+        enabled: true,
+        visible: true,
+    }
+}
+
+/// Injects a snapshot into the dom state, as the daemon stream would.
+async fn inject_tree(manager: &DroidPathManager, seq: u64, labels: &[(&str, bool)]) {
+    let nodes: Vec<ShadowUINode> = labels
+        .iter()
+        .enumerate()
+        .map(|(i, (t, e))| node(i as i64 + 1, t, *e))
+        .collect();
+    manager
+        .bridge
+        .dom_state
+        .handle_message(WireMessage::Snapshot(WireSnapshotPayload {
+            seq,
+            timestamp_ms: 1000,
+            reason: "test".to_string(),
+            active_package: "com.example.app".to_string(),
+            active_window_id: 1,
+            node_count: nodes.len(),
+            nodes,
+            secure_screen_active: None,
+        }))
+        .await;
+}
+
+fn traced_core() -> (
+    DroidPathMcpServerCore,
+    Arc<TraceWriter>,
+    Arc<DroidPathManager>,
+) {
+    let writer = Arc::new(TraceWriter::create(&tempdir_unique()).unwrap());
+    let manager = test_manager();
+    let core = DroidPathMcpServerCore::new(manager.clone()).with_trace(writer.clone());
+    (core, writer, manager)
+}
+
+fn type_args(text: &str) -> Map<String, serde_json::Value> {
+    let mut args = Map::new();
+    args.insert("text".into(), json!(text));
+    args
+}
+
+fn assert_absent(ev: &TraceEvent, secret: &str) {
+    let escaped = serde_json::to_string(secret).unwrap();
+    let escaped = &escaped[1..escaped.len() - 1];
+    let whole = serde_json::to_string(ev).unwrap();
+    let haystacks = [
+        whole.clone(),
+        ev.result_preview.clone(),
+        ev.top_labels.join("\u{1}"),
+        ev.arguments.to_string(),
+    ];
+    for h in haystacks {
+        assert!(!h.contains(secret), "leaked {secret:?} in {h}");
+        assert!(!h.contains(escaped), "leaked escaped {escaped:?} in {h}");
+    }
+    // The raw JSONL line holds the doubly-escaped form.
+    let twice = serde_json::to_string(escaped).unwrap();
+    assert!(!whole.contains(&twice[1..twice.len() - 1]) || twice.len() <= 2);
+}
+
+#[tokio::test]
+async fn test_trace_type_text_never_records_screen_echo() {
+    for typed in [
+        "hello my address is Hauptstrasse",
+        "pa\"ss word",
+        "C:\\temp",
+        "line1\nline2 secret",
+    ] {
+        let (core, writer, manager) = traced_core();
+        inject_tree(&manager, 1, &[("Search", false), (typed, true)]).await;
+        core.execute_tool("android_type_text", &type_args(typed))
+            .await;
+        let events = read_events(&writer);
+        assert_eq!(events.len(), 1);
+        assert_absent(&events[0], typed);
+        let raw = std::fs::read_to_string(writer.path()).unwrap();
+        assert!(!raw.contains(typed), "{raw}");
+        assert!(
+            events[0].top_labels.is_empty(),
+            "{:?}",
+            events[0].top_labels
+        );
+    }
+}
+
+#[tokio::test]
+async fn test_trace_later_calls_scrub_previously_typed_text() {
+    let (core, writer, manager) = traced_core();
+    inject_tree(&manager, 1, &[("Search", false), ("x", true)]).await;
+    core.execute_tool("android_type_text", &type_args("hunter2pass"))
+        .await;
+    inject_tree(
+        &manager,
+        2,
+        &[
+            ("Settings", false),
+            ("hunter2pass", true),
+            ("Hunter2Pass", false),
+        ],
+    )
+    .await;
+    core.execute_tool("android_get_ui_tree", &Map::new()).await;
+    // android_keyevent echoes its argument in the error text, and the disabled
+    // adb keeps the ui tree tool from succeeding, so this is the closest real
+    // path for a result that echoes screen/typed text.
+    let mut key = Map::new();
+    key.insert("keycode".into(), json!("Hunter2Pass"));
+    let r = core.execute_tool("android_keyevent", &key).await;
+    assert!(
+        r.text.contains("Hunter2Pass"),
+        "tool result itself stays intact"
+    );
+    let events = read_events(&writer);
+    let ev = &events[1];
+    assert_eq!(ev.tool, "android_get_ui_tree");
+    assert_absent(ev, "hunter2pass");
+    assert!(ev
+        .top_labels
+        .iter()
+        .all(|l| !l.to_lowercase().contains("hunter2pass")));
+    assert!(ev.top_labels.iter().any(|l| l == "Settings"));
+    let ev = &events[2];
+    assert_eq!(ev.tool, "android_keyevent");
+    assert!(
+        !ev.result_preview.to_lowercase().contains("hunter2pass"),
+        "{ev:?}"
+    );
+    assert!(
+        !ev.arguments
+            .to_string()
+            .to_lowercase()
+            .contains("hunter2pass"),
+        "{ev:?}"
+    );
+}
+
+#[tokio::test]
+async fn test_trace_scrubs_percent_s_encoded_form() {
+    let (core, writer, manager) = traced_core();
+    core.execute_tool("android_type_text", &type_args("my secret phrase"))
+        .await;
+    inject_tree(&manager, 1, &[("my%ssecret%sphrase", false), ("Ok", false)]).await;
+    core.execute_tool("android_get_ui_tree", &Map::new()).await;
+    let mut key = Map::new();
+    key.insert("keycode".into(), json!("my%ssecret%sphrase"));
+    core.execute_tool("android_keyevent", &key).await;
+    let events = read_events(&writer);
+    let raw = std::fs::read_to_string(writer.path()).unwrap();
+    assert!(!raw.contains("my%ssecret%sphrase"), "{raw}");
+    assert!(events[1].top_labels.iter().any(|l| l == "Ok"));
+}
+
+#[tokio::test]
+async fn test_trace_short_typed_strings_are_not_used_for_scrubbing() {
+    let (core, writer, manager) = traced_core();
+    core.execute_tool("android_type_text", &type_args("a"))
+        .await;
+    inject_tree(&manager, 1, &[("Search", false)]).await;
+    core.execute_tool("android_get_ui_tree", &Map::new()).await;
+    let events = read_events(&writer);
+    assert!(events[1].top_labels.iter().any(|l| l == "Search"));
 }
