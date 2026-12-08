@@ -472,5 +472,22 @@
       }
     },
     "type": "function"
+  },
+  {
+    "function": {
+      "description": "Returns the screen size in pixels (width, height), density_dpi, rotation (0-3) and orientation (portrait or landscape) of the first connected ADB device (or device_serial). Size honours 'wm size' overrides and is reported in the device's natural orientation, so swap width and height when rotation is 1 or 3. If the rotation cannot be read it is reported as 0 with rotation_unknown: true. Read-only; it goes through adb, so it needs a USB developer setup.",
+      "name": "android_get_screen_info",
+      "parameters": {
+        "properties": {
+          "device_serial": {
+            "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      }
+    },
+    "type": "function"
   }
 ]

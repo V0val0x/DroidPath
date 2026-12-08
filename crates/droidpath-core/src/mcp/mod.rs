@@ -1,5 +1,6 @@
 pub mod protocol;
 pub mod schemas;
+pub mod screen_info;
 pub mod transport;
 pub mod url_guard;
 pub mod xml_fallback;

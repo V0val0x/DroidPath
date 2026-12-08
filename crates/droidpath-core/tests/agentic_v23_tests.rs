@@ -55,10 +55,10 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
     let oa_arr = openai.as_array().expect("openai array");
     let an_arr = anthropic.as_array().expect("anthropic array");
     let mcp_arr = mcp["tools"].as_array().expect("mcp tools array");
-    assert_eq!(oa_arr.len(), 14);
-    assert_eq!(an_arr.len(), 14);
-    assert_eq!(mcp_arr.len(), 14);
-    assert_eq!(all["tool_count"].as_u64(), Some(14));
+    assert_eq!(oa_arr.len(), 15);
+    assert_eq!(an_arr.len(), 15);
+    assert_eq!(mcp_arr.len(), 15);
+    assert_eq!(all["tool_count"].as_u64(), Some(15));
 
     for item in oa_arr {
         assert_eq!(item["type"], "function");
@@ -134,7 +134,7 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
     assert!(all_resp.starts_with("HTTP/1.1 200 OK"));
     let parsed_all: Value =
         serde_json::from_str(all_resp.split("\r\n\r\n").nth(1).unwrap()).unwrap();
-    assert_eq!(parsed_all["tool_count"], json!(14));
+    assert_eq!(parsed_all["tool_count"], json!(15));
 
     http.stop().await;
     assert!(http.bound_addr().await.is_none());
@@ -854,4 +854,44 @@ async fn test_open_url_confirmed_passes_the_gate() {
         r.text
     );
     assert!(!r.text.contains("requires_confirmation"), "{}", r.text);
+}
+
+#[tokio::test]
+async fn test_screen_info_is_read_only_and_stays_off_real_adb() {
+    // Disabled runner: tests must never reach a real adb or phone.
+    let core = open_url_core();
+    let defs = DroidPathMcpServerCore::tool_definitions();
+    let def = defs
+        .iter()
+        .find(|d| d.name == "android_get_screen_info")
+        .expect("tool is listed");
+    assert!(def.annotations.read_only_hint);
+    assert!(!def.annotations.destructive_hint);
+
+    let r = core
+        .execute_tool("android_get_screen_info", &Map::new())
+        .await;
+    // The disabled runner rejects the first adb call; no hazard gating applies.
+    assert!(r.is_error, "{}", r.text);
+    assert!(
+        r.text.contains("local adb dispatch is disabled"),
+        "expected the disabled-adb error, got: {}",
+        r.text
+    );
+    assert!(!r.text.contains("requires_confirmation"), "{}", r.text);
+}
+
+#[tokio::test]
+async fn test_screen_info_in_relay_mode_needs_local_adb() {
+    let core = open_url_core().with_relay_mode();
+    let r = core
+        .execute_tool("android_get_screen_info", &Map::new())
+        .await;
+    assert!(r.is_error);
+    assert!(
+        r.text
+            .contains("android_get_screen_info needs a local adb connection"),
+        "{}",
+        r.text
+    );
 }

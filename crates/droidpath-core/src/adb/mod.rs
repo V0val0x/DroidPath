@@ -531,6 +531,18 @@ impl DroidPathActionExecutor {
             .await
     }
 
+    /// Run `adb -s <serial> shell <args...>` with a short timeout and return
+    /// its stdout. Used for read-only queries such as `wm size`.
+    pub async fn shell_query(
+        &self,
+        serial: &str,
+        args: &[&str],
+    ) -> Result<String, DroidPathAdbError> {
+        let mut full = vec!["-s", serial, "shell"];
+        full.extend_from_slice(args);
+        self.adb_runner.execute(&full, 8.0).await
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub async fn dispatch_swipe(
         &self,

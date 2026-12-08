@@ -765,6 +765,23 @@ class DroidPathClient:
             timeout=timeout,
         )
 
+    def screen_info(
+        self,
+        *,
+        device_serial: Optional[str] = None,
+        timeout: Optional[float] = None,
+    ) -> ToolResult:
+        """Return the device screen size, density, rotation and orientation.
+
+        Read-only; the server queries ``wm size``, ``wm density`` and
+        ``dumpsys input`` over adb.
+        """
+        return self.call_tool(
+            "android_get_screen_info",
+            _drop_none({"device_serial": device_serial}),
+            timeout=timeout,
+        )
+
     def launch_app(
         self,
         package: str,

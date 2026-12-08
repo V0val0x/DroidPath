@@ -13,6 +13,7 @@ use crate::spatial_graph::{
     HazardousActionClassifier,
 };
 
+use super::screen_info::{parse_rotation, parse_wm_density, parse_wm_size, ScreenInfo};
 use super::url_guard::validate_open_url;
 use super::xml_fallback::DroidPathUITreeFallbackParser;
 
@@ -742,6 +743,24 @@ impl DroidPathMcpServerCore {
                     open_world_hint: true,
                 },
             },
+            McpToolDefinition {
+                name: "android_get_screen_info",
+                description: "Returns the screen size in pixels (width, height), density_dpi, rotation (0-3) and orientation (portrait or landscape) of the first connected ADB device (or device_serial). Size honours 'wm size' overrides and is reported in the device's natural orientation, so swap width and height when rotation is 1 or 3. If the rotation cannot be read it is reported as 0 with rotation_unknown: true. Read-only; it goes through adb, so it needs a USB developer setup.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "device_serial": serial_prop
+                    },
+                    "required": []
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Get Android Screen Info",
+                    read_only_hint: true,
+                    destructive_hint: false,
+                    idempotent_hint: true,
+                    open_world_hint: false,
+                },
+            },
         ]
     }
 
@@ -1443,6 +1462,39 @@ impl DroidPathMcpServerCore {
                     .to_string(),
                     failed,
                 ))
+            }
+
+            "android_get_screen_info" => {
+                if self.relay_mode {
+                    return Ok(McpToolResult::text(
+                        "android_get_screen_info needs a local adb connection".to_string(),
+                        true,
+                    ));
+                }
+                let serial = self.resolve_serial(get_serial()).await?;
+                let exec = self.manager.action_executor();
+                let size_out = exec
+                    .shell_query(&serial, &["wm", "size"])
+                    .await
+                    .map_err(|e| e.to_string())?;
+                let (width, height) = parse_wm_size(&size_out)
+                    .ok_or_else(|| "could not parse 'wm size' output".to_string())?;
+                let density_out = exec
+                    .shell_query(&serial, &["wm", "density"])
+                    .await
+                    .map_err(|e| e.to_string())?;
+                let density = parse_wm_density(&density_out)
+                    .ok_or_else(|| "could not parse 'wm density' output".to_string())?;
+                let rotation = match exec.shell_query(&serial, &["dumpsys", "input"]).await {
+                    Ok(out) => parse_rotation(&out),
+                    Err(_) => None,
+                };
+                let info = ScreenInfo::new(width, height, density, rotation.unwrap_or(0));
+                let mut payload = serde_json::to_value(&info).map_err(|e| e.to_string())?;
+                if rotation.is_none() {
+                    payload["rotation_unknown"] = json!(true);
+                }
+                Ok(McpToolResult::text(payload.to_string(), false))
             }
 
             "android_swipe" => {

@@ -45,9 +45,9 @@ def test_initialize_metadata(fake_client: DroidPathClient) -> None:
     assert fake_client.server_info.protocol_version == "2025-03-26"
 
 
-def test_list_tools_returns_all_ten(fake_client: DroidPathClient) -> None:
+def test_list_tools_returns_all_fifteen(fake_client: DroidPathClient) -> None:
     tools = fake_client.list_tools()
-    assert len(tools) == 14
+    assert len(tools) == 15
     assert {tool.name for tool in tools} == {
         "android_navigate_to_node",
         "android_explore_and_click",
@@ -63,6 +63,7 @@ def test_list_tools_returns_all_ten(fake_client: DroidPathClient) -> None:
         "android_set_slider",
         "android_long_press",
         "android_open_url",
+        "android_get_screen_info",
     }
     assert all(tool.input_schema["type"] == "object" for tool in tools)
 
@@ -203,7 +204,7 @@ def test_initialize_method_not_found_is_tolerated() -> None:
     )
     try:
         assert client.server_info is None
-        assert len(client.list_tools()) == 14
+        assert len(client.list_tools()) == 15
     finally:
         client.close()
 
@@ -319,3 +320,22 @@ def test_open_url_sends_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         "confirmed": True,
         "device_serial": "emu-1",
     }
+
+
+def test_screen_info_call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    log = tmp_path / "rpc.log"
+    monkeypatch.setenv("FAKE_RPC_LOG", str(log))
+    client = DroidPathClient(args=[sys.executable, str(FAKE_SERVER)], timeout=5.0)
+    try:
+        client.screen_info()
+        client.screen_info(device_serial="emu-1")
+    finally:
+        client.close()
+    calls = [
+        json.loads(line)["params"]
+        for line in log.read_text(encoding="utf-8").splitlines()
+        if json.loads(line).get("method") == "tools/call"
+    ]
+    assert [c["name"] for c in calls] == ["android_get_screen_info"] * 2
+    assert calls[0]["arguments"] == {}
+    assert calls[1]["arguments"] == {"device_serial": "emu-1"}

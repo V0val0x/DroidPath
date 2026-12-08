@@ -25,6 +25,7 @@ TOOL_NAMES = [
     "android_set_slider",
     "android_long_press",
     "android_open_url",
+    "android_get_screen_info",
 ]
 
 LOG_PATH = os.environ.get("FAKE_RPC_LOG")
