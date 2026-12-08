@@ -1337,8 +1337,11 @@ test("package.json mcpName matches the registry name in server.json", () => {
 });
 
 test("npm package ships the launcher, sources and bundled daemon jar", async () => {
-  const { stdout } = await execFileAsync("npm", ["pack", "--dry-run", "--json"], {
+  // On Windows npm is a .cmd shim, which execFile can only start through a shell.
+  const isWin = process.platform === "win32";
+  const { stdout } = await execFileAsync(isWin ? "npm.cmd" : "npm", ["pack", "--dry-run", "--json"], {
     cwd: path.join(__testDir, ".."),
+    shell: isWin,
   });
   const files = JSON.parse(stdout)[0].files.map((f) => f.path);
   assert.ok(files.includes("bin/droidpath.mjs"));

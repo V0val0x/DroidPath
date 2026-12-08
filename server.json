@@ -3,7 +3,7 @@
   "name": "io.github.V0val0x/droidpath",
   "title": "DroidPath",
   "description": "Persistent A* UI router & Shadow DOM MCP server for autonomous Android control (Win/Linux/macOS)",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "websiteUrl": "https://v0val0x.github.io/DroidPath/",
   "repository": {
     "url": "https://github.com/V0val0x/DroidPath",
@@ -13,7 +13,10 @@
   "_meta": {
     "io.modelcontextprotocol.registry/publisher-provided": {
       "distribution": "github-releases",
-      "transports": ["stdio", "sse"],
+      "transports": [
+        "stdio",
+        "sse"
+      ],
       "platforms": [
         "aarch64-apple-darwin",
         "x86_64-apple-darwin",
@@ -22,11 +25,28 @@
         "x86_64-pc-windows-msvc",
         "aarch64-pc-windows-msvc"
       ],
-      "checksumsUrl": "https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/checksums.txt",
+      "checksumsUrl": "https://github.com/V0val0x/DroidPath/releases/download/v2.5.1/checksums.txt",
       "installScripts": {
         "unix": "https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh",
         "windows": "https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.ps1"
       }
     }
-  }
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "droidpath",
+      "version": "2.5.1",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
 }

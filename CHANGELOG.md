@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-08
+
 ### Added
 - **Companion navigation graph:** `shadow_graph.json` persisted in the core `SpatialGraphSnapshot` shape, screen hashing through JNI (`nativeScreenHash`), on-device A* (`nativeShortestPath`), and a Navigate control on the Live screen. Verified on a Pixel 10a: a two-hop route in 1 ms, replayed with per-hop hash checks in 477/460 ms (`docs/companion/phase4-report.md`).
 - **Companion daily use:** tap recording into saved recipes, daily schedules with exact alarms and boot re-arming, result notifications, an opt-in token-gated `RUN_RECIPE` broadcast for Tasker/Home Assistant, and battery-settings entry points.
