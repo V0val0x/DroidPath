@@ -5,7 +5,8 @@ developer split are recorded in
 [ADR-001](../adr/ADR-001-droidpath-companion-architecture.md) and
 [ADR-002](../adr/ADR-002-companion-developer-split.md); this file tracks what
 ships, when it is done, and what starts the next phase. Each phase enters only
-when the previous exit criteria are met.
+when the previous exit criteria are met. The current work queue is in
+[Next steps](../next-steps.md).
 
 Status key: done / in progress / not started.
 
