@@ -5,7 +5,7 @@ use std::sync::Arc;
 use droidpath_core::{
     DroidPathAdbRunner, DroidPathHttpServer, DroidPathManager, DroidPathMcpServerCore,
     DroidPathPersistenceCoordinator, DroidPathStdioTransport, ScrcpyBridge, ToolSchemaExporter,
-    ToolSchemaFormat,
+    ToolSchemaFormat, TraceWriter,
 };
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -55,6 +55,7 @@ struct CliConfig {
     relay_url: Option<String>,
     relay_token: Option<String>,
     relay_device_id: Option<String>,
+    trace_dir: Option<PathBuf>,
 }
 
 fn usage_text() -> String {
@@ -88,6 +89,7 @@ OPTIONS:
   --relay <url>           Tunnel the daemon stream through a WebSocket relay (ws:// or wss://; or DROIDPATH_RELAY_URL)
   --relay-token <token>   Consumer token for the relay (or DROIDPATH_RELAY_CLIENT_TOKEN)
   --device-id <id>        Device id registered on the relay (or DROIDPATH_RELAY_DEVICE_ID)
+  --trace <dir>           Record every tool call to a redacted JSONL trace in <dir> (or DROIDPATH_TRACE_DIR)
   -v, --version           Print version
   -h, --help              Show this help
 "#,
@@ -101,6 +103,7 @@ fn parse_args(args: &[String]) -> Result<CliConfig, String> {
     let env_relay_url = std::env::var("DROIDPATH_RELAY_URL").ok();
     let env_relay_token = std::env::var("DROIDPATH_RELAY_CLIENT_TOKEN").ok();
     let env_relay_device_id = std::env::var("DROIDPATH_RELAY_DEVICE_ID").ok();
+    let env_trace_dir = std::env::var("DROIDPATH_TRACE_DIR").ok();
     parse_args_with_env_full(
         args,
         env_bind_host.as_deref(),
@@ -109,6 +112,30 @@ fn parse_args(args: &[String]) -> Result<CliConfig, String> {
         env_relay_token.as_deref(),
         env_relay_device_id.as_deref(),
     )
+    .map(|cfg| apply_trace_env(cfg, env_trace_dir.as_deref()))
+}
+
+/// `DROIDPATH_TRACE_DIR` is only a default: `--trace` wins, blank values are ignored.
+fn apply_trace_env(mut cfg: CliConfig, env_trace_dir: Option<&str>) -> CliConfig {
+    if cfg.trace_dir.is_none() {
+        cfg.trace_dir = env_trace_dir
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+    }
+    cfg
+}
+
+/// Creates the trace file (if requested) and prints its path to stderr only;
+/// stdout is the MCP stdio channel.
+fn open_trace(cfg: &CliConfig) -> Result<Option<Arc<TraceWriter>>, String> {
+    let Some(dir) = cfg.trace_dir.as_deref() else {
+        return Ok(None);
+    };
+    let writer = TraceWriter::create(dir)
+        .map_err(|e| format!("Cannot create trace in '{}': {e}", dir.display()))?;
+    DroidPathManager::log_stderr(&format!("Tool-call trace: {}", writer.path().display()));
+    Ok(Some(Arc::new(writer)))
 }
 
 #[cfg(test)]
@@ -158,6 +185,7 @@ fn parse_args_with_env_full(
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(ToString::to_string),
+        trace_dir: None,
     };
 
     let mut serial: Option<String> = None;
@@ -256,6 +284,16 @@ fn parse_args_with_env_full(
                     .get(i + 1)
                     .ok_or_else(|| "Missing value for --auth-token".to_string())?;
                 cfg.auth_token = Some(raw.clone());
+                i += 1;
+            }
+            "--trace" => {
+                let raw = args
+                    .get(i + 1)
+                    .ok_or_else(|| "Missing value for --trace".to_string())?;
+                if raw.trim().is_empty() {
+                    return Err("--trace must not be empty".to_string());
+                }
+                cfg.trace_dir = Some(PathBuf::from(raw));
                 i += 1;
             }
             "--relay" | "--relay-url" => {
@@ -573,6 +611,14 @@ async fn main() -> ExitCode {
         CommandMode::Http => {
             manager.load_persisted_graph_if_needed().await;
             let mut core = DroidPathMcpServerCore::new(Arc::clone(&manager));
+            match open_trace(&cfg) {
+                Ok(Some(writer)) => core = core.with_trace(writer),
+                Ok(None) => {}
+                Err(err) => {
+                    DroidPathManager::log_stderr(&err);
+                    return ExitCode::FAILURE;
+                }
+            }
             if relay_mode {
                 core = core.with_relay_mode();
             }
@@ -594,6 +640,14 @@ async fn main() -> ExitCode {
 
         CommandMode::Stdio => {
             let mut core = DroidPathMcpServerCore::new(manager);
+            match open_trace(&cfg) {
+                Ok(Some(writer)) => core = core.with_trace(writer),
+                Ok(None) => {}
+                Err(err) => {
+                    DroidPathManager::log_stderr(&err);
+                    return ExitCode::FAILURE;
+                }
+            }
             if relay_mode {
                 core = core.with_relay_mode();
             }
@@ -660,6 +714,39 @@ mod tests {
         .unwrap();
         assert_eq!(overridden.bind_host, "127.0.0.1");
         assert_eq!(overridden.auth_token.as_deref(), Some("cli-secret"));
+    }
+
+    #[test]
+    fn trace_flag_and_env_default() {
+        let flag = parse_args_with_env(
+            &vec_args(&["droidpath-mcp", "--trace", "/tmp/t"]),
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            flag.trace_dir.as_deref(),
+            Some(std::path::Path::new("/tmp/t"))
+        );
+        let from_env = apply_trace_env(
+            parse_args_with_env(&vec_args(&["droidpath-mcp"]), None, None).unwrap(),
+            Some("/tmp/e"),
+        );
+        assert_eq!(
+            from_env.trace_dir.as_deref(),
+            Some(std::path::Path::new("/tmp/e"))
+        );
+        let overridden = apply_trace_env(flag, Some("/tmp/e"));
+        assert_eq!(
+            overridden.trace_dir.as_deref(),
+            Some(std::path::Path::new("/tmp/t"))
+        );
+        let blank = apply_trace_env(
+            parse_args_with_env(&vec_args(&["droidpath-mcp"]), None, None).unwrap(),
+            Some("  "),
+        );
+        assert!(blank.trace_dir.is_none());
+        assert!(parse_args_with_env(&vec_args(&["droidpath-mcp", "--trace"]), None, None).is_err());
     }
 
     #[test]

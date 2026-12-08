@@ -1,6 +1,7 @@
 pub mod protocol;
 pub mod schemas;
 pub mod screen_info;
+pub mod trace;
 pub mod transport;
 pub mod url_guard;
 pub mod xml_fallback;
@@ -10,5 +11,6 @@ pub use protocol::{
     McpJsonRpcResponse, McpToolAnnotations, McpToolDefinition, McpToolResult,
 };
 pub use schemas::{ToolSchemaExporter, ToolSchemaFormat};
+pub use trace::{TraceEvent, TraceWriter};
 pub use transport::{DroidPathHttpServer, DroidPathStdioTransport};
 pub use xml_fallback::DroidPathUITreeFallbackParser;

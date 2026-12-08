@@ -8,9 +8,10 @@ use crate::bridge::{ExploreOutcome, ShadowNavigationOutcome};
 use crate::manager::DroidPathManager;
 use crate::protocol::ShadowCompactNode;
 use crate::router::{MacroActionExecutor, PathDeviationError};
+use crate::shadow_dom::ShadowTreeIndex;
 use crate::spatial_graph::{
     AgenticFeedback, AgenticFeedbackBuilder, AttributedUIAction, HazardCategory,
-    HazardousActionClassifier,
+    HazardousActionClassifier, ScreenLayoutHasher,
 };
 
 use super::screen_info::{parse_rotation, parse_wm_density, parse_wm_size, ScreenInfo};
@@ -153,6 +154,7 @@ pub struct DroidPathMcpServerCore {
     /// Relay mode has no local ADB: the daemon stream arrives over the relay
     /// bridge and all serials resolve to the synthetic `relay` device id.
     pub relay_mode: bool,
+    trace: Option<Arc<super::trace::TraceWriter>>,
 }
 
 impl DroidPathMcpServerCore {
@@ -165,7 +167,14 @@ impl DroidPathMcpServerCore {
             manager,
             adb_runner,
             relay_mode: false,
+            trace: None,
         }
+    }
+
+    /// Records every `execute_tool` call to a redacted JSONL trace.
+    pub fn with_trace(mut self, writer: Arc<super::trace::TraceWriter>) -> Self {
+        self.trace = Some(writer);
+        self
     }
 
     pub fn with_relay_mode(mut self) -> Self {
@@ -765,6 +774,48 @@ impl DroidPathMcpServerCore {
     }
 
     pub async fn execute_tool(&self, name: &str, arguments: &Map<String, Value>) -> McpToolResult {
+        let Some(trace) = self.trace.clone() else {
+            return self.execute_tool_traced_state(name, arguments).await;
+        };
+        let seq = trace.next_seq();
+        let started = std::time::Instant::now();
+        let state_before = self
+            .state_signature()
+            .await
+            .map(|s| super::trace::hash_hex(s.1));
+        let result = self.execute_tool_traced_state(name, arguments).await;
+        let state_after = self
+            .state_signature()
+            .await
+            .map(|s| super::trace::hash_hex(s.1));
+        let top_labels = self
+            .top_labels(5)
+            .await
+            .iter()
+            .map(|l| ScreenLayoutHasher::redact_pii(l))
+            .collect();
+        trace
+            .record(super::trace::TraceEvent {
+                seq,
+                ts: chrono::Utc::now(),
+                tool: name.to_string(),
+                arguments: super::trace::redact_arguments(name, arguments),
+                is_error: result.is_error,
+                duration_ms: started.elapsed().as_millis() as u64,
+                result_preview: super::trace::preview_for_tool(name, arguments, &result.text),
+                state_before,
+                state_after,
+                top_labels,
+            })
+            .await;
+        result
+    }
+
+    async fn execute_tool_traced_state(
+        &self,
+        name: &str,
+        arguments: &Map<String, Value>,
+    ) -> McpToolResult {
         // Prose-returning action tools get a short state summary appended, so
         // an agent can verify the screen instead of trusting its own action.
         let tracked = matches!(
@@ -806,6 +857,30 @@ impl DroidPathMcpServerCore {
         Some((index.seq, hash))
     }
 
+    fn labels_of(index: &ShadowTreeIndex, max: usize) -> Vec<String> {
+        let mut labels: Vec<String> = Vec::new();
+        for node in &index.compact_nodes {
+            for label in [&node.text, &node.content_desc] {
+                if !label.is_empty() && !labels.contains(label) {
+                    labels.push(label.clone());
+                }
+            }
+            if labels.len() >= max {
+                break;
+            }
+        }
+        labels
+    }
+
+    /// Up to `max` visible labels of the current tree; empty when none.
+    /// Does not request a fresh snapshot.
+    async fn top_labels(&self, max: usize) -> Vec<String> {
+        match self.manager.bridge.dom_state.current_index().await {
+            Some(index) => Self::labels_of(&index, max),
+            None => Vec::new(),
+        }
+    }
+
     /// Short post-action state: foreground package, whether the tree hash
     /// changed, and up to five visible labels. Never throws; `None` when no
     /// tree is available.
@@ -816,17 +891,7 @@ impl DroidPathMcpServerCore {
         let _ = dom.wait_for_snapshot_after(seq0, 0.4).await;
         let index = dom.current_index().await?;
         let hash = self.manager.bridge.hasher.fingerprint(&index).layout_hash;
-        let mut labels: Vec<String> = Vec::new();
-        for node in &index.compact_nodes {
-            for label in [&node.text, &node.content_desc] {
-                if !label.is_empty() && !labels.contains(label) {
-                    labels.push(label.clone());
-                }
-            }
-            if labels.len() >= 5 {
-                break;
-            }
-        }
+        let labels = Self::labels_of(&index, 5);
         Some(json!({
             "foreground_package": index.active_package,
             "tree_hash_changed": before.map(|b| b.1 != hash),
