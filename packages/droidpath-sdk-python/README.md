@@ -35,7 +35,7 @@ with DroidPathClient(deploy=True) as client:
   on `PATH`, or `DROIDPATH_MCP_BIN=/path/to/droidpath-mcp`
 - One Android device with USB debugging, or a running `android-daemon`
 
-## The nine tools
+## The twelve tools
 
 ```python
 client.navigate_to_node("Display > Night Light", auto_explore=True)
@@ -47,6 +47,9 @@ client.tap_element(text="OK")
 client.swipe(500, 1600, 500, 400, duration_ms=250)
 client.type_text("hello", press_enter=True)
 client.keyevent("BACK")
+client.launch_app("com.android.settings")
+client.wait_for("Night Light", timeout_ms=3000)
+client.set_slider(resource_id="com.android.systemui:id/slider", fraction=0.5)
 ```
 
 Every method returns a `ToolResult`:

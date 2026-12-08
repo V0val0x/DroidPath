@@ -370,7 +370,7 @@ class DroidPathClient:
     # ------------------------------------------------------------------ MCP surface
 
     def list_tools(self, *, timeout: Optional[float] = None) -> List[ToolInfo]:
-        """Return the nine tools advertised by the server."""
+        """Return the twelve tools advertised by the server."""
         payload = self.request("tools/list", {}, timeout=timeout or self._timeout)
         if not isinstance(payload, dict) or not isinstance(payload.get("tools"), list):
             raise DroidPathProtocolError("tools/list response is missing a tools array")
@@ -386,9 +386,15 @@ class DroidPathClient:
         """Call any MCP tool by name and normalize its content blocks."""
         _require_text("name", name)
         started = time.perf_counter()
+        effective = dict(arguments or {})
+        # A client bound to a serial must address that device on every call.
+        # Without this the server falls back to its default device when more
+        # than one is connected, which silently reads the wrong phone.
+        if self._serial and "device_serial" not in effective:
+            effective["device_serial"] = self._serial
         result = self.request(
             "tools/call",
-            {"name": name, "arguments": dict(arguments or {})},
+            {"name": name, "arguments": effective},
             timeout=timeout or self._timeout,
         )
         if not isinstance(result, dict):
@@ -411,7 +417,7 @@ class DroidPathClient:
         )
         recorder = self._macro_recorder
         if recorder is not None:
-            recorder._record(name, dict(arguments or {}), tool_result)
+            recorder._record(name, effective, tool_result)
         return tool_result
 
     def request(
@@ -690,6 +696,86 @@ class DroidPathClient:
         return self.call_tool(
             "android_keyevent",
             _drop_none({"keycode": keycode, "device_serial": device_serial}),
+            timeout=timeout,
+        )
+
+    def launch_app(
+        self,
+        package: str,
+        *,
+        confirmed: bool = False,
+        device_serial: Optional[str] = None,
+        timeout: Optional[float] = None,
+    ) -> ToolResult:
+        """Open an installed app by package name and wait for the window change."""
+        _require_text("package", package)
+        _require_bool("confirmed", confirmed)
+        return self.call_tool(
+            "android_launch_app",
+            _drop_none(
+                {
+                    "package": package,
+                    "confirmed": confirmed,
+                    "device_serial": device_serial,
+                }
+            ),
+            timeout=timeout,
+        )
+
+    def wait_for(
+        self,
+        text: Optional[str] = None,
+        *,
+        content_desc: Optional[str] = None,
+        state: str = "appeared",
+        timeout_ms: int = 3000,
+        device_serial: Optional[str] = None,
+        timeout: Optional[float] = None,
+    ) -> ToolResult:
+        """Wait until a label appears or disappears on the live screen."""
+        if text is None and content_desc is None:
+            raise ValueError("provide text or content_desc")
+        _require_int("timeout_ms", timeout_ms, 100, 15_000)
+        return self.call_tool(
+            "android_wait_for",
+            _drop_none(
+                {
+                    "text": text,
+                    "content_desc": content_desc,
+                    "state": state,
+                    "timeout_ms": timeout_ms,
+                    "device_serial": device_serial,
+                }
+            ),
+            timeout=timeout,
+        )
+
+    def set_slider(
+        self,
+        *,
+        fraction: float,
+        text: Optional[str] = None,
+        resource_id: Optional[str] = None,
+        content_desc: Optional[str] = None,
+        device_serial: Optional[str] = None,
+        timeout: Optional[float] = None,
+    ) -> ToolResult:
+        """Set a slider to an exact fraction (0.0-1.0) of its range."""
+        if not 0.0 <= fraction <= 1.0:
+            raise ValueError("fraction must be between 0.0 and 1.0")
+        if text is None and resource_id is None and content_desc is None:
+            raise ValueError("provide text, resource_id or content_desc")
+        return self.call_tool(
+            "android_set_slider",
+            _drop_none(
+                {
+                    "fraction": fraction,
+                    "text": text,
+                    "resource_id": resource_id,
+                    "content_desc": content_desc,
+                    "device_serial": device_serial,
+                }
+            ),
             timeout=timeout,
         )
 

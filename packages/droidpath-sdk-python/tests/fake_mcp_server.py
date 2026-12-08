@@ -20,6 +20,9 @@ TOOL_NAMES = [
     "android_swipe",
     "android_type_text",
     "android_keyevent",
+    "android_launch_app",
+    "android_wait_for",
+    "android_set_slider",
 ]
 
 LOG_PATH = os.environ.get("FAKE_RPC_LOG")
