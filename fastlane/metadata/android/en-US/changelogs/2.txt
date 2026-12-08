@@ -1,0 +1,1 @@
+Companion 0.2.0: standalone mode through the accessibility service, tap recording into recipes, daily schedules with notifications, on-device route search, opt-in Tasker and Home Assistant broadcast, and a full Russian translation.

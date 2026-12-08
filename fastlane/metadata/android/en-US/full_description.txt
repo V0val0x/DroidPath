@@ -1,0 +1,32 @@
+DroidPath Companion turns your Android phone into a hands-free assistant. You save a sequence of taps as a recipe and run it yourself, on a daily schedule, or from another app. It works on the phone alone: no computer and no root are needed.
+
+How it works
+
+The app reads the accessibility tree of the screen in front of you (element labels, IDs, bounds, whether they can be tapped) through Android's accessibility service. It then performs the taps, swipes and text entry of a recipe that you started. The service is opt-in: until you enable it in system settings, the app reads nothing.
+
+Features
+
+• Recipes: record your own taps, or type a short task such as "open Display, scroll down, back", review the plan, then run it. A Night Light recipe is included as a first try.
+• Daily schedules: pick a time for a recipe. Schedules use exact alarms, are re-armed after a restart, and report the result in a notification.
+• Live screen: browse the accessibility tree of the current screen and tap an element from the app.
+• Navigate: the app remembers the screens it has seen and finds a route to a target such as "Night Light" on the device.
+• External automation (optional): Tasker, Home Assistant and similar apps can start a recipe with a broadcast intent. It is off by default and needs a per-install token that you enable in Developer mode.
+• Safety stop: steps whose label looks like deleting, paying, buying, transferring or resetting wait for your confirmation.
+• Run history: a local log of recipe runs, capped at 400 entries.
+• Optional Shizuku mode and optional relay for developers: with Shizuku the app starts its daemon without a computer; a relay you run yourself lets the DroidPath MCP server on a computer control the phone.
+
+Privacy
+
+There are no accounts, no analytics, no advertising and no telemetry, and nothing is sent to the DroidPath project. Recipes, schedules, the screen graph and the run log stay in the app's private storage. The app has the Internet permission only to talk to its own daemon on 127.0.0.1 and, if you configure one, to a relay URL that you entered. Password fields are replaced with *** before a screen tree leaves the daemon, secure screens (FLAG_SECURE) are not read, and card numbers and one-time codes are replaced with placeholders before hashing or storage. These measures reduce exposure but are not a guarantee.
+
+Backup is enabled in the manifest, so the app data is included in the Android system backup. Turn backup off in system settings if you do not want that.
+
+Permissions
+
+Accessibility service (read the screen and perform taps), Internet (loopback daemon, optional relay), foreground service (keep the daemon running), notifications (scheduled results), receive boot completed (re-arm schedules) and exact alarms (run at the time you set). No location, contacts, camera, microphone or storage access.
+
+Requirements
+
+Android 10 (API 29) or newer. The on-device route search uses a native library that is built for arm64 only; on other CPUs the app still runs but the native routing core is reported as unavailable.
+
+Free software under the MIT license. Source code, issues and the privacy policy: github.com/V0val0x/DroidPath
