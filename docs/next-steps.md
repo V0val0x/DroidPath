@@ -96,8 +96,9 @@ code. The week can start as soon as recording and schedules work.
 
 1. Signing: a release keystore kept outside the repository, a Gradle signing
    configuration that reads it from environment variables, and a signed APK
-   built by the release workflow. Release tags already trigger that workflow,
-   so no new tag scheme is needed.
+   built on `v*` tags. Those tags already trigger the release workflow, which
+   builds no APK today (the CI workflow builds a debug one), so the step adds
+   the signed build there without a new tag scheme.
 2. Obtainium: an `obtainium.json` at the repository root and the signed APK
    attached to each GitHub Release.
 3. F-Droid: metadata and an inclusion request.
