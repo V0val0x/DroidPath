@@ -3,6 +3,7 @@ package com.droidpath.companion.schedule
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.droidpath.companion.R
 import com.droidpath.companion.daemon.DaemonLauncher
 import com.droidpath.companion.daemon.DaemonLoopbackClient
 import com.droidpath.companion.daemon.DaemonRecipeExecutor
@@ -44,7 +45,7 @@ class ScheduleReceiver : BroadcastReceiver() {
             .load()
             .firstOrNull { it.id == schedule.recipeId }
         if (recipe == null) {
-            ScheduleNotifications.notifySkipped(context, schedule, "The recipe was deleted")
+            ScheduleNotifications.notifySkipped(context, schedule, context.getString(R.string.notif_deleted_reason))
             return
         }
         val port = if (DroidPathAccessibilityService.isRunning) {
@@ -57,7 +58,7 @@ class ScheduleReceiver : BroadcastReceiver() {
             client.connect()
             RecipeRunner(executor = DaemonRecipeExecutor(client)).run(recipe)
         } catch (error: Exception) {
-            RunResult.Failed(emptyList(), 0, "daemon unreachable: ${error.message}")
+            RunResult.Failed(emptyList(), 0, "${context.getString(R.string.notice_daemon_unreachable)}: ${error.message}")
         } finally {
             client.close()
         }

@@ -3,6 +3,7 @@ package com.droidpath.companion.schedule
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.droidpath.companion.R
 import androidx.core.content.edit
 import com.droidpath.companion.daemon.DaemonLauncher
 import com.droidpath.companion.daemon.DaemonLoopbackClient
@@ -62,7 +63,7 @@ class ExternalRecipeReceiver : BroadcastReceiver() {
             client.connect()
             RecipeRunner(executor = DaemonRecipeExecutor(client)).run(recipe)
         } catch (error: Exception) {
-            RunResult.Failed(emptyList(), 0, "daemon unreachable: ${error.message}")
+            RunResult.Failed(emptyList(), 0, "${context.getString(R.string.notice_daemon_unreachable)}: ${error.message}")
         } finally {
             client.close()
         }

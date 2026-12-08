@@ -149,7 +149,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         val parsed = TaskInterpreter.interpret(state.taskText)
         val recipe = parsed.toRecipe()
         if (recipe == null) {
-            state = state.copy(unsupported = parsed.unsupported, notice = "Nothing runnable in that text")
+            state = state.copy(unsupported = parsed.unsupported, notice = appContext.getString(R.string.notice_nothing_runnable))
             return
         }
         state = state.copy(plan = recipe, unsupported = parsed.unsupported, screen = Screen.Plan, notice = null)
@@ -198,7 +198,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     fun savePlan(name: String) {
         val plan = state.plan ?: return
         val saved = plan.copy(id = "user-" + UUID.randomUUID(), name = name.ifBlank { plan.name })
-        state = state.copy(recipes = recipeStore.add(saved), notice = "Saved '${saved.name}'")
+        state = state.copy(recipes = recipeStore.add(saved), notice = appContext.getString(R.string.notice_saved, saved.name))
     }
 
     fun deleteRecipe(id: String) {
@@ -234,12 +234,12 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     fun startDaemon() {
         com.droidpath.companion.daemon.ShizukuDaemonController.ensurePermission()
         com.droidpath.companion.daemon.DaemonService.start(appContext)
-        state = state.copy(notice = "Daemon start requested")
+        state = state.copy(notice = appContext.getString(R.string.notice_daemon_start))
     }
 
     fun stopDaemon() {
         com.droidpath.companion.daemon.DaemonService.stop(appContext)
-        state = state.copy(notice = "Daemon stop requested")
+        state = state.copy(notice = appContext.getString(R.string.notice_daemon_stop))
     }
 
     fun loadNodes() {
@@ -261,7 +261,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
             state = state.copy(
                 nodes = nodes,
                 graphStats = stats,
-                notice = if (nodes.isEmpty()) "Daemon unreachable" else null,
+                notice = if (nodes.isEmpty()) appContext.getString(R.string.notice_daemon_unreachable) else null,
             )
         }
     }
@@ -279,7 +279,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
                     client.close()
                 }
             }
-            state = state.copy(notice = if (ok) "Tapped '${node.label}'" else "Tap failed")
+            state = state.copy(notice = if (ok) appContext.getString(R.string.notice_tapped, node.label) else appContext.getString(R.string.notice_tap_failed))
             if (ok && state.recording) {
                 val step = if (node.label.isNotEmpty()) {
                     RecipeStep(RecipeStep.Action.TAP_TEXT, target = node.label)
@@ -302,17 +302,17 @@ class AppController(context: Context, private val scope: CoroutineScope) {
             null
         }
         android.util.Log.i("DroidPathCompanion", "native A* result: $result")
-        state = state.copy(notice = result?.let { "A*: $it" } ?: "Native core unavailable")
+        state = state.copy(notice = result?.let { "A*: $it" } ?: appContext.getString(R.string.notice_native_unavailable))
     }
 
     fun saveRelay(config: RelaySettings.Config) {
         relaySettings.save(config)
-        state = state.copy(relay = relaySettings.load(), notice = "Relay settings saved")
+        state = state.copy(relay = relaySettings.load(), notice = appContext.getString(R.string.notice_relay_saved))
     }
 
     /** Restarts the daemon so it connects to the relay with the saved settings. */
     fun applyRelay() {
-        state = state.copy(notice = "Restarting daemon with relay")
+        state = state.copy(notice = appContext.getString(R.string.notice_relay_restart))
         com.droidpath.companion.daemon.DaemonService.restart(appContext)
     }
 
@@ -333,7 +333,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     fun navigate() {
         val target = state.navigateTarget.trim()
         if (target.isEmpty()) {
-            state = state.copy(notice = "Enter a target to navigate to")
+            state = state.copy(notice = appContext.getString(R.string.notice_enter_target))
             return
         }
         state = state.copy(navigating = true, navigationResult = null, notice = null)
@@ -372,7 +372,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     }
 
     fun startRecording() {
-        state = state.copy(recording = true, recordedSteps = emptyList(), notice = "Recording taps")
+        state = state.copy(recording = true, recordedSteps = emptyList(), notice = appContext.getString(R.string.notice_recording))
     }
 
     fun stopRecording() {
@@ -382,19 +382,19 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     fun saveRecording(name: String) {
         val steps = state.recordedSteps
         if (steps.isEmpty()) {
-            state = state.copy(notice = "Nothing recorded yet")
+            state = state.copy(notice = appContext.getString(R.string.notice_nothing_recorded))
             return
         }
         val recipe = Recipe(
             id = "user-" + UUID.randomUUID(),
-            name = name.ifBlank { "Recorded recipe" },
-            description = "Recorded from taps",
+            name = name.ifBlank { appContext.getString(R.string.recipe_recorded_default) },
+            description = appContext.getString(R.string.recipe_recorded_desc),
             steps = steps,
         )
         state = state.copy(
             recipes = recipeStore.add(recipe),
             recordedSteps = emptyList(),
-            notice = "Saved '${recipe.name}'",
+            notice = appContext.getString(R.string.notice_saved, recipe.name),
         )
     }
 
@@ -410,7 +410,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         ScheduleAlarms.ensureScheduled(appContext, schedule)
         state = state.copy(
             schedules = updated,
-            notice = "Scheduled '${recipe.name}' daily at %02d:%02d".format(schedule.hour, schedule.minute),
+            notice = appContext.getString(R.string.notice_scheduled, recipe.name, "%02d:%02d".format(schedule.hour, schedule.minute)),
         )
     }
 
@@ -426,7 +426,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
      */
     fun openExactAlarmSettings() {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
-            state = state.copy(notice = "Exact alarms are already allowed on this Android version")
+            state = state.copy(notice = appContext.getString(R.string.notice_exact_ok))
             return
         }
         val intent = android.content.Intent(
@@ -436,7 +436,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         try {
             appContext.startActivity(intent)
         } catch (error: Exception) {
-            state = state.copy(notice = "Exact-alarm settings are unavailable on this device")
+            state = state.copy(notice = appContext.getString(R.string.notice_exact_unavailable))
         }
     }
 
@@ -454,7 +454,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
         try {
             appContext.startActivity(intent)
         } catch (error: Exception) {
-            state = state.copy(notice = "Battery settings are unavailable on this device")
+            state = state.copy(notice = appContext.getString(R.string.notice_battery_unavailable))
         }
     }
 
@@ -466,7 +466,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
     fun setExternalAutomation(allowed: Boolean) {
         developerPrefs.edit { putBoolean(ExternalRecipeReceiver.KEY_ALLOW_EXTERNAL, allowed) }
         state = state.copy(
-            notice = if (allowed) "External automation enabled" else "External automation disabled",
+            notice = if (allowed) appContext.getString(R.string.notice_external_on) else appContext.getString(R.string.notice_external_off),
         )
     }
 

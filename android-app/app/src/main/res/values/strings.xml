@@ -1,4 +1,143 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="droidpath_accessibility_description">Lets DroidPath Companion read the current screen and perform taps for the recipes you run. Data stays on the device.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome">Welcome</string>
+    <string name="onboarding_title">DroidPath Companion</string>
+    <string name="onboarding_lead">Turn your phone into a hands-free assistant. No computer, no root.</string>
+    <string name="onboarding_standalone_explain">Standalone mode uses Android\'s accessibility service, which you enable once in Settings.</string>
+    <string name="onboarding_enable_accessibility">Enable accessibility</string>
+    <string name="onboarding_find_app">Find DroidPath Companion under Downloaded apps and switch it on.</string>
+    <string name="onboarding_open_accessibility">Open accessibility settings</string>
+    <string name="onboarding_try">Try it</string>
+    <string name="onboarding_try_text">Run the Night Light recipe: it opens Settings, Display and touch, then Night Light.</string>
+    <string name="onboarding_open_recipes">Open Recipes</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_done">Done</string>
+
+    <!-- Home -->
+    <string name="home_title">DroidPath</string>
+    <string name="home_subtitle">Companion</string>
+    <string name="home_standalone">Standalone</string>
+    <string name="home_accessibility_settings">Accessibility settings</string>
+    <string name="home_what_to_do">What should I do?</string>
+    <string name="home_task_placeholder">open Display\nscroll down\nback</string>
+    <string name="home_plan">Plan</string>
+    <string name="home_live">Live screen</string>
+    <string name="home_recipes">Recipes</string>
+    <string name="home_history">History</string>
+    <string name="home_developer">Developer</string>
+    <string name="home_start_daemon">Start daemon</string>
+    <string name="home_stop">Stop</string>
+
+    <!-- Status card -->
+    <string name="status_daemon">Daemon</string>
+    <string name="status_shizuku">Shizuku</string>
+    <string name="status_protocol">Protocol</string>
+    <string name="status_native_astar">Native A*</string>
+    <string name="status_daemon_pong">pong · nodes: %1$d</string>
+    <string name="status_unreachable">unreachable</string>
+    <string name="status_not_running">not running</string>
+    <string name="status_ready">ready</string>
+    <string name="status_permission_required">permission required</string>
+    <string name="status_off">off</string>
+
+    <!-- Live screen -->
+    <string name="live_refresh">Refresh</string>
+    <string name="live_navigate_placeholder">Navigate to (e.g. Night Light)</string>
+    <string name="live_navigating">Navigating…</string>
+    <string name="live_navigate">Navigate</string>
+    <string name="live_graph">Graph: %1$s</string>
+    <string name="live_stop_recording">Stop recording</string>
+    <string name="live_record">Record</string>
+    <string name="live_recorded_steps">recorded steps: %1$d</string>
+    <string name="live_recording_name">Recording name</string>
+    <string name="live_save_recording">Save recording</string>
+    <string name="live_no_nodes">No nodes. Is the daemon running?</string>
+    <string name="live_unlabeled">(unlabeled)</string>
+
+    <!-- Plan -->
+    <string name="plan_title">Review plan</string>
+    <string name="plan_none">No plan</string>
+    <string name="plan_needs_confirmation">(needs confirmation)</string>
+    <string name="plan_skipped">Skipped (unsupported):</string>
+    <string name="plan_run">Run</string>
+    <string name="plan_back">Back</string>
+    <string name="plan_save_as_recipe">Save as recipe</string>
+    <string name="plan_recipe_name">Recipe name</string>
+    <string name="plan_save">Save</string>
+
+    <!-- Run -->
+    <string name="run_running">Running…</string>
+
+    <!-- Recipes -->
+    <string name="recipes_schedule_daily">Schedule %1$s daily</string>
+    <string name="recipes_hour">Hour (0–23)</string>
+    <string name="recipes_minute">Minute (0–59)</string>
+    <string name="recipes_save_schedule">Save schedule</string>
+    <string name="recipes_cancel">Cancel</string>
+    <string name="recipes_scheduled">Scheduled</string>
+    <string name="recipes_delete">Delete</string>
+    <string name="recipes_schedule">Schedule</string>
+    <string name="recipe_steps">steps: %1$d</string>
+
+    <!-- Developer -->
+    <string name="dev_title">Developer mode</string>
+    <string name="dev_relay">Relay</string>
+    <string name="dev_relay_url">Relay URL (wss://host)</string>
+    <string name="dev_device_id">Device id</string>
+    <string name="dev_device_token">Device token</string>
+    <string name="dev_client_token">Client token</string>
+    <string name="dev_save_apply">Save + apply</string>
+    <string name="dev_save_only">Save only</string>
+    <string name="dev_pairing_qr">Pairing QR (laptop)</string>
+    <string name="dev_test_native">Test native A*</string>
+    <string name="dev_automation">Automation</string>
+    <string name="dev_disable_external">Disable external automation</string>
+    <string name="dev_enable_external">Enable external automation</string>
+    <string name="dev_token">Token</string>
+    <string name="dev_battery_settings">Battery settings</string>
+    <string name="dev_exact_alarms">Exact alarms</string>
+    <string name="dev_qr_description">Relay pairing QR code</string>
+    <string name="dev_qr_unavailable">QR unavailable</string>
+
+    <!-- History -->
+    <string name="history_empty">No runs yet</string>
+    <string name="history_clear">Clear</string>
+
+    <!-- Notices from AppController -->
+    <string name="notice_nothing_runnable">Nothing runnable in that text</string>
+    <string name="notice_saved">Saved %1$s</string>
+    <string name="notice_daemon_start">Daemon start requested</string>
+    <string name="notice_daemon_stop">Daemon stop requested</string>
+    <string name="notice_daemon_unreachable">Daemon unreachable</string>
+    <string name="notice_tapped">Tapped %1$s</string>
+    <string name="notice_tap_failed">Tap failed</string>
+    <string name="notice_native_unavailable">Native core unavailable</string>
+    <string name="notice_relay_saved">Relay settings saved</string>
+    <string name="notice_relay_restart">Restarting daemon with relay</string>
+    <string name="notice_enter_target">Enter a target to navigate to</string>
+    <string name="notice_recording">Recording taps</string>
+    <string name="notice_nothing_recorded">Nothing recorded yet</string>
+    <string name="recipe_recorded_default">Recorded recipe</string>
+    <string name="recipe_recorded_desc">Recorded from taps</string>
+    <string name="notice_scheduled">Scheduled %1$s daily at %2$s</string>
+    <string name="notice_exact_ok">Exact alarms are already allowed on this Android version</string>
+    <string name="notice_exact_unavailable">Exact-alarm settings are unavailable on this device</string>
+    <string name="notice_battery_unavailable">Battery settings are unavailable on this device</string>
+    <string name="notice_external_on">External automation enabled</string>
+    <string name="notice_external_off">External automation disabled</string>
+
+    <!-- Notifications -->
+    <string name="notif_finished">Scheduled recipe finished: %1$s</string>
+    <string name="notif_failed">Scheduled recipe failed: %1$s</string>
+    <string name="notif_steps">steps completed: %1$d</string>
+    <string name="notif_step">Step %1$d: %2$s</string>
+    <string name="notif_needs_confirmation">Needs confirmation at %1$s</string>
+    <string name="notif_skipped">Scheduled recipe skipped: %1$s</string>
+    <string name="notif_channel">Scheduled recipes</string>
+    <string name="notif_channel_desc">Results of recipes that ran on a schedule</string>
+    <string name="notif_deleted_reason">The recipe was deleted</string>
 </resources>

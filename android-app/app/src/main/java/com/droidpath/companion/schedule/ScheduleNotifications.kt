@@ -3,6 +3,7 @@ package com.droidpath.companion.schedule
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import com.droidpath.companion.R
 import androidx.core.app.NotificationCompat
 import com.droidpath.companion.recipe.RunResult
 
@@ -15,14 +16,14 @@ object ScheduleNotifications {
         ensureChannel(context)
         val ok = result is RunResult.Completed
         val title = if (ok) {
-            "Scheduled recipe finished: ${schedule.recipeName}"
+            context.getString(R.string.notif_finished, schedule.recipeName)
         } else {
-            "Scheduled recipe failed: ${schedule.recipeName}"
+            context.getString(R.string.notif_failed, schedule.recipeName)
         }
         val detail = when (result) {
-            is RunResult.Completed -> "${result.steps.size} steps completed"
-            is RunResult.Failed -> "Step ${result.failedStep + 1}: ${result.summary}"
-            is RunResult.NeedsConfirmation -> "Needs confirmation at '${result.label}'"
+            is RunResult.Completed -> context.getString(R.string.notif_steps, result.steps.size)
+            is RunResult.Failed -> context.getString(R.string.notif_step, result.failedStep + 1, result.summary)
+            is RunResult.NeedsConfirmation -> context.getString(R.string.notif_needs_confirmation, result.label)
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_manage)
@@ -39,7 +40,7 @@ object ScheduleNotifications {
         ensureChannel(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_manage)
-            .setContentTitle("Scheduled recipe skipped: ${schedule.recipeName}")
+            .setContentTitle(context.getString(R.string.notif_skipped, schedule.recipeName))
             .setContentText(reason)
             .setAutoCancel(true)
             .build()
@@ -53,10 +54,10 @@ object ScheduleNotifications {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Scheduled recipes",
+                context.getString(R.string.notif_channel),
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = "Results of recipes that ran on a schedule"
+                description = context.getString(R.string.notif_channel_desc)
             },
         )
     }

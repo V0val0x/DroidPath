@@ -1,0 +1,37 @@
+{
+  "configs": [
+    {
+      "id": "com.droidpath.companion",
+      "url": "https://github.com/V0val0x/DroidPath",
+      "author": "V0val0x",
+      "name": "DroidPath Companion",
+      "preferredApkIndex": 0,
+      "additionalSettings": {
+        "includePrereleases": false,
+        "fallbackToOlderReleases": true,
+        "filterReleaseTitlesByRegEx": "",
+        "filterReleaseNotesByRegEx": "",
+        "verifyLatestTag": false,
+        "dontSortReleasesList": false,
+        "useLatestAssetDateAsReleaseDate": false,
+        "releaseTitleAsVersion": false,
+        "trackOnly": false,
+        "versionExtractionRegEx": "",
+        "matchGroupToUse": "",
+        "versionDetection": "standardApk",
+        "releaseDateAsVersion": false,
+        "useVersionCodeAsOSVersion": false,
+        "apkFilterRegEx": "^droidpath-companion\\.apk$",
+        "invertAPKFilter": false,
+        "autoApkFilterByArch": true,
+        "appName": "DroidPath Companion",
+        "shizukuPretendToBeGooglePlay": false,
+        "allowInsecure": false,
+        "exemptFromBackgroundUpdates": false,
+        "skipUpdateChecks": false,
+        "about": "",
+        "supportFixedAPK": false
+      }
+    }
+  ]
+}

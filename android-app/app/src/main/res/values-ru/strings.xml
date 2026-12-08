@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="droidpath_accessibility_description">DroidPath Companion читает текущий экран и выполняет нажатия для запускаемых вами рецептов. Данные остаются на устройстве.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome">Добро пожаловать</string>
+    <string name="onboarding_title">DroidPath Companion</string>
+    <string name="onboarding_lead">Превратите телефон в помощника без рук. Без компьютера и без root.</string>
+    <string name="onboarding_standalone_explain">Автономный режим использует службу доступности Android. Её нужно один раз включить в настройках.</string>
+    <string name="onboarding_enable_accessibility">Включить доступность</string>
+    <string name="onboarding_find_app">Найдите DroidPath Companion в разделе «Загруженные приложения» и включите.</string>
+    <string name="onboarding_open_accessibility">Открыть настройки доступности</string>
+    <string name="onboarding_try">Попробовать</string>
+    <string name="onboarding_try_text">Запустите рецепт Night Light: он откроет Настройки, Экран и коснётся переключателя.</string>
+    <string name="onboarding_open_recipes">Открыть рецепты</string>
+    <string name="onboarding_continue">Далее</string>
+    <string name="onboarding_skip">Пропустить</string>
+    <string name="onboarding_done">Готово</string>
+
+    <!-- Home -->
+    <string name="home_title">DroidPath</string>
+    <string name="home_subtitle">Companion</string>
+    <string name="home_standalone">Автономный режим</string>
+    <string name="home_accessibility_settings">Настройки доступности</string>
+    <string name="home_what_to_do">Что сделать?</string>
+    <string name="home_task_placeholder">открой Настройки\nпрокрути вниз\nназад</string>
+    <string name="home_plan">Разобрать</string>
+    <string name="home_live">Экран сейчас</string>
+    <string name="home_recipes">Рецепты</string>
+    <string name="home_history">История</string>
+    <string name="home_developer">Разработчик</string>
+    <string name="home_start_daemon">Запустить демон</string>
+    <string name="home_stop">Стоп</string>
+
+    <!-- Status card -->
+    <string name="status_daemon">Демон</string>
+    <string name="status_shizuku">Shizuku</string>
+    <string name="status_protocol">Протокол</string>
+    <string name="status_native_astar">Нативный A*</string>
+    <string name="status_daemon_pong">pong · узлов: %1$d</string>
+    <string name="status_unreachable">недоступен</string>
+    <string name="status_not_running">не запущен</string>
+    <string name="status_ready">готов</string>
+    <string name="status_permission_required">нужно разрешение</string>
+    <string name="status_off">выкл</string>
+
+    <!-- Live screen -->
+    <string name="live_refresh">Обновить</string>
+    <string name="live_navigate_placeholder">Перейти к (например, Night Light)</string>
+    <string name="live_navigating">Переход…</string>
+    <string name="live_navigate">Перейти</string>
+    <string name="live_graph">Граф: %1$s</string>
+    <string name="live_stop_recording">Остановить запись</string>
+    <string name="live_record">Записать</string>
+    <string name="live_recorded_steps">Записано шагов: %1$d</string>
+    <string name="live_recording_name">Название записи</string>
+    <string name="live_save_recording">Сохранить запись</string>
+    <string name="live_no_nodes">Нет элементов. Демон запущен?</string>
+    <string name="live_unlabeled">(без подписи)</string>
+
+    <!-- Plan -->
+    <string name="plan_title">Проверить план</string>
+    <string name="plan_none">Плана нет</string>
+    <string name="plan_needs_confirmation">(нужно подтверждение)</string>
+    <string name="plan_skipped">Пропущено (не поддерживается):</string>
+    <string name="plan_run">Запустить</string>
+    <string name="plan_back">Назад</string>
+    <string name="plan_save_as_recipe">Сохранить как рецепт</string>
+    <string name="plan_recipe_name">Название рецепта</string>
+    <string name="plan_save">Сохранить</string>
+
+    <!-- Run -->
+    <string name="run_running">Выполняется…</string>
+
+    <!-- Recipes -->
+    <string name="recipes_schedule_daily">Расписание «%1$s» ежедневно</string>
+    <string name="recipes_hour">Час (0–23)</string>
+    <string name="recipes_minute">Минуты (0–59)</string>
+    <string name="recipes_save_schedule">Сохранить расписание</string>
+    <string name="recipes_cancel">Отмена</string>
+    <string name="recipes_scheduled">Расписания</string>
+    <string name="recipes_delete">Удалить</string>
+    <string name="recipes_schedule">Расписание</string>
+    <string name="recipe_steps">Шагов: %1$d</string>
+
+    <!-- Developer -->
+    <string name="dev_title">Режим разработчика</string>
+    <string name="dev_relay">Relay</string>
+    <string name="dev_relay_url">Relay URL (wss://host)</string>
+    <string name="dev_device_id">ID устройства</string>
+    <string name="dev_device_token">Токен устройства</string>
+    <string name="dev_client_token">Токен клиента</string>
+    <string name="dev_save_apply">Сохранить и применить</string>
+    <string name="dev_save_only">Только сохранить</string>
+    <string name="dev_pairing_qr">QR для спаривания (ноутбук)</string>
+    <string name="dev_test_native">Проверить нативный A*</string>
+    <string name="dev_automation">Автоматизация</string>
+    <string name="dev_disable_external">Выключить внешнюю автоматизацию</string>
+    <string name="dev_enable_external">Включить внешнюю автоматизацию</string>
+    <string name="dev_token">Токен</string>
+    <string name="dev_battery_settings">Настройки батареи</string>
+    <string name="dev_exact_alarms">Точные будильники</string>
+    <string name="dev_qr_description">QR-код для спаривания через relay</string>
+    <string name="dev_qr_unavailable">QR недоступен</string>
+
+    <!-- History -->
+    <string name="history_empty">Запусков ещё нет</string>
+    <string name="history_clear">Очистить</string>
+
+    <!-- Notices from AppController -->
+    <string name="notice_nothing_runnable">В этом тексте нет выполнимых шагов</string>
+    <string name="notice_saved">Сохранено: %1$s</string>
+    <string name="notice_daemon_start">Запуск демона запрошен</string>
+    <string name="notice_daemon_stop">Остановка демона запрошена</string>
+    <string name="notice_daemon_unreachable">Демон недоступен</string>
+    <string name="notice_tapped">Нажато: %1$s</string>
+    <string name="notice_tap_failed">Нажатие не удалось</string>
+    <string name="notice_native_unavailable">Нативное ядро недоступно</string>
+    <string name="notice_relay_saved">Настройки relay сохранены</string>
+    <string name="notice_relay_restart">Перезапускаю демон с relay</string>
+    <string name="notice_enter_target">Введите цель перехода</string>
+    <string name="notice_recording">Записываю нажатия</string>
+    <string name="notice_nothing_recorded">Пока ничего не записано</string>
+    <string name="recipe_recorded_default">Записанный рецепт</string>
+    <string name="recipe_recorded_desc">Записано по нажатиям</string>
+    <string name="notice_scheduled">«%1$s» запланирован ежедневно в %2$s</string>
+    <string name="notice_exact_ok">На этой версии Android точные будильники уже разрешены</string>
+    <string name="notice_exact_unavailable">Настройки точных будильников недоступны на этом устройстве</string>
+    <string name="notice_battery_unavailable">Настройки батареи недоступны на этом устройстве</string>
+    <string name="notice_external_on">Внешняя автоматизация включена</string>
+    <string name="notice_external_off">Внешняя автоматизация выключена</string>
+
+    <!-- Notifications -->
+    <string name="notif_finished">Запланированный рецепт выполнен: %1$s</string>
+    <string name="notif_failed">Запланированный рецепт не выполнен: %1$s</string>
+    <string name="notif_steps">Шагов выполнено: %1$d</string>
+    <string name="notif_step">Шаг %1$d: %2$s</string>
+    <string name="notif_needs_confirmation">Нужно подтверждение: %1$s</string>
+    <string name="notif_skipped">Запланированный рецепт пропущен: %1$s</string>
+    <string name="notif_channel">Запланированные рецепты</string>
+    <string name="notif_channel_desc">Результаты рецептов, выполненных по расписанию</string>
+    <string name="notif_deleted_reason">Рецепт удалён</string>
+</resources>

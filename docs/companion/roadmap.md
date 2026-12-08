@@ -109,7 +109,14 @@ without manual repair.
 
 ## Phase 6 — Distribution
 
-Status: not started.
+Status: in progress. Signed release builds are wired into the release workflow
+(when the keystore secrets exist), `obtainium.json` and
+[distribution.md](distribution.md) cover GitHub Releases, Obtainium and
+F-Droid, the privacy policy is in [PRIVACY.md](../PRIVACY.md), and ADR-003
+records the Play decision. The compatibility matrix is updated with the Pixel
+10a results. Remaining: create the release keystore and repository secrets,
+file the F-Droid inclusion request, and test Obtainium with the repository
+file.
 
 Deliverables: F-Droid metadata and Obtainium configuration; signed release
 builds; compatibility matrix published with each release; Play Store
