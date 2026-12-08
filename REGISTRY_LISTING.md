@@ -66,7 +66,7 @@ $env:DROIDPATH_DEPLOY="1"; $env:DROIDPATH_CONFIGURE_MCP="all"; irm https://raw.g
 
 ## Links
 
-- Website: https://v0val0x.github.io/DroidPath/ (new draft: `docs/index-v2.html`)
+- Website: https://v0val0x.github.io/DroidPath/ (`docs/index.html`)
 - Source: https://github.com/V0val0x/DroidPath
 - Releases and checksums: https://github.com/V0val0x/DroidPath/releases/tag/v2.5.0
 - PyPI SDK: https://pypi.org/project/droidpath/
