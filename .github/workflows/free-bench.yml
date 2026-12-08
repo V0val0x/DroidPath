@@ -5,6 +5,9 @@ name: Free benchmark (manual)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   free-bench:
     runs-on: ubuntu-latest
