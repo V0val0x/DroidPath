@@ -819,6 +819,11 @@ impl DroidPathMcpServerCore {
             } else {
                 format!("ok: Typed {typed_chars} characters")
             }
+        } else if name == "android_open_url" {
+            let raw_url = arguments.get("url").and_then(Value::as_str);
+            super::trace::preview(
+                &trace.scrub(&super::trace::redact_open_url_text(&result.text, raw_url)),
+            )
         } else {
             super::trace::preview(&trace.scrub(&result.text))
         };

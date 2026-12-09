@@ -616,3 +616,81 @@ fn report_with_5000_events_renders_quickly() {
     assert!(html.contains("5000 calls"));
     assert!(html.contains("715 errors"));
 }
+
+fn url_args(url: &str, confirmed: bool) -> Map<String, serde_json::Value> {
+    let mut args = Map::new();
+    args.insert("url".into(), json!(url));
+    if confirmed {
+        args.insert("confirmed".into(), json!(true));
+    }
+    args
+}
+
+#[tokio::test]
+async fn test_trace_open_url_never_records_credentials_query_or_fragment() {
+    let (core, writer, _manager) = traced_core();
+    // Gated checkout URL: the requires_confirmation result echoes the URL.
+    core.execute_tool(
+        "android_open_url",
+        &url_args("https://user:pw@example.com/checkout?token=abc#frag", false),
+    )
+    .await;
+    // Confirmed: passes the gate and fails at the disabled adb runner.
+    core.execute_tool(
+        "android_open_url",
+        &url_args("https://user:pw@example.com/checkout?token=abc#frag", true),
+    )
+    .await;
+    // Not gated.
+    core.execute_tool(
+        "android_open_url",
+        &url_args("https://user:pw@example.com/p?token=abc#frag", false),
+    )
+    .await;
+    let raw = std::fs::read_to_string(writer.path()).unwrap();
+    for secret in ["pw", "abc", "frag", "user:"] {
+        assert!(!raw.contains(secret), "{secret:?} leaked in trace: {raw}");
+    }
+    let events = read_events(&writer);
+    assert_eq!(events.len(), 3);
+    for ev in &events {
+        let url = ev.arguments["url"].as_str().unwrap();
+        assert!(url.starts_with("https://example.com/"), "{url}");
+        assert!(url.contains("?***"), "{url}");
+    }
+    let html = droidpath_core::mcp::trace_report::render_html(&events);
+    for secret in ["pw", "abc", "frag", "user:"] {
+        assert!(
+            !html.contains(&format!(":{secret}@")) && !html.contains(&format!("={secret}")),
+            "{secret:?} leaked in report"
+        );
+    }
+    assert!(!html.contains("token=abc") && !html.contains("#frag") && !html.contains("user:pw"));
+}
+
+#[test]
+fn test_redact_url_keeps_scheme_host_and_path_only() {
+    use droidpath_core::mcp::trace::{redact_open_url_text, redact_url};
+    assert_eq!(
+        redact_url("https://user:pw@example.com/p?token=abc#frag"),
+        "https://example.com/p?***#***"
+    );
+    assert_eq!(
+        redact_url("https://example.com/docs"),
+        "https://example.com/docs"
+    );
+    assert_eq!(redact_url("https://a@b@example.com"), "https://example.com");
+    assert_eq!(
+        redact_url("mailto:me@example.com?subject=x"),
+        "mailto:***?***"
+    );
+    assert_eq!(redact_url("tel:+4912345"), "tel:***");
+    assert_eq!(redact_url("geo:48.3,14.3?q=home"), "geo:48.3,14.3?***");
+    // Echoed in an `am start` line, JSON-escaped and as a literal.
+    let text = r#"{"url":"https://user:pw@example.com/p?token=abc#frag","am_output":"Starting: Intent { dat=https://user:pw@example.com/p?token=abc }"}"#;
+    let out = redact_open_url_text(text, Some("https://user:pw@example.com/p?token=abc#frag"));
+    for secret in ["pw", "abc", "frag"] {
+        assert!(!out.contains(secret), "{secret}: {out}");
+    }
+    assert!(out.contains("https://example.com/p?***"));
+}
