@@ -384,3 +384,235 @@ async fn test_trace_scrubs_truncated_copy_of_long_typed_text() {
         events[1]
     );
 }
+
+// ---- HTML report (Task 5) ----
+
+use droidpath_core::mcp::trace_report::{
+    escape_html, load_trace, load_trace_with_stats, render_html, render_html_with, ReportMeta,
+};
+
+fn sample_event(seq: u64, tool: &str, result: &str) -> TraceEvent {
+    TraceEvent {
+        seq,
+        ts: chrono::Utc::now(),
+        tool: tool.to_string(),
+        arguments: json!({"target": "Wi-Fi"}),
+        is_error: false,
+        duration_ms: 120,
+        result_preview: result.to_string(),
+        state_before: Some("aaaa".into()),
+        state_after: Some("bbbb".into()),
+        top_labels: vec!["Settings".into()],
+    }
+}
+
+fn sample_error(seq: u64, tool: &str) -> TraceEvent {
+    let mut e = sample_event(seq, tool, "boom");
+    e.is_error = true;
+    e
+}
+
+fn tmp_file(name: &str, content: &[u8]) -> PathBuf {
+    let dir = tempdir_unique();
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join(name);
+    std::fs::write(&p, content).unwrap();
+    p
+}
+
+#[test]
+fn test_trace_report_escapes_html() {
+    let ev = sample_event(1, "android_tap_element", "<script>alert(1)</script>");
+    let html = render_html(&[ev]);
+    assert!(!html.contains("<script>alert(1)</script>"));
+    assert!(html.contains("&lt;script&gt;"));
+}
+
+#[test]
+fn report_summarises_calls_errors_and_time() {
+    let html = render_html(&[sample_event(1, "a", "x"), sample_error(2, "b")]);
+    assert!(html.contains("2 calls"));
+    assert!(html.contains("1 error"));
+    assert!(!html.contains("http://") && !html.contains("https://")); // no external resources
+}
+
+#[test]
+fn report_pluralisation_and_screen_changes() {
+    let html = render_html(&[sample_event(1, "a", "x")]);
+    assert!(html.contains("1 call<"));
+    assert!(html.contains("0 errors"));
+    assert!(html.contains("1 screen change<"));
+    let mut same = sample_event(1, "a", "x");
+    same.state_after = same.state_before.clone();
+    let mut none = sample_event(2, "a", "x");
+    none.state_after = None;
+    let html = render_html(&[same, none]);
+    assert!(html.contains("0 screen changes"));
+    assert!(html.contains("2 calls"));
+    assert!(html.contains("total time 240 ms"));
+    assert!(html.contains("aaaa → ?"));
+}
+
+#[test]
+fn report_empty_trace_is_valid_page() {
+    let html = render_html(&[]);
+    assert!(html.starts_with("<!DOCTYPE html>"));
+    assert!(html.contains("0 calls") && html.contains("0 errors"));
+    assert!(html.trim_end().ends_with("</html>"));
+}
+
+const HOSTILE: &[&str] = &[
+    "<script>alert(1)</script>",
+    "<img src=x onerror=alert(1)>",
+    "\" onmouseover=\"alert(1)",
+    "' onmouseover='alert(1)",
+    "</details></td><script>x</script>",
+];
+
+#[test]
+fn report_escapes_every_dynamic_field_against_hostile_payloads() {
+    for p in HOSTILE {
+        let mut ev = sample_event(1, p, p);
+        ev.arguments = json!({ "k": p, *p: 1 });
+        ev.top_labels = vec![p.to_string()];
+        ev.state_before = Some(p.to_string());
+        ev.state_after = Some(p.to_string());
+        let meta = ReportMeta {
+            title: p.to_string(),
+            skipped: 0,
+        };
+        let html = render_html_with(&[ev], &meta);
+        assert!(!html.contains(p), "raw payload leaked: {p}");
+        // Arguments are JSON-encoded before escaping, so check that form too.
+        let json_form = serde_json::to_string(p).unwrap();
+        let inner = &json_form[1..json_form.len() - 1];
+        if inner != *p {
+            assert!(!html.contains(inner), "json-encoded payload leaked: {p}");
+        }
+        // Static markup only: no script element and no event-handler attribute opened.
+        assert!(!html.contains("<script"));
+        assert!(!html.contains("<img"));
+        assert!(!html.contains("\" onmouseover=\""));
+        assert!(!html.contains("' onmouseover='"));
+        assert!(!html.contains("http://") && !html.contains("https://"));
+        assert!(!html.contains("<link"));
+    }
+}
+
+#[test]
+fn report_has_no_javascript_or_external_resources() {
+    let html = render_html(&[sample_event(1, "a", "x"), sample_error(2, "b")]);
+    let lower = html.to_lowercase();
+    for bad in [
+        "<script",
+        "javascript:",
+        "<link",
+        "<img",
+        "<iframe",
+        "src=",
+        "href=",
+        "@import",
+        "url(",
+    ] {
+        assert!(!lower.contains(bad), "unexpected {bad}");
+    }
+}
+
+#[test]
+fn test_escape_html_covers_all_five_characters() {
+    assert_eq!(escape_html("&<>\"'"), "&amp;&lt;&gt;&quot;&#39;");
+    assert_eq!(escape_html("plain"), "plain");
+}
+
+#[test]
+fn report_marks_errors_and_skipped_lines_in_header() {
+    let meta = ReportMeta {
+        title: "t.jsonl".into(),
+        skipped: 3,
+    };
+    let html = render_html_with(&[sample_error(1, "b")], &meta);
+    assert!(html.contains("3 lines skipped"));
+    assert!(html.contains("class=\"err\""));
+    assert!(html.contains("<title>DroidPath trace: t.jsonl</title>"));
+    let one = render_html_with(
+        &[],
+        &ReportMeta {
+            title: String::new(),
+            skipped: 1,
+        },
+    );
+    assert!(one.contains("1 line skipped"));
+    assert!(!render_html(&[]).contains("skipped"));
+}
+
+#[test]
+fn report_caps_oversized_preview() {
+    let html = render_html(&[sample_event(1, "a", &"y".repeat(100_000))]);
+    assert!(html.len() < 20_000);
+}
+
+#[test]
+fn load_trace_skips_and_counts_bad_lines() {
+    let good = serde_json::to_string(&sample_event(1, "a", "x")).unwrap();
+    let good2 = serde_json::to_string(&sample_event(2, "b", "y")).unwrap();
+    let truncated = &good2[..good2.len() / 2];
+    let content =
+        format!("{good}\n\nnot json\n{{\"seq\":\"wrong shape\"}}\n[1,2]\n{good2}\n{truncated}");
+    let p = tmp_file("t.jsonl", content.as_bytes());
+    let l = load_trace_with_stats(&p).unwrap();
+    assert_eq!(l.events.len(), 2);
+    assert_eq!(l.skipped, 5); // blank, non-json, wrong shape, array, truncated
+    assert_eq!(load_trace(&p).unwrap().len(), 2);
+}
+
+#[test]
+fn load_trace_tolerates_empty_invalid_utf8_and_missing_files() {
+    let p = tmp_file("e.jsonl", b"");
+    let l = load_trace_with_stats(&p).unwrap();
+    assert!(l.events.is_empty() && l.skipped == 0);
+    let p = tmp_file("g.jsonl", b"\xff\xfe garbage\n\x00\x01\n");
+    let l = load_trace_with_stats(&p).unwrap();
+    assert!(l.events.is_empty() && l.skipped == 2);
+    let html = render_html_with(
+        &l.events,
+        &ReportMeta {
+            title: "g".into(),
+            skipped: l.skipped,
+        },
+    );
+    assert!(html.contains("0 calls") && html.contains("2 lines skipped"));
+    let err = load_trace(&p.with_file_name("missing.jsonl")).unwrap_err();
+    assert!(err.contains("missing.jsonl"));
+}
+
+#[test]
+fn report_roundtrips_a_written_trace() {
+    let dir = tempdir_unique();
+    let writer = TraceWriter::create(&dir).unwrap();
+    let line = serde_json::to_string(&sample_event(1, "android_graph_stats", "ok")).unwrap();
+    std::fs::write(writer.path(), format!("{line}\n")).unwrap();
+    let events = load_trace(writer.path()).unwrap();
+    assert!(render_html(&events).contains("android_graph_stats"));
+}
+
+#[test]
+fn report_with_5000_events_renders_quickly() {
+    let events: Vec<TraceEvent> = (0..5000)
+        .map(|i| {
+            let mut e = sample_event(i, "android_tap_element", &"<p>".repeat(1500));
+            if i % 7 == 0 {
+                e.is_error = true;
+            }
+            e
+        })
+        .collect();
+    let start = Instant::now();
+    let html = render_html(&events);
+    assert!(
+        start.elapsed().as_secs_f64() < 5.0,
+        "too slow: {:?}",
+        start.elapsed()
+    );
+    assert!(html.contains("5000 calls"));
+    assert!(html.contains("715 errors"));
+}

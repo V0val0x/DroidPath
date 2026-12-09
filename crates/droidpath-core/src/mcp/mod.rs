@@ -2,6 +2,7 @@ pub mod protocol;
 pub mod schemas;
 pub mod screen_info;
 pub mod trace;
+pub mod trace_report;
 pub mod transport;
 pub mod url_guard;
 pub mod xml_fallback;
