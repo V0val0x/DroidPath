@@ -4,10 +4,11 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use droidpath_core::{
     AttributedUIAction, DaemonClientError, DaemonCommand, DaemonEndpointConfiguration,
-    DaemonTcpClient, DroidPathActionExecutor, DroidPathAdbRunner, ExploreOptions, ExploreOutcome,
-    MacroActionExecutor, MacroExecutionConfiguration, MacroExecutionEngine, NdjsonWireCodec,
-    PathDeviationError, ScreenLayoutHasher, ScreenTransitionEdge, ShadowGraphBridge, ShadowUINode,
-    UIActionKind, WireCodec, WireMessage, WireSnapshotPayload,
+    DaemonTcpClient, DroidPathActionExecutor, DroidPathAdbRunner, DroidPathManager,
+    DroidPathMcpServerCore, ExploreOptions, ExploreOutcome, MacroActionExecutor,
+    MacroExecutionConfiguration, MacroExecutionEngine, NdjsonWireCodec, PathDeviationError,
+    ScreenLayoutHasher, ScreenTransitionEdge, ShadowGraphBridge, ShadowUINode, UIActionKind,
+    WireCodec, WireMessage, WireSnapshotPayload,
 };
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
@@ -1092,4 +1093,42 @@ async fn tcp_client_drop_cleans_pending_waiter_and_wait_for_hello_enables_cold_s
     );
     eof_client.stop().await;
     let _ = eof_accept.await;
+}
+
+#[tokio::test]
+async fn long_press_in_relay_mode_goes_through_the_daemon_swipe_path() {
+    let (port, received) = spawn_mock_daemon(vec!["input"], false, false).await;
+    let tmp = std::env::temp_dir().join(format!("droidpath_lp_{}.json", uuid::Uuid::new_v4()));
+    // Disabled runner: any adb fallback would fail, so success proves the daemon path.
+    let adb = DroidPathAdbRunner::default();
+    adb.set_disabled(true);
+    let manager = DroidPathManager::new(port, tmp, None, adb, None, None);
+    manager.bridge.client.start().await;
+    wait_connected_hello(&manager.bridge.client).await;
+    let core = DroidPathMcpServerCore::new(manager).with_relay_mode();
+
+    let mut args = serde_json::Map::new();
+    args.insert("x".into(), serde_json::json!(200));
+    args.insert("y".into(), serde_json::json!(300));
+    args.insert("duration_ms".into(), serde_json::json!(700));
+    let r = core.execute_tool("android_long_press", &args).await;
+    assert!(!r.is_error, "{}", r.text);
+    assert!(r.text.contains("pressed"), "{}", r.text);
+
+    let cmds: Vec<String> = received
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|c| c.contains("\"cmd\":\"swipe\""))
+        .cloned()
+        .collect();
+    assert_eq!(cmds.len(), 1, "{cmds:?}");
+    assert!(
+        cmds[0].contains("\"cmd\":\"swipe\"")
+            && cmds[0].contains("\"duration_ms\":700")
+            && cmds[0].contains("\"x1\":200")
+            && cmds[0].contains("\"x2\":200"),
+        "unexpected long press cmd: {}",
+        cmds[0]
+    );
 }

@@ -944,3 +944,28 @@ async fn test_screen_info_in_relay_mode_needs_local_adb() {
         r.text
     );
 }
+
+#[tokio::test]
+async fn test_open_url_and_launch_app_in_relay_mode_return_a_clear_error() {
+    let core = open_url_core().with_relay_mode();
+    for (tool, key, value) in [
+        ("android_open_url", "url", "https://example.com/docs"),
+        ("android_launch_app", "package", "com.android.settings"),
+    ] {
+        let mut args = Map::new();
+        args.insert(key.into(), json!(value));
+        let r = core.execute_tool(tool, &args).await;
+        assert!(r.is_error, "{tool}: {}", r.text);
+        assert!(
+            r.text
+                .contains(&format!("{tool} needs a local adb connection")),
+            "{tool}: {}",
+            r.text
+        );
+        assert!(
+            !r.text.contains("disabled"),
+            "{tool} reached adb: {}",
+            r.text
+        );
+    }
+}

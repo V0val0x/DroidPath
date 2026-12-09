@@ -340,7 +340,7 @@
         "readOnlyHint": false,
         "title": "Launch Android App"
       },
-      "description": "Opens an installed Android app by package name on the first connected ADB device (or device_serial) and waits for the foreground window to change. Use it instead of HOME plus launcher search when an agent has to start an app; it returns the foreground window after the launch. It goes through adb, so it needs a USB or relay developer setup, not standalone Companion mode. Hazardous packages stop with requires_confirmation unless confirmed=true.",
+      "description": "Opens an installed Android app by package name on the first connected ADB device (or device_serial) and waits for the foreground window to change. Use it instead of HOME plus launcher search when an agent has to start an app; it returns the foreground window after the launch. It goes through adb, so it needs USB/Wi-Fi adb, not relay or standalone Companion mode. Hazardous packages stop with requires_confirmation unless confirmed=true.",
       "inputSchema": {
         "properties": {
           "confirmed": {
@@ -505,7 +505,7 @@
         "readOnlyHint": false,
         "title": "Open URL or Deep Link on Android"
       },
-      "description": "Opens a URL or deep link (https, market://, geo:, tel:, mailto: or an app's custom scheme) on the first connected ADB device (or device_serial) through an Android VIEW intent. file:, content:, javascript:, intent: and data: URLs are rejected, as are URLs with spaces or shell metacharacters ('&' is allowed only after '?'). Checkout-like or otherwise hazardous URLs stop with requires_confirmation unless confirmed=true. It goes through adb, so it needs a USB or relay developer setup.",
+      "description": "Opens a URL or deep link (https, market://, geo:, tel:, mailto: or an app's custom scheme) on the first connected ADB device (or device_serial) through an Android VIEW intent. file:, content:, javascript:, intent: and data: URLs are rejected, as are URLs with spaces or shell metacharacters ('&' is allowed only after '?'). Checkout-like or otherwise hazardous URLs stop with requires_confirmation unless confirmed=true. It goes through adb, so it needs USB/Wi-Fi adb, not relay mode.",
       "inputSchema": {
         "properties": {
           "confirmed": {

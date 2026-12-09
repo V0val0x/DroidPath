@@ -344,7 +344,7 @@ with DroidPathClient(
 ```
 
 Мост для CLI: `droidpath-mcp --stdio --relay wss://relay.example.com --device-id pixel-8 --relay-token "$DROIDPATH_RELAY_CLIENT_TOKEN"`.
-*(Текущие ограничения в relay-only режиме: `BrowserSession` и `android_get_screen_info` требуют локальный `adb` и недоступны. `android_type_text` с 2.5.1 работает через команду `type_text` протокола демона; старый демон отклоняет её с `unknown_cmd:type_text`.)* Развёртывание и TLS: [**docs/relay.md**](docs/relay.md).
+*(Текущие ограничения в relay-only режиме: `BrowserSession`, `android_get_screen_info`, `android_open_url` и `android_launch_app` требуют локальный `adb` и недоступны. `android_type_text` с 2.5.1 работает через команду `type_text` протокола демона; старый демон отклоняет её с `unknown_cmd:type_text`.)* Развёртывание и TLS: [**docs/relay.md**](docs/relay.md).
 
 ## Интеграции с агентными фреймворками
 
