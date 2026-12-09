@@ -6,152 +6,169 @@
 <title>DroidPath — a route planner for Android agents</title>
 <meta name="description" content="DroidPath gives AI agents a live, structured view of an Android screen and a persistent graph of how screens connect, so multi-step tasks run as one planned route. Rust core, Kotlin daemon, fifteen MCP tools, Python SDK. MIT.">
 <link rel="canonical" href="https://v0val0x.github.io/DroidPath/">
-<meta name="theme-color" content="#f3eee3">
+<meta name="theme-color" content="#fbfbfa">
 <meta property="og:type" content="website">
 <meta property="og:title" content="DroidPath — a route planner for Android agents">
 <meta property="og:description" content="Live accessibility tree + persistent A* screen graph + fifteen MCP tools (all in release 2.5.2). Open source, MIT.">
 <meta property="og:url" content="https://v0val0x.github.io/DroidPath/">
 <meta property="og:image" content="https://v0val0x.github.io/DroidPath/assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f3eee3'/%3E%3Cpath d='M6 24h8V12h12' fill='none' stroke='%231d3557' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='26' cy='12' r='3.5' fill='%23e4572e'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23141414'/%3E%3Crect x='7' y='6' width='18' height='4' fill='%23fbfbfa'/%3E%3Crect x='11' y='14' width='14' height='4' fill='%23ffd60a'/%3E%3Crect x='11' y='22' width='14' height='4' fill='%23fbfbfa'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* Fonts: Source Serif 4 and JetBrains Mono, both SIL OFL 1.1, self-hosted (licences in assets/fonts/). */
+@font-face{font-family:"Source Serif 4";src:url(assets/fonts/source-serif-4-latin-wght-normal.woff2) format("woff2");font-weight:200 900;font-style:normal;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(assets/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800;font-style:normal;font-display:swap}
 :root{
-  --paper:#f3eee3; --paper-2:#ebe4d4; --ink:#14213d; --ink-2:#3a4663; --line:#14213d22;
-  --blue:#1d3557; --orange:#e4572e; --teal:#1b998b; --gold:#e9b44c;
-  --serif:"Fraunces",Georgia,"Times New Roman",serif;
-  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --w:1120px;
+  --bg:#fbfbfa; --ink:#141414; --ink-2:#4b4b48; --rule:#d8d8d4; --rule-2:#ececea; --panel:#f2f2f0;
+  --mark:#ffd60a;
+  --serif:"Source Serif 4","Iowan Old Style","Charter","Georgia",serif;
+  --mono:"JetBrains Mono","SFMono-Regular","Cascadia Mono","Menlo","Consolas",monospace;
+  --w:1180px;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--sans);-webkit-font-smoothing:antialiased;
-  background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:26px 26px}
-a{color:inherit}
-:focus-visible{outline:3px solid var(--orange);outline-offset:3px;border-radius:4px}
-.wrap{width:min(100% - 40px,var(--w));margin-inline:auto}
-.skip{position:absolute;left:-999px;background:var(--ink);color:var(--paper);padding:10px 14px;z-index:9}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 var(--serif);font-optical-sizing:auto;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{background:var(--mark);text-decoration-color:var(--ink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 6px var(--mark)}
+code,kbd{font:500 .84em var(--mono);background:var(--panel);padding:.08em .32em;border:1px solid var(--rule-2)}
+.wrap{width:min(100% - 48px,var(--w));margin-inline:auto}
+.skip{position:absolute;left:-999px;background:var(--ink);color:var(--bg);padding:10px 14px;z-index:9}
 .skip:focus{left:12px;top:12px}
+.mono{font-family:var(--mono)}
 
 /* header */
-header{padding:22px 0}
-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:20px}
-.brand{display:flex;align-items:center;gap:10px;font:800 22px var(--serif);text-decoration:none;letter-spacing:-.02em}
-nav{display:flex;gap:22px;font:500 13px var(--mono);text-transform:uppercase;letter-spacing:.06em;flex-wrap:wrap}
-nav a{text-decoration:none;color:var(--ink-2)}
-nav a:hover{color:var(--orange)}
-nav .gh{border:2px solid var(--ink);padding:5px 12px;border-radius:999px;color:var(--ink)}
-nav .gh:hover{background:var(--ink);color:var(--paper)}
+.top{border-bottom:1px solid var(--ink)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:18px 0 14px;flex-wrap:wrap}
+.brand{font:700 19px var(--mono);text-decoration:none;letter-spacing:-.01em;display:inline-flex;align-items:center;gap:10px}
+.brand svg{flex:none}
+nav ul{display:flex;gap:26px;list-style:none;margin:0;padding:0;font:400 14px var(--mono);flex-wrap:wrap}
+nav a{text-decoration:none}
+nav a:hover{text-decoration:underline}
 
 /* hero */
-.hero{padding:40px 0 20px}
-.hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center}
-.tag{display:inline-flex;gap:8px;align-items:center;font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;
-  border:1.5px solid var(--ink);border-radius:999px;padding:5px 12px;background:#fff8}
-.tag i{width:8px;height:8px;border-radius:50%;background:var(--teal);display:block}
-h1{font:800 clamp(40px,6.4vw,78px)/.98 var(--serif);letter-spacing:-.035em;margin:20px 0 22px;font-variation-settings:"opsz" 144}
-h1 em{font-style:italic;font-weight:400;color:var(--orange)}
-.lede{font-size:19px;color:var(--ink-2);max-width:34em;margin:0 0 28px}
-.cta{display:flex;gap:12px;flex-wrap:wrap}
-.btn{font:500 14px var(--mono);text-decoration:none;padding:13px 20px;border-radius:10px;border:2px solid var(--ink);display:inline-flex;gap:8px;align-items:center;transition:transform .15s,box-shadow .15s}
-.btn.p{background:var(--ink);color:var(--paper);box-shadow:4px 4px 0 var(--orange)}
-.btn.p:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--orange)}
-.btn.s{background:transparent}
-.btn.s:hover{background:var(--ink);color:var(--paper)}
-.meta{margin-top:26px;display:flex;gap:18px;flex-wrap:wrap;font:400 13px var(--mono);color:var(--ink-2)}
-.meta span::before{content:"◆ ";color:var(--orange)}
+.hero{padding:64px 0 56px;border-bottom:1px solid var(--rule)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,13fr) minmax(0,11fr);gap:56px;align-items:start}
+h1{font-weight:620;font-size:clamp(42px,6.2vw,80px);line-height:.98;letter-spacing:-.028em;margin:0 0 28px;max-width:10.5em}
+.lede{font-size:21px;line-height:1.5;color:var(--ink-2);max-width:31em;margin:0 0 32px}
+.cta{display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin-bottom:40px}
+.btn{font:600 15px var(--mono);text-decoration:none;padding:13px 20px;background:var(--ink);color:var(--bg);border:1px solid var(--ink)}
+.btn:hover{background:var(--mark);color:var(--ink)}
+.cta .plain{font:500 15px var(--mono)}
+.spec{display:grid;grid-template-columns:max-content 1fr;margin:0;font:400 14px/1.4 var(--mono);max-width:34em;border-top:1px solid var(--ink)}
+.spec dt,.spec dd{margin:0;padding:8px 0;border-bottom:1px solid var(--rule)}
+.spec dt{color:var(--ink-2);padding-right:28px}
 
-.mapcard{background:#fffdf7;border:2px solid var(--ink);border-radius:18px;padding:14px;box-shadow:10px 10px 0 var(--ink)}
-.mapcard figcaption{font:400 12px var(--mono);color:var(--ink-2);padding:8px 6px 2px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
-svg{display:block;width:100%;height:auto}
-.route{stroke-dasharray:900;stroke-dashoffset:900;animation:draw 2.4s .3s ease forwards}
-@keyframes draw{to{stroke-dashoffset:0}}
-.st{opacity:0;animation:pop .4s ease forwards}
-@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+/* readout figure */
+.readout{margin:0;border:1px solid var(--ink);background:#fff}
+.readout header{display:flex;justify-content:space-between;gap:12px;padding:9px 14px;border-bottom:1px solid var(--ink);font:500 12.5px var(--mono);flex-wrap:wrap}
+.readout header span:last-child{color:var(--ink-2)}
+.ro-body{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:18px;padding:14px 14px 16px;align-items:start}
+.tree{list-style:none;margin:0;padding:0;font:400 12.5px/1.25 var(--mono)}
+.tree li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:4px 6px;border-bottom:1px dotted var(--rule)}
+.tree li .b{color:var(--ink-2);white-space:nowrap}
+.tree li>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree .d1{padding-left:18px}.tree .d2{padding-left:34px}
+.tree .lbl::before{content:"\"";color:var(--ink-2)}.tree .lbl::after{content:"\"";color:var(--ink-2)}
+.tree .cls{color:var(--ink-2)}
+.tree li[data-n]{cursor:default}
+.tree li.on{background:var(--mark)}
+.tree li.on .b,.tree li.on .cls,.tree li.on .lbl::before,.tree li.on .lbl::after{color:var(--ink)}
+.phone{width:112px;height:auto;display:block}
+.phone rect[data-n]{fill:#fff;stroke:var(--ink);stroke-width:5}
+.phone rect[data-n].on{fill:var(--mark)}
+.call{border-top:1px solid var(--ink);padding:12px 14px 14px;font:400 12.5px/1.55 var(--mono);overflow-wrap:anywhere}
+.call .k{color:var(--ink-2)}
+.call b{font-weight:600;background:var(--mark);padding:0 3px}
+.readout figcaption{border-top:1px solid var(--rule);padding:8px 14px;font:400 12px/1.45 var(--mono);color:var(--ink-2)}
 
 /* sections */
-section{padding:84px 0 20px}
-.eyebrow{font:500 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--orange)}
-h2{font:800 clamp(30px,4.2vw,50px)/1.05 var(--serif);letter-spacing:-.03em;margin:10px 0 14px;max-width:16em}
-.sub{max-width:40em;color:var(--ink-2);margin:0 0 36px}
+.sec{padding:56px 0 60px;border-bottom:1px solid var(--rule)}
+.sec>.wrap{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:56px}
+.sec h2{font-weight:620;font-size:clamp(28px,3vw,38px);line-height:1.08;letter-spacing:-.02em;margin:0 0 14px}
+.sec .sub{color:var(--ink-2);margin:0;font-size:17px;max-width:24em}
+.sec .side{align-self:start}
+@media(min-width:981px){.sec .side{position:sticky;top:28px}}
 
-/* line diagram */
-.line{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;padding-top:34px}
-.line::before{content:"";position:absolute;left:0;right:0;top:12px;height:6px;background:var(--blue);border-radius:3px}
-.stop{position:relative;background:#fffdf7;border:2px solid var(--ink);border-radius:14px;padding:22px}
-.stop::before{content:"";position:absolute;top:-30px;left:22px;width:22px;height:22px;border-radius:50%;background:var(--paper);border:6px solid var(--blue)}
-.stop:nth-child(2)::before{border-color:var(--orange)}
-.stop:nth-child(3)::before{border-color:var(--teal)}
-.stop b{font:800 21px var(--serif);display:block;margin-bottom:6px}
-.stop p{margin:0;color:var(--ink-2);font-size:15.5px}
-.stop code{font:500 13px var(--mono);background:var(--paper-2);padding:1px 6px;border-radius:5px}
+/* definition rows */
+.rows{margin:0;border-top:1px solid var(--ink)}
+.rows>div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:28px;padding:16px 0;border-bottom:1px solid var(--rule)}
+.rows dt{font:600 15px/1.5 var(--mono)}
+.rows dd{margin:0}
 
-/* tools */
-.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.ticket{background:#fffdf7;border:2px solid var(--ink);border-radius:12px;padding:16px 18px;position:relative;transition:transform .15s}
-.ticket:hover{transform:translateY(-3px) rotate(-.4deg)}
-.ticket::after{content:"";position:absolute;right:-9px;top:50%;width:16px;height:16px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);transform:translateY(-50%);clip-path:inset(0 0 0 50%)}
-.ticket h3{font:500 14px var(--mono);margin:0 0 6px;color:var(--blue);word-break:break-word}
-.ticket p{margin:0;font-size:14.5px;color:var(--ink-2);line-height:1.5}
-.ticket.hot h3{color:var(--orange)}
-.ticket small{font:400 11px var(--mono);color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
+.log{margin:32px 0 0}
+.log pre{margin:0;background:var(--panel);border:1px solid var(--rule);padding:16px 18px;font:400 13px/1.6 var(--mono);overflow:auto;color:var(--ink)}
+.log pre .c{color:#5b5b57}
+.log figcaption{font:400 13px/1.5 var(--mono);color:var(--ink-2);margin-top:10px}
 
-/* two col */
-.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-.panel{background:var(--ink);color:var(--paper);border-radius:16px;padding:26px}
-.panel h3{font:800 24px var(--serif);margin:0 0 10px}
-.panel ul{margin:0;padding:0;list-style:none}
-.panel li{padding:9px 0 9px 26px;position:relative;border-top:1px solid #f3eee322;font-size:15.5px;color:#e8e2d3}
-.panel li::before{content:"■";position:absolute;left:0;color:var(--gold);font-size:11px;top:14px}
-.panel li:first-child{border-top:0}
-.panel.alt{background:#fffdf7;color:var(--ink);border:2px solid var(--ink)}
-.panel.alt li{color:var(--ink-2);border-color:var(--line)}
-.panel.alt li::before{color:var(--orange)}
+/* tool table */
+.tbl{width:100%;border-collapse:collapse;border-top:1px solid var(--ink);font-size:16.5px}
+.tbl th,.tbl td{text-align:left;vertical-align:top;padding:11px 0;border-bottom:1px solid var(--rule)}
+.tbl thead th{font:500 13px var(--mono);color:var(--ink-2);padding:8px 0}
+.tbl td:first-child,.tbl th:first-child{padding-right:28px;width:17.5em}
+.tbl td:first-child{font:500 14px/1.6 var(--mono);overflow-wrap:anywhere}
+.tbl tr.start td:first-child span{background:var(--mark);padding:1px 4px;margin-left:-4px}
+.tbl caption{caption-side:bottom;text-align:left;font:400 13px var(--mono);color:var(--ink-2);padding-top:10px}
+
+/* safety */
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+.pair h3{font:600 15px var(--mono);margin:0;padding:0 0 10px;border-bottom:1px solid var(--ink)}
+.pair ul{list-style:none;margin:0;padding:0}
+.pair li{padding:12px 0;border-bottom:1px solid var(--rule);font-size:17px}
 
 /* install */
-.tabs{display:flex;gap:8px;margin-bottom:-2px;position:relative;z-index:1;flex-wrap:wrap}
-.tabs button{font:500 13px var(--mono);border:2px solid var(--ink);border-bottom:0;background:var(--paper-2);padding:8px 16px;border-radius:10px 10px 0 0;cursor:pointer;color:var(--ink)}
-.tabs button[aria-selected=true]{background:var(--ink);color:var(--paper)}
-pre{margin:0;background:var(--ink);color:#e8e2d3;border:2px solid var(--ink);border-radius:0 14px 14px 14px;padding:20px 22px;overflow:auto;font:400 14px/1.7 var(--mono)}
-pre .c{color:#8d97b3}pre .k{color:var(--gold)}
-.note{font:400 13px var(--mono);color:var(--ink-2);margin-top:14px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--ink)}
+.tabs button{font:500 14px var(--mono);background:none;border:0;border-bottom:4px solid transparent;padding:10px 12px 8px;cursor:pointer;color:var(--ink-2);margin-bottom:-1px}
+.tabs button:hover{color:var(--ink);border-bottom-color:var(--rule)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--mark)}
+.panel pre{margin:0;background:var(--ink);color:#ededea;padding:20px 22px;overflow:auto;font:400 14px/1.7 var(--mono)}
+pre .c{color:#a3a39e}pre .k{color:var(--mark)}
+.note{font-size:15.5px;color:var(--ink-2);margin:16px 0 0;max-width:40em}
 
-/* surfaces */
-.surf{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
-.surf a{background:#fffdf7;border:2px solid var(--ink);border-radius:12px;padding:16px;text-decoration:none;display:block;transition:background .15s}
-.surf a:hover{background:var(--gold)}
-.surf b{font:800 17px var(--serif);display:block}
-.surf span{font-size:13.5px;color:var(--ink-2);line-height:1.45;display:block;margin-top:4px}
-
-footer{margin-top:90px;border-top:2px solid var(--ink);padding:30px 0 50px;font:400 13px var(--mono);color:var(--ink-2)}
+footer{padding:28px 0 56px;font:400 13.5px var(--mono);color:var(--ink-2)}
 footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-footer a{margin-right:16px}
+footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
 
-@media(max-width:920px){
-  .hero .wrap{grid-template-columns:1fr}
-  .line{grid-template-columns:1fr;gap:42px}.line::before{left:33px;right:auto;top:0;bottom:0;width:6px;height:auto}
-  .stop{margin-left:34px}.stop::before{left:-46px;top:20px}
-  .tools,.two{grid-template-columns:1fr 1fr}
-  .surf{grid-template-columns:1fr 1fr}
+@media(max-width:980px){
+  .hero .wrap{grid-template-columns:minmax(0,1fr);gap:44px}
+  .readout{max-width:560px}
+  .sec>.wrap{grid-template-columns:minmax(0,1fr);gap:24px}
+  .sec .sub{max-width:36em}
 }
-@media(max-width:600px){.tools,.two,.surf{grid-template-columns:1fr}nav{gap:14px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.route{stroke-dashoffset:0}.st{opacity:1}}
+@media(max-width:640px){
+  body{font-size:17px}
+  .wrap{width:min(100% - 32px,var(--w))}
+  .hero{padding:40px 0}
+  .lede{font-size:19px}
+  nav ul{gap:16px}
+  .rows>div{grid-template-columns:1fr;gap:4px}
+  .pair{grid-template-columns:1fr;gap:28px}
+  .tbl thead{display:none}
+  .tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:auto}
+  .tbl tr{border-bottom:1px solid var(--rule);padding:10px 0}
+  .tbl td{border:0;padding:0}
+  .tbl td:first-child{width:auto;padding:0 0 2px}
+  .ro-body{grid-template-columns:minmax(0,1fr);padding:10px}
+  .phone{display:none}
+  .tree{font-size:11.5px}
+  .tree li{padding:4px 4px}
+  .tree .d1{padding-left:10px}.tree .d2{padding-left:18px}
+}
+@media(prefers-reduced-motion:no-preference){.tree li,.phone rect[data-n]{transition:background-color .12s,fill .12s}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header>
+<header class="top">
   <div class="wrap">
     <a class="brand" href="#top" aria-label="DroidPath home">
-      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#14213d"/><path d="M6 24h8V12h12" fill="none" stroke="#f3eee3" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="26" cy="12" r="3.6" fill="#e4572e"/></svg>
+      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#141414"/><rect x="7" y="6" width="18" height="4" fill="#fbfbfa"/><rect x="11" y="14" width="14" height="4" fill="#ffd60a"/><rect x="11" y="22" width="14" height="4" fill="#fbfbfa"/></svg>
       DroidPath
     </a>
     <nav aria-label="Primary">
-      <a href="#how">How it works</a><a href="#tools">Tools</a><a href="#safety">Safety</a><a href="#install">Install</a>
-      <a class="gh" href="https://github.com/V0val0x/DroidPath">GitHub ↗</a>
+      <ul><li><a href="#how">How it works</a></li><li><a href="#tools">Tools</a></li><li><a href="#safety">Safety</a></li><li><a href="#install">Install</a></li><li><a href="https://github.com/V0val0x/DroidPath">GitHub</a></li></ul>
     </nav>
   </div>
 </header>
@@ -160,96 +177,117 @@ footer a{margin-right:16px}
 <div id="top" class="hero">
   <div class="wrap">
     <div>
-      <span class="tag"><i></i> v2.5.2 · open source · MIT</span>
-      <h1>A route planner for <em>Android</em> agents.</h1>
+      <h1>A route planner for Android agents.</h1>
       <p class="lede">A screenshot-per-tap loop re-reads the screen and re-asks the model at every tap. DroidPath reads the live accessibility tree, remembers how screens connect, and plans the whole trip, so “open Night Light” can be one call instead of a loop.</p>
       <div class="cta">
-        <a class="btn p" href="#install">Install in 30 seconds →</a>
-        <a class="btn s" href="https://github.com/V0val0x/DroidPath">View source</a>
+        <a class="btn" href="#install">Install in 30 seconds</a>
+        <a class="plain" href="https://github.com/V0val0x/DroidPath">View source</a>
       </div>
-      <div class="meta"><span>Rust core</span><span>Kotlin on-device daemon</span><span>MCP · stdio / HTTP</span><span>Win · Linux · macOS</span></div>
+      <dl class="spec">
+        <dt>release</dt><dd>v2.5.2, open source, MIT</dd>
+        <dt>core</dt><dd>Rust</dd>
+        <dt>daemon</dt><dd>Kotlin, on-device</dd>
+        <dt>transport</dt><dd>MCP over stdio / HTTP</dd>
+        <dt>hosts</dt><dd>Win, Linux, macOS</dd>
+      </dl>
     </div>
 
-    <figure class="mapcard" style="margin:0">
-      <svg viewBox="0 0 520 380" role="img" aria-label="Route map of an Android Settings graph: Home to Settings, branching to Display then Night Light, Battery, and Network then Internet, with About phone at the end of a scroll.">
-        <rect width="520" height="380" rx="10" fill="#fffdf7"/>
-        <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="9">
-          <path class="route" d="M40 190H150" stroke="#1d3557"/>
-          <path class="route" style="animation-delay:.9s" d="M150 190V90H300H440" stroke="#e4572e"/>
-          <path class="route" style="animation-delay:1.2s" d="M150 190H300V190H440" stroke="#1b998b"/>
-          <path class="route" style="animation-delay:1.5s" d="M150 190V300H300H440" stroke="#e9b44c"/>
-        </g>
-        <g stroke="#14213d" stroke-width="4" fill="#fffdf7">
-          <circle class="st" style="animation-delay:.2s" cx="40" cy="190" r="12"/>
-          <circle class="st" style="animation-delay:.8s" cx="150" cy="190" r="12"/>
-          <circle class="st" style="animation-delay:1.5s" cx="300" cy="90" r="12"/>
-          <circle class="st" style="animation-delay:2.4s" cx="440" cy="90" r="12" fill="#e4572e"/>
-          <circle class="st" style="animation-delay:1.8s" cx="300" cy="190" r="12"/>
-          <circle class="st" style="animation-delay:2.6s" cx="440" cy="190" r="12"/>
-          <circle class="st" style="animation-delay:2.1s" cx="300" cy="300" r="12"/>
-          <circle class="st" style="animation-delay:2.8s" cx="440" cy="300" r="12"/>
-        </g>
-        <g font-family="IBM Plex Mono, monospace" font-size="13" fill="#14213d" font-weight="500">
-          <text x="22" y="226">Home</text>
-          <text x="118" y="226">Settings</text>
-          <text x="262" y="66">Display</text><text x="400" y="66">Night Light</text>
-          <text x="262" y="226">Network</text><text x="410" y="226">Internet</text>
-          <text x="262" y="336">Battery</text><text x="395" y="336">About phone</text>
-        </g>
-        <circle r="9" fill="#14213d" stroke="#fffdf7" stroke-width="3">
-          <animateMotion dur="5s" begin="3s" repeatCount="indefinite" path="M40 190H150V90H300H440" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/>
-        </circle>
-      </svg>
-      <figcaption><span>Illustration: a Settings graph and one planned route</span><span>Nodes = screens · edges = taps</span></figcaption>
+    <figure class="readout" id="readout">
+      <header><span>android_get_ui_tree</span><span>com.android.settings</span></header>
+      <div class="ro-body">
+        <ul class="tree" aria-label="Accessibility tree of the Android Settings screen">
+          <li class="d0"><span class="cls">FrameLayout</span><span class="b">[0,0][1080,2400]</span></li>
+          <li class="d1"><span class="cls">RecyclerView scrollable</span><span class="b">[0,456][1080,2400]</span></li>
+          <li class="d2" data-n="net"><span class="lbl">Network &amp; internet</span><span class="b">[0,480][1080,690]</span></li>
+          <li class="d2" data-n="dev"><span class="lbl">Connected devices</span><span class="b">[0,690][1080,900]</span></li>
+          <li class="d2" data-n="apps"><span class="lbl">Apps</span><span class="b">[0,900][1080,1110]</span></li>
+          <li class="d2" data-n="notif"><span class="lbl">Notifications</span><span class="b">[0,1110][1080,1320]</span></li>
+          <li class="d2" data-n="batt"><span class="lbl">Battery</span><span class="b">[0,1320][1080,1530]</span></li>
+          <li class="d2" data-n="stor"><span class="lbl">Storage</span><span class="b">[0,1530][1080,1740]</span></li>
+          <li class="d2" data-n="sound"><span class="lbl">Sound &amp; vibration</span><span class="b">[0,1740][1080,1950]</span></li>
+          <li class="d2 on" data-n="disp"><span class="lbl">Display</span><span class="b">[0,1950][1080,2160]</span></li>
+          <li class="d2"><span class="lbl">About phone</span><span class="b">below fold</span></li>
+        </ul>
+        <svg class="phone" viewBox="0 0 1080 2400" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="1075" height="2395" fill="#fff" stroke="#141414" stroke-width="5"/>
+          <rect x="60" y="300" width="960" height="110" fill="#ececea"/>
+          <rect data-n="net" x="40" y="480" width="1000" height="200"/>
+          <rect data-n="dev" x="40" y="690" width="1000" height="200"/>
+          <rect data-n="apps" x="40" y="900" width="1000" height="200"/>
+          <rect data-n="notif" x="40" y="1110" width="1000" height="200"/>
+          <rect data-n="batt" x="40" y="1320" width="1000" height="200"/>
+          <rect data-n="stor" x="40" y="1530" width="1000" height="200"/>
+          <rect data-n="sound" x="40" y="1740" width="1000" height="200"/>
+          <rect data-n="disp" class="on" x="40" y="1950" width="1000" height="200"/>
+        </svg>
+      </div>
+      <div class="call"><span class="k">call</span> android_navigate_to_node(target: "Display &gt; Night Light", auto_explore: true)<br><span class="k">route</span> Settings &gt; <b>Display</b> &gt; Night Light</div>
+      <figcaption>Illustration: a Settings screen as labelled nodes with bounds, and one planned route. Hover a node to see its bounds on the screen.</figcaption>
     </figure>
   </div>
 </div>
 
-<section id="how">
+<section id="how" class="sec" aria-labelledby="how-h">
   <div class="wrap">
-    <div class="eyebrow">How it works</div>
-    <h2>Shadow DOM, Spatial Graph, A* router</h2>
-    <p class="sub">Three layers, so the language model only gets involved when there is a real decision to make.</p>
-    <div class="line">
-      <div class="stop"><b>1 · Shadow DOM</b><p>An on-device Kotlin daemon streams the accessibility tree over loopback TCP. Agents read compact, labelled nodes with coordinates instead of screenshots or raw <code>uiautomator</code> XML.</p></div>
-      <div class="stop"><b>2 · Spatial Graph</b><p>Each screen becomes a vertex, each tap or swipe an edge, saved to <code>shadow_graph.json</code>. New edges are recorded automatically while the agent explores.</p></div>
-      <div class="stop"><b>3 · A* router</b><p>Given a target like <code>Display &gt; Night Light</code>, the Rust core finds the shortest known route and executes it locally. No route yet? It falls back to live discovery.</p></div>
+    <div class="side">
+      <h2 id="how-h">Shadow DOM, Spatial Graph, A* router</h2>
+      <p class="sub">Three layers, so the language model only gets involved when there is a decision to make.</p>
+    </div>
+    <div>
+      <dl class="rows">
+        <div><dt>Shadow DOM</dt><dd>An on-device Kotlin daemon streams the accessibility tree over loopback TCP. Agents read compact, labelled nodes with coordinates instead of screenshots or raw <code>uiautomator</code> XML.</dd></div>
+        <div><dt>Spatial Graph</dt><dd>Each screen becomes a vertex, each tap or swipe an edge, saved to <code>shadow_graph.json</code>. New edges are recorded automatically while the agent explores.</dd></div>
+        <div><dt>A* router</dt><dd>Given a target like <code>Display &gt; Night Light</code>, the Rust core finds the shortest known route and executes it locally. No route yet? It falls back to live discovery.</dd></div>
+      </dl>
+      <figure class="log">
+<pre tabindex="0" aria-label="Log excerpt"><span class="c">// benchmarks/logs/agentic_live_2026-12-08.json, liveDeviceProbe (excerpt)</span>
+"droidpathUiTree": { "ok": true, "firstConnectMs": 65.4, "ms": 37.68, "nodeCount": 59 },
+"liveE2eTasks":    { "coldSuccessRatePct": 100, "avgColdMs": 601, "avgWarmMs": 563 },
+"xmlDump":         { "ok": true, "ms": 2504.7, "bytes": 29357 }</pre>
+        <figcaption>Live run on one device: <code>android_get_ui_tree</code> against <code>adb uiautomator dump</code> in the same session, and three navigation targets. Full log: <a href="https://github.com/V0val0x/DroidPath/blob/main/benchmarks/logs/agentic_live_2026-12-08.json">benchmarks/logs/agentic_live_2026-12-08.json</a>; method in <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/benchmarks.md">docs/benchmarks.md</a>.</figcaption>
+      </figure>
     </div>
   </div>
 </section>
 
-<section id="tools">
+<section id="tools" class="sec" aria-labelledby="tools-h">
   <div class="wrap">
-    <div class="eyebrow">Tool surface</div>
-    <h2>Fifteen MCP tools. Same surface for OpenAI and Anthropic schemas.</h2>
-    <p class="sub">Exposed over MCP (<code>stdio</code> or HTTP/SSE). Static JSON schemas for OpenAI and Anthropic function calling ship in the repo. All fifteen ship in release 2.5.2.</p>
-    <div class="tools">
-      <div class="ticket hot"><h3>android_navigate_to_node</h3><p>Multi-hop A* route to a screen or element; <code>auto_explore</code> falls back to live search.</p></div>
-      <div class="ticket hot"><h3>android_explore_and_click</h3><p>Find and tap one element on the current screen, with bounded auto-scroll and edge recording.</p></div>
-      <div class="ticket"><h3>android_get_ui_tree</h3><p>Compact live tree. Optional JPEG for icons and canvases, off by default and blocked on secure screens.</p></div>
-      <div class="ticket"><h3>android_graph_stats</h3><p>Read-only snapshot of the graph: vertices, edges, daemon status.</p></div>
-      <div class="ticket"><h3>android_list_devices</h3><p>USB, Wi-Fi and emulator targets visible to ADB.</p></div>
-      <div class="ticket"><h3>android_tap_element</h3><p>Tap by coordinates or selector; a miss returns structured feedback, not a bare error.</p></div>
-      <div class="ticket"><h3>android_swipe</h3><p>Touch swipe or drag with graph recording.</p></div>
-      <div class="ticket"><h3>android_type_text</h3><p>ASCII and Unicode entry with optional ENTER.</p></div>
-      <div class="ticket"><h3>android_keyevent</h3><p>HOME, BACK, ENTER, APP_SWITCH and other key codes.</p></div>
-      <div class="ticket"><h3>android_launch_app</h3><p>Open an app by package name and get the foreground window back.</p></div>
-      <div class="ticket"><h3>android_wait_for</h3><p>Wait for a label to appear or vanish, so the agent verifies instead of assuming.</p></div>
-      <div class="ticket"><h3>android_set_slider</h3><p>Set brightness or volume to an exact fraction.</p></div>
-      <div class="ticket"><h3>android_long_press</h3><p>Long-press a label or coordinate for context menus and drag handles.</p></div>
-      <div class="ticket"><h3>android_open_url</h3><p>Open a web link or deep link through a VIEW intent; risky URLs need confirmation.</p></div>
-      <div class="ticket"><h3>android_get_screen_info</h3><p>Read-only screen size, density, rotation and orientation.</p></div>
+    <div class="side">
+      <h2 id="tools-h">Fifteen MCP tools. Same surface for OpenAI and Anthropic schemas.</h2>
+      <p class="sub">Exposed over MCP (<code>stdio</code> or HTTP/SSE). Static JSON schemas for OpenAI and Anthropic function calling ship in the repo. All fifteen ship in release 2.5.2.</p>
     </div>
+    <table class="tbl">
+      <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr class="start"><td><span>android_navigate_to_node</span></td><td>Multi-hop A* route to a screen or element; <code>auto_explore</code> falls back to live search.</td></tr>
+        <tr class="start"><td><span>android_explore_and_click</span></td><td>Find and tap one element on the current screen, with bounded auto-scroll and edge recording.</td></tr>
+        <tr><td>android_get_ui_tree</td><td>Compact live tree. Optional JPEG for icons and canvases, off by default and blocked on secure screens.</td></tr>
+        <tr><td>android_graph_stats</td><td>Read-only snapshot of the graph: vertices, edges, daemon status.</td></tr>
+        <tr><td>android_list_devices</td><td>USB, Wi-Fi and emulator targets visible to ADB.</td></tr>
+        <tr><td>android_tap_element</td><td>Tap by coordinates or selector; a miss returns structured feedback, not a bare error.</td></tr>
+        <tr><td>android_swipe</td><td>Touch swipe or drag with graph recording.</td></tr>
+        <tr><td>android_type_text</td><td>ASCII and Unicode entry with optional ENTER.</td></tr>
+        <tr><td>android_keyevent</td><td>HOME, BACK, ENTER, APP_SWITCH and other key codes.</td></tr>
+        <tr><td>android_launch_app</td><td>Open an app by package name and get the foreground window back.</td></tr>
+        <tr><td>android_wait_for</td><td>Wait for a label to appear or vanish, so the agent verifies instead of assuming.</td></tr>
+        <tr><td>android_set_slider</td><td>Set brightness or volume to an exact fraction.</td></tr>
+        <tr><td>android_long_press</td><td>Long-press a label or coordinate for context menus and drag handles.</td></tr>
+        <tr><td>android_open_url</td><td>Open a web link or deep link through a VIEW intent; risky URLs need confirmation.</td></tr>
+        <tr><td>android_get_screen_info</td><td>Read-only screen size, density, rotation and orientation.</td></tr>
+      </tbody>
+      <caption>Marked rows are the two high-level calls an agent should try first.</caption>
+    </table>
   </div>
 </section>
 
-<section id="safety">
+<section id="safety" class="sec" aria-labelledby="safety-h">
   <div class="wrap">
-    <div class="eyebrow">Built for unattended agents</div>
-    <h2>Guard rails enforced by the tool</h2>
-    <p class="sub">An agent that can tap anything can also tap “Pay” or “Factory reset”.</p>
-    <div class="two">
-      <div class="panel">
+    <div class="side">
+      <h2 id="safety-h">Guard rails enforced by the tool</h2>
+      <p class="sub">Built for unattended agents. An agent that can tap anything can also tap “Pay” or “Factory reset”.</p>
+    </div>
+    <div class="pair">
+      <div>
         <h3>Safety &amp; privacy</h3>
         <ul>
           <li>Hazardous actions (payments, transfers, sends, deletes) return <code>requires_confirmation</code> and stop until a human approves.</li>
@@ -257,93 +295,116 @@ footer a{margin-right:16px}
           <li>Password fields are masked on the device; card numbers and one-time codes are scrubbed before anything is hashed or stored.</li>
         </ul>
       </div>
-      <div class="panel alt">
+      <div>
         <h3>Recovering from misses</h3>
         <ul>
           <li>When a label isn’t found, the response carries a screen delta, newly appeared nodes and ranked closest candidates.</li>
           <li><code>needs_selection</code> returns a short, scrubbed candidate list so the agent picks instead of guessing.</li>
-          <li>In the modeled replay comparison, a warm A* route takes 39 tokens per task against 7,673 for a screenshot loop (see docs/benchmarks.md).</li>
+          <li>In the modeled replay comparison, a warm A* route takes 39 tokens per task against 7,673 for a screenshot loop (see <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/benchmarks.md">docs/benchmarks.md</a>).</li>
         </ul>
       </div>
     </div>
   </div>
 </section>
 
-<section id="install">
+<section id="install" class="sec" aria-labelledby="install-h">
   <div class="wrap">
-    <div class="eyebrow">Install</div>
-    <h2>One command to install and configure MCP clients</h2>
-    <p class="sub">Needs Android 8.0+ with USB or wireless debugging, and <code>adb</code>. No root.</p>
-    <div class="tabs" role="tablist" aria-label="Install method">
-      <button role="tab" aria-selected="true" data-t="n">npx (any OS)</button>
-      <button role="tab" aria-selected="false" data-t="u">macOS / Linux</button>
-      <button role="tab" aria-selected="false" data-t="w">Windows</button>
-      <button role="tab" aria-selected="false" data-t="p">Python SDK</button>
+    <div class="side">
+      <h2 id="install-h">One command to install and configure MCP clients</h2>
+      <p class="sub">Needs Android 8.0+ with USB or wireless debugging, and <code>adb</code>. No root.</p>
     </div>
-<pre id="p-n" role="tabpanel"><span class="c"># deploys the daemon over adb and configures MCP clients</span>
+    <div>
+      <div class="tabs" role="tablist" aria-label="Install method">
+        <button role="tab" id="t-n" aria-controls="p-n" aria-selected="true" data-t="n">npx (any OS)</button>
+        <button role="tab" id="t-u" aria-controls="p-u" aria-selected="false" tabindex="-1" data-t="u">macOS / Linux</button>
+        <button role="tab" id="t-w" aria-controls="p-w" aria-selected="false" tabindex="-1" data-t="w">Windows</button>
+        <button role="tab" id="t-p" aria-controls="p-p" aria-selected="false" tabindex="-1" data-t="p">Python SDK</button>
+      </div>
+      <div class="panel">
+<pre id="p-n" role="tabpanel" aria-labelledby="t-n" tabindex="0"><span class="c"># deploys the daemon over adb and configures MCP clients</span>
 npx -y droidpath start --configure
 npx -y droidpath doctor    <span class="c"># checks adb, device, daemon, MCP binary</span>
 
 <span class="c"># the npm package does not bundle the native droidpath-mcp server;</span>
 <span class="c"># the macOS / Linux or Windows tab installs it</span></pre>
-<pre id="p-u" role="tabpanel" hidden><span class="c"># installs droidpath-mcp, deploys the daemon, configures MCP clients</span>
+<pre id="p-u" role="tabpanel" aria-labelledby="t-u" tabindex="0" hidden><span class="c"># installs droidpath-mcp, deploys the daemon, configures MCP clients</span>
 curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh \
   | bash -s -- --configure-mcp all --deploy
 
 droidpath-mcp doctor     <span class="c"># checks ADB, device, daemon, graph</span>
 droidpath-mcp --stdio    <span class="c"># MCP over stdio</span></pre>
-<pre id="p-w" role="tabpanel" hidden><span class="k">$env:DROIDPATH_DEPLOY</span>="1"; <span class="k">$env:DROIDPATH_CONFIGURE_MCP</span>="all"
+<pre id="p-w" role="tabpanel" aria-labelledby="t-w" tabindex="0" hidden><span class="k">$env:DROIDPATH_DEPLOY</span>="1"; <span class="k">$env:DROIDPATH_CONFIGURE_MCP</span>="all"
 irm https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.ps1 | iex
 
 droidpath-mcp doctor</pre>
-<pre id="p-p" role="tabpanel" hidden>pip install droidpath
+<pre id="p-p" role="tabpanel" aria-labelledby="t-p" tabindex="0" hidden>pip install droidpath
 
 <span class="c"># python</span>
 from droidpath import DroidPathClient
 with DroidPathClient() as client:
     r = client.navigate_to_node("Night Light", auto_explore=True)
     print(r.status, r.data)</pre>
-    <p class="note">Release binaries for macOS, Linux and Windows (x86_64 and ARM64) with checksums are on the <a href="https://github.com/V0val0x/DroidPath/releases">releases page</a>. Read the <a href="https://github.com/V0val0x/DroidPath/blob/main/scripts/install.sh">install script</a> before piping it to a shell.</p>
+      </div>
+      <p class="note">Release binaries for macOS, Linux and Windows (x86_64 and ARM64) with checksums are on the <a href="https://github.com/V0val0x/DroidPath/releases">releases page</a>. Read the <a href="https://github.com/V0val0x/DroidPath/blob/main/scripts/install.sh">install script</a> before piping it to a shell.</p>
+    </div>
   </div>
 </section>
 
-<section id="more">
+<section id="more" class="sec" aria-labelledby="more-h">
   <div class="wrap">
-    <div class="eyebrow">Beyond the core</div>
-    <h2>Other surfaces</h2>
-    <p class="sub">&nbsp;</p>
-    <div class="surf">
-      <a href="https://github.com/V0val0x/DroidPath/blob/main/packages/droidpath-sdk-python/README.md"><b>Python SDK</b><span>Typed client, recorded macros, SQLite agent memory.</span></a>
-      <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/computer-use.md"><b>Computer-use adapter</b><span>Backend for Anthropic’s computer-use tool, with the same safety gates.</span></a>
-      <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/relay.md"><b>Cloud relay</b><span>Self-hosted WebSocket broker for devices behind NAT.</span></a>
-      <a href="https://github.com/V0val0x/DroidPath/tree/main/android-app"><b>Companion app</b><span>Standalone mode on the phone via an accessibility service.</span></a>
-      <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/headless-docker.md"><b>Headless Docker</b><span>Parallel agent fleets in containers.</span></a>
+    <div class="side">
+      <h2 id="more-h">Other surfaces</h2>
+      <p class="sub">Beyond the core.</p>
     </div>
-    <p class="note" style="margin-top:26px">Methodology, raw numbers and reproduction commands for every measurement are in <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/benchmarks.md">docs/benchmarks.md</a>. Treat any number without a path to a log as unproven.</p>
+    <div>
+      <dl class="rows">
+        <div><dt><a href="https://github.com/V0val0x/DroidPath/blob/main/packages/droidpath-sdk-python/README.md">Python SDK</a></dt><dd>Typed client, recorded macros, SQLite agent memory.</dd></div>
+        <div><dt><a href="https://github.com/V0val0x/DroidPath/blob/main/docs/computer-use.md">Computer-use adapter</a></dt><dd>Backend for Anthropic’s computer-use tool, with the same safety gates.</dd></div>
+        <div><dt><a href="https://github.com/V0val0x/DroidPath/blob/main/docs/relay.md">Cloud relay</a></dt><dd>Self-hosted WebSocket broker for devices behind NAT.</dd></div>
+        <div><dt><a href="https://github.com/V0val0x/DroidPath/tree/main/android-app">Companion app</a></dt><dd>Standalone mode on the phone via an accessibility service.</dd></div>
+        <div><dt><a href="https://github.com/V0val0x/DroidPath/blob/main/docs/headless-docker.md">Headless Docker</a></dt><dd>Parallel agent fleets in containers.</dd></div>
+      </dl>
+      <p class="note">Methodology, raw numbers and reproduction commands for every measurement are in <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/benchmarks.md">docs/benchmarks.md</a>. Treat any number without a path to a log as unproven.</p>
+    </div>
   </div>
 </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <div>
-      <a href="https://github.com/V0val0x/DroidPath">GitHub</a>
-      <a href="https://pypi.org/project/droidpath/">PyPI</a>
-      <a href="https://github.com/V0val0x/DroidPath/releases">Releases</a>
-      <a href="https://github.com/V0val0x/DroidPath/blob/main/CHANGELOG.md">Changelog</a>
-      <a href="https://github.com/V0val0x/DroidPath/blob/main/SECURITY.md">Security</a>
-    </div>
-    <div>MIT License · © 2026 Kirill Zaitsev</div>
+    <ul>
+      <li><a href="https://github.com/V0val0x/DroidPath">GitHub</a></li>
+      <li><a href="https://pypi.org/project/droidpath/">PyPI</a></li>
+      <li><a href="https://github.com/V0val0x/DroidPath/releases">Releases</a></li>
+      <li><a href="https://github.com/V0val0x/DroidPath/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/V0val0x/DroidPath/blob/main/SECURITY.md">Security</a></li>
+    </ul>
+    <div>MIT License. © 2026 Kirill Zaitsev</div>
   </div>
 </footer>
 
 <script>
 (function(){
-  var tabs=document.querySelectorAll('.tabs button');
-  tabs.forEach(function(b){b.addEventListener('click',function(){
-    tabs.forEach(function(x){x.setAttribute('aria-selected',x===b?'true':'false')});
-    ['n','u','w','p'].forEach(function(k){document.getElementById('p-'+k).hidden=(k!==b.dataset.t)});
-  })});
+  var tabs=[].slice.call(document.querySelectorAll('.tabs button'));
+  function pick(b,focus){
+    tabs.forEach(function(x){var on=x===b;x.setAttribute('aria-selected',on?'true':'false');x.tabIndex=on?0:-1;
+      document.getElementById('p-'+x.dataset.t).hidden=!on});
+    if(focus)b.focus();
+  }
+  tabs.forEach(function(b,i){
+    b.addEventListener('click',function(){pick(b)});
+    b.addEventListener('keydown',function(e){
+      if(e.key==='ArrowRight'){e.preventDefault();pick(tabs[(i+1)%tabs.length],true)}
+      if(e.key==='ArrowLeft'){e.preventDefault();pick(tabs[(i+tabs.length-1)%tabs.length],true)}
+    });
+  });
+  // Hovering a tree node lights its bounds on the screen sketch; leaving restores the route target.
+  var fig=document.getElementById('readout');
+  function light(n){[].forEach.call(fig.querySelectorAll('[data-n]'),function(el){el.classList.toggle('on',el.dataset.n===n)})}
+  [].forEach.call(fig.querySelectorAll('.tree li[data-n]'),function(li){
+    li.addEventListener('mouseenter',function(){light(li.dataset.n)});
+  });
+  fig.querySelector('.tree').addEventListener('mouseleave',function(){light('disp')});
 })();
 </script>
 </body>
