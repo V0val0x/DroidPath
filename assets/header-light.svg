@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="340" viewBox="0 0 1280 340" role="img" aria-labelledby="t d">
+<title id="t">DroidPath</title>
+<desc id="d">Android control for AI agents through the accessibility tree, not screenshots. Drawing of an Android Settings accessibility tree with the Display node selected and the route Settings, Display, Night Light.</desc>
+<rect width="1280" height="340" fill="#fbfbfa"/>
+<line x1="0" y1="339.5" x2="1280" y2="339.5" stroke="#141414"/>
+<g transform="translate(56 92)">
+<rect width="34" height="34" fill="#141414"/>
+<rect x="7" y="6.5" width="20" height="4.5" fill="#fbfbfa"/><rect x="12" y="15" width="15" height="4.5" fill="#ffd60a"/><rect x="12" y="23.5" width="15" height="4.5" fill="#fbfbfa"/>
+</g>
+<text x="104" y="124" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="30" font-weight="700" fill="#141414" letter-spacing="-0.5">DroidPath</text>
+<text x="56" y="186" font-family="Charter, 'Iowan Old Style', 'Palatino Linotype', Georgia, 'DejaVu Serif', serif" font-size="31" font-weight="600" fill="#141414">Android control for AI agents</text>
+<text x="56" y="224" font-family="Charter, 'Iowan Old Style', 'Palatino Linotype', Georgia, 'DejaVu Serif', serif" font-size="31" font-weight="600" fill="#141414">through the accessibility tree,</text>
+<text x="56" y="262" font-family="Charter, 'Iowan Old Style', 'Palatino Linotype', Georgia, 'DejaVu Serif', serif" font-size="31" font-weight="600" fill="#141414">not screenshots.</text>
+<rect x="712.5" y="39.5" width="511" height="261" fill="#ffffff" stroke="#141414"/>
+<line x1="712" y1="73.5" x2="1224" y2="73.5" stroke="#141414"/>
+<text x="726" y="61" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13" font-weight="600" fill="#141414">android_get_ui_tree</text>
+<text x="1210" y="61" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13" fill="#4b4b48">com.android.settings</text>
+<line x1="722" y1="109.5" x2="1214" y2="109.5" stroke="#d8d8d4" stroke-dasharray="1 3"/>
+<text x="730" y="102" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#4b4b48">FrameLayout</text>
+<text x="1206" y="102" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#4b4b48">[0,0][1080,2400]</text>
+<line x1="722" y1="136.5" x2="1214" y2="136.5" stroke="#d8d8d4" stroke-dasharray="1 3"/>
+<text x="746" y="129" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#4b4b48">RecyclerView scrollable</text>
+<text x="1206" y="129" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#4b4b48">[0,456][1080,2400]</text>
+<line x1="722" y1="163.5" x2="1214" y2="163.5" stroke="#d8d8d4" stroke-dasharray="1 3"/>
+<text x="762" y="156" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#141414">"Network &amp; internet"</text>
+<text x="1206" y="156" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#4b4b48">[0,480][1080,690]</text>
+<line x1="722" y1="190.5" x2="1214" y2="190.5" stroke="#d8d8d4" stroke-dasharray="1 3"/>
+<text x="762" y="183" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#141414">"Battery"</text>
+<text x="1206" y="183" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#4b4b48">[0,1320][1080,1530]</text>
+<rect x="722" y="193" width="492" height="24" fill="#ffd60a"/>
+<text x="762" y="210" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#141414">"Display"</text>
+<text x="1206" y="210" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#141414">[0,1950][1080,2160]</text>
+<line x1="722" y1="244.5" x2="1214" y2="244.5" stroke="#d8d8d4" stroke-dasharray="1 3"/>
+<text x="762" y="237" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#141414">"About phone"</text>
+<text x="1206" y="237" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#4b4b48">below fold</text>
+<line x1="712" y1="257.5" x2="1224" y2="257.5" stroke="#141414"/>
+<text x="726" y="285" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="13.5" fill="#141414"><tspan fill="#4b4b48">route </tspan>Settings &gt; <tspan font-weight="700">Display</tspan> &gt; Night Light</text>
+</svg>
