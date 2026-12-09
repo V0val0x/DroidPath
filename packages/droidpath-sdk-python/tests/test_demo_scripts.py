@@ -7,7 +7,7 @@ import re
 import sys
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Iterator, List
+from typing import Any, ClassVar, Iterator, List
 
 import pytest
 
@@ -107,7 +107,7 @@ def test_hazard_stops_the_demo(
         text = '{"status":"requires_confirmation","blocked_action":"Send","hazard_reason":"send"}'
         is_error = False
         status = "requires_confirmation"
-        data = {
+        data: ClassVar[dict[str, str]] = {
             "status": "requires_confirmation",
             "blocked_action": "Send",
             "hazard_reason": "send",
