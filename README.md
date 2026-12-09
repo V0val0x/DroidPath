@@ -1,3 +1,9 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/header-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/header-light.svg">
+  <img alt="DroidPath: Android control for AI agents through the accessibility tree, not screenshots" src="./assets/header-light.svg" width="100%">
+</picture>
+
 # DroidPath
 <!-- mcp-name: io.github.V0val0x/droidpath -->
 
@@ -12,10 +18,10 @@
 [![CodeQL](https://github.com/V0val0x/DroidPath/actions/workflows/codeql.yml/badge.svg)](https://github.com/V0val0x/DroidPath/actions/workflows/codeql.yml)
 [![V0val0x/DroidPath MCP server](https://glama.ai/mcp/servers/V0val0x/DroidPath/badges/score.svg)](https://glama.ai/mcp/servers/V0val0x/DroidPath)
 [![DroidPath MCP server on mcprush](https://mcprush.com/badge/droidpath-mcp/compact.svg)](https://mcprush.com/to/droidpath-mcp?ref=badge)
-[![Platforms: Windows · Linux · macOS · Android](./assets/badges/platforms.svg)](https://github.com/V0val0x/DroidPath)
+[![Platforms: Windows, Linux, macOS, Android](./assets/badges/platforms.svg)](https://github.com/V0val0x/DroidPath)
 [![License: MIT](./assets/badges/license.svg)](./LICENSE)
 
-**English** · [Русская версия (Russian)](README_RU.md) · [Landing Page](https://v0val0x.github.io/DroidPath/) · [Launch Video](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use](docs/computer-use.md) · [Companion](android-app) · [Benchmarks](docs/benchmarks.md) · [Cloud Relay](docs/relay.md) · [Press Kit](docs/press-kit.md) · [Security](SECURITY.md)
+**English** | [Русская версия (Russian)](README_RU.md) | [Landing Page](https://v0val0x.github.io/DroidPath/) | [Launch Video](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) | [Python SDK](packages/droidpath-sdk-python/README.md) | [Computer-Use](docs/computer-use.md) | [Companion](android-app) | [Benchmarks](docs/benchmarks.md) | [Cloud Relay](docs/relay.md) | [Press Kit](docs/press-kit.md) | [Security](SECURITY.md)
 
 </div>
 
@@ -23,7 +29,7 @@
 - **What is different:** it remembers how screens connect in a persistent graph (`shadow_graph.json`), so a known route can run as one tool call instead of one LLM turn per tap. Hazardous actions (payments, deletes) stop at `requires_confirmation` and `FLAG_SECURE` screens pause input.
 - **What you need to start:** Android 8.0+ with USB or wireless debugging and `adb` on the host, no root. The optional Companion APK runs on the phone alone, without a PC (see [Requirements](#requirements)).
 
-## 30-Second Install
+## Install
 
 ```bash
 # 1. npm CLI: deploys the Shadow DOM daemon over adb and writes MCP client configs
@@ -52,7 +58,7 @@ Python SDK (PyPI): `pip install droidpath`
 
 [![Watch DroidPath Stage 1 Launch Video (60s, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4)
 
-**Launch Video (60 fps H.264 + AAC):** [▶ Watch 60s Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) · [30s Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_vertical_30s.mp4) · [15s Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_teaser_15s.mp4) · [Captions (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1.srt) · [Comparison](docs/comparison.md) · [Changelog](CHANGELOG.md)
+**Launch Video (60 fps H.264 + AAC):** [▶ Watch 60s Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) | [30s Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_vertical_30s.mp4) | [15s Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_teaser_15s.mp4) | [Captions (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1.srt) | [Comparison](docs/comparison.md) | [Changelog](CHANGELOG.md)
 
 <div align="center">
 
@@ -67,7 +73,7 @@ Python SDK (PyPI): `pip install droidpath`
 
 ## What is in the box
 
-*Shadow DOM Streaming · Persistent A\* Symbolic UI Router · 15 MCP Tools & Python SDK · Anthropic Computer-Use Adapter · Self-Hostable WebSocket Relay · Standalone Companion App + On-Device JNI A\**
+*Shadow DOM Streaming, Persistent A\* Symbolic UI Router, 15 MCP Tools & Python SDK, Anthropic Computer-Use Adapter, Self-Hostable WebSocket Relay, Standalone Companion App + On-Device JNI A\**
 
 Rust core and `droidpath-mcp` server, Kotlin on-device daemon, persistent A\* graph router, Tauri desktop HUD, Python SDK, Anthropic computer-use adapter, self-hostable relay, headless Docker-Android fleets and the Companion app.
 
@@ -80,7 +86,7 @@ A pure Vision-Language Model (VLM) loop that takes a screenshot at every tap nee
 **DroidPath is an execution layer for autonomous AI agents:**
 
 - **Zero-Roundtrip Multi-Hop Routing (Layer 3 A\*):** Streams live incremental accessibility diffs (`Shadow DOM`) from an on-device Kotlin daemon over loopback TCP, compiles screens into a persistent Spatial Graph (`shadow_graph.json`), and executes multi-screen workflows locally in Rust with 1 LLM call instead of 4–10.
-- **Plug-and-Play Agent Schemas (OpenAI · Anthropic · MCP):** Export ready-to-use JSON function-calling schemas via CLI (`droidpath schemas`), live HTTP (`GET /schemas/openai.json`, `/schemas/anthropic.json`, `/schemas/mcp.json`), or static files in [`schemas/`](./schemas/) — zero custom parsers required.
+- **Plug-and-Play Agent Schemas (OpenAI, Anthropic, MCP):** Export ready-to-use JSON function-calling schemas via CLI (`droidpath schemas`), live HTTP (`GET /schemas/openai.json`, `/schemas/anthropic.json`, `/schemas/mcp.json`), or static files in [`schemas/`](./schemas/) — zero custom parsers required.
 - **Opt-In Hybrid UI Tree + Vision Streaming:** Need visual context for icons or canvases? Pass `include_vision: true` to `android_get_ui_tree` to receive both the structured UI tree and a downscaled, heavily compressed JPEG as multimodal MCP content (`text` + `image`). Off by default and hard-blocked on `FLAG_SECURE` screens.
 - **Self-Correcting Agentic Feedback Loop:** When an element isn't found or a route deviates, DroidPath never returns a bare `"Error"`. It returns structured, PII-redacted telemetry (`screen_delta`, newly appeared nodes, ranked `closest_candidates`, and `suggested_next_actions`).
 - **Official Python SDK (`droidpath`):** Stdlib-only typed client over all 15 MCP tools with portable parameterized macros (`MacroStore`), SQLite episodic/factual `AgentMemory` + `DroidPathAgent`, CDP `BrowserSession`, and `UsageGuard` entitlements.
@@ -183,7 +189,7 @@ The optional Companion APK runs DroidPath entirely on the phone. In standalone m
 
 </div>
 
-Source: [`android-app/`](android-app) · Architecture: [ADR-001](docs/adr/ADR-001-droidpath-companion-architecture.md) · Roadmap: [docs/companion/roadmap.md](docs/companion/roadmap.md)
+Source: [`android-app/`](android-app) | Architecture: [ADR-001](docs/adr/ADR-001-droidpath-companion-architecture.md) | Roadmap: [docs/companion/roadmap.md](docs/companion/roadmap.md)
 
 ## Anthropic Computer-Use Adapter (`droidpath[computer-use]`)
 
@@ -349,12 +355,12 @@ Cells about other projects come from each project's own README (linked in the he
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
-│  AI Agents · Python SDK (droidpath) · Computer-Use Adapter · Claude/OpenAI │
+│  AI Agents, Python SDK (droidpath), Computer-Use Adapter, Claude/OpenAI    │
 └───────────────────────────────┬────────────────────────────────────────────┘
                                 │ MCP (stdio / HTTP+SSE) + /schemas/*.json
                                 ▼
 ┌────────────────────────────────────────────────────────────────────────────┐
-│  droidpath-mcp & droidpath-core (Native Rust · Zero JVM · ~2 MB)           │
+│  droidpath-mcp & droidpath-core (Native Rust, Zero JVM, ~2 MB)             │
 │  • Layer 3 A* Spatial Graph Router & Persistent shadow_graph.json          │
 │  • Self-Correcting Agentic Feedback Loop (Delta + PII-Redacted Ranking)    │
 │  • Hazardous HITL Gatekeeper & FLAG_SECURE Privacy Pause                   │
@@ -367,7 +373,7 @@ Cells about other projects come from each project's own README (linked in the he
             │                                          │ Outbound WebSocket
             ▼                                          ▼
 ┌────────────────────────────────────────────────────────────────────────────┐
-│  android-daemon.jar (app_process) · Companion APK (Standalone + JNI A*)    │
+│  android-daemon.jar (app_process), Companion APK (Standalone + JNI A*)     │
 │  • Event-Driven UiAutomation / AccessibilityService Shadow DOM (live push) │
 │  • Native Zero-Fling Input Injection & Opt-In Compressed Hybrid Vision     │
 └────────────────────────────────────────────────────────────────────────────┘
@@ -403,5 +409,5 @@ node scripts/benchmark_agentic.mjs
 
 ## Community & License
 
-- [Contributing Guide](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security Policy](SECURITY.md) · [Accessibility](ACCESSIBILITY.md)
+- [Contributing Guide](CONTRIBUTING.md) | [Code of Conduct](CODE_OF_CONDUCT.md) | [Security Policy](SECURITY.md) | [Accessibility](ACCESSIBILITY.md)
 - Licensed under the [MIT License](LICENSE).
