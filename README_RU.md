@@ -18,10 +18,10 @@
 [![CodeQL](https://github.com/V0val0x/DroidPath/actions/workflows/codeql.yml/badge.svg)](https://github.com/V0val0x/DroidPath/actions/workflows/codeql.yml)
 [![V0val0x/DroidPath MCP server](https://glama.ai/mcp/servers/V0val0x/DroidPath/badges/score.svg)](https://glama.ai/mcp/servers/V0val0x/DroidPath)
 [![DroidPath MCP server on mcprush](https://mcprush.com/badge/droidpath-mcp/compact.svg)](https://mcprush.com/to/droidpath-mcp?ref=badge)
-[![Platforms: Windows · Linux · macOS · Android](./assets/badges/platforms.svg)](https://github.com/V0val0x/DroidPath)
+[![Platforms: Windows, Linux, macOS, Android](./assets/badges/platforms.svg)](https://github.com/V0val0x/DroidPath)
 [![License: MIT](./assets/badges/license.svg)](./LICENSE)
 
-[English Version](README.md) · **Русская версия** · [Лендинг](https://v0val0x.github.io/DroidPath/) · [Релизное видео](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use](docs/computer-use.md) · [Companion](android-app) · [Для всех](docs/for-everyone.md) · [Интеграции](docs/integrations.md) · [Бенчмарки](docs/benchmarks.md) · [Сравнение](docs/comparison.md) · [Cloud Relay](docs/relay.md) · [Пресс-кит](docs/press-kit.md) · [Статья на Хабре](docs/habr_article.md) · [Безопасность](SECURITY.md)
+[English Version](README.md) | **Русская версия** | [Лендинг](https://v0val0x.github.io/DroidPath/) | [Релизное видео](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) | [Python SDK](packages/droidpath-sdk-python/README.md) | [Computer-Use](docs/computer-use.md) | [Companion](android-app) | [Для всех](docs/for-everyone.md) | [Интеграции](docs/integrations.md) | [Бенчмарки](docs/benchmarks.md) | [Сравнение](docs/comparison.md) | [Cloud Relay](docs/relay.md) | [Пресс-кит](docs/press-kit.md) | [Статья на Хабре](docs/habr_article.md) | [Безопасность](SECURITY.md)
 
 </div>
 
@@ -29,7 +29,7 @@
 - **Чем отличается:** помнит связи между экранами в персистентном графе (`shadow_graph.json`), поэтому известный маршрут выполняется одним вызовом инструмента, а не одним ходом LLM на каждое касание. Опасные действия (платежи, удаление) останавливаются на `requires_confirmation`, а экраны `FLAG_SECURE` ставят ввод на паузу.
 - **Что нужно для старта:** Android 8.0+ с отладкой по USB или Wi-Fi и `adb` на компьютере, root не нужен. Необязательный APK Companion работает на самом телефоне, без ПК (см. [Требования](#требования)).
 
-## Установка за 30 секунд
+## Установка
 
 ```bash
 # 1. npm CLI: разворачивает демон Shadow DOM по adb и пишет конфиги MCP-клиентов
@@ -58,7 +58,7 @@ Python SDK (PyPI): `pip install droidpath`
 
 [![Смотреть релизное видео DroidPath Stage 1 (60 с, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4)
 
-**Релизное видео (60 fps H.264 + AAC):** [▶ Смотреть 60 с Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) · [30 с Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_vertical_30s.mp4) · [15 с Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_teaser_15s.mp4) · [Субтитры (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1.srt) · [История изменений](CHANGELOG.md)
+**Релизное видео (60 fps H.264 + AAC):** [▶ Смотреть 60 с Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) | [30 с Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_vertical_30s.mp4) | [15 с Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_teaser_15s.mp4) | [Субтитры (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1.srt) | [История изменений](CHANGELOG.md)
 
 <div align="center">
 
@@ -73,7 +73,7 @@ Python SDK (PyPI): `pip install droidpath`
 
 ## Что входит
 
-*Shadow DOM стриминг · Персистентный A\* символьный UI-роутер · 15 MCP-инструментов (15 в релизе 2.5.2) и Python SDK · Anthropic Computer-Use адаптер · Self-hosted WebSocket Cloud Relay · Standalone Companion APK + локальный JNI A\**
+*Shadow DOM стриминг, Персистентный A\* символьный UI-роутер, 15 MCP-инструментов (15 в релизе 2.5.2) и Python SDK, Anthropic Computer-Use адаптер, Self-hosted WebSocket Cloud Relay, Standalone Companion APK + локальный JNI A\**
 
 Построен на кроссплатформенном Rust (`droidpath-core`) без JVM, компактном нативном MCP CLI (`droidpath-mcp`, ~2 МБ), Tauri v2 Desktop HUD со встроенным зеркалом экрана (Windows, Linux Wayland/X11, macOS) и нативных установщиках в 1 клик с проверкой SHA-256 (`install.sh` / `install.ps1`). Формат `~/.droidpath/shadow_graph.json` совместим с нативным macOS-приложением [**AndOnMac**](https://github.com/V0val0x/AndOnMac).
 
@@ -88,7 +88,7 @@ Python SDK (PyPI): `pip install droidpath`
 **DroidPath — слой исполнения для автономных ИИ-агентов:**
 
 - **Многошаговая маршрутизация без обращений к LLM (Layer 3 A\*):** стримит живые инкрементальные диффы дерева доступности (`Shadow DOM`) из Kotlin-демона на устройстве по loopback TCP, собирает экраны в персистентный Spatial Graph (`shadow_graph.json`) и выполняет многоэкранные сценарии локально в Rust: **1 вызов LLM вместо 4–10**.
-- **Готовые схемы для агентов (OpenAI · Anthropic · MCP):** JSON-схемы function calling через CLI (`droidpath-mcp schemas`), по HTTP (`GET /schemas/openai.json`, `/schemas/anthropic.json`, `/schemas/mcp.json`) или статическими файлами в [`schemas/`](./schemas/): собственные парсеры не нужны.
+- **Готовые схемы для агентов (OpenAI, Anthropic, MCP):** JSON-схемы function calling через CLI (`droidpath-mcp schemas`), по HTTP (`GET /schemas/openai.json`, `/schemas/anthropic.json`, `/schemas/mcp.json`) или статическими файлами в [`schemas/`](./schemas/): собственные парсеры не нужны.
 - **Опциональный гибрид «дерево UI + картинка»:** `include_vision: true` в `android_get_ui_tree` возвращает структурированное дерево и сжатый JPEG (мультимодальный MCP-контент `text` + `image`). По умолчанию выключено и жёстко заблокировано на экранах `FLAG_SECURE`.
 - **Самокорректирующаяся обратная связь:** если элемент не найден или маршрут отклонился, DroidPath возвращает не голое `"Error"`, а структурированную PII-очищенную телеметрию (`screen_delta`, новые узлы, ранжированные `closest_candidates`, `suggested_next_actions`).
 - **Официальный Python SDK (`droidpath`):** типизированный клиент без внешних зависимостей, переносимые макросы (`MacroStore`), SQLite-память `AgentMemory` + `DroidPathAgent`, CDP-мост `BrowserSession`, лимиты `UsageGuard`.
@@ -300,7 +300,7 @@ with DroidPathClient() as client:
 
 </div>
 
-Исходники: [`android-app/`](android-app) · Архитектура: [ADR-001](docs/adr/ADR-001-droidpath-companion-architecture.md) · План: [docs/companion/roadmap.md](docs/companion/roadmap.md)
+Исходники: [`android-app/`](android-app) | Архитектура: [ADR-001](docs/adr/ADR-001-droidpath-companion-architecture.md) | План: [docs/companion/roadmap.md](docs/companion/roadmap.md)
 
 ## Anthropic Computer-Use адаптер (`droidpath[computer-use]`)
 
@@ -470,12 +470,12 @@ droidpath-mcp trace view ~/.droidpath/traces/trace-<время>-<id>.jsonl [--ou
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
-│  ИИ-агенты · Python SDK (droidpath) · Computer-Use адаптер · Claude/OpenAI │
+│  ИИ-агенты, Python SDK (droidpath), Computer-Use адаптер, Claude/OpenAI    │
 └───────────────────────────────┬────────────────────────────────────────────┘
                                 │ MCP (stdio / HTTP+SSE) + /schemas/*.json
                                 ▼
 ┌────────────────────────────────────────────────────────────────────────────┐
-│  droidpath-mcp и droidpath-core (нативный Rust · без JVM · ~2 МБ)          │
+│  droidpath-mcp и droidpath-core (нативный Rust, без JVM, ~2 МБ)            │
 │  • Layer 3: A* роутер по Spatial Graph, персистентный shadow_graph.json    │
 │  • Самокорректирующаяся обратная связь (дельта + PII-очищенный рейтинг)    │
 │  • Шлюз HITL для опасных действий и пауза на FLAG_SECURE                   │
@@ -488,7 +488,7 @@ droidpath-mcp trace view ~/.droidpath/traces/trace-<время>-<id>.jsonl [--ou
             │                                          │ Исходящий WebSocket
             ▼                                          ▼
 ┌────────────────────────────────────────────────────────────────────────────┐
-│  android-daemon.jar (app_process) · Companion APK (standalone + JNI A*)    │
+│  android-daemon.jar (app_process), Companion APK (standalone + JNI A*)     │
 │  • Событийный Shadow DOM из UiAutomation / AccessibilityService (push)     │
 │  • Нативный ввод без fling и опциональный сжатый гибридный JPEG            │
 └────────────────────────────────────────────────────────────────────────────┘
@@ -551,9 +551,9 @@ cd apps/droidpath-desktop && npm install && npm run tauri dev   # или: npm ru
 - [docs/for-everyone.md](docs/for-everyone.md): путь для тех, кто не разработчик (Companion, MCP-сервер или SDK).
 - [docs/distribution/directories.md](docs/distribution/directories.md): готовые тексты для каталогов и анонсов; все числа привязаны к закоммиченным логам. Отправку выполняет владелец проекта.
 - [docs/distribution/publishing.md](docs/distribution/publishing.md): чек-лист публикации в npm и MCP Registry (требует аккаунтов владельца, ещё не выполнялся).
-- [docs/press-kit.md](docs/press-kit.md) · [REGISTRY_LISTING.md](REGISTRY_LISTING.md) · [docs/getting-started.md](docs/getting-started.md) · [docs/compatibility.md](docs/compatibility.md)
+- [docs/press-kit.md](docs/press-kit.md) | [REGISTRY_LISTING.md](REGISTRY_LISTING.md) | [docs/getting-started.md](docs/getting-started.md) | [docs/compatibility.md](docs/compatibility.md)
 
 ## Сообщество и лицензия
 
-- [Руководство контрибьютора](CONTRIBUTING.md) · [Кодекс поведения](CODE_OF_CONDUCT.md) · [Политика безопасности](SECURITY.md) · [Доступность](ACCESSIBILITY.md)
+- [Руководство контрибьютора](CONTRIBUTING.md) | [Кодекс поведения](CODE_OF_CONDUCT.md) | [Политика безопасности](SECURITY.md) | [Доступность](ACCESSIBILITY.md)
 - Лицензия [MIT](LICENSE) © 2026 Kirill Zaitsev.
