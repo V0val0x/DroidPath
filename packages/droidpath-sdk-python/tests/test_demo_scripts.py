@@ -28,7 +28,9 @@ def load(name: str) -> ModuleType:
 
 @pytest.fixture()
 def client() -> Iterator[DroidPathClient]:
-    instance = DroidPathClient(args=[sys.executable, str(FAKE_SERVER)], timeout=5.0, start_timeout=5.0)
+    instance = DroidPathClient(
+        args=[sys.executable, str(FAKE_SERVER)], timeout=5.0, start_timeout=5.0
+    )
     try:
         yield instance
     finally:
@@ -40,7 +42,8 @@ def test_format_summary_uses_given_numbers() -> None:
     assert common.format_summary(3, 120, None) == (
         "3 tool calls, 120 approx tokens, $n/a (set DROIDPATH_USD_PER_MTOK)"
     )
-    assert common.format_summary(2, 1_000_000, 3.0) == "2 tool calls, 1000000 approx tokens, $3.0000"
+    expected = "2 tool calls, 1000000 approx tokens, $3.0000"
+    assert common.format_summary(2, 1_000_000, 3.0) == expected
 
 
 def test_approx_tokens_matches_benchmark_formula() -> None:
@@ -69,7 +72,10 @@ def test_import_has_no_side_effects(name: str) -> None:
 
 @pytest.mark.parametrize("name", DEMOS)
 def test_demo_prints_summary_with_real_counts(
-    name: str, client: DroidPathClient, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    name: str,
+    client: DroidPathClient,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("DROIDPATH_USD_PER_MTOK", raising=False)
     module = load(name)
@@ -101,7 +107,11 @@ def test_hazard_stops_the_demo(
         text = '{"status":"requires_confirmation","blocked_action":"Send","hazard_reason":"send"}'
         is_error = False
         status = "requires_confirmation"
-        data = {"status": "requires_confirmation", "blocked_action": "Send", "hazard_reason": "send"}
+        data = {
+            "status": "requires_confirmation",
+            "blocked_action": "Send",
+            "hazard_reason": "send",
+        }
 
     meter = common.Meter()
     with pytest.raises(common.DemoStopped):

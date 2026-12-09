@@ -102,4 +102,5 @@ def run_main(run: Callable[[Any], None]) -> int:
 
 
 if __name__ == "__main__":  # pragma: no cover
-    print("Helper module; run maps_route.py, chrome_open_url.py or cursor_fix_loop.py", file=sys.stderr)
+    print("Helper module; run maps_route.py, chrome_open_url.py or cursor_fix_loop.py",
+          file=sys.stderr)
