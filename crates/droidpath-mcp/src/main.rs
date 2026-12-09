@@ -452,6 +452,7 @@ fn run_trace_view(args: &[String]) -> Result<PathBuf, String> {
     Ok(out)
 }
 
+/// The report carries the same session content as the 0600 trace, so it is owner-only too.
 fn write_report(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     let mut opts = std::fs::OpenOptions::new();
@@ -459,9 +460,16 @@ fn write_report(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        opts.mode(0o644);
+        opts.mode(0o600);
     }
-    opts.open(path)?.write_all(bytes)
+    let mut file = opts.open(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // `mode` only applies on creation; tighten a pre-existing report as well.
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    }
+    file.write_all(bytes)
 }
 
 #[tokio::main]
@@ -795,6 +803,22 @@ mod tests {
         .unwrap();
         assert_eq!(out, custom);
         assert!(custom.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn trace_view_report_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let d = trace_dir();
+        let t = d.join("t.jsonl");
+        std::fs::write(&t, "").unwrap();
+        let out = run_trace_view(&vec_args(&["view", t.to_str().unwrap()])).unwrap();
+        assert_eq!(mode(&out), 0o600);
+        // Overwriting a pre-existing, looser report forces 0600 again.
+        std::fs::set_permissions(&out, std::fs::Permissions::from_mode(0o644)).unwrap();
+        run_trace_view(&vec_args(&["view", t.to_str().unwrap()])).unwrap();
+        assert_eq!(mode(&out), 0o600);
     }
 
     #[test]
