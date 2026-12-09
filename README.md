@@ -69,20 +69,20 @@ Python SDK (PyPI): `pip install droidpath`
 
 *Shadow DOM Streaming · Persistent A\* Symbolic UI Router · 15 MCP Tools & Python SDK · Anthropic Computer-Use Adapter · Self-Hostable WebSocket Relay · Standalone Companion App + On-Device JNI A\**
 
-Rust core and `droidpath-mcp` server, Kotlin on-device daemon, persistent A\* graph router, Tauri desktop HUD, Python SDK, Anthropic computer-use adapter, self-hostable relay, headless Docker-Android fleets and the Companion app. Details are in the sections below.
+Rust core and `droidpath-mcp` server, Kotlin on-device daemon, persistent A\* graph router, Tauri desktop HUD, Python SDK, Anthropic computer-use adapter, self-hostable relay, headless Docker-Android fleets and the Companion app.
 
 ---
 
 ## Why DroidPath?
 
-Traditional Android automation tools were built for brittle QA scripts, and pure Vision-Language Model (VLM) loops spend many tokens and many seconds per task taking screenshots at every tap (see the modeled comparison above).
+A pure Vision-Language Model (VLM) loop that takes a screenshot at every tap needs 4.2 LLM calls and 7,673 tokens per task in the modeled comparison below; a warm A\* route needs 1 call and 39 tokens. That comparison is a replay model, not a live-LLM measurement.
 
-**DroidPath is built from the ground up as an execution layer for autonomous AI agents:**
+**DroidPath is an execution layer for autonomous AI agents:**
 
-- **Zero-Roundtrip Multi-Hop Routing (Layer 3 A\*):** Streams live incremental accessibility diffs (`Shadow DOM`) from an on-device Kotlin daemon over loopback TCP, compiles screens into a persistent **Spatial Graph** (`shadow_graph.json`), and executes multi-screen workflows locally in Rust with **1 LLM call instead of 4–10**.
+- **Zero-Roundtrip Multi-Hop Routing (Layer 3 A\*):** Streams live incremental accessibility diffs (`Shadow DOM`) from an on-device Kotlin daemon over loopback TCP, compiles screens into a persistent Spatial Graph (`shadow_graph.json`), and executes multi-screen workflows locally in Rust with 1 LLM call instead of 4–10.
 - **Plug-and-Play Agent Schemas (OpenAI · Anthropic · MCP):** Export ready-to-use JSON function-calling schemas via CLI (`droidpath schemas`), live HTTP (`GET /schemas/openai.json`, `/schemas/anthropic.json`, `/schemas/mcp.json`), or static files in [`schemas/`](./schemas/) — zero custom parsers required.
-- **Opt-In Hybrid UI Tree + Vision Streaming:** Need visual context for icons or canvases? Pass `include_vision: true` to `android_get_ui_tree` to receive both the structured UI tree and a downscaled, heavily compressed JPEG as multimodal MCP content (`text` + `image`). Strictly **off by default** and **hard-blocked on `FLAG_SECURE` screens**.
-- **Self-Correcting Agentic Feedback Loop:** When an element isn't found or a route deviates, DroidPath never returns a bare `"Error"`. It returns structured, **PII-redacted telemetry** (`screen_delta`, newly appeared nodes, ranked `closest_candidates`, and `suggested_next_actions`) so agents recover in 1 turn.
+- **Opt-In Hybrid UI Tree + Vision Streaming:** Need visual context for icons or canvases? Pass `include_vision: true` to `android_get_ui_tree` to receive both the structured UI tree and a downscaled, heavily compressed JPEG as multimodal MCP content (`text` + `image`). Off by default and hard-blocked on `FLAG_SECURE` screens.
+- **Self-Correcting Agentic Feedback Loop:** When an element isn't found or a route deviates, DroidPath never returns a bare `"Error"`. It returns structured, PII-redacted telemetry (`screen_delta`, newly appeared nodes, ranked `closest_candidates`, and `suggested_next_actions`).
 - **Official Python SDK (`droidpath`):** Stdlib-only typed client over all 15 MCP tools with portable parameterized macros (`MacroStore`), SQLite episodic/factual `AgentMemory` + `DroidPathAgent`, CDP `BrowserSession`, and `UsageGuard` entitlements.
 - **Anthropic Computer-Use Adapter (`droidpath[computer-use]`):** Drop-in `computer_toolset_20260801` and `computer_20250124` backend combining live UI trees + compressed JPEGs with DroidPath safety gates.
 - **Self-Hostable WebSocket Cloud Relay (`droidpath-relay`, `--relay`):** Outbound WebSocket NAT traversal from `android-daemon --relay` to `droidpath-mcp --relay` with separate device/client tokens, zero inbound ports and no `adb forward`.
@@ -170,7 +170,7 @@ See [packages/droidpath-sdk-python/README.md](packages/droidpath-sdk-python/READ
 
 ## Android Companion App (standalone mode)
 
-The optional Companion APK runs DroidPath entirely on the phone. In **standalone mode** an Android `AccessibilityService` hosts the same NDJSON daemon protocol on `127.0.0.1:27289`, paired with an **on-device Rust A\* router over JNI (`crates/droidpath-android`)**, so agents need neither a computer nor Shizuku. When **Shizuku** is available the app can also start the existing daemon with shell privileges, and **Developer mode** exposes the relay URL, tokens and a pairing QR for `droidpath-mcp --relay`.
+The optional Companion APK runs DroidPath entirely on the phone. In standalone mode an Android `AccessibilityService` hosts the same NDJSON daemon protocol on `127.0.0.1:27289`, paired with an on-device Rust A\* router over JNI (`crates/droidpath-android`), so agents need neither a computer nor Shizuku. When Shizuku is available the app can also start the existing daemon with shell privileges, and Developer mode exposes the relay URL, tokens and a pairing QR for `droidpath-mcp --relay`.
 
 - No root and no desktop required in standalone mode (`AccessibilityService` + on-device Rust A\* via JNI).
 - First-run onboarding, saved recipes (for example Night Light), live screen tree, run history.
@@ -279,7 +279,7 @@ docker compose -f docker-compose.headless.yml up --build -d
 
 - Dynamic ephemeral ports (`--daemon-port 0`) prevent TCP collisions across parallel workers.
 - `DROIDPATH_HEADLESS=1` waits for `sys.boot_completed=1` and enables exponential backoff `UiAutomation` retries.
-- `ADB_SERVER_SOCKET` routes ADB cleanly across Docker networks or to a host ADB server.
+- `ADB_SERVER_SOCKET` routes ADB across Docker networks or to a host ADB server.
 
 See [**docs/headless-docker.md**](docs/headless-docker.md) for fleet scaling and macOS/CI host-ADB recipes.
 

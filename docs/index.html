@@ -162,7 +162,7 @@ footer a{margin-right:16px}
     <div>
       <span class="tag"><i></i> v2.5.2 · open source · MIT</span>
       <h1>A route planner for <em>Android</em> agents.</h1>
-      <p class="lede">Most agents re-read the screen and re-ask the model at every tap. DroidPath reads the live accessibility tree, remembers how screens connect, and plans the whole trip, so “open Night Light” can be one call instead of a loop.</p>
+      <p class="lede">A screenshot-per-tap loop re-reads the screen and re-asks the model at every tap. DroidPath reads the live accessibility tree, remembers how screens connect, and plans the whole trip, so “open Night Light” can be one call instead of a loop.</p>
       <div class="cta">
         <a class="btn p" href="#install">Install in 30 seconds →</a>
         <a class="btn s" href="https://github.com/V0val0x/DroidPath">View source</a>
@@ -208,8 +208,8 @@ footer a{margin-right:16px}
 <section id="how">
   <div class="wrap">
     <div class="eyebrow">How it works</div>
-    <h2>See the screen. Remember the map. Drive the route.</h2>
-    <p class="sub">Three layers, each doing one job, so the language model only gets involved when there is a real decision to make.</p>
+    <h2>Shadow DOM, Spatial Graph, A* router</h2>
+    <p class="sub">Three layers, so the language model only gets involved when there is a real decision to make.</p>
     <div class="line">
       <div class="stop"><b>1 · Shadow DOM</b><p>An on-device Kotlin daemon streams the accessibility tree over loopback TCP. Agents read compact, labelled nodes with coordinates instead of screenshots or raw <code>uiautomator</code> XML.</p></div>
       <div class="stop"><b>2 · Spatial Graph</b><p>Each screen becomes a vertex, each tap or swipe an edge, saved to <code>shadow_graph.json</code>. New edges are recorded automatically while the agent explores.</p></div>
@@ -246,8 +246,8 @@ footer a{margin-right:16px}
 <section id="safety">
   <div class="wrap">
     <div class="eyebrow">Built for unattended agents</div>
-    <h2>Guard rails live in the tool, not in the prompt.</h2>
-    <p class="sub">An agent that can tap anything can also tap “Pay” or “Factory reset”. DroidPath treats that as a protocol problem.</p>
+    <h2>Guard rails enforced by the tool</h2>
+    <p class="sub">An agent that can tap anything can also tap “Pay” or “Factory reset”.</p>
     <div class="two">
       <div class="panel">
         <h3>Safety &amp; privacy</h3>
@@ -262,7 +262,7 @@ footer a{margin-right:16px}
         <ul>
           <li>When a label isn’t found, the response carries a screen delta, newly appeared nodes and ranked closest candidates.</li>
           <li><code>needs_selection</code> returns a short, scrubbed candidate list so the agent picks instead of guessing.</li>
-          <li>Graph, tree and tool output are designed to keep token use low.</li>
+          <li>In the modeled replay comparison, a warm A* route takes 39 tokens per task against 7,673 for a screenshot loop (see docs/benchmarks.md).</li>
         </ul>
       </div>
     </div>
@@ -272,7 +272,7 @@ footer a{margin-right:16px}
 <section id="install">
   <div class="wrap">
     <div class="eyebrow">Install</div>
-    <h2>One command, then point your client at it.</h2>
+    <h2>One command to install and configure MCP clients</h2>
     <p class="sub">Needs Android 8.0+ with USB or wireless debugging, and <code>adb</code>. No root.</p>
     <div class="tabs" role="tablist" aria-label="Install method">
       <button role="tab" aria-selected="true" data-t="n">npx (any OS)</button>
@@ -310,7 +310,7 @@ with DroidPathClient() as client:
 <section id="more">
   <div class="wrap">
     <div class="eyebrow">Beyond the core</div>
-    <h2>Pick the surface that fits your stack.</h2>
+    <h2>Other surfaces</h2>
     <p class="sub">&nbsp;</p>
     <div class="surf">
       <a href="https://github.com/V0val0x/DroidPath/blob/main/packages/droidpath-sdk-python/README.md"><b>Python SDK</b><span>Typed client, recorded macros, SQLite agent memory.</span></a>
@@ -319,7 +319,7 @@ with DroidPathClient() as client:
       <a href="https://github.com/V0val0x/DroidPath/tree/main/android-app"><b>Companion app</b><span>Standalone mode on the phone via an accessibility service.</span></a>
       <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/headless-docker.md"><b>Headless Docker</b><span>Parallel agent fleets in containers.</span></a>
     </div>
-    <p class="note" style="margin-top:26px">Methodology, raw numbers and reproduction commands for every measurement are in <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/benchmarks.md">docs/benchmarks.md</a>. Read them there rather than trusting a headline.</p>
+    <p class="note" style="margin-top:26px">Methodology, raw numbers and reproduction commands for every measurement are in <a href="https://github.com/V0val0x/DroidPath/blob/main/docs/benchmarks.md">docs/benchmarks.md</a>. Treat any number without a path to a log as unproven.</p>
   </div>
 </section>
 </main>

@@ -69,7 +69,7 @@ Python SDK (PyPI): `pip install droidpath`
 
 *Shadow DOM стриминг · Персистентный A\* символьный UI-роутер · 15 MCP-инструментов (15 в релизе 2.5.2) и Python SDK · Anthropic Computer-Use адаптер · Self-hosted WebSocket Cloud Relay · Standalone Companion APK + локальный JNI A\**
 
-Построен на **кроссплатформенном Rust (`droidpath-core`)** без JVM, компактном нативном **MCP CLI (`droidpath-mcp`, ~2 МБ)**, **Tauri v2 Desktop HUD** со встроенным зеркалом экрана (Windows, Linux Wayland/X11, macOS) и **нативных установщиках в 1 клик с проверкой SHA-256** (`install.sh` / `install.ps1`). Формат `~/.droidpath/shadow_graph.json` совместим с нативным macOS-приложением [**AndOnMac**](https://github.com/V0val0x/AndOnMac).
+Построен на кроссплатформенном Rust (`droidpath-core`) без JVM, компактном нативном MCP CLI (`droidpath-mcp`, ~2 МБ), Tauri v2 Desktop HUD со встроенным зеркалом экрана (Windows, Linux Wayland/X11, macOS) и нативных установщиках в 1 клик с проверкой SHA-256 (`install.sh` / `install.ps1`). Формат `~/.droidpath/shadow_graph.json` совместим с нативным macOS-приложением [**AndOnMac**](https://github.com/V0val0x/AndOnMac).
 
 > **Версии и инструменты.** В релизе **2.5.2** доступны **15 MCP-инструментов** (см. [список инструментов](#стандартизированный-набор-инструментов-15-в-релизе-252)).
 
@@ -77,14 +77,14 @@ Python SDK (PyPI): `pip install droidpath`
 
 ## Почему DroidPath
 
-Классические инструменты автоматизации Android создавались для хрупких QA-скриптов, а чистые циклы с Vision-Language моделью тратят тысячи токенов и десятки секунд на задачу, делая скриншот после каждого касания.
+Цикл с Vision-Language моделью (VLM), который делает скриншот после каждого касания, в модельном сравнении ниже требует 4.2 вызова LLM и 7 673 токена на задачу; тёплый маршрут A\* требует 1 вызов и 39 токенов. Это replay-модель, а не замер с живой LLM.
 
-**DroidPath с нуля спроектирован как слой исполнения для автономных ИИ-агентов:**
+**DroidPath — слой исполнения для автономных ИИ-агентов:**
 
-- **Многошаговая маршрутизация без обращений к LLM (Layer 3 A\*):** стримит живые инкрементальные диффы дерева доступности (`Shadow DOM`) из Kotlin-демона на устройстве по loopback TCP, собирает экраны в персистентный **Spatial Graph** (`shadow_graph.json`) и выполняет многоэкранные сценарии локально в Rust: **1 вызов LLM вместо 4–10**.
+- **Многошаговая маршрутизация без обращений к LLM (Layer 3 A\*):** стримит живые инкрементальные диффы дерева доступности (`Shadow DOM`) из Kotlin-демона на устройстве по loopback TCP, собирает экраны в персистентный Spatial Graph (`shadow_graph.json`) и выполняет многоэкранные сценарии локально в Rust: **1 вызов LLM вместо 4–10**.
 - **Готовые схемы для агентов (OpenAI · Anthropic · MCP):** JSON-схемы function calling через CLI (`droidpath-mcp schemas`), по HTTP (`GET /schemas/openai.json`, `/schemas/anthropic.json`, `/schemas/mcp.json`) или статическими файлами в [`schemas/`](./schemas/): собственные парсеры не нужны.
-- **Опциональный гибрид «дерево UI + картинка»:** `include_vision: true` в `android_get_ui_tree` возвращает структурированное дерево и сжатый JPEG (мультимодальный MCP-контент `text` + `image`). По умолчанию **выключено** и **жёстко заблокировано на экранах `FLAG_SECURE`**.
-- **Самокорректирующаяся обратная связь:** если элемент не найден или маршрут отклонился, DroidPath возвращает не голое `"Error"`, а структурированную **PII-очищенную телеметрию** (`screen_delta`, новые узлы, ранжированные `closest_candidates`, `suggested_next_actions`), чтобы агент восстановился за один ход.
+- **Опциональный гибрид «дерево UI + картинка»:** `include_vision: true` в `android_get_ui_tree` возвращает структурированное дерево и сжатый JPEG (мультимодальный MCP-контент `text` + `image`). По умолчанию выключено и жёстко заблокировано на экранах `FLAG_SECURE`.
+- **Самокорректирующаяся обратная связь:** если элемент не найден или маршрут отклонился, DroidPath возвращает не голое `"Error"`, а структурированную PII-очищенную телеметрию (`screen_delta`, новые узлы, ранжированные `closest_candidates`, `suggested_next_actions`).
 - **Официальный Python SDK (`droidpath`):** типизированный клиент без внешних зависимостей, переносимые макросы (`MacroStore`), SQLite-память `AgentMemory` + `DroidPathAgent`, CDP-мост `BrowserSession`, лимиты `UsageGuard`.
 - **Anthropic Computer-Use адаптер (`droidpath[computer-use]`):** drop-in бэкенд для `computer_toolset_20260801` и `computer_20250124`: живое дерево UI + сжатый JPEG + проверки безопасности DroidPath.
 - **Self-hosted WebSocket Cloud Relay (`droidpath-relay`, `--relay`):** исходящее WebSocket-соединение для устройств за NAT, раздельные токены устройства и клиента, без входящих портов и `adb forward`.
@@ -278,7 +278,7 @@ with DroidPathClient() as client:
 
 ## Android-приложение Companion (standalone-режим)
 
-Необязательный APK Companion запускает DroidPath целиком на телефоне. В **standalone-режиме** Android `AccessibilityService` поднимает тот же NDJSON-протокол демона на `127.0.0.1:27289`, а **Rust A\* роутер через JNI (`crates/droidpath-android`)** работает прямо на устройстве, поэтому не нужны ни компьютер, ни Shizuku. Если доступен **Shizuku**, приложение может запускать существующий демон с shell-правами, а **Developer mode** показывает relay URL, токены и QR-код для `droidpath-mcp --relay`.
+Необязательный APK Companion запускает DroidPath целиком на телефоне. В standalone-режиме Android `AccessibilityService` поднимает тот же NDJSON-протокол демона на `127.0.0.1:27289`, а Rust A\* роутер через JNI (`crates/droidpath-android`) работает прямо на устройстве, поэтому не нужны ни компьютер, ни Shizuku. Если доступен Shizuku, приложение может запускать существующий демон с shell-правами, а Developer mode показывает relay URL, токены и QR-код для `droidpath-mcp --relay`.
 
 - Без root и без компьютера в standalone-режиме (`AccessibilityService` + локальный Rust A\* через JNI).
 - Онбординг, сохранённые рецепты (например Night Light), запись касаний в рецепты, расписания, живое дерево экрана, история запусков, интерфейс на русском и английском.
