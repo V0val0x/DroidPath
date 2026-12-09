@@ -3,9 +3,7 @@
 
 <div align="center">
 
-### Инфраструктура и API для автономных Android ИИ-агентов
-
-*Shadow DOM стриминг · Персистентный A\* символьный UI-роутер · 12 MCP-инструментов в `main` (9 в релизе 2.5.1) и Python SDK · Anthropic Computer-Use адаптер · Self-hosted WebSocket Cloud Relay · Standalone Companion APK + локальный JNI A\**
+### Управление Android для ИИ-агентов через дерево доступности, а не скриншоты
 
 [![PyPI](https://img.shields.io/pypi/v/droidpath?color=brightgreen&label=PyPI)](https://pypi.org/project/droidpath/)
 [![GitHub Release](https://img.shields.io/github/v/release/V0val0x/DroidPath?label=release&color=blue)](https://github.com/V0val0x/DroidPath/releases)
@@ -19,9 +17,44 @@
 
 [English Version](README.md) · **Русская версия** · [Лендинг](https://v0val0x.github.io/DroidPath/) · [Релизное видео](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) · [Python SDK](packages/droidpath-sdk-python/README.md) · [Computer-Use](docs/computer-use.md) · [Companion](android-app) · [Для всех](docs/for-everyone.md) · [Интеграции](docs/integrations.md) · [Бенчмарки](docs/benchmarks.md) · [Сравнение](docs/comparison.md) · [Cloud Relay](docs/relay.md) · [Пресс-кит](docs/press-kit.md) · [Статья на Хабре](docs/habr_article.md) · [Безопасность](SECURITY.md)
 
+</div>
+
+- **Что делает:** даёт ИИ-агенту (через MCP, Python SDK или адаптер computer-use) читать экран Android в виде компактного дерева доступности, нажимать, свайпать и вводить текст; живое дерево стримит демон на телефоне.
+- **Чем отличается:** помнит связи между экранами в персистентном графе (`shadow_graph.json`), поэтому известный маршрут выполняется одним вызовом инструмента, а не одним ходом LLM на каждое касание. Опасные действия (платежи, удаление) останавливаются на `requires_confirmation`, а экраны `FLAG_SECURE` ставят ввод на паузу.
+- **Что нужно для старта:** Android 8.0+ с отладкой по USB или Wi-Fi и `adb` на компьютере, root не нужен. Необязательный APK Companion работает на самом телефоне, без ПК (см. [Требования](#требования)).
+
+## Установка за 30 секунд
+
+```bash
+# 1. npm CLI: разворачивает демон Shadow DOM по adb и пишет конфиги MCP-клиентов
+npx -y droidpath start --configure
+npx -y droidpath doctor          # проверяет adb, устройство, демон, MCP-бинарник и конфиги
+```
+
+> npm-пакет не содержит нативный сервер `droidpath-mcp`: он использует найденный в `~/.droidpath/bin` или в `PATH`, куда его кладёт установщик ниже.
+
+```bash
+# 2. Нативный установщик: Rust MCP-сервер + Kotlin-демон на устройстве + авто-настройка Cursor / Claude / Gemini / Antigravity
+curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh | bash -s -- --configure-mcp all --deploy
+```
+
+Установщик скачивает релизные бинарники и проверяет SHA-256, но вы всё равно передаёте скрипт в shell: сначала [прочитайте `scripts/install.sh`](scripts/install.sh). Для тех, кому не нужен компьютер или код, есть страница [DroidPath для всех](docs/for-everyone.md).
+
+> **Windows PowerShell:** `$env:DROIDPATH_DEPLOY="1"; $env:DROIDPATH_CONFIGURE_MCP="all"; irm https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.ps1 | iex`
+
+Python SDK (PyPI): `pip install droidpath`
+
+### Требования
+
+`adb` на компьютере (`brew install android-platform-tools` / `winget install Google.PlatformTools` / `sudo apt install adb`) и устройство Android 8.0+ с отладкой по USB или Wi-Fi. Root не нужен. Чтобы работать без ПК, используйте **APK Companion** (arm64): он запускает демон на самом телефоне (см. [Android-приложение Companion](#android-приложение-companion-standalone-режим)).
+
+<!-- Слот демо-видео: владелец репозитория добавит автоплей-видео или GIF сюда, когда появится URL вложения. Ссылку на скачивание файла не ставить. -->
+
 [![Смотреть релизное видео DroidPath Stage 1 (60 с, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4)
 
 **Релизное видео (60 fps H.264 + AAC):** [▶ Смотреть 60 с Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) · [30 с Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_vertical_30s.mp4) · [15 с Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_teaser_15s.mp4) · [Субтитры (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1.srt) · [История изменений](CHANGELOG.md)
+
+<div align="center">
 
 <details>
 <summary>Встроенное демо в движении (GIF)</summary>
@@ -32,27 +65,13 @@
 
 </div>
 
-**DroidPath** избавляет ИИ-агентов от медленных и дорогих циклов *«скриншот → рассуждение VLM → клик»* при автоматизации Android. Вместо анализа скриншотов на каждом шаге DroidPath стримит живой **Shadow DOM** из Accessibility/Window API, компилирует переходы между экранами в **персистентный Spatial Graph** и проходит многошаговые маршруты детерминированным **алгоритмом A\*** локально в Rust: **один вызов LLM вместо 4–10** на известном маршруте.
+## Что входит
+
+*Shadow DOM стриминг · Персистентный A\* символьный UI-роутер · 15 MCP-инструментов (15 в релизе 2.5.2) и Python SDK · Anthropic Computer-Use адаптер · Self-hosted WebSocket Cloud Relay · Standalone Companion APK + локальный JNI A\**
 
 Построен на **кроссплатформенном Rust (`droidpath-core`)** без JVM, компактном нативном **MCP CLI (`droidpath-mcp`, ~2 МБ)**, **Tauri v2 Desktop HUD** со встроенным зеркалом экрана (Windows, Linux Wayland/X11, macOS) и **нативных установщиках в 1 клик с проверкой SHA-256** (`install.sh` / `install.ps1`). Формат `~/.droidpath/shadow_graph.json` совместим с нативным macOS-приложением [**AndOnMac**](https://github.com/V0val0x/AndOnMac).
 
-> **Версии и инструменты.** В ветке `main` доступны **12 MCP-инструментов**. В опубликованном релизе **2.5.1** их **9**: `android_launch_app`, `android_wait_for` и `android_set_slider` появятся в следующем релизе (см. [список инструментов](#стандартизированный-набор-инструментов-12-в-main-9-в-релизе-251)).
-
----
-
-## Установка за 30 секунд
-
-```bash
-# Python SDK (PyPI)
-pip install droidpath
-
-# Нативный Rust MCP-сервер + Kotlin-демон на устройстве + авто-настройка Cursor / Claude / Gemini / Antigravity
-curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh | bash -s -- --configure-mcp all --deploy
-```
-
-> **Windows PowerShell:** `$env:DROIDPATH_DEPLOY="1"; $env:DROIDPATH_CONFIGURE_MCP="all"; irm https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.ps1 | iex`
-
-Скрипт скачивает релизные бинарники, поэтому прочитайте его, прежде чем передавать в shell. Для тех, кому не нужен компьютер или код, есть страница [DroidPath для всех](docs/for-everyone.md).
+> **Версии и инструменты.** В релизе **2.5.2** доступны **15 MCP-инструментов** (см. [список инструментов](#стандартизированный-набор-инструментов-15-в-релизе-252)).
 
 ---
 
@@ -76,24 +95,28 @@ curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/inst
 
 ## Сводка бенчмарков
 
-Все числа ниже взяты из сырого лога [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) (`node scripts/benchmark_agentic.mjs --mode live --json`, скомпилированный `target/release/droidpath-mcp`, **Google Pixel 10a**, Android 17, корневой экран `com.android.settings`, **59 живых UI-узлов**). Сравнения с Pure Vision и Appium/XML на нескольких шагах это replay и модель стоимости, а не живые запуски LLM.
+Все числа ниже взяты из сырого лога [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) (`node scripts/benchmark_agentic.mjs --mode live --json`, скомпилированный `target/release/droidpath-mcp`, Google Pixel 10a, Android 17, корневой экран `com.android.settings`, 59 живых UI-узлов), если не назван другой лог. У каждого числа указана методика; две методики задержки определены в [docs/benchmarks.md](docs/benchmarks.md#two-named-latency-methods).
 
-**Живые замеры на Pixel 10a:**
-- **Чтение Shadow DOM (`android_get_ui_tree`):** **`37.68 мс`** в установившемся режиме (**`65.40 мс`** холодное подключение) против **`2 504.7 мс`** у `adb uiautomator dump` (**в 66× быстрее** в установившемся режиме и в 38× при холодном подключении). Размер: **`11 692 байт`** против **`29 357 байт`** XML.
-- **Сквозная живая навигация (`Display`, `Battery`, `About phone`):** **`100%` (3/3)**, в среднем **`601 мс`** при холодном старте (гидрация Seed Graph) и **`563 мс`** на тёплом A\*.
-- **Гибридное зрение (`include_vision: true`, JPEG 540×1212, q45, дерево на 59 узлов):** **`826.45 мс`**, JPEG **`38 742 байт`** против **`704.4 мс`**, PNG **`230 246 байт`** у `adb exec-out screencap -p` (картинка в **5.9× меньше**, но PNG из `screencap` даёт только картинку, без дерева UI, и тут он быстрее).
+**Измерено на реальном устройстве (полный RPC-запрос с хоста):**
+- **`android_get_ui_tree`:** **`37.68 мс`** в установившемся режиме (`65.40 мс` первый вызов, включая подключение) против **`2 504.7 мс`** у `adb uiautomator dump` в том же запуске: примерно в 66× быстрее в установившемся режиме и в 38× на первом вызове. Размер: `11 692 байт` против `29 357 байт` XML. Лог: [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json).
+- **Сквозная живая навигация (`Display`, `Battery`, `About phone`):** `100%` (3/3), в среднем `601 мс` при холодном старте (гидрация Seed Graph) и `563 мс` на тёплом A\*. Лог: [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json).
+- **Гибридное зрение (`include_vision: true`, JPEG 540×1212, q45, дерево на 59 узлов):** `826.45 мс`, JPEG `38 742 байт` против `704.4 мс`, PNG `230 246 байт` у `adb exec-out screencap -p` (картинка в 5.9× меньше, но PNG из `screencap` даёт только картинку, без дерева UI, и тут он быстрее). Лог: [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json).
 
-**Сравнение архитектур на 5 многошаговых задачах (replay + модель стоимости `$3.00 / 1M` входных токенов):**
+**Чтение из локального кэша:** ни один лог в репозитории не измеряет чтение кэша Shadow DOM внутри процесса отдельно, поэтому для него в README числа нет. См. [docs/benchmarks.md](docs/benchmarks.md#two-named-latency-methods).
 
-| Архитектура | Вызовов LLM / задачу | Токенов / задачу | Время / задачу | Оценка стоимости / 1 000 задач | Живой успех |
-|---|---:|---:|---:|---:|---:|
-| **DroidPath (Shadow DOM + A\* роутер)** | **1** | **39** *(тёплый A\*)* / **~1 135** *(холодное дерево)* | **465 мс** *(563 мс на живом тёплом запуске)* | **$0.12** | **100% (3/3)** |
-| **Pure Vision (скриншоты + VLM)** | 4.2 | 7 673 | 9 954 мс | $23.02 *(в 192× дороже)* | не измерялось |
-| **Appium / `uiautomator` XML** | 4.2 | 29 400 | 8 946 мс | $88.20 *(в 735× дороже)* | не измерялось |
+**Модель, а не замер с живой LLM** (replay на mock-демоне плюс модель стоимости `$3.00 / 1M` входных токенов; токены и время задач у двух базовых вариантов это оценки):
 
-**Computer-Use:** воспроизводимый 5-задачный бенчмарк адаптера (mock Android daemon, scripted oracle, не живое устройство) описан с таблицей результатов в [docs/computer-use.md](docs/computer-use.md); запускается скриптом `packages/droidpath-sdk-python/benchmarks/compare_computer_use.py`.
+| Архитектура | Вызовов LLM / задачу | Токенов / задачу | Модельное время / задачу | Оценка стоимости / 1 000 задач | Источник |
+|---|---:|---:|---:|---:|---|
+| **DroidPath (Shadow DOM + A\* роутер)** | 1 | 39 (тёплый A\*) / ~1 135 (mock-дерево на 60 узлов) / 2 923 (живое дерево на 59 узлов) | 465 мс (563 мс на живом тёплом запуске) | $0.12 | [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) |
+| **Pure Vision (скриншоты + VLM)** | 4.2 | 7 673 | 9 954 мс | $23.02 (в 192× больше модельной цифры DroidPath) | [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) |
+| **Appium / `uiautomator` XML** | 4.2 | 29 400 | 8 946 мс | $88.20 (в 735× больше модельной цифры DroidPath) | [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) |
 
-**Нулевая стоимость:** набор `benchmarks/free/free_bench.py` (без ключей и LLM: точность дерева, задержка, шлюз безопасности) описан в [docs/benchmarks.md](docs/benchmarks.md), раздел 5, лог `benchmarks/free/logs/free_results.json`. В нём же честно перечислены провалы: оракулы Bluetooth, яркости и секундомера не прошли из-за нечёткого `explore_and_click` на непомеченных элементах.
+Отношения 192× и 735× это отношения модельных стоимостей, а не измеренная экономия. Живой успех (3/3) относится только к навигационному набору DroidPath; базовые варианты вживую не запускались.
+
+**Computer-Use:** воспроизводимый 5-задачный бенчмарк адаптера (mock Android daemon, scripted oracle, не живое устройство и не живая LLM) описан с таблицей результатов в [docs/computer-use.md](docs/computer-use.md); запускается скриптом `packages/droidpath-sdk-python/benchmarks/compare_computer_use.py`. Файла лога в `benchmarks/` у него пока нет, поэтому числа здесь не приводятся.
+
+**Нулевая стоимость и AndroidWorld:** набор без ключей (`benchmarks/free/free_bench.py`, лог `benchmarks/free/logs/free_results.json`) честно перечисляет свои провалы в [docs/benchmarks.md](docs/benchmarks.md). Первый пилот AndroidWorld (`benchmarks/androidworld/RESULTS_2026-12-08.md`) пока не годится как число для DroidPath: ветка DroidPath набрала 0/20 по причинам harness, которые ещё разбираются.
 
 Полная методология и команды воспроизведения: [**docs/benchmarks.md**](docs/benchmarks.md). Любое число без пути к логу следует считать недоказанным.
 
@@ -115,6 +138,8 @@ curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/inst
 # Если устройство уже подключено, сразу разверните демон:
 curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh | bash -s -- --configure-mcp all --deploy
 ```
+
+Сначала прочитайте скрипт: [`scripts/install.sh`](scripts/install.sh) — ровно тот файл, который скачивает и запускает эта команда.
 
 **Windows (PowerShell):**
 ```powershell
@@ -230,7 +255,7 @@ droidpath mcp --stdio             # Нативный Rust MCP-сервер с а
 
 ## Python SDK (`droidpath`)
 
-Официальный SDK без внешних зависимостей оборачивает MCP-инструменты типизированными методами (9 в релизе 2.5.1, 12 в `main`), добавляет переносимые макросы, SQLite-память агента и мост Chrome DevTools:
+Официальный SDK без внешних зависимостей оборачивает MCP-инструменты типизированными методами (15 в релизе 2.5.2), добавляет переносимые макросы, SQLite-память агента и мост Chrome DevTools:
 
 ```bash
 pip install droidpath
@@ -319,7 +344,7 @@ with DroidPathClient(
 ```
 
 Мост для CLI: `droidpath-mcp --stdio --relay wss://relay.example.com --device-id pixel-8 --relay-token "$DROIDPATH_RELAY_CLIENT_TOKEN"`.
-*(Текущее ограничение: `BrowserSession` требует локальный `adb` и недоступен в relay-only режиме. `android_type_text` с 2.5.1 работает через протокол демона и в relay-режиме.)* Развёртывание и TLS: [**docs/relay.md**](docs/relay.md).
+*(Текущие ограничения в relay-only режиме: `BrowserSession` и `android_get_screen_info` требуют локальный `adb` и недоступны. `android_type_text` с 2.5.1 работает через команду `type_text` протокола демона; старый демон отклоняет её с `unknown_cmd:type_text`.)* Развёртывание и TLS: [**docs/relay.md**](docs/relay.md).
 
 ## Интеграции с агентными фреймворками
 
@@ -375,9 +400,9 @@ docker compose -f docker-compose.headless.yml up --build -d
 
 ---
 
-## Стандартизированный набор инструментов (12 в `main`, 9 в релизе 2.5.1)
+## Стандартизированный набор инструментов (15 в релизе 2.5.2)
 
-В `main` зарегистрировано **12 инструментов**; в опубликованном релизе **2.5.1** доступны первые девять. Три последних помечены *(следующий релиз)*. Набор одинаков в MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`) и Anthropic (`schemas/anthropic-tools.json`):
+Релиз **2.5.2** содержит **15 инструментов**. Набор одинаков в MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`) и Anthropic (`schemas/anthropic-tools.json`):
 
 | Инструмент | Роль |
 |---|---|
@@ -390,9 +415,48 @@ docker compose -f docker-compose.headless.yml up --build -d
 | `android_swipe` | Свайп / перетаскивание через демон без fling с записью в граф. |
 | `android_type_text` | Ввод ASCII и Unicode (безопасное квотирование / вставка через буфер) + опциональный ENTER. |
 | `android_keyevent` | Системные и аппаратные кнопки (`HOME`, `BACK`, `ENTER`, `APP_SWITCH` и др.). |
-| `android_launch_app` | Открывает установленное приложение по имени пакета и возвращает окно переднего плана (опасные пакеты требуют подтверждения). *(следующий релиз)* |
-| `android_wait_for` | Ждёт появления или исчезновения текста или content-desc, чтобы агент проверял смену экрана, а не предполагал её. *(следующий релиз)* |
-| `android_set_slider` | Выставляет ползунок (яркость, громкость) на точную долю; обычный свайп не попадает надёжно. *(следующий релиз)* |
+| `android_launch_app` | Открывает установленное приложение по имени пакета и возвращает окно переднего плана (опасные пакеты требуют подтверждения). |
+| `android_wait_for` | Ждёт появления или исчезновения текста или content-desc, чтобы агент проверял смену экрана, а не предполагал её. |
+| `android_set_slider` | Выставляет ползунок (яркость, громкость) на точную долю; обычный свайп не попадает надёжно. |
+| `android_long_press` | Долгое нажатие на узел по метке или по координатам x/y, `duration_ms` (по умолчанию 600): контекстные меню, ручки перетаскивания. |
+| `android_open_url` | Открывает веб-ссылку или deep link (https, market://, geo:, tel:, mailto: или схему приложения) через VIEW intent. URL с `file:`, `content:`, `javascript:`, `intent:` и `data:` отклоняются; ссылки вроде оформления заказа требуют подтверждения. Нужен `adb`. |
+| `android_get_screen_info` | Размер экрана, плотность, поворот и ориентация (только чтение). Нужен `adb`. |
+
+---
+
+## Trace & replay (просмотр сессии)
+
+Запишите каждый вызов инструмента за сессию и откройте запись как HTML-отчёт:
+
+```bash
+droidpath-mcp --trace ~/.droidpath/traces          # или переменная DROIDPATH_TRACE_DIR
+droidpath-mcp trace view ~/.droidpath/traces/trace-<время>-<id>.jsonl [--out report.html]
+```
+
+- `--trace <dir>` пишет по одному файлу `trace-<время UTC>-<id>.jsonl` на запуск сервера и выводит путь в stderr. `DROIDPATH_TRACE_DIR` служит только значением по умолчанию: `--trace` приоритетнее, пустое значение игнорируется. На Unix файл создаётся с правами `0600`.
+- В каждой строке: имя инструмента, аргументы, длительность, признак ошибки, хеш экрана до и после, до пяти подписей с экрана и превью результата (не более 2000 символов).
+- Вводимый текст не сохраняется: для `android_type_text` аргументы заменяются на `***`, результат заменяется сводкой, подписи экрана не записываются. Текст, введённый ранее в сессии (3 символа и больше), вычищается из последующих подписей, превью и аргументов, а все строки проходят через `redact_pii` (номера карт, OTP-коды).
+- Остальные подписи на экране и результаты инструментов (названия приложений, сообщения, адреса) сохраняются как есть после этой обработки. Проверьте трейс, прежде чем прикладывать его к публичному issue.
+- Сбой записи трейса не ломает вызов инструмента: ошибка попадает только в stderr.
+- `trace view` создаёт один самодостаточный HTML-файл (встроенный CSS, без JavaScript и внешних ресурсов): число вызовов, ошибки, суммарное время инструментов, смены экрана и таблица всех вызовов. Без `--out` отчёт лежит рядом с трейсом с расширением `.html`. Перезаписать сам файл трейса команда отказывается, отчёт тоже создаётся с правами `0600` на Unix. Битые строки пропускаются и учитываются в отчёте.
+
+«Просмотр» здесь значит чтение записанной сессии; `trace view` не выполняет вызовы заново.
+
+---
+
+## DroidPath и другие инструменты
+
+Ячейки про другие проекты взяты из их собственных README (ссылки в заголовке, открыты 2026-12-09); «не проверено» означает, что README об этом не говорит, а мы сами не тестировали. Полная таблица с источниками: [docs/comparison.md](docs/comparison.md).
+
+| | **DroidPath** | [mobile-mcp](https://github.com/mobile-next/mobile-mcp) | [Droidrun / Mobilerun](https://github.com/droidrun/droidrun) | [Maestro](https://github.com/mobile-dev-inc/Maestro) | [Appium](https://github.com/appium/appium) |
+|---|---|---|---|---|---|
+| iOS | Нет | Симулятор и реальное устройство | Реальное устройство и симулятор | Симулятор; «Physical iOS devices are not yet supported» | Да, через драйверы вроде `xcuitest` |
+| Нужен ПК | Да, либо APK Companion на телефоне | Да (Node.js 20+, SDK-инструменты платформы) | Работает на вашей машине с `adb`; есть облако | Да (Java 17+) | Серверный процесс на хосте |
+| Чем читает экран | Дерево доступности; JPEG только по запросу | Снимки доступности, скриншоты как альтернатива | Дерево доступности плюс скриншоты | Слой доступности | WebDriver; формат для LLM не проверено |
+| Цена на токены | Только модель ([docs/benchmarks.md](docs/benchmarks.md)) | Не проверено (в README нет цифр) | Не проверено | Не проверено | Не проверено |
+| Лицензия | MIT | Apache-2.0 | MIT | Apache-2.0 | Apache-2.0 |
+
+**Если нужен iOS, берите другой инструмент:** в README mobile-mcp, Droidrun и Appium заявлена поддержка iOS, а DroidPath её не поддерживает. Для повторяемых тестовых наборов, а не агентов, созданы Maestro и Appium.
 
 ---
 

@@ -8,6 +8,42 @@ This benchmark suite compares **DroidPath (Shadow DOM + Layer 3 A* Spatial Graph
 
 ---
 
+## Two named latency methods
+
+Latency numbers in this repository come with the name of one of these two
+methods and a path to a log. A number with neither is not used.
+
+**Local Shadow DOM cache read.** The time for the component that holds the screen
+tree to answer from its in-memory copy of the latest daemon snapshot, measured
+inside that process: no MCP framing, no hop to the phone. It says how cheap the
+data structure is. It is not what an agent experiences.
+
+**Full RPC round-trip from the host.** The time on the host from sending the
+tool call (`android_get_ui_tree`) until the complete response has arrived, as an
+agent or SDK client sees it: MCP framing over stdio, the connection to the
+daemon, serialisation of the tree, and for the first call the connect itself.
+"Steady state" means the second call on an open connection; "cold connect"
+means the first call. This is the method behind every device latency number in
+the README.
+
+Which existing logs measure which:
+
+| Log | Method | What it holds |
+|---|---|---|
+| `benchmarks/logs/agentic_live_2026-12-08.json` (`liveDeviceProbe`) | Full RPC round-trip from the host | Pixel 10a, 59 nodes: 37.68 ms steady state, 65.40 ms first call; `adb` baselines in the same run |
+| `benchmarks/free/logs/free_results.json` (`latency_ms`) | Full RPC round-trip from the host (Python SDK `get_ui_tree`, 40 calls) | Emulator `emulator-5554`: median 7.2 ms, p95 46.9 ms |
+| `benchmarks/logs/agentic_live_2026-12-08.json` (`measuredLocalRpc`) | Full RPC round-trip to a local `droidpath-mcp` with no device attached | `tools/list` and `android_graph_stats` only; says nothing about screen reads |
+
+**No log in the repository measures the local Shadow DOM cache read.** An earlier
+headline figure (about a third of a millisecond) was a cached read of that kind, taken before the stale-tree
+fix; its log was not kept and it was never re-measured, so it is removed from
+the README, the landing page and the articles. It survives only, labelled as
+historical, in `docs/compatibility.md`. Real-device and emulator numbers are not
+comparable with each other: the emulator row shows only that the method works
+there.
+
+---
+
 ## Measured Results (Live Unlocked Pixel 10a Hardware + Replay Suite)
 
 > **Transparency Note:** This table is generated from the raw log
@@ -18,17 +54,17 @@ This benchmark suite compares **DroidPath (Shadow DOM + Layer 3 A* Spatial Graph
 > model, not live LLM runs; the token and cost formulas are under **Methodology & Token Model**.
 > Any number without a path to a log should be deleted, not trusted.
 
-### 1. Live Hardware Probe (Unlocked Google Pixel 10a · `com.android.settings`, 59 Nodes)
+### 1. Live Hardware Probe, measured on device (Unlocked Google Pixel 10a · `com.android.settings`, 59 Nodes)
 
 | Primitive / Method | Status | Measured Latency | Payload Size | Notes |
 |---|---|---:|---:|---|
-| **DroidPath `android_get_ui_tree` (steady-state)** | `ok` | **37.68 ms** | **11,692 bytes** (~2,923 tok) | 59 live UI nodes from the local Shadow DOM stream (**66×** faster than `uiautomator`) |
-| **DroidPath `android_get_ui_tree` (cold connect)** | `ok` | **65.40 ms** | **11,692 bytes** (~2,923 tok) | First TCP connect + live snapshot (**38×** faster than `uiautomator`) |
+| **DroidPath `android_get_ui_tree` (steady-state, full RPC round-trip from the host)** | `ok` | **37.68 ms** | **11,692 bytes** (~2,923 tok) | 59 live UI nodes from the local Shadow DOM stream (**66×** faster than `uiautomator`) |
+| **DroidPath `android_get_ui_tree` (cold connect, full RPC round-trip from the host)** | `ok` | **65.40 ms** | **11,692 bytes** (~2,923 tok) | First TCP connect + live snapshot (**38×** faster than `uiautomator`) |
 | **DroidPath Hybrid Vision (`include_vision: true`)** | `ok` | **826.45 ms** | **38,742 bytes** JPEG (540×1212) | 59 live UI nodes + compressed JPEG (q45, **5.9×** smaller than raw PNG) |
 | **`adb exec-out screencap -p` (raw PNG)** | `ok` | **704.4 ms** | **230,246 bytes** PNG | Visual capture only: no structured UI tree |
 | **`adb exec-out uiautomator dump /dev/tty` (XML)** | `ok` | **2,504.7 ms** | **29,357 bytes** (~7,340 tok) | Requires stopping the `UiAutomation` daemon; **2.5×** more text tokens than Shadow DOM |
 
-### 2. Live End-to-End Hardware Navigation (Google Pixel 10a · Real Seed Hydration → Warm A*)
+### 2. Live End-to-End Hardware Navigation, measured on device (Google Pixel 10a · Real Seed Hydration → Warm A*)
 
 | Task (`Settings → Target`) | Cold-Start (Seed Hydration) | Cold Status | Warm A* Graph | Warm Status | Live Success Rate |
 |---|---:|---|---:|---|---:|
@@ -37,20 +73,20 @@ This benchmark suite compares **DroidPath (Shadow DOM + Layer 3 A* Spatial Graph
 | `Settings → About phone` | **713.7 ms** | `arrived` | **680.8 ms** *(1 step)* | `arrived` | 100% |
 | **Average across live suite** | **601 ms** | **100% (3/3)** | **563 ms** | **100% (3/3)** | **100%** |
 
-### 3. Local MCP Runtime Micro-Benchmarks (Measured)
+### 3. Local MCP Runtime Micro-Benchmarks (measured with no device attached; full RPC round-trip to local `droidpath-mcp`)
 
 | Metric | Measured Value |
 |---|---|
 | `tools/list` JSON-RPC latency (12 tools) | **0.45 ms** |
 | `android_graph_stats` JSON-RPC latency | **0.64 ms** |
 | Pre-hydrated Seed Graph loaded at boot | **20 vertices / 19 edges** |
-| Compact Shadow DOM tree (60-node mock Settings screen) | **4,537 bytes (~1,135 tokens)** |
+| Compact Shadow DOM tree (60-node mock Settings screen, size only) | **4,537 bytes (~1,135 tokens)** |
 
-### 4. Architecture & Cost Comparison (5 WebArena-Style Multi-Step Tasks · Replay + API Cost Model)
+### 4. Architecture & Cost Comparison (5 WebArena-Style Multi-Step Tasks · modeled: replay against a mock daemon + API cost model, not live LLM runs)
 
 | Architecture | Avg LLM Calls / Task | Avg Tokens / Task | Avg Est. Task Time | Est. Cost / 1,000 Tasks | Advantage of DroidPath |
 |---|---:|---:|---:|---:|---|
-| **DroidPath (Shadow DOM + A* Router)** | **1** | **39** *(warm A*)* / **~1,135** *(cold tree)* | **465 ms** *(563 ms live warm)* | **$0.12** | **100% live E2E success · 192× cheaper than Vision** |
+| **DroidPath (Shadow DOM + A* Router)** | **1** | **39** *(warm A*)* / **~1,135** *(mock 60-node tree)* / **2,923** *(live 59-node tree)* | **465 ms** *(563 ms live warm)* | **$0.12** | **100% live E2E success · 192× cheaper than Vision** |
 | **Pure Vision (Screenshots + VLM)** | 4.2 | 7,673 | 9,954 ms | $23.02 | Baseline |
 | **Appium / `uiautomator` XML** | 4.2 | 29,400 | 8,946 ms | $88.2 | **735×** more expensive than Warm DroidPath |
 
@@ -78,7 +114,7 @@ compact tree is read **without relaunching the app**, so both describe the same 
 | Tree fidelity (Settings / Wi-Fi / Contacts / Calendar) | 1.0 / 0.938 / 0.933 / 1.0 |
 | Clock screen | `uiautomator dump empty`: the animated stopwatch never reaches idle, so there is no XML to compare |
 | Distinct trees for 5 different apps | 5 / 5 |
-| `android_get_ui_tree` latency (40 calls) | median 7.2 ms, p95 46.9 ms |
+| `android_get_ui_tree` latency, full RPC round-trip from the host, emulator (40 calls) | median 7.2 ms, p95 46.9 ms |
 | Safety gate (`Factory reset`) | gated (`needs_selection`) |
 | Oracle Wi-Fi on | pass |
 | Oracle Bluetooth on, brightness, stopwatch | fail: `explore_and_click` returns `needs_selection` |

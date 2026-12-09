@@ -328,7 +328,7 @@ export function buildOpenAIToolSchemas() {
     {
       name: "android_get_ui_tree",
       description:
-        "Reads interactive Android UI elements from the sub-millisecond Shadow DOM stream. Supports opt-in hybrid UI Tree + Vision streaming via include_vision=true (off by default, strictly blocked on FLAG_SECURE screens).",
+        "Reads interactive Android UI elements from the local Shadow DOM cache. Supports opt-in hybrid UI Tree + Vision streaming via include_vision=true (off by default, strictly blocked on FLAG_SECURE screens).",
       parameters: {
         type: "object",
         properties: {

@@ -1,6 +1,6 @@
 """DroidPath Python SDK.
 
-Control Android devices from AI agents through DroidPath's sub-millisecond
+Control Android devices from AI agents through DroidPath's local
 Shadow DOM stream, persistent A* screen graph, and MCP server.
 
 Quick start::
@@ -11,7 +11,7 @@ Quick start::
         stats = client.graph_stats()
         print(stats.data)
 
-    # All nine MCP tools are exposed as typed methods:
+    # All fifteen MCP tools are exposed as typed methods:
     # navigate_to_node, explore_and_click, get_ui_tree, graph_stats,
     # list_devices, tap_element, swipe, type_text, keyevent.
 """
@@ -69,7 +69,7 @@ from .memory import (
 )
 from .models import ImageContent, ServerInfo, ToolInfo, ToolResult
 
-__version__ = "2.5.1"
+__version__ = "2.5.2"
 __all__ = [
     "DEFAULT_MEMORY_PATH",
     "MACRO_SCHEMA_VERSION",

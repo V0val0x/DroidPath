@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-09
+
+### Added
+- **`android_long_press`:** long-press a node by label, or raw x/y, for a configurable duration.
+- **`android_open_url`:** open a web link or deep link through a VIEW intent behind a strict URL guard; hazardous URLs stop at `requires_confirmation`.
+- **`android_get_screen_info`:** read-only screen size, density, rotation and orientation. The server now has 15 tools; the Python SDK exposes `long_press`, `open_url` and `screen_info`.
+- **Session trace:** `droidpath-mcp --trace <dir>` (or `DROIDPATH_TRACE_DIR`) records every tool call to an owner-only, redacted JSONL file (typed text is never saved), and `droidpath-mcp trace view <file.jsonl> [--out report.html]` renders a self-contained HTML report.
+- **Demo scripts:** three real-app scenarios in `docs/demo` (Maps route, Chrome via `android_open_url`, a verify loop) with VHS tapes and the owner recording steps; the summary line counts real SDK calls.
+
+### Docs
+- One-line pitch at the top of the README, two named latency methods, a comparison matrix against other Android tools (`docs/comparison.md`) and a CI claims check (`scripts/check_claims.py`) that rejects numbers without a log.
+- Tool tables, landing page, `llms.txt` and registry listing updated to 15 tools; the "next release" markers were removed.
+
+### Changed
+- Benchmark numbers relabelled (mock tree vs live tree) and numbers without a log were removed; "sub-millisecond" wording replaced by neutral wording in package metadata and the agent rule text.
+
 ## [2.5.1] - 2026-12-08
 
 ### Added

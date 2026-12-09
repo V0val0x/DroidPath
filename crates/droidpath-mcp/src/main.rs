@@ -2,10 +2,11 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use droidpath_core::mcp::trace_report::{load_trace_with_stats, render_html_with, ReportMeta};
 use droidpath_core::{
     DroidPathAdbRunner, DroidPathHttpServer, DroidPathManager, DroidPathMcpServerCore,
     DroidPathPersistenceCoordinator, DroidPathStdioTransport, ScrcpyBridge, ToolSchemaExporter,
-    ToolSchemaFormat,
+    ToolSchemaFormat, TraceWriter,
 };
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -55,6 +56,7 @@ struct CliConfig {
     relay_url: Option<String>,
     relay_token: Option<String>,
     relay_device_id: Option<String>,
+    trace_dir: Option<PathBuf>,
 }
 
 fn usage_text() -> String {
@@ -72,6 +74,8 @@ SUBCOMMANDS:
   stats                   Show persisted Spatial Graph telemetry (JSON)
   doctor                  Run environment & device diagnostics (ADB, daemon JAR, TCP :27189, scrcpy)
   schemas                 Export standardized JSON tool schemas (OpenAI, Anthropic, MCP, or all)
+  trace view <file.jsonl> [--out <file.html>]
+                          Render a recorded trace as a self-contained HTML report (default: next to the trace, .html)
 
 OPTIONS:
   --stdio                 Run JSON-RPC 2.0 MCP server over stdin/stdout (default)
@@ -88,6 +92,7 @@ OPTIONS:
   --relay <url>           Tunnel the daemon stream through a WebSocket relay (ws:// or wss://; or DROIDPATH_RELAY_URL)
   --relay-token <token>   Consumer token for the relay (or DROIDPATH_RELAY_CLIENT_TOKEN)
   --device-id <id>        Device id registered on the relay (or DROIDPATH_RELAY_DEVICE_ID)
+  --trace <dir>           Record every tool call to a redacted JSONL trace in <dir> (or DROIDPATH_TRACE_DIR)
   -v, --version           Print version
   -h, --help              Show this help
 "#,
@@ -101,6 +106,7 @@ fn parse_args(args: &[String]) -> Result<CliConfig, String> {
     let env_relay_url = std::env::var("DROIDPATH_RELAY_URL").ok();
     let env_relay_token = std::env::var("DROIDPATH_RELAY_CLIENT_TOKEN").ok();
     let env_relay_device_id = std::env::var("DROIDPATH_RELAY_DEVICE_ID").ok();
+    let env_trace_dir = std::env::var("DROIDPATH_TRACE_DIR").ok();
     parse_args_with_env_full(
         args,
         env_bind_host.as_deref(),
@@ -109,6 +115,30 @@ fn parse_args(args: &[String]) -> Result<CliConfig, String> {
         env_relay_token.as_deref(),
         env_relay_device_id.as_deref(),
     )
+    .map(|cfg| apply_trace_env(cfg, env_trace_dir.as_deref()))
+}
+
+/// `DROIDPATH_TRACE_DIR` is only a default: `--trace` wins, blank values are ignored.
+fn apply_trace_env(mut cfg: CliConfig, env_trace_dir: Option<&str>) -> CliConfig {
+    if cfg.trace_dir.is_none() {
+        cfg.trace_dir = env_trace_dir
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+    }
+    cfg
+}
+
+/// Creates the trace file (if requested) and prints its path to stderr only;
+/// stdout is the MCP stdio channel.
+fn open_trace(cfg: &CliConfig) -> Result<Option<Arc<TraceWriter>>, String> {
+    let Some(dir) = cfg.trace_dir.as_deref() else {
+        return Ok(None);
+    };
+    let writer = TraceWriter::create(dir)
+        .map_err(|e| format!("Cannot create trace in '{}': {e}", dir.display()))?;
+    DroidPathManager::log_stderr(&format!("Tool-call trace: {} (typed text is never recorded; other on-screen labels and tool results are, after PII redaction: review before sharing)", writer.path().display()));
+    Ok(Some(Arc::new(writer)))
 }
 
 #[cfg(test)]
@@ -158,6 +188,7 @@ fn parse_args_with_env_full(
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(ToString::to_string),
+        trace_dir: None,
     };
 
     let mut serial: Option<String> = None;
@@ -258,6 +289,16 @@ fn parse_args_with_env_full(
                 cfg.auth_token = Some(raw.clone());
                 i += 1;
             }
+            "--trace" => {
+                let raw = args
+                    .get(i + 1)
+                    .ok_or_else(|| "Missing value for --trace".to_string())?;
+                if raw.trim().is_empty() {
+                    return Err("--trace must not be empty".to_string());
+                }
+                cfg.trace_dir = Some(PathBuf::from(raw));
+                i += 1;
+            }
             "--relay" | "--relay-url" => {
                 let raw = args
                     .get(i + 1)
@@ -347,9 +388,105 @@ async fn wait_for_shutdown_signal() {
     }
 }
 
+/// Handles `droidpath-mcp trace view <file.jsonl> [--out <file.html>]`.
+/// Returns the written path. Never derives the output path from trace content.
+fn run_trace_view(args: &[String]) -> Result<PathBuf, String> {
+    const USAGE: &str = "Usage: droidpath-mcp trace view <file.jsonl> [--out <file.html>]";
+    if args.first().map(String::as_str) != Some("view") {
+        return Err(USAGE.to_string());
+    }
+    let mut input: Option<PathBuf> = None;
+    let mut out: Option<PathBuf> = None;
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--out" => {
+                let raw = args
+                    .get(i + 1)
+                    .ok_or_else(|| "Missing value for --out".to_string())?;
+                if raw.is_empty() {
+                    return Err("--out must not be empty".to_string());
+                }
+                out = Some(PathBuf::from(raw));
+                i += 1;
+            }
+            other if other.starts_with("--") => {
+                return Err(format!("Unknown argument: '{other}'\n{USAGE}"));
+            }
+            other => {
+                if input.is_some() {
+                    return Err(format!("Unexpected extra argument: '{other}'\n{USAGE}"));
+                }
+                input = Some(PathBuf::from(other));
+            }
+        }
+        i += 1;
+    }
+    let input = input.ok_or_else(|| format!("Missing trace file\n{USAGE}"))?;
+    let out = out.unwrap_or_else(|| input.with_extension("html"));
+    let same_file = out == input
+        || matches!(
+            (std::fs::canonicalize(&input), std::fs::canonicalize(&out)),
+            (Ok(a), Ok(b)) if a == b
+        );
+    if same_file {
+        return Err(format!(
+            "Refusing to overwrite the trace file '{}'; pass a different --out",
+            input.display()
+        ));
+    }
+    let loaded = load_trace_with_stats(&input)?;
+    let title = input
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let html = render_html_with(
+        &loaded.events,
+        &ReportMeta {
+            title,
+            skipped: loaded.skipped,
+        },
+    );
+    write_report(&out, html.as_bytes())
+        .map_err(|e| format!("Cannot write report '{}': {e}", out.display()))?;
+    Ok(out)
+}
+
+/// The report carries the same session content as the 0600 trace, so it is owner-only too.
+fn write_report(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut file = opts.open(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // `mode` only applies on creation; tighten a pre-existing report as well.
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    }
+    file.write_all(bytes)
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("trace") {
+        return match run_trace_view(&args[2..]) {
+            Ok(path) => {
+                println!("{}", path.display());
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                DroidPathManager::log_stderr(&err);
+                ExitCode::from(2)
+            }
+        };
+    }
     let mut cfg = match parse_args(&args) {
         Ok(c) => c,
         Err(err) => {
@@ -573,6 +710,14 @@ async fn main() -> ExitCode {
         CommandMode::Http => {
             manager.load_persisted_graph_if_needed().await;
             let mut core = DroidPathMcpServerCore::new(Arc::clone(&manager));
+            match open_trace(&cfg) {
+                Ok(Some(writer)) => core = core.with_trace(writer),
+                Ok(None) => {}
+                Err(err) => {
+                    DroidPathManager::log_stderr(&err);
+                    return ExitCode::FAILURE;
+                }
+            }
             if relay_mode {
                 core = core.with_relay_mode();
             }
@@ -594,6 +739,14 @@ async fn main() -> ExitCode {
 
         CommandMode::Stdio => {
             let mut core = DroidPathMcpServerCore::new(manager);
+            match open_trace(&cfg) {
+                Ok(Some(writer)) => core = core.with_trace(writer),
+                Ok(None) => {}
+                Err(err) => {
+                    DroidPathManager::log_stderr(&err);
+                    return ExitCode::FAILURE;
+                }
+            }
             if relay_mode {
                 core = core.with_relay_mode();
             }
@@ -615,6 +768,97 @@ mod tests {
 
     fn vec_args(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| (*s).to_string()).collect()
+    }
+
+    #[test]
+    fn usage_mentions_trace_view() {
+        assert!(usage_text().contains("trace view <file.jsonl> [--out <file.html>]"));
+    }
+
+    fn trace_dir() -> PathBuf {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let d = std::env::temp_dir().join(format!("dp_tv_{}_{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn trace_view_writes_default_and_explicit_output() {
+        let d = trace_dir();
+        let t = d.join("t.jsonl");
+        std::fs::write(&t, "garbage\n").unwrap();
+        let out = run_trace_view(&vec_args(&["view", t.to_str().unwrap()])).unwrap();
+        assert_eq!(out, d.join("t.html"));
+        let html = std::fs::read_to_string(&out).unwrap();
+        assert!(html.contains("0 calls") && html.contains("1 line skipped"));
+        let custom = d.join("x.html");
+        let out = run_trace_view(&vec_args(&[
+            "view",
+            t.to_str().unwrap(),
+            "--out",
+            custom.to_str().unwrap(),
+        ]))
+        .unwrap();
+        assert_eq!(out, custom);
+        assert!(custom.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn trace_view_report_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let d = trace_dir();
+        let t = d.join("t.jsonl");
+        std::fs::write(&t, "").unwrap();
+        let out = run_trace_view(&vec_args(&["view", t.to_str().unwrap()])).unwrap();
+        assert_eq!(mode(&out), 0o600);
+        // Overwriting a pre-existing, looser report forces 0600 again.
+        std::fs::set_permissions(&out, std::fs::Permissions::from_mode(0o644)).unwrap();
+        run_trace_view(&vec_args(&["view", t.to_str().unwrap()])).unwrap();
+        assert_eq!(mode(&out), 0o600);
+    }
+
+    #[test]
+    fn trace_view_errors_are_clear() {
+        let d = trace_dir();
+        let t = d.join("t.jsonl");
+        std::fs::write(&t, "").unwrap();
+        let ts = t.to_str().unwrap();
+        assert!(run_trace_view(&vec_args(&["view"]))
+            .unwrap_err()
+            .contains("Missing trace file"));
+        assert!(run_trace_view(&vec_args(&["nope"])).is_err());
+        assert!(run_trace_view(&vec_args(&["view", ts, "--out"])).is_err());
+        assert!(run_trace_view(&vec_args(&["view", ts, "--bogus"])).is_err());
+        assert!(run_trace_view(&vec_args(&["view", ts, "extra"])).is_err());
+        let missing = d.join("missing.jsonl");
+        let err = run_trace_view(&vec_args(&["view", missing.to_str().unwrap()])).unwrap_err();
+        assert!(err.contains("missing.jsonl"));
+        assert!(!d.join("missing.html").exists());
+    }
+
+    #[test]
+    fn trace_view_refuses_to_overwrite_input() {
+        let d = trace_dir();
+        let t = d.join("t.jsonl");
+        std::fs::write(&t, "keep\n").unwrap();
+        let ts = t.to_str().unwrap();
+        let err = run_trace_view(&vec_args(&["view", ts, "--out", ts])).unwrap_err();
+        assert!(err.contains("Refusing to overwrite"));
+        // Same file via a different spelling.
+        let alias = d.join(".").join("t.jsonl");
+        assert!(
+            run_trace_view(&vec_args(&["view", ts, "--out", alias.to_str().unwrap()])).is_err()
+        );
+        // Default output equals input when the input already ends in .html.
+        let h = d.join("r.html");
+        std::fs::write(&h, "keep\n").unwrap();
+        assert!(run_trace_view(&vec_args(&["view", h.to_str().unwrap()])).is_err());
+        assert_eq!(std::fs::read_to_string(&t).unwrap(), "keep\n");
+        assert_eq!(std::fs::read_to_string(&h).unwrap(), "keep\n");
     }
 
     #[test]
@@ -660,6 +904,39 @@ mod tests {
         .unwrap();
         assert_eq!(overridden.bind_host, "127.0.0.1");
         assert_eq!(overridden.auth_token.as_deref(), Some("cli-secret"));
+    }
+
+    #[test]
+    fn trace_flag_and_env_default() {
+        let flag = parse_args_with_env(
+            &vec_args(&["droidpath-mcp", "--trace", "/tmp/t"]),
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            flag.trace_dir.as_deref(),
+            Some(std::path::Path::new("/tmp/t"))
+        );
+        let from_env = apply_trace_env(
+            parse_args_with_env(&vec_args(&["droidpath-mcp"]), None, None).unwrap(),
+            Some("/tmp/e"),
+        );
+        assert_eq!(
+            from_env.trace_dir.as_deref(),
+            Some(std::path::Path::new("/tmp/e"))
+        );
+        let overridden = apply_trace_env(flag, Some("/tmp/e"));
+        assert_eq!(
+            overridden.trace_dir.as_deref(),
+            Some(std::path::Path::new("/tmp/t"))
+        );
+        let blank = apply_trace_env(
+            parse_args_with_env(&vec_args(&["droidpath-mcp"]), None, None).unwrap(),
+            Some("  "),
+        );
+        assert!(blank.trace_dir.is_none());
+        assert!(parse_args_with_env(&vec_args(&["droidpath-mcp", "--trace"]), None, None).is_err());
     }
 
     #[test]

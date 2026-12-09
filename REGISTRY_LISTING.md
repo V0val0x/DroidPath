@@ -24,14 +24,14 @@ Persistent A* UI router and live accessibility (Shadow DOM) MCP server for auton
 DroidPath gives an AI agent a live, structured view of an Android screen and a persistent graph of
 how screens connect. A Kotlin daemon streams the accessibility tree; a Rust core records screens and
 taps into `shadow_graph.json` and plans multi-step routes with A*. Hazardous actions (payments,
-sends, deletes) stop at `requires_confirmation`, and secure screens pause the agent. Twelve MCP tools
+sends, deletes) stop at `requires_confirmation`, and secure screens pause the agent. Fifteen MCP tools
 over stdio or HTTP/SSE. Windows, Linux, macOS. MIT.
 
 ## Tags / keywords
 
 android, mcp, accessibility, ui-automation, agents, a-star, routing, adb, rust, kotlin, computer-use, python-sdk
 
-## Tools (twelve on main; the 2.5.0 release has the first nine)
+## Tools (fifteen in release 2.5.2)
 
 | Tool | One-line description |
 |---|---|
@@ -44,11 +44,14 @@ android, mcp, accessibility, ui-automation, agents, a-star, routing, adb, rust, 
 | `android_swipe` | Touch swipe or drag with graph recording. |
 | `android_type_text` | ASCII/Unicode text entry with optional ENTER. |
 | `android_keyevent` | System and hardware key events. |
-| `android_launch_app` | Open an app by package name; returns the foreground window. Next release. |
-| `android_wait_for` | Wait for a label to appear or disappear. Next release. |
-| `android_set_slider` | Set a slider (brightness, volume) to an exact fraction. Next release. |
+| `android_launch_app` | Open an app by package name; returns the foreground window. |
+| `android_wait_for` | Wait for a label to appear or disappear. |
+| `android_set_slider` | Set a slider (brightness, volume) to an exact fraction. |
+| `android_long_press` | Long-press a label or x/y for context menus and drag handles. |
+| `android_open_url` | Open a web link or deep link through a VIEW intent; unsafe schemes rejected, checkout-like URLs need confirmation. |
+| `android_get_screen_info` | Read-only screen size, density, rotation and orientation. |
 
-Use the nine-tool list for the already published 2.5.0 entry and the twelve-tool list once the next release is out.
+The published registry entry lists fewer tools until 2.5.2 is published.
 
 ## Install snippets
 
@@ -82,5 +85,5 @@ the npm package, add its `mcpName` to `package.json` and a matching `packages` b
 
 ## Claims deliberately left out
 
-The headline latency numbers (0.32 ms, 7,575x) measure cached reads and are being re-measured
-after the stale-tree fix (see `OPENCODE_TASKS.md`, P0-1). Do not use them in listings until then.
+Earlier headline latency numbers measured reads from the local Shadow DOM cache, not a fresh
+device read. Do not use them in listings; `docs/benchmarks.md` names the method behind each number.

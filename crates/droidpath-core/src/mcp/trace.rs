@@ -1,0 +1,235 @@
+//! Redacted JSONL trace of every MCP tool call.
+//!
+//! Recorded per call: tool name, arguments, duration, error flag, the screen
+//! hash before/after, up to five on-screen labels, and a preview of the tool
+//! result (<= 2000 chars).
+//!
+//! What is redacted: the text of `android_type_text` is never recorded
+//! (arguments become `"***"`, the result is replaced by a summary and no
+//! screen labels are kept for that call). Strings typed earlier in the session
+//! (at least 3 characters; case-insensitive, also JSON-escaped and `%s`-encoded
+//! forms) are scrubbed from later labels, previews and arguments. All strings
+//! additionally go through `ScreenLayoutHasher::redact_pii` (card numbers, OTP
+//! codes).
+//!
+//! What is NOT redacted: other on-screen labels and tool results (app names,
+//! messages, addresses, ...) are recorded as they are after PII redaction.
+//! Review a trace before attaching it to a public issue.
+//!
+//! Trace failures never affect tool calls: errors only go to stderr.
+
+use std::collections::VecDeque;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::spatial_graph::ScreenLayoutHasher;
+
+const PREVIEW_MAX_CHARS: usize = 2000;
+const MAX_TYPED: usize = 64;
+/// Candidate labels in explore results are cut to this many characters.
+const CANDIDATE_PREFIX_CHARS: usize = 64;
+/// Typed strings shorter than this are not scrubbed from later lines.
+const MIN_TYPED_CHARS: usize = 3;
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct TraceEvent {
+    pub seq: u64,
+    pub ts: DateTime<Utc>,
+    pub tool: String,
+    pub arguments: Value,
+    pub is_error: bool,
+    pub duration_ms: u64,
+    pub result_preview: String,
+    pub state_before: Option<String>,
+    pub state_after: Option<String>,
+    #[serde(default)]
+    pub top_labels: Vec<String>,
+}
+
+pub struct TraceWriter {
+    path: PathBuf,
+    file: tokio::sync::Mutex<std::fs::File>,
+    seq: AtomicU64,
+    typed: std::sync::Mutex<VecDeque<String>>,
+}
+
+impl TraceWriter {
+    pub fn create(dir: &Path) -> std::io::Result<Self> {
+        std::fs::create_dir_all(dir)?;
+        let name = format!(
+            "trace-{}-{}.jsonl",
+            Utc::now().format("%Y%m%dT%H%M%S"),
+            &uuid::Uuid::new_v4().simple().to_string()[..8]
+        );
+        let path = dir.join(name);
+        let mut opts = std::fs::OpenOptions::new();
+        opts.create_new(true).append(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let file = opts.open(&path)?;
+        Ok(Self {
+            path,
+            file: tokio::sync::Mutex::new(file),
+            seq: AtomicU64::new(0),
+            typed: std::sync::Mutex::new(VecDeque::new()),
+        })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Monotonic, unique sequence number (1-based), safe under concurrency.
+    pub fn next_seq(&self) -> u64 {
+        self.seq.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// Remembers a string typed through `android_type_text` so later labels,
+    /// previews and arguments are scrubbed against it. Bounded to the newest
+    /// `MAX_TYPED` entries. Strings shorter than `MIN_TYPED_CHARS` characters
+    /// are ignored: scrubbing them would wipe common letters from every line.
+    pub fn remember_typed(&self, text: &str) {
+        if text.chars().count() < MIN_TYPED_CHARS {
+            return;
+        }
+        let mut typed = self.typed.lock().unwrap_or_else(|e| e.into_inner());
+        typed.retain(|t| t != text);
+        typed.push_back(text.to_string());
+        while typed.len() > MAX_TYPED {
+            typed.pop_front();
+        }
+    }
+
+    /// Replaces every remembered typed string (case-insensitive, plus its
+    /// JSON-escaped and `%s`-encoded forms) with `***`.
+    pub fn scrub(&self, text: &str) -> String {
+        let mut variants: Vec<String> = Vec::new();
+        {
+            let typed = self.typed.lock().unwrap_or_else(|e| e.into_inner());
+            for t in typed.iter() {
+                // Base forms: the raw text, its PII-redacted form (tool output
+                // may already be redacted), and their 64-char prefixes (the
+                // needs_selection candidates truncate labels to 64 chars).
+                let redacted = ScreenLayoutHasher::redact_pii(t);
+                let mut bases: Vec<String> = vec![t.clone(), redacted.clone()];
+                for src in [t.as_str(), redacted.as_str()] {
+                    if src.chars().count() > CANDIDATE_PREFIX_CHARS {
+                        bases.push(src.chars().take(CANDIDATE_PREFIX_CHARS).collect());
+                    }
+                }
+                bases.push(ScreenLayoutHasher::redact_pii(
+                    &t.chars().take(CANDIDATE_PREFIX_CHARS).collect::<String>(),
+                ));
+                for base in bases {
+                    if base.chars().count() < MIN_TYPED_CHARS {
+                        continue;
+                    }
+                    let json = serde_json::to_string(&base).unwrap_or_default();
+                    let escaped = json
+                        .get(1..json.len().saturating_sub(1))
+                        .unwrap_or("")
+                        .to_string();
+                    for v in [base.clone(), escaped, base.replace(' ', "%s")] {
+                        if !v.is_empty() && !variants.contains(&v) {
+                            variants.push(v);
+                        }
+                    }
+                }
+            }
+        }
+        if variants.is_empty() {
+            return text.to_string();
+        }
+        variants.sort_by_key(|v| std::cmp::Reverse(v.len()));
+        let pattern = format!(
+            "(?i)(?:{})",
+            variants
+                .iter()
+                .map(|v| fancy_regex::escape(v).into_owned())
+                .collect::<Vec<_>>()
+                .join("|")
+        );
+        match fancy_regex::Regex::new(&pattern) {
+            Ok(re) => re.replace_all(text, "***").into_owned(),
+            Err(_) => "***".to_string(),
+        }
+    }
+
+    /// Scrubs every string inside a JSON value.
+    pub fn scrub_value(&self, value: &Value) -> Value {
+        match value {
+            Value::String(s) => Value::String(self.scrub(s)),
+            Value::Array(a) => Value::Array(a.iter().map(|v| self.scrub_value(v)).collect()),
+            Value::Object(m) => Value::Object(
+                m.iter()
+                    .map(|(k, v)| (k.clone(), self.scrub_value(v)))
+                    .collect(),
+            ),
+            other => other.clone(),
+        }
+    }
+
+    /// Appends one JSON line. Never panics or returns an error: failures are
+    /// reported on stderr only.
+    pub async fn record(&self, event: TraceEvent) {
+        let mut line = match serde_json::to_string(&event) {
+            Ok(l) => l,
+            Err(err) => {
+                eprintln!("droidpath trace: serialize failed: {err}");
+                return;
+            }
+        };
+        line.push('\n');
+        let mut file = self.file.lock().await;
+        if let Err(err) = file.write_all(line.as_bytes()).and_then(|_| file.flush()) {
+            eprintln!("droidpath trace: write failed: {err}");
+        }
+    }
+}
+
+fn redact_value(value: &Value) -> Value {
+    match value {
+        Value::String(s) => Value::String(ScreenLayoutHasher::redact_pii(s)),
+        Value::Array(items) => Value::Array(items.iter().map(redact_value).collect()),
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(k, v)| (k.clone(), redact_value(v)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// Redacts tool arguments: `android_type_text.text` becomes `"***"`, and all
+/// other string values (recursively) go through `redact_pii`.
+pub fn redact_arguments(tool: &str, args: &Map<String, Value>) -> Value {
+    let mut out = Map::new();
+    for (k, v) in args {
+        if tool == "android_type_text" && k == "text" {
+            out.insert(k.clone(), Value::String("***".to_string()));
+        } else {
+            out.insert(k.clone(), redact_value(v));
+        }
+    }
+    Value::Object(out)
+}
+
+/// At most 2000 characters, after PII redaction.
+pub fn preview(text: &str) -> String {
+    ScreenLayoutHasher::redact_pii(text)
+        .chars()
+        .take(PREVIEW_MAX_CHARS)
+        .collect()
+}
+
+pub(crate) fn hash_hex(hash: u64) -> String {
+    format!("{hash:016x}")
+}

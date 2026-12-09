@@ -55,10 +55,10 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
     let oa_arr = openai.as_array().expect("openai array");
     let an_arr = anthropic.as_array().expect("anthropic array");
     let mcp_arr = mcp["tools"].as_array().expect("mcp tools array");
-    assert_eq!(oa_arr.len(), 12);
-    assert_eq!(an_arr.len(), 12);
-    assert_eq!(mcp_arr.len(), 12);
-    assert_eq!(all["tool_count"].as_u64(), Some(12));
+    assert_eq!(oa_arr.len(), 15);
+    assert_eq!(an_arr.len(), 15);
+    assert_eq!(mcp_arr.len(), 15);
+    assert_eq!(all["tool_count"].as_u64(), Some(15));
 
     for item in oa_arr {
         assert_eq!(item["type"], "function");
@@ -134,7 +134,7 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
     assert!(all_resp.starts_with("HTTP/1.1 200 OK"));
     let parsed_all: Value =
         serde_json::from_str(all_resp.split("\r\n\r\n").nth(1).unwrap()).unwrap();
-    assert_eq!(parsed_all["tool_count"], json!(12));
+    assert_eq!(parsed_all["tool_count"], json!(15));
 
     http.stop().await;
     assert!(http.bound_addr().await.is_none());
@@ -769,4 +769,129 @@ async fn test_wait_for_appears_and_times_out() {
     assert_eq!(timed_out_json["status"], json!("timeout"));
 
     server_task.abort();
+}
+
+#[tokio::test]
+async fn test_long_press_validates_inputs_before_adb() {
+    let tmp = std::env::temp_dir().join(format!("droidpath_lp_{}.json", uuid::Uuid::new_v4()));
+    let adb = DroidPathAdbRunner::default();
+    adb.set_disabled(true);
+    let manager = DroidPathManager::new(0, tmp, None, adb, None, None);
+    let core = DroidPathMcpServerCore::new(manager);
+    let mut args = Map::new();
+
+    let missing = core.execute_tool("android_long_press", &args).await;
+    assert!(missing.is_error);
+    assert!(missing.text.contains("Provide 'label' or both 'x' and 'y'"));
+
+    args.insert("x".into(), json!(-5));
+    args.insert("y".into(), json!(100));
+    let neg = core.execute_tool("android_long_press", &args).await;
+    assert!(neg.is_error && neg.text.contains("Coordinates must be >= 0"));
+
+    args.insert("x".into(), json!(100));
+    args.insert("duration_ms".into(), json!(10_000));
+    let long = core.execute_tool("android_long_press", &args).await;
+    assert!(
+        long.is_error
+            && long
+                .text
+                .contains("duration_ms must be between 300 and 5000")
+    );
+}
+
+fn open_url_core() -> DroidPathMcpServerCore {
+    let tmp = std::env::temp_dir().join(format!("droidpath_url_{}.json", uuid::Uuid::new_v4()));
+    // Disabled runner: tests must never reach a real adb or phone.
+    let adb = DroidPathAdbRunner::default();
+    adb.set_disabled(true);
+    let manager = DroidPathManager::new(0, tmp, None, adb, None, None);
+    DroidPathMcpServerCore::new(manager)
+}
+
+#[tokio::test]
+async fn test_open_url_validates_and_gates_before_adb() {
+    let core = open_url_core();
+    let mut args = Map::new();
+
+    let missing = core.execute_tool("android_open_url", &args).await;
+    assert!(missing.is_error);
+    assert!(missing.text.contains("Missing 'url'"));
+
+    for bad in ["file:///sdcard/x", "https://a.b/;reboot", "https://a.b/'x"] {
+        args.insert("url".into(), json!(bad));
+        let r = core.execute_tool("android_open_url", &args).await;
+        assert!(r.is_error, "{bad}: {}", r.text);
+        assert!(!r.text.contains("requires_confirmation"), "{bad}");
+    }
+
+    // A checkout-like URL stops at the gate before any adb call.
+    args.insert("url".into(), json!("https://pay.example.com/checkout"));
+    let gated = core.execute_tool("android_open_url", &args).await;
+    assert!(!gated.is_error, "{}", gated.text);
+    let payload: Value = serde_json::from_str(&gated.text).unwrap();
+    assert_eq!(
+        payload["status"],
+        json!("requires_confirmation"),
+        "{}",
+        gated.text
+    );
+    assert_eq!(payload["is_hazardous"], json!(true));
+}
+
+#[tokio::test]
+async fn test_open_url_confirmed_passes_the_gate() {
+    let core = open_url_core();
+    let mut args = Map::new();
+    args.insert("url".into(), json!("https://pay.example.com/checkout"));
+    args.insert("confirmed".into(), json!(true));
+    let r = core.execute_tool("android_open_url", &args).await;
+    // The disabled runner rejects the adb call, which proves the gate was passed.
+    assert!(r.is_error, "{}", r.text);
+    assert!(
+        r.text.contains("local adb dispatch is disabled"),
+        "expected the disabled-adb error, got: {}",
+        r.text
+    );
+    assert!(!r.text.contains("requires_confirmation"), "{}", r.text);
+}
+
+#[tokio::test]
+async fn test_screen_info_is_read_only_and_stays_off_real_adb() {
+    // Disabled runner: tests must never reach a real adb or phone.
+    let core = open_url_core();
+    let defs = DroidPathMcpServerCore::tool_definitions();
+    let def = defs
+        .iter()
+        .find(|d| d.name == "android_get_screen_info")
+        .expect("tool is listed");
+    assert!(def.annotations.read_only_hint);
+    assert!(!def.annotations.destructive_hint);
+
+    let r = core
+        .execute_tool("android_get_screen_info", &Map::new())
+        .await;
+    // The disabled runner rejects the first adb call; no hazard gating applies.
+    assert!(r.is_error, "{}", r.text);
+    assert!(
+        r.text.contains("local adb dispatch is disabled"),
+        "expected the disabled-adb error, got: {}",
+        r.text
+    );
+    assert!(!r.text.contains("requires_confirmation"), "{}", r.text);
+}
+
+#[tokio::test]
+async fn test_screen_info_in_relay_mode_needs_local_adb() {
+    let core = open_url_core().with_relay_mode();
+    let r = core
+        .execute_tool("android_get_screen_info", &Map::new())
+        .await;
+    assert!(r.is_error);
+    assert!(
+        r.text
+            .contains("android_get_screen_info needs a local adb connection"),
+        "{}",
+        r.text
+    );
 }

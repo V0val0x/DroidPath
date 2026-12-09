@@ -6,7 +6,7 @@ Fill only with what was actually tested. Date and commit every row.
 
 | Device | Android | Root needed | Daemon deploy | Tree read | Navigate | Tested on | Notes |
 |---|---|---|---|---|---|---|---|
-| Pixel 10a | 17 (API 37) | no | ok | ok (0.32 ms) | ok | 2026-12-08, commit b2d4fd2 | standalone mode; A* route 2 hops in 1 ms, replay 477/460 ms; arm64 APK |
+| Pixel 10a | 17 (API 37) | no | ok | ok (historical figure: 0.32 ms was a local Shadow DOM cache read; no log was kept and it was not re-measured. For a measured device latency see `docs/benchmarks.md`, method "full RPC round-trip from the host") | ok | 2026-12-08, commit b2d4fd2 | standalone mode; A* route 2 hops in 1 ms, replay 477/460 ms; arm64 APK |
 | Emulator API 33 (AndroidWorld AVD) | 13 | no | TODO | TODO | TODO | not yet | needed for benchmarks |
 | Samsung (One UI) | TODO | | | | | not tested | |
 | Xiaomi (HyperOS) | TODO | | | | | not tested | aggressive background limits |

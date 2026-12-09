@@ -8,11 +8,14 @@ use crate::bridge::{ExploreOutcome, ShadowNavigationOutcome};
 use crate::manager::DroidPathManager;
 use crate::protocol::ShadowCompactNode;
 use crate::router::{MacroActionExecutor, PathDeviationError};
+use crate::shadow_dom::ShadowTreeIndex;
 use crate::spatial_graph::{
     AgenticFeedback, AgenticFeedbackBuilder, AttributedUIAction, HazardCategory,
-    HazardousActionClassifier,
+    HazardousActionClassifier, ScreenLayoutHasher,
 };
 
+use super::screen_info::{parse_rotation, parse_wm_density, parse_wm_size, ScreenInfo};
+use super::url_guard::validate_open_url;
 use super::xml_fallback::DroidPathUITreeFallbackParser;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -151,6 +154,7 @@ pub struct DroidPathMcpServerCore {
     /// Relay mode has no local ADB: the daemon stream arrives over the relay
     /// bridge and all serials resolve to the synthetic `relay` device id.
     pub relay_mode: bool,
+    trace: Option<Arc<super::trace::TraceWriter>>,
 }
 
 impl DroidPathMcpServerCore {
@@ -163,7 +167,14 @@ impl DroidPathMcpServerCore {
             manager,
             adb_runner,
             relay_mode: false,
+            trace: None,
         }
+    }
+
+    /// Records every `execute_tool` call to a redacted JSONL trace.
+    pub fn with_trace(mut self, writer: Arc<super::trace::TraceWriter>) -> Self {
+        self.trace = Some(writer);
+        self
     }
 
     pub fn with_relay_mode(mut self) -> Self {
@@ -669,15 +680,179 @@ impl DroidPathMcpServerCore {
                     open_world_hint: false,
                 },
             },
+            McpToolDefinition {
+                name: "android_long_press",
+                description: "Long-presses a node found by label, or raw x/y, for duration_ms (default 600). Use for context menus and drag handles.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "label": {
+                            "type": "string",
+                            "description": "Visible text or content description of the node to long-press (case-insensitive substring). Takes precedence over x/y."
+                        },
+                        "x": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Horizontal position in screen pixels from the left edge. Requires y; used when label is not given."
+                        },
+                        "y": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Vertical position in screen pixels from the top edge. Requires x; used when label is not given."
+                        },
+                        "duration_ms": {
+                            "type": "integer",
+                            "minimum": 300,
+                            "maximum": 5000,
+                            "default": 600,
+                            "description": "Press duration in milliseconds (300 to 5000). Default: 600."
+                        },
+                        "device_serial": serial_prop,
+                        "confirmed": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
+                        }
+                    },
+                    "required": []
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Long-Press Android Element or Coordinates",
+                    read_only_hint: false,
+                    destructive_hint: true,
+                    idempotent_hint: false,
+                    open_world_hint: true,
+                },
+            },
+            McpToolDefinition {
+                name: "android_open_url",
+                description: "Opens a URL or deep link (https, market://, geo:, tel:, mailto: or an app's custom scheme) on the first connected ADB device (or device_serial) through an Android VIEW intent. file:, content:, javascript:, intent: and data: URLs are rejected, as are URLs with spaces or shell metacharacters ('&' is allowed only after '?'). Checkout-like or otherwise hazardous URLs stop with requires_confirmation unless confirmed=true. It goes through adb, so it needs a USB or relay developer setup.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "url": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "description": "URL or deep link to open, e.g. 'https://example.com/a?b=1' or 'market://details?id=org.fdroid.fdroid'."
+                        },
+                        "device_serial": serial_prop,
+                        "confirmed": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Set true only after the user explicitly approved opening a hazardous URL. Default: false."
+                        }
+                    },
+                    "required": ["url"]
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Open URL or Deep Link on Android",
+                    read_only_hint: false,
+                    destructive_hint: false,
+                    idempotent_hint: false,
+                    open_world_hint: true,
+                },
+            },
+            McpToolDefinition {
+                name: "android_get_screen_info",
+                description: "Returns the screen size in pixels (width, height), density_dpi, rotation (0-3) and orientation (portrait or landscape) of the first connected ADB device (or device_serial). Size honours 'wm size' overrides and is reported in the device's natural orientation, so swap width and height when rotation is 1 or 3. If the rotation cannot be read it is reported as 0 with rotation_unknown: true. Read-only; it goes through adb, so it needs a USB developer setup.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "device_serial": serial_prop
+                    },
+                    "required": []
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Get Android Screen Info",
+                    read_only_hint: true,
+                    destructive_hint: false,
+                    idempotent_hint: true,
+                    open_world_hint: false,
+                },
+            },
         ]
     }
 
     pub async fn execute_tool(&self, name: &str, arguments: &Map<String, Value>) -> McpToolResult {
+        let Some(trace) = self.trace.clone() else {
+            return self.execute_tool_traced_state(name, arguments).await;
+        };
+        let seq = trace.next_seq();
+        let started = std::time::Instant::now();
+        let is_type_text = name == "android_type_text";
+        let typed_chars = arguments
+            .get("text")
+            .and_then(Value::as_str)
+            .map(|t| t.chars().count())
+            .unwrap_or(0);
+        if is_type_text {
+            if let Some(typed) = arguments.get("text").and_then(Value::as_str) {
+                trace.remember_typed(typed);
+            }
+        }
+        let state_before = self
+            .state_signature()
+            .await
+            .map(|s| super::trace::hash_hex(s.1));
+        let result = self.execute_tool_traced_state(name, arguments).await;
+        let state_after = self
+            .state_signature()
+            .await
+            .map(|s| super::trace::hash_hex(s.1));
+        // After typing, the focused field holds the typed text: record no
+        // screen-derived text for that call at all.
+        let top_labels: Vec<String> = if is_type_text {
+            Vec::new()
+        } else {
+            self.top_labels(5)
+                .await
+                .iter()
+                .map(|l| ScreenLayoutHasher::redact_pii(&trace.scrub(l)))
+                .collect()
+        };
+        let result_preview = if is_type_text {
+            if result.is_error {
+                format!(
+                    "error: {}",
+                    super::trace::preview(&trace.scrub(&result.text))
+                )
+            } else {
+                format!("ok: Typed {typed_chars} characters")
+            }
+        } else {
+            super::trace::preview(&trace.scrub(&result.text))
+        };
+        trace
+            .record(super::trace::TraceEvent {
+                seq,
+                ts: chrono::Utc::now(),
+                tool: name.to_string(),
+                arguments: trace.scrub_value(&super::trace::redact_arguments(name, arguments)),
+                is_error: result.is_error,
+                duration_ms: started.elapsed().as_millis() as u64,
+                result_preview,
+                state_before,
+                state_after,
+                top_labels,
+            })
+            .await;
+        result
+    }
+
+    async fn execute_tool_traced_state(
+        &self,
+        name: &str,
+        arguments: &Map<String, Value>,
+    ) -> McpToolResult {
         // Prose-returning action tools get a short state summary appended, so
         // an agent can verify the screen instead of trusting its own action.
         let tracked = matches!(
             name,
-            "android_tap_element" | "android_swipe" | "android_type_text" | "android_keyevent"
+            "android_tap_element"
+                | "android_swipe"
+                | "android_type_text"
+                | "android_keyevent"
+                | "android_long_press"
         );
         let before = if tracked {
             self.state_signature().await
@@ -710,6 +885,30 @@ impl DroidPathMcpServerCore {
         Some((index.seq, hash))
     }
 
+    fn labels_of(index: &ShadowTreeIndex, max: usize) -> Vec<String> {
+        let mut labels: Vec<String> = Vec::new();
+        for node in &index.compact_nodes {
+            for label in [&node.text, &node.content_desc] {
+                if !label.is_empty() && !labels.contains(label) {
+                    labels.push(label.clone());
+                }
+            }
+            if labels.len() >= max {
+                break;
+            }
+        }
+        labels
+    }
+
+    /// Up to `max` visible labels of the current tree; empty when none.
+    /// Does not request a fresh snapshot.
+    async fn top_labels(&self, max: usize) -> Vec<String> {
+        match self.manager.bridge.dom_state.current_index().await {
+            Some(index) => Self::labels_of(&index, max),
+            None => Vec::new(),
+        }
+    }
+
     /// Short post-action state: foreground package, whether the tree hash
     /// changed, and up to five visible labels. Never throws; `None` when no
     /// tree is available.
@@ -720,17 +919,7 @@ impl DroidPathMcpServerCore {
         let _ = dom.wait_for_snapshot_after(seq0, 0.4).await;
         let index = dom.current_index().await?;
         let hash = self.manager.bridge.hasher.fingerprint(&index).layout_hash;
-        let mut labels: Vec<String> = Vec::new();
-        for node in &index.compact_nodes {
-            for label in [&node.text, &node.content_desc] {
-                if !label.is_empty() && !labels.contains(label) {
-                    labels.push(label.clone());
-                }
-            }
-            if labels.len() >= 5 {
-                break;
-            }
-        }
+        let labels = Self::labels_of(&index, 5);
         Some(json!({
             "foreground_package": index.active_package,
             "tree_hash_changed": before.map(|b| b.1 != hash),
@@ -1229,6 +1418,176 @@ impl DroidPathMcpServerCore {
                     ),
                     false,
                 ))
+            }
+
+            "android_long_press" => {
+                let label = get_str("label").map(str::trim).filter(|s| !s.is_empty());
+                let (x_arg, y_arg) = (get_i32("x"), get_i32("y"));
+                if label.is_none() && (x_arg.is_none() || y_arg.is_none()) {
+                    return Ok(McpToolResult::text(
+                        "Provide 'label' or both 'x' and 'y'.",
+                        true,
+                    ));
+                }
+                if label.is_none() && (x_arg.unwrap_or(0) < 0 || y_arg.unwrap_or(0) < 0) {
+                    return Ok(McpToolResult::text("Coordinates must be >= 0.", true));
+                }
+                let duration_ms = match arguments.get("duration_ms") {
+                    None | Some(Value::Null) => 600,
+                    Some(v) => match v.as_i64() {
+                        Some(n) if (300..=5000).contains(&n) => n as u32,
+                        _ => {
+                            return Ok(McpToolResult::text(
+                                "duration_ms must be between 300 and 5000.",
+                                true,
+                            ))
+                        }
+                    },
+                };
+                let serial = self.resolve_serial(get_serial()).await?;
+
+                let (x, y) = if let Some(label) = label {
+                    self.manager.ensure_started(Some(&serial), false).await;
+                    let _ = self
+                        .manager
+                        .bridge
+                        .ensure_shadow_stream_ready(0.8, 15.0)
+                        .await;
+                    let node = match self.manager.find_node_by_text(label, true).await {
+                        Some(n) => Some(n),
+                        None => self.manager.find_node_by_content_desc(label).await,
+                    };
+                    let Some(node) = node else {
+                        let fb = self
+                            .build_live_feedback("element_not_found", Some(label), None)
+                            .await;
+                        return Ok(McpToolResult::text(
+                            json!({
+                                "status": "element_not_found",
+                                "message": "No matching UI element found.",
+                                "feedback": fb
+                            })
+                            .to_string(),
+                            true,
+                        ));
+                    };
+                    let hazard = HazardousActionClassifier::assess_node(&node);
+                    if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
+                        return Ok(McpToolResult::text(
+                            json!({
+                                "status": "requires_confirmation",
+                                "is_hazardous": true,
+                                "hazard_category": hazard
+                                    .category
+                                    .unwrap_or(HazardCategory::Destructive)
+                                    .as_str(),
+                                "hazard_reason": hazard.reason(),
+                                "blocked_action": format!("long_press {label}"),
+                            })
+                            .to_string(),
+                            false,
+                        ));
+                    }
+                    (node.center_x, node.center_y)
+                } else {
+                    // Raw coordinates have no node to assess, so no hazard check here.
+                    (x_arg.unwrap_or(0), y_arg.unwrap_or(0))
+                };
+
+                self.manager
+                    .action_executor()
+                    .dispatch_long_press(&serial, x, y, duration_ms)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                Ok(McpToolResult::text(
+                    json!({
+                        "status": "pressed",
+                        "x": x,
+                        "y": y,
+                        "duration_ms": duration_ms
+                    })
+                    .to_string(),
+                    false,
+                ))
+            }
+
+            "android_open_url" => {
+                let url = match validate_open_url(get_str("url").unwrap_or("")) {
+                    Ok(u) => u,
+                    Err(reason) => return Ok(McpToolResult::text(reason, true)),
+                };
+                let hazard = HazardousActionClassifier::assess(
+                    None,
+                    &format!("open {url}"),
+                    Some(&url),
+                    None,
+                );
+                if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
+                    return Ok(McpToolResult::text(
+                        json!({
+                            "status": "requires_confirmation",
+                            "is_hazardous": true,
+                            "hazard_category": hazard
+                                .category
+                                .unwrap_or(HazardCategory::Destructive)
+                                .as_str(),
+                            "hazard_reason": hazard.reason(),
+                            "blocked_action": format!("open {url}"),
+                        })
+                        .to_string(),
+                        false,
+                    ));
+                }
+                let serial = self.resolve_serial(get_serial()).await?;
+                let am_output = self
+                    .manager
+                    .action_executor()
+                    .start_view_intent(&serial, &url)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                let failed = am_output.contains("Error:");
+                Ok(McpToolResult::text(
+                    json!({
+                        "status": if failed { "error" } else { "started" },
+                        "url": url,
+                        "am_output": am_output.trim(),
+                    })
+                    .to_string(),
+                    failed,
+                ))
+            }
+
+            "android_get_screen_info" => {
+                if self.relay_mode {
+                    return Ok(McpToolResult::text(
+                        "android_get_screen_info needs a local adb connection".to_string(),
+                        true,
+                    ));
+                }
+                let serial = self.resolve_serial(get_serial()).await?;
+                let exec = self.manager.action_executor();
+                let size_out = exec
+                    .shell_query(&serial, &["wm", "size"])
+                    .await
+                    .map_err(|e| e.to_string())?;
+                let (width, height) = parse_wm_size(&size_out)
+                    .ok_or_else(|| "could not parse 'wm size' output".to_string())?;
+                let density_out = exec
+                    .shell_query(&serial, &["wm", "density"])
+                    .await
+                    .map_err(|e| e.to_string())?;
+                let density = parse_wm_density(&density_out)
+                    .ok_or_else(|| "could not parse 'wm density' output".to_string())?;
+                let rotation = match exec.shell_query(&serial, &["dumpsys", "input"]).await {
+                    Ok(out) => parse_rotation(&out),
+                    Err(_) => None,
+                };
+                let info = ScreenInfo::new(width, height, density, rotation.unwrap_or(0));
+                let mut payload = serde_json::to_value(&info).map_err(|e| e.to_string())?;
+                if rotation.is_none() {
+                    payload["rotation_unknown"] = json!(true);
+                }
+                Ok(McpToolResult::text(payload.to_string(), false))
             }
 
             "android_swipe" => {

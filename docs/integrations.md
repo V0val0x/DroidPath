@@ -37,7 +37,7 @@ Or add manually to your MCP client config:
 ## 1b. Python SDK (`pip install droidpath`)
 
 The official SDK spawns `droidpath-mcp --stdio`, performs the MCP handshake, and
-exposes all nine tools as typed methods with client-side validation, timeouts,
+exposes all fifteen tools as typed methods with client-side validation, timeouts,
 concurrency safety, and structured results.
 
 ### Raw agent loop

@@ -7,7 +7,7 @@ Submissions are made by the maintainer; this file only prepares the text.
 ## Core facts (reuse everywhere)
 
 - One line: Persistent A* UI router and live accessibility (Shadow DOM) MCP server for autonomous Android control.
-- Twelve MCP tools over stdio or HTTP/SSE. Rust core, Kotlin on-device daemon, Python SDK, Node CLI. Windows, Linux, macOS. MIT.
+- Fifteen MCP tools over stdio or HTTP/SSE. Rust core, Kotlin on-device daemon, Python SDK, Node CLI. Windows, Linux, macOS. MIT.
 - Measured (Pixel 10a, `benchmarks/logs/agentic_live_2026-12-08.json`): fresh tree read 37.68 ms steady-state vs 2,504.7 ms for
   `adb uiautomator dump`; tree payload 11.7 KB vs 29.4 KB.
 - Safety: payments, transfers, sends and deletes return `requires_confirmation`; secure screens pause the agent.
@@ -16,7 +16,7 @@ Submissions are made by the maintainer; this file only prepares the text.
 ## awesome-mcp-servers style list entry
 
 ```
-- [V0val0x/DroidPath](https://github.com/V0val0x/DroidPath) - Android control for agents: live accessibility tree, a remembered screen graph with A* routing, twelve MCP tools, confirmation gate for payments and deletes. Rust, MIT.
+- [V0val0x/DroidPath](https://github.com/V0val0x/DroidPath) - Android control for agents: live accessibility tree, a remembered screen graph with A* routing, fifteen MCP tools, confirmation gate for payments and deletes. Rust, MIT.
 ```
 Check the target list's own format and category (mobile / device control) before opening the pull request.
 
@@ -31,7 +31,7 @@ Title: `Show HN: DroidPath, an MCP server that gives AI agents a map of your And
 Body:
 > Agents that drive Android usually take a screenshot at every step. DroidPath instead reads the live accessibility tree from a small
 > on-device daemon and keeps a graph of screens it has already seen, so "open Display > Night Light" can be planned as one route
-> instead of a loop of screenshots and model calls. It speaks MCP (twelve tools), has a Python SDK, and an optional Companion app
+> instead of a loop of screenshots and model calls. It speaks MCP (fifteen tools), has a Python SDK, and an optional Companion app
 > that runs recorded recipes on the phone itself.
 >
 > What I measured on a Pixel 10a: a fresh tree read takes about 38 ms versus about 2.5 s for `uiautomator dump`, and the tree is

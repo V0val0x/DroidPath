@@ -24,7 +24,7 @@ pub use mcp::{
     DroidPathHttpServer, DroidPathMcpServerCore, DroidPathStdioTransport,
     DroidPathUITreeFallbackParser, McpContentBlock, McpJsonRpcError, McpJsonRpcRequest,
     McpJsonRpcResponse, McpToolAnnotations, McpToolDefinition, McpToolResult, ToolSchemaExporter,
-    ToolSchemaFormat,
+    ToolSchemaFormat, TraceEvent, TraceWriter,
 };
 pub use protocol::{
     DaemonCommand, NdjsonWireCodec, ShadowCompactNode, ShadowPatchMask, ShadowTreeMatchMode,

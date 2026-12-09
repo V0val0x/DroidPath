@@ -2,7 +2,7 @@
 
 Zero-friction CLI & MCP launcher for **[DroidPath](https://github.com/V0val0x/DroidPath)** — autonomous Android UI control powered by an on-device Shadow DOM daemon, persistent A* Spatial Graph router, Zero-PII Cross-Device Settings Seed Graph with automatic Seed-to-Real hydration, and mandatory privacy/HITL safety gates.
 
-## Recommended Installation (Works Today via GitHub Releases)
+## Recommended Installation (GitHub Releases)
 
 If you do not want to clone the repo or use Node.js, install the native Rust `droidpath-mcp` binary and `android-daemon.jar` directly from GitHub Releases with fail-closed SHA-256 verification:
 
@@ -20,7 +20,7 @@ $env:DROIDPATH_CONFIGURE_MCP="all"; irm https://raw.githubusercontent.com/V0val0
 
 ## Running the Node.js CLI (Local Clone / `npm link`)
 
-> **Note:** `droidpath` is not published to `npmjs.org` yet. Run it from a local clone or via `npm link` (`npx -y droidpath ...` will work once published to npm).
+> **Note:** the `droidpath` package is on npm (2.5.1 at the time of writing, `npx -y droidpath`). It does not bundle the native `droidpath-mcp` binary: install that with the curl installer above (it lands in `~/.droidpath/bin` or on `PATH`). The steps below run the CLI from a local clone or via `npm link`.
 
 ```bash
 git clone https://github.com/V0val0x/DroidPath.git

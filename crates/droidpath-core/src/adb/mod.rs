@@ -477,6 +477,72 @@ impl DroidPathActionExecutor {
         Ok(())
     }
 
+    /// Long-press at (x, y) for `duration_ms`, implemented as a zero-length
+    /// `input swipe` (the same gesture the system uses for a long press).
+    pub async fn dispatch_long_press(
+        &self,
+        serial: &str,
+        x: i32,
+        y: i32,
+        duration_ms: u32,
+    ) -> Result<(), DroidPathAdbError> {
+        let xs = x.to_string();
+        let ys = y.to_string();
+        let dur = duration_ms.to_string();
+        self.adb_runner
+            .execute(
+                &[
+                    "-s", serial, "shell", "input", "swipe", &xs, &ys, &xs, &ys, &dur,
+                ],
+                duration_ms as f64 / 1000.0 + 4.0,
+            )
+            .await?;
+        Ok(())
+    }
+
+    /// Open `url` with an `android.intent.action.VIEW` intent and return the
+    /// raw `am start` output.
+    ///
+    /// adb re-parses the shell arguments with `sh`, so the URL is passed as a
+    /// single-quoted argument. That is only safe because the caller must have
+    /// run `validate_open_url`, which rejects `'` and every other shell
+    /// metacharacter.
+    pub async fn start_view_intent(
+        &self,
+        serial: &str,
+        url: &str,
+    ) -> Result<String, DroidPathAdbError> {
+        let quoted = format!("'{url}'");
+        self.adb_runner
+            .execute(
+                &[
+                    "-s",
+                    serial,
+                    "shell",
+                    "am",
+                    "start",
+                    "-a",
+                    "android.intent.action.VIEW",
+                    "-d",
+                    &quoted,
+                ],
+                8.0,
+            )
+            .await
+    }
+
+    /// Run `adb -s <serial> shell <args...>` with a short timeout and return
+    /// its stdout. Used for read-only queries such as `wm size`.
+    pub async fn shell_query(
+        &self,
+        serial: &str,
+        args: &[&str],
+    ) -> Result<String, DroidPathAdbError> {
+        let mut full = vec!["-s", serial, "shell"];
+        full.extend_from_slice(args);
+        self.adb_runner.execute(&full, 8.0).await
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub async fn dispatch_swipe(
         &self,

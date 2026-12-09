@@ -7,8 +7,8 @@ needs. Facts only: nothing here is aspirational.
 
 - **Name:** DroidPath
 - **Tagline:** Android execution layer for AI agents
-- **One-liner:** Millisecond-scale Android control for AI agents through a live
-  accessibility stream and a persistent A* UI graph.
+- **One-liner:** Android control for AI agents through the accessibility tree
+  instead of screenshots, with a persistent A* graph that remembers routes.
 - **Maintainer:** [V0val0x](https://github.com/V0val0x) on GitHub
 - **License:** MIT
 - **Website / docs:** <https://v0val0x.github.io/DroidPath/>
@@ -17,8 +17,7 @@ needs. Facts only: nothing here is aspirational.
 ## Short descriptions
 
 - **10 words:** Android control for AI agents, without screenshot guessing.
-- **25 words:** DroidPath streams Android's accessibility tree in millisecond-scale
-  time, routes multi-screen flows with a persistent A* graph, and exposes nine
+- **25 words:** DroidPath streams Android's accessibility tree, routes multi-screen flows with a persistent A* graph, and exposes fifteen
   MCP tools.
 - **50 words:** DroidPath is an open-source execution layer for Android agents.
   A Kotlin daemon streams accessibility diffs, a Rust core builds a persistent
@@ -28,8 +27,9 @@ needs. Facts only: nothing here is aspirational.
 
 ## Facts
 
-- Twelve MCP tools: navigate, explore-and-click, UI tree, graph stats, device
-  list, tap, swipe, type text, keyevent, launch app, wait for, set slider.
+- Fifteen MCP tools: navigate, explore-and-click, UI tree, graph stats, device
+  list, tap, swipe, type text, keyevent, launch app, wait for, set slider, long
+  press, open URL, screen info.
 - Hosts: Windows, macOS, Linux. Device: Android 8.0+ with USB debugging.
 - No root, no Play Store app, no account. The daemon runs through `adb`.
 - Optional hybrid vision: compressed JPEG plus the structured tree, blocked on
@@ -45,10 +45,9 @@ needs. Facts only: nothing here is aspirational.
 
 | Claim | Evidence |
 | --- | --- |
-| 37.68 ms steady-state tree read vs 2,504.7 ms `uiautomator dump` (66x) | `benchmarks/logs/agentic_live_2026-12-08.json`, Pixel 10a |
+| 37.68 ms steady-state `android_get_ui_tree` vs 2,504.7 ms `uiautomator dump` (66x); method: full RPC round-trip from the host, definitions in `docs/benchmarks.md` | `benchmarks/logs/agentic_live_2026-12-08.json`, Pixel 10a |
 | One LLM call for a multi-screen route instead of 4-10 | A* route execution in the Rust core |
-| 2.56x fewer tokens, 2.61x lower cost, 5/5 vs 5/5 success | `packages/computer-use-adapter/README.md` |
-| 0.045 ms added relay latency on loopback | measured: 0.182 ms direct, 0.227 ms relay |
+| 2.56x fewer tokens, 2.61x lower cost, 5/5 vs 5/5 success (modeled: mock daemon and scripted oracle, no log under `benchmarks/`) | `docs/computer-use.md`, `packages/droidpath-sdk-python/benchmarks/compare_computer_use.py` |
 
 ## Assets
 

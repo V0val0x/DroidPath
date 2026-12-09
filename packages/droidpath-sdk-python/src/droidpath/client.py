@@ -66,7 +66,7 @@ def _require_text(name: str, value: str, *, allow_empty: bool = False) -> str:
 
 
 class DroidPathClient:
-    """Manage a ``droidpath-mcp --stdio`` process and call its nine MCP tools.
+    """Manage a ``droidpath-mcp --stdio`` process and call its fifteen MCP tools.
 
     The client speaks newline-delimited JSON-RPC 2.0 over the subprocess pipes,
     supports concurrent callers, and exposes typed wrappers for every DroidPath
@@ -370,7 +370,7 @@ class DroidPathClient:
     # ------------------------------------------------------------------ MCP surface
 
     def list_tools(self, *, timeout: Optional[float] = None) -> List[ToolInfo]:
-        """Return the twelve tools advertised by the server."""
+        """Return the fifteen tools advertised by the server."""
         payload = self.request("tools/list", {}, timeout=timeout or self._timeout)
         if not isinstance(payload, dict) or not isinstance(payload.get("tools"), list):
             raise DroidPathProtocolError("tools/list response is missing a tools array")
@@ -696,6 +696,89 @@ class DroidPathClient:
         return self.call_tool(
             "android_keyevent",
             _drop_none({"keycode": keycode, "device_serial": device_serial}),
+            timeout=timeout,
+        )
+
+    def long_press(
+        self,
+        label: Optional[str] = None,
+        *,
+        x: Optional[int] = None,
+        y: Optional[int] = None,
+        duration_ms: int = 600,
+        device_serial: Optional[str] = None,
+        confirmed: bool = False,
+        timeout: Optional[float] = None,
+    ) -> ToolResult:
+        """Long-press a node found by ``label``, or raw ``x``/``y``, for ``duration_ms``."""
+        if (x is None) != (y is None):
+            raise ValueError("x and y must be provided together")
+        if label is None and x is None:
+            raise ValueError("provide label or both x and y")
+        if label is not None:
+            _require_text("label", label)
+        if x is not None:
+            _require_int("x", x, 0)
+            _require_int("y", y if y is not None else -1, 0)
+        _require_int("duration_ms", duration_ms, 300, 5000)
+        _require_bool("confirmed", confirmed)
+        return self.call_tool(
+            "android_long_press",
+            _drop_none(
+                {
+                    "label": label,
+                    "x": x,
+                    "y": y,
+                    "duration_ms": duration_ms,
+                    "confirmed": True if confirmed else None,
+                    "device_serial": device_serial,
+                }
+            ),
+            timeout=timeout,
+        )
+
+    def open_url(
+        self,
+        url: str,
+        *,
+        device_serial: Optional[str] = None,
+        confirmed: bool = False,
+        timeout: Optional[float] = None,
+    ) -> ToolResult:
+        """Open ``url`` (web link or deep link) on the device through a VIEW intent.
+
+        The server validates the URL (no ``file:``/``content:``/``javascript:``
+        schemes, no shell metacharacters) and gates hazardous URLs behind
+        ``requires_confirmation`` unless ``confirmed`` is true.
+        """
+        _require_text("url", url)
+        _require_bool("confirmed", confirmed)
+        return self.call_tool(
+            "android_open_url",
+            _drop_none(
+                {
+                    "url": url,
+                    "confirmed": True if confirmed else None,
+                    "device_serial": device_serial,
+                }
+            ),
+            timeout=timeout,
+        )
+
+    def screen_info(
+        self,
+        *,
+        device_serial: Optional[str] = None,
+        timeout: Optional[float] = None,
+    ) -> ToolResult:
+        """Return the device screen size, density, rotation and orientation.
+
+        Read-only; the server queries ``wm size``, ``wm density`` and
+        ``dumpsys input`` over adb.
+        """
+        return self.call_tool(
+            "android_get_screen_info",
+            _drop_none({"device_serial": device_serial}),
             timeout=timeout,
         )
 

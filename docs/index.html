@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DroidPath — a route planner for Android agents</title>
-<meta name="description" content="DroidPath gives AI agents a live, structured view of an Android screen and a persistent graph of how screens connect, so multi-step tasks run as one planned route. Rust core, Kotlin daemon, twelve MCP tools (nine in the 2.5.1 release), Python SDK. MIT.">
+<meta name="description" content="DroidPath gives AI agents a live, structured view of an Android screen and a persistent graph of how screens connect, so multi-step tasks run as one planned route. Rust core, Kotlin daemon, fifteen MCP tools, Python SDK. MIT.">
 <link rel="canonical" href="https://v0val0x.github.io/DroidPath/">
 <meta name="theme-color" content="#f3eee3">
 <meta property="og:type" content="website">
 <meta property="og:title" content="DroidPath — a route planner for Android agents">
-<meta property="og:description" content="Live accessibility tree + persistent A* screen graph + twelve MCP tools (nine in the 2.5.1 release). Open source, MIT.">
+<meta property="og:description" content="Live accessibility tree + persistent A* screen graph + fifteen MCP tools (all in release 2.5.2). Open source, MIT.">
 <meta property="og:url" content="https://v0val0x.github.io/DroidPath/">
 <meta property="og:image" content="https://v0val0x.github.io/DroidPath/assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -160,7 +160,7 @@ footer a{margin-right:16px}
 <div id="top" class="hero">
   <div class="wrap">
     <div>
-      <span class="tag"><i></i> v2.5.1 · open source · MIT</span>
+      <span class="tag"><i></i> v2.5.2 · open source · MIT</span>
       <h1>A route planner for <em>Android</em> agents.</h1>
       <p class="lede">Most agents re-read the screen and re-ask the model at every tap. DroidPath reads the live accessibility tree, remembers how screens connect, and plans the whole trip, so “open Night Light” can be one call instead of a loop.</p>
       <div class="cta">
@@ -221,8 +221,8 @@ footer a{margin-right:16px}
 <section id="tools">
   <div class="wrap">
     <div class="eyebrow">Tool surface</div>
-    <h2>Twelve MCP tools. Same surface for OpenAI and Anthropic schemas.</h2>
-    <p class="sub">Exposed over MCP (<code>stdio</code> or HTTP/SSE). Static JSON schemas for OpenAI and Anthropic function calling ship in the repo. The release currently installed by the script ships the first nine; the last three are on <code>main</code> and arrive with the next release.</p>
+    <h2>Fifteen MCP tools. Same surface for OpenAI and Anthropic schemas.</h2>
+    <p class="sub">Exposed over MCP (<code>stdio</code> or HTTP/SSE). Static JSON schemas for OpenAI and Anthropic function calling ship in the repo. All fifteen ship in release 2.5.2.</p>
     <div class="tools">
       <div class="ticket hot"><h3>android_navigate_to_node</h3><p>Multi-hop A* route to a screen or element; <code>auto_explore</code> falls back to live search.</p></div>
       <div class="ticket hot"><h3>android_explore_and_click</h3><p>Find and tap one element on the current screen, with bounded auto-scroll and edge recording.</p></div>
@@ -233,9 +233,12 @@ footer a{margin-right:16px}
       <div class="ticket"><h3>android_swipe</h3><p>Touch swipe or drag with graph recording.</p></div>
       <div class="ticket"><h3>android_type_text</h3><p>ASCII and Unicode entry with optional ENTER.</p></div>
       <div class="ticket"><h3>android_keyevent</h3><p>HOME, BACK, ENTER, APP_SWITCH and other key codes.</p></div>
-      <div class="ticket"><h3>android_launch_app <small>· next release</small></h3><p>Open an app by package name and get the foreground window back.</p></div>
-      <div class="ticket"><h3>android_wait_for <small>· next release</small></h3><p>Wait for a label to appear or vanish, so the agent verifies instead of assuming.</p></div>
-      <div class="ticket"><h3>android_set_slider <small>· next release</small></h3><p>Set brightness or volume to an exact fraction.</p></div>
+      <div class="ticket"><h3>android_launch_app</h3><p>Open an app by package name and get the foreground window back.</p></div>
+      <div class="ticket"><h3>android_wait_for</h3><p>Wait for a label to appear or vanish, so the agent verifies instead of assuming.</p></div>
+      <div class="ticket"><h3>android_set_slider</h3><p>Set brightness or volume to an exact fraction.</p></div>
+      <div class="ticket"><h3>android_long_press</h3><p>Long-press a label or coordinate for context menus and drag handles.</p></div>
+      <div class="ticket"><h3>android_open_url</h3><p>Open a web link or deep link through a VIEW intent; risky URLs need confirmation.</p></div>
+      <div class="ticket"><h3>android_get_screen_info</h3><p>Read-only screen size, density, rotation and orientation.</p></div>
     </div>
   </div>
 </section>
@@ -272,11 +275,18 @@ footer a{margin-right:16px}
     <h2>One command, then point your client at it.</h2>
     <p class="sub">Needs Android 8.0+ with USB or wireless debugging, and <code>adb</code>. No root.</p>
     <div class="tabs" role="tablist" aria-label="Install method">
-      <button role="tab" aria-selected="true" data-t="u">macOS / Linux</button>
+      <button role="tab" aria-selected="true" data-t="n">npx (any OS)</button>
+      <button role="tab" aria-selected="false" data-t="u">macOS / Linux</button>
       <button role="tab" aria-selected="false" data-t="w">Windows</button>
       <button role="tab" aria-selected="false" data-t="p">Python SDK</button>
     </div>
-<pre id="p-u" role="tabpanel"><span class="c"># installs droidpath-mcp, deploys the daemon, configures MCP clients</span>
+<pre id="p-n" role="tabpanel"><span class="c"># deploys the daemon over adb and configures MCP clients</span>
+npx -y droidpath start --configure
+npx -y droidpath doctor    <span class="c"># checks adb, device, daemon, MCP binary</span>
+
+<span class="c"># the npm package does not bundle the native droidpath-mcp server;</span>
+<span class="c"># the macOS / Linux or Windows tab installs it</span></pre>
+<pre id="p-u" role="tabpanel" hidden><span class="c"># installs droidpath-mcp, deploys the daemon, configures MCP clients</span>
 curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh \
   | bash -s -- --configure-mcp all --deploy
 
@@ -293,7 +303,7 @@ from droidpath import DroidPathClient
 with DroidPathClient() as client:
     r = client.navigate_to_node("Night Light", auto_explore=True)
     print(r.status, r.data)</pre>
-    <p class="note">Release binaries for macOS, Linux and Windows (x86_64 and ARM64) with checksums are on the <a href="https://github.com/V0val0x/DroidPath/releases">releases page</a>. Read the install script before piping it to a shell.</p>
+    <p class="note">Release binaries for macOS, Linux and Windows (x86_64 and ARM64) with checksums are on the <a href="https://github.com/V0val0x/DroidPath/releases">releases page</a>. Read the <a href="https://github.com/V0val0x/DroidPath/blob/main/scripts/install.sh">install script</a> before piping it to a shell.</p>
   </div>
 </section>
 
@@ -332,7 +342,7 @@ with DroidPathClient() as client:
   var tabs=document.querySelectorAll('.tabs button');
   tabs.forEach(function(b){b.addEventListener('click',function(){
     tabs.forEach(function(x){x.setAttribute('aria-selected',x===b?'true':'false')});
-    ['u','w','p'].forEach(function(k){document.getElementById('p-'+k).hidden=(k!==b.dataset.t)});
+    ['n','u','w','p'].forEach(function(k){document.getElementById('p-'+k).hidden=(k!==b.dataset.t)});
   })});
 })();
 </script>
