@@ -826,7 +826,10 @@ async fn test_open_url_validates_and_gates_before_adb() {
     }
 
     // A checkout-like URL stops at the gate before any adb call.
-    args.insert("url".into(), json!("https://pay.example.com/checkout"));
+    args.insert(
+        "url".into(),
+        json!("https://shop.example.com/checkout?cart=1"),
+    );
     let gated = core.execute_tool("android_open_url", &args).await;
     assert!(!gated.is_error, "{}", gated.text);
     let payload: Value = serde_json::from_str(&gated.text).unwrap();
@@ -840,10 +843,56 @@ async fn test_open_url_validates_and_gates_before_adb() {
 }
 
 #[tokio::test]
+async fn test_open_url_gates_on_path_or_query_keywords_not_on_host_alone() {
+    let core = open_url_core();
+    let gated = [
+        "https://shop.example.com/checkout",
+        "https://example.com/pay",
+        "https://example.com/?action=buy",
+        "https://example.com/%63heckout",
+        "https://example.com/x?step=Billing&id=1",
+        "https://example.com/my_orders/12",
+        "https://example.com/cart",
+        "https://example.com/plans?subscribe=1",
+        "https://user:pw@example.com/purchase#top",
+    ];
+    for url in gated {
+        let mut args = Map::new();
+        args.insert("url".into(), json!(url));
+        let r = core.execute_tool("android_open_url", &args).await;
+        assert!(!r.is_error, "{url}: {}", r.text);
+        let payload: Value = serde_json::from_str(&r.text).unwrap();
+        assert_eq!(payload["status"], json!("requires_confirmation"), "{url}");
+    }
+    // Not gated: reaches the disabled adb runner instead of the confirmation gate.
+    // Behaviour chosen: only path and query are inspected by the new rule, a host
+    // such as payroll.example.com is not a keyword hit; a fragment is ignored too.
+    let open = [
+        "https://example.com/docs",
+        "https://payroll.example.com/home",
+        "https://example.com/docs#checkout",
+        "https://example.com/dispatch?mode=orderly",
+    ];
+    for url in open {
+        let mut args = Map::new();
+        args.insert("url".into(), json!(url));
+        let r = core.execute_tool("android_open_url", &args).await;
+        assert!(
+            r.text.contains("local adb dispatch is disabled"),
+            "{url} should pass the gate, got: {}",
+            r.text
+        );
+    }
+}
+
+#[tokio::test]
 async fn test_open_url_confirmed_passes_the_gate() {
     let core = open_url_core();
     let mut args = Map::new();
-    args.insert("url".into(), json!("https://pay.example.com/checkout"));
+    args.insert(
+        "url".into(),
+        json!("https://shop.example.com/checkout?cart=1"),
+    );
     args.insert("confirmed".into(), json!(true));
     let r = core.execute_tool("android_open_url", &args).await;
     // The disabled runner rejects the adb call, which proves the gate was passed.

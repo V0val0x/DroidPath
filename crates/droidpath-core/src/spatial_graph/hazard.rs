@@ -65,6 +65,7 @@ impl HazardousActionAssessment {
 }
 
 struct HazardRegexes {
+    url_payment: Regex,
     payment: Regex,
     destructive: Regex,
 }
@@ -72,6 +73,10 @@ struct HazardRegexes {
 fn hazard_regexes() -> &'static HazardRegexes {
     static RE: OnceLock<HazardRegexes> = OnceLock::new();
     RE.get_or_init(|| HazardRegexes {
+        url_payment: Regex::new(
+            r"(?i)(?<![\p{L}\p{N}])(?:checkout|carts?|billing|payments?|orders?|pay|buy|purchases?|subscribe|subscriptions?)(?![\p{L}\p{N}])",
+        )
+        .expect("url payment regex"),
         payment: Regex::new(
             r"(?i)(?<!\p{L})(?:оплат(?:ить|а|еж|у|ы)?|купить|оформить\s+заказ|подтвердить\s+заказ|списать|перевести|подписаться|pay(?:\s+now)?|buy(?:\s+now)?|purchase|place\s+order|confirm\s+order|complete\s+order|charge|transfer|send\s+money|subscribe)(?!\p{L})",
         )
@@ -153,6 +158,30 @@ impl HazardousActionClassifier {
         }
 
         Self::evaluate(&labels, &resource_ids)
+    }
+
+    /// Assess a URL that is about to be opened with a VIEW intent.
+    ///
+    /// The existing label rules run over the whole URL first. Then the
+    /// percent-decoded path and query (never the host, userinfo or fragment)
+    /// are checked for checkout-like words: checkout, cart, billing, payment,
+    /// order, pay, buy, purchase, subscribe.
+    pub fn assess_url(url: &str) -> HazardousActionAssessment {
+        let base = Self::assess(None, &format!("open {url}"), Some(url), None);
+        if base.is_hazardous {
+            return base;
+        }
+        let target = url_path_and_query(url);
+        let decoded = percent_decode_lossy(target);
+        if let Ok(Some(m)) = hazard_regexes().url_payment.find(&decoded) {
+            return HazardousActionAssessment {
+                is_hazardous: true,
+                category: Some(HazardCategory::Payment),
+                matched_pattern: Some(m.as_str().to_lowercase()),
+                matched_label: Some(format!("open {url}")),
+            };
+        }
+        HazardousActionAssessment::safe()
     }
 
     pub fn assess_node(node: &ShadowUINode) -> HazardousActionAssessment {
@@ -246,4 +275,39 @@ impl HazardousActionClassifier {
         }
         signature
     }
+}
+
+/// The path and query of `url`: everything after the authority (when the URL
+/// has one) and before the fragment.
+fn url_path_and_query(url: &str) -> &str {
+    let no_fragment = url.split('#').next().unwrap_or("");
+    let Some((_, rest)) = no_fragment.split_once(':') else {
+        return no_fragment;
+    };
+    match rest.strip_prefix("//") {
+        Some(authority_and_rest) => authority_and_rest
+            .find(['/', '?'])
+            .map(|i| &authority_and_rest[i..])
+            .unwrap_or(""),
+        None => rest,
+    }
+}
+
+fn percent_decode_lossy(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok();
+            if let Some(v) = hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }

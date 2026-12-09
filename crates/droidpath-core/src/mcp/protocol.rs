@@ -1516,12 +1516,7 @@ impl DroidPathMcpServerCore {
                     Ok(u) => u,
                     Err(reason) => return Ok(McpToolResult::text(reason, true)),
                 };
-                let hazard = HazardousActionClassifier::assess(
-                    None,
-                    &format!("open {url}"),
-                    Some(&url),
-                    None,
-                );
+                let hazard = HazardousActionClassifier::assess_url(&url);
                 if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
                     return Ok(McpToolResult::text(
                         json!({
