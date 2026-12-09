@@ -580,7 +580,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_launch_app",
-                description: "Opens an installed Android app by package name on the first connected ADB device (or device_serial) and waits for the foreground window to change. Use it instead of HOME plus launcher search when an agent has to start an app; it returns the foreground window after the launch. It goes through adb, so it needs a USB or relay developer setup, not standalone Companion mode. Hazardous packages stop with requires_confirmation unless confirmed=true.",
+                description: "Opens an installed Android app by package name on the first connected ADB device (or device_serial) and waits for the foreground window to change. Use it instead of HOME plus launcher search when an agent has to start an app; it returns the foreground window after the launch. It goes through adb, so it needs USB/Wi-Fi adb, not relay or standalone Companion mode. Hazardous packages stop with requires_confirmation unless confirmed=true.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -726,7 +726,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_open_url",
-                description: "Opens a URL or deep link (https, market://, geo:, tel:, mailto: or an app's custom scheme) on the first connected ADB device (or device_serial) through an Android VIEW intent. file:, content:, javascript:, intent: and data: URLs are rejected, as are URLs with spaces or shell metacharacters ('&' is allowed only after '?'). Checkout-like or otherwise hazardous URLs stop with requires_confirmation unless confirmed=true. It goes through adb, so it needs a USB or relay developer setup.",
+                description: "Opens a URL or deep link (https, market://, geo:, tel:, mailto: or an app's custom scheme) on the first connected ADB device (or device_serial) through an Android VIEW intent. file:, content:, javascript:, intent: and data: URLs are rejected, as are URLs with spaces or shell metacharacters ('&' is allowed only after '?'). Checkout-like or otherwise hazardous URLs stop with requires_confirmation unless confirmed=true. It goes through adb, so it needs USB/Wi-Fi adb, not relay mode.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -819,6 +819,11 @@ impl DroidPathMcpServerCore {
             } else {
                 format!("ok: Typed {typed_chars} characters")
             }
+        } else if name == "android_open_url" {
+            let raw_url = arguments.get("url").and_then(Value::as_str);
+            super::trace::preview(
+                &trace.scrub(&super::trace::redact_open_url_text(&result.text, raw_url)),
+            )
         } else {
             super::trace::preview(&trace.scrub(&result.text))
         };
@@ -1512,16 +1517,17 @@ impl DroidPathMcpServerCore {
             }
 
             "android_open_url" => {
+                if self.relay_mode {
+                    return Ok(McpToolResult::text(
+                        "android_open_url needs a local adb connection".to_string(),
+                        true,
+                    ));
+                }
                 let url = match validate_open_url(get_str("url").unwrap_or("")) {
                     Ok(u) => u,
                     Err(reason) => return Ok(McpToolResult::text(reason, true)),
                 };
-                let hazard = HazardousActionClassifier::assess(
-                    None,
-                    &format!("open {url}"),
-                    Some(&url),
-                    None,
-                );
+                let hazard = HazardousActionClassifier::assess_url(&url);
                 if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
                     return Ok(McpToolResult::text(
                         json!({
@@ -1711,6 +1717,12 @@ impl DroidPathMcpServerCore {
             }
 
             "android_launch_app" => {
+                if self.relay_mode {
+                    return Ok(McpToolResult::text(
+                        "android_launch_app needs a local adb connection".to_string(),
+                        true,
+                    ));
+                }
                 let Some(package) = get_str("package").map(str::trim).filter(|s| !s.is_empty())
                 else {
                     return Ok(McpToolResult::text("Missing 'package' parameter.", true));

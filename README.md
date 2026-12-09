@@ -229,7 +229,7 @@ with DroidPathClient(
 ```
 
 CLI bridge: `droidpath-mcp --stdio --relay wss://relay.example.com --device-id pixel-8 --relay-token "$DROIDPATH_RELAY_CLIENT_TOKEN"`.
-*(Current limitations in relay-only mode: `BrowserSession` and `android_get_screen_info` need a local `adb` and are unavailable. `android_type_text` works over relay since 2.5.1 through the daemon's `type_text` command; an older daemon rejects it with `unknown_cmd:type_text`.)* See [**docs/relay.md**](docs/relay.md) for deployment and TLS setup.
+*(Current limitations in relay-only mode: `BrowserSession`, `android_get_screen_info`, `android_open_url` and `android_launch_app` need a local `adb` and are unavailable. `android_type_text` works over relay since 2.5.1 through the daemon's `type_text` command; an older daemon rejects it with `unknown_cmd:type_text`.)* See [**docs/relay.md**](docs/relay.md) for deployment and TLS setup.
 
 ## Agent Framework & SDK Integrations
 

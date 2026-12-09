@@ -11,9 +11,10 @@ Quick start::
         stats = client.graph_stats()
         print(stats.data)
 
-    # All fifteen MCP tools are exposed as typed methods:
-    # navigate_to_node, explore_and_click, get_ui_tree, graph_stats,
-    # list_devices, tap_element, swipe, type_text, keyevent.
+    # The fifteen MCP tools: navigate_to_node, explore_and_click,
+    # get_ui_tree, graph_stats, list_devices, tap_element, long_press,
+    # swipe, type_text, keyevent, set_slider, wait_for, launch_app,
+    # open_url, get_screen_info.
 """
 
 from .agent import (

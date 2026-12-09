@@ -296,6 +296,11 @@ fn parse_args_with_env_full(
                 if raw.trim().is_empty() {
                     return Err("--trace must not be empty".to_string());
                 }
+                if raw.starts_with("--") {
+                    return Err(format!(
+                        "--trace needs a directory, but got the flag '{raw}'; pass a directory path"
+                    ));
+                }
                 cfg.trace_dir = Some(PathBuf::from(raw));
                 i += 1;
             }
@@ -455,6 +460,16 @@ fn run_trace_view(args: &[String]) -> Result<PathBuf, String> {
 /// The report carries the same session content as the 0600 trace, so it is owner-only too.
 fn write_report(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
+    // Never write through a symlink: it could overwrite and chmod another file.
+    if std::fs::symlink_metadata(path)
+        .map(|m| m.file_type().is_symlink())
+        .unwrap_or(false)
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "refusing to write through a symlink",
+        ));
+    }
     let mut opts = std::fs::OpenOptions::new();
     opts.write(true).create(true).truncate(true);
     #[cfg(unix)]
@@ -1047,5 +1062,45 @@ mod tests {
         assert_eq!(parsed.relay_url.as_deref(), Some("ws://relay.example.com"));
         assert_eq!(parsed.relay_token.as_deref(), Some("client-secret"));
         assert_eq!(parsed.relay_device_id.as_deref(), Some("pixel-8"));
+    }
+
+    #[test]
+    fn trace_flag_rejects_a_flag_like_value() {
+        let err = match parse_args(&vec_args(&["droidpath-mcp", "--trace", "--stdio"])) {
+            Err(e) => e,
+            Ok(_) => panic!("--trace --stdio must be rejected"),
+        };
+        assert!(err.contains("--trace") && err.contains("--stdio"), "{err}");
+        assert!(parse_args(&vec_args(&["droidpath-mcp", "--trace", "/tmp/dp_trace_ok"])).is_ok());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn trace_view_refuses_a_symlink_out_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = trace_dir();
+        let t = d.join("t.jsonl");
+        std::fs::write(&t, "").unwrap();
+        let victim = d.join("victim.txt");
+        std::fs::write(&victim, "keep me").unwrap();
+        std::fs::set_permissions(&victim, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let link = d.join("link.html");
+        std::os::unix::fs::symlink(&victim, &link).unwrap();
+        let err = run_trace_view(&vec_args(&[
+            "view",
+            t.to_str().unwrap(),
+            "--out",
+            link.to_str().unwrap(),
+        ]))
+        .unwrap_err();
+        assert!(err.contains("symlink"), "{err}");
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
+        let mode = std::fs::metadata(&victim).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o644);
+        // The default `<trace>.html` path is covered too.
+        let default_link = d.join("t.html");
+        std::os::unix::fs::symlink(&victim, &default_link).unwrap();
+        assert!(run_trace_view(&vec_args(&["view", t.to_str().unwrap()])).is_err());
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
     }
 }

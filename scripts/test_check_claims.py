@@ -105,3 +105,9 @@ def test_ru_table_row():
 def test_list_items_are_checked_individually():
     text = "- 5 ms\n- see benchmarks/logs/x.json\n"
     assert [v.line for v in check_claims.find_violations(text, "README.md")] == [1]
+
+
+def test_scans_html_assets_for_forbidden_phrases():
+    html_text = "<div>Sub-millisecond accessibility streaming</div>\n<b>0.32&nbsp;ms</b>\n"
+    found = check_claims.find_violations(html_text, "assets/social-card.html")
+    assert [v.line for v in found] == [1, 2]

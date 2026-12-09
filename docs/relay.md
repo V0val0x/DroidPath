@@ -103,6 +103,8 @@ Environment: `DROIDPATH_RELAY_URL`, `DROIDPATH_RELAY_CLIENT_TOKEN`,
 `DROIDPATH_RELAY_DEVICE_ID`. The flag `--relay-url` is accepted as an alias for
 `--relay`. In relay mode serials resolve to `relay` and local `adb forward` is
 skipped. `--relay-token` is the **consumer** token, not the device token.
+`android_get_screen_info`, `android_open_url` and `android_launch_app` need a local
+`adb`; in relay mode they return a clear error instead of calling adb.
 
 ## Optional Ed25519 device tokens
 

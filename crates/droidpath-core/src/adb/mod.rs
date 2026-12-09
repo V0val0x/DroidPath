@@ -478,7 +478,8 @@ impl DroidPathActionExecutor {
     }
 
     /// Long-press at (x, y) for `duration_ms`, implemented as a zero-length
-    /// `input swipe` (the same gesture the system uses for a long press).
+    /// swipe (the same gesture the system uses for a long press): through the
+    /// daemon when it is connected, otherwise `adb shell input swipe`.
     pub async fn dispatch_long_press(
         &self,
         serial: &str,
@@ -486,6 +487,14 @@ impl DroidPathActionExecutor {
         y: i32,
         duration_ms: u32,
     ) -> Result<(), DroidPathAdbError> {
+        // The daemon injects the same zero-length swipe, so a long press also
+        // works over the relay bridge where there is no local adb.
+        if let Some(client) = self.daemon_client_for_serial(serial).await {
+            let daemon_dur = (duration_ms.min(5000) as i32).clamp(20, 5000);
+            if client.inject_swipe(x, y, x, y, daemon_dur, 0).await.is_ok() {
+                return Ok(());
+            }
+        }
         let xs = x.to_string();
         let ys = y.to_string();
         let dur = duration_ms.to_string();

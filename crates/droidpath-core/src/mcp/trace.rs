@@ -208,13 +208,80 @@ fn redact_value(value: &Value) -> Value {
     }
 }
 
-/// Redacts tool arguments: `android_type_text.text` becomes `"***"`, and all
-/// other string values (recursively) go through `redact_pii`.
+/// Keeps the useful part of a URL for the trace: userinfo is dropped, a query
+/// becomes `?***` and a fragment `#***`. For `mailto:`, `tel:` and `sms:` the
+/// whole opaque part (address or number) becomes `***`.
+pub fn redact_url(url: &str) -> String {
+    let (before_fragment, has_fragment) = match url.split_once('#') {
+        Some((head, _)) => (head, true),
+        None => (url, false),
+    };
+    let (before_query, has_query) = match before_fragment.split_once('?') {
+        Some((head, _)) => (head, true),
+        None => (before_fragment, false),
+    };
+    let mut base = match before_query.split_once("://") {
+        Some((scheme, rest)) => {
+            let (authority, path) = match rest.find('/') {
+                Some(i) => rest.split_at(i),
+                None => (rest, ""),
+            };
+            let host = authority.rsplit('@').next().unwrap_or("");
+            format!("{scheme}://{host}{path}")
+        }
+        None => match before_query.split_once(':') {
+            Some((scheme, _))
+                if ["mailto", "tel", "sms"].contains(&scheme.to_ascii_lowercase().as_str()) =>
+            {
+                format!("{scheme}:***")
+            }
+            _ => before_query.to_string(),
+        },
+    };
+    if has_query {
+        base.push_str("?***");
+    }
+    if has_fragment {
+        base.push_str("#***");
+    }
+    base
+}
+
+/// Redacts every URL in `text` that `android_open_url` may have echoed: the
+/// raw `url` argument (literal and JSON-escaped, which also covers opaque
+/// schemes) and anything shaped like `scheme://...`.
+pub fn redact_open_url_text(text: &str, raw_url: Option<&str>) -> String {
+    let mut out = text.to_string();
+    if let Some(raw) = raw_url.filter(|u| !u.is_empty()) {
+        let redacted = redact_url(raw);
+        let json = serde_json::to_string(raw).unwrap_or_default();
+        let escaped = json.get(1..json.len().saturating_sub(1)).unwrap_or("");
+        if !escaped.is_empty() {
+            out = out.replace(escaped, &redacted);
+        }
+        out = out.replace(raw, &redacted);
+    }
+    static URL_RE: std::sync::OnceLock<fancy_regex::Regex> = std::sync::OnceLock::new();
+    let re = URL_RE.get_or_init(|| {
+        fancy_regex::Regex::new(r#"[A-Za-z][A-Za-z0-9+.\-]*://[^\s"'\\<>]+"#).expect("url regex")
+    });
+    re.replace_all(&out, |caps: &fancy_regex::Captures| redact_url(&caps[0]))
+        .into_owned()
+}
+
+/// Redacts tool arguments: `android_type_text.text` becomes `"***"`,
+/// `android_open_url.url` goes through [`redact_url`], and all other string
+/// values (recursively) go through `redact_pii`.
 pub fn redact_arguments(tool: &str, args: &Map<String, Value>) -> Value {
     let mut out = Map::new();
     for (k, v) in args {
         if tool == "android_type_text" && k == "text" {
             out.insert(k.clone(), Value::String("***".to_string()));
+        } else if tool == "android_open_url" && k == "url" {
+            match v.as_str() {
+                Some(u) => out.insert(k.clone(), Value::String(redact_url(u))),
+                None => out.insert(k.clone(), redact_value(v)),
+            };
         } else {
             out.insert(k.clone(), redact_value(v));
         }
