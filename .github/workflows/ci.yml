@@ -108,6 +108,19 @@ jobs:
           DROIDPATH_MCP_BIN: ${{ github.workspace }}/target/debug/droidpath-mcp${{ runner.os == 'Windows' && '.exe' || '' }}
         run: pytest -q
 
+  docs-claims:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check README, landing page and docs for unbacked numbers
+        run: python3 scripts/check_claims.py README.md README_RU.md docs/*.md docs/index.html
+      - name: Test the claims checker
+        run: python3 -m pip install pytest && python3 -m pytest scripts/test_check_claims.py -q
+
   test-node-cli:
     strategy:
       fail-fast: false

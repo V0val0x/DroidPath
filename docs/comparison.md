@@ -1,42 +1,65 @@
-# DroidPath vs other Android automation stacks
+# DroidPath vs other mobile automation tools
 
 Every tool below is good at something. This page is about which layer you need,
 not which project is "best".
 
-| | **DroidPath** | Appium / UiAutomator2 | Maestro | Raw `adb` + `uiautomator` | Screenshot-only computer use |
+How to read it: every cell about another project is taken from that project's
+own README, opened on 2026-12-09, and the source is linked under the table.
+"Not verified" means the README does not say, and we did not test it ourselves.
+DroidPath cells point to files in this repository. Nothing here is a benchmark
+of the other tools: we did not run them.
+
+## Matrix
+
+| | **DroidPath** | [mobile-mcp](https://github.com/mobile-next/mobile-mcp) [1] | [Droidrun / Mobilerun](https://github.com/droidrun/droidrun) [2] | [Maestro](https://github.com/mobile-dev-inc/Maestro) [3] | [Appium](https://github.com/appium/appium) [4] |
 | --- | --- | --- | --- | --- | --- |
-| Primary user | Autonomous AI agents | QA engineers, test suites | QA and product teams | Scripts and ops | General-purpose vision agents |
-| Observation | Incremental Shadow DOM diffs from an on-device daemon | WebDriver XML tree per request | YAML-driven view hierarchy | Full XML dump per call | JPEG/PNG every turn |
-| Latency | ~38 ms steady-state tree reads (Pixel 10a) | Round trip per command | Round trip per step | ~2.4 s per dump on a Pixel 10a | Network + image tokens every turn |
-| Multi-screen routing | Persistent A* graph executed on-device-side | Test code drives each step | Flow file drives each step | Manual scripts | Model reasons over each screenshot |
-| LLM calls per flow | One for a known route | None (code), or one per model step | None (script), or one per model step | None | One per action |
-| Structured failure feedback | PII-redacted deltas, closest candidates, next actions | WebDriver error | Step failure | stderr / empty XML | Whatever the model notices |
-| Hazard gating | `requires_confirmation` built in | App-level | App-level | None | Prompt-level |
-| FLAG_SECURE handling | Vision and input pause | Depends on app | Depends on app | Screenshot black or fails | Black image |
-| Setup | Rust MCP server + Kotlin daemon | Appium server + driver | Maestro CLI | `adb` + shell | Any model + screenshot tool |
+| Platforms | Android only (`README.md`, `docs/compatibility.md`) | iOS simulator and real device, Android emulator and real device | Android and iOS (real devices and simulators or emulators); also hosted "Mobilerun Cloud" phones | Android, iOS and web; "Physical iOS devices are not yet supported" | "iOS, Android, macOS, Windows, and more" through drivers such as `xcuitest` and `uiautomator2` |
+| Host PC needed | Yes for the USB/Wi-Fi setup (`adb`, MCP server). The optional Companion APK runs on the phone alone (`docs/companion/README.md`) | Yes: Node.js 20+, Xcode command line tools and/or Android Platform Tools | Runs "on your machine" with `adb` and the Portal app on the device; cloud option exists | Yes: Java 17+ on macOS, Linux or Windows (WSL) | Server process on a host; requirements not verified (README defers to the installation docs) |
+| How it reads the screen | Accessibility tree streamed by an on-device daemon; JPEG only if you pass `include_vision: true` | Accessibility snapshots by default, screenshot and coordinate taps as an alternative | Accessibility tree plus screenshots; `--vision` and `--vision-only` flags | "The platform's accessibility layer"; no vision mode mentioned | WebDriver-based automation; how the screen is read for an LLM is not verified |
+| Token cost | Modeled, not measured with a live LLM: see `docs/benchmarks.md` section 4 | No figures; README calls the accessibility approach "fast and cheap" and image-token free | Not verified | Not verified (README says it is "built for coding agents" and ships an MCP server in the CLI) | Not verified |
+| Remembers routes between sessions | Yes, a persistent graph (`shadow_graph.json`) | Not stated | Not verified | Not verified | Not verified |
+| License | MIT (`LICENSE`) | Apache-2.0 | MIT | Apache-2.0 (Maestro Studio is free but not open source) | Apache-2.0 |
 
-## When DroidPath is the right layer
+Sources (all opened 2026-12-09):
 
-- Your agent needs to **act across several screens** and you want the route
-  executed locally rather than re-planned every turn.
-- You care about **token cost and latency**, so a structured tree beats a JPEG.
-- You need **safety gates** for payments, deletes, or locked screens.
-- You want **one interface** (MCP) that works from Python, TypeScript, Claude
-  computer use, or a relayed device behind NAT.
+1. mobile-mcp README: <https://github.com/mobile-next/mobile-mcp>
+2. Droidrun README: <https://github.com/droidrun/droidrun>
+3. Maestro README: <https://github.com/mobile-dev-inc/Maestro>
+4. Appium README: <https://github.com/appium/appium>
 
-## When something else is the better tool
+## Pick another tool when
 
-- **Appium/UiAutomator2** if you already have a WebDriver test suite and a
-  large page-object codebase.
-- **Maestro** if you want a small YAML flow runner for smoke tests without an
-  LLM in the loop.
-- **Raw adb** for one-off ops scripts where you control every command.
-- **Screenshot-only computer use** for apps with no accessibility tree at all
-  (games, canvas, DRM video), where vision is the only channel. DroidPath keeps
-  hybrid vision available for exactly those cases.
+- **You need iOS.** DroidPath does not support it. mobile-mcp lists iOS
+  simulators and real devices, Droidrun lists iOS real devices and simulators,
+  and Appium lists the `xcuitest` driver. Maestro supports iOS simulators but
+  its README says physical iOS devices are not yet supported.
+- **You want a test suite, not an agent.** Maestro (flows) and Appium
+  (WebDriver) are built for repeatable tests. DroidPath is built for an agent
+  driving a live device.
+- **You already have an Appium codebase** and page objects. Keep it.
+- **The app exposes no accessibility nodes** (games, canvas, DRM video). Any
+  tool that reads only the accessibility tree is blind there; use a
+  screenshot-based path. DroidPath keeps opt-in hybrid vision for that case.
+
+## Pick DroidPath when
+
+- The target is Android and the agent has to act across several screens, and you
+  want a known route executed locally instead of re-planned every turn.
+- You want safety gates in the tool layer (`requires_confirmation` for payments
+  and deletes, `FLAG_SECURE` pause).
+- You want one MCP interface that also works through a relay to a device behind
+  NAT (`docs/relay.md`).
+
+## Latency
+
+DroidPath's one measured number is a full RPC round-trip from the host for
+`android_get_ui_tree` on a Pixel 10a, 37.68 ms steady state. Both the method and
+the log are in [`docs/benchmarks.md`](benchmarks.md#two-named-latency-methods).
+We have no comparable measurement for the other tools, so this page does not
+rank latency.
 
 ## Mixing them
 
-DroidPath is not a replacement for a test framework. A common setup is:
-DroidPath for the agent's live device control, Appium or Maestro for the
-regression suite, and a relay for devices that are not on the same network.
+DroidPath is not a replacement for a test framework. A common setup is
+DroidPath for live device control by an agent, and Appium or Maestro for the
+regression suite.

@@ -556,7 +556,7 @@ async function runLiveDeviceProbe(device, mcpBin) {
     });
 
     // First call connects to active TCP daemon and primes local Shadow DOM cache;
-    // second call measures steady-state <1ms Shadow DOM tree read on unlocked Settings.
+    // second call measures the steady-state full RPC round-trip from the host on unlocked Settings.
     const tFirst = performance.now();
     const firstResp = await client.rpc("tools/call", {
       name: "android_get_ui_tree",

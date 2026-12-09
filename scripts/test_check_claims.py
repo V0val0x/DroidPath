@@ -1,0 +1,75 @@
+"""Tests for scripts/check_claims.py (no network, no device)."""
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import check_claims  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def messages(text, path):
+    return [v.message for v in check_claims.find_violations(text, path)]
+
+
+def test_flags_forbidden_phrases():
+    for phrase in ["sub-millisecond", "<1 ms", "7,575", "7 575", "0.32 ms"]:
+        found = check_claims.find_violations(f"Reads are {phrase} fast.\n", "docs/benchmarks.md")
+        assert found, phrase
+        assert found[0].line == 1
+        assert phrase in found[0].message
+
+
+def test_forbidden_phrase_allowed_only_in_compatibility():
+    text = "ok (0.32 ms)\n"
+    assert check_claims.find_violations(text, "docs/compatibility.md") == []
+    assert check_claims.find_violations(text, "docs/habr_article.md")
+
+
+def test_flags_latency_number_without_log_link():
+    text = "Reads take 37.68 ms on a Pixel.\n"
+    assert check_claims.find_violations(text, "README.md")
+    assert check_claims.find_violations("Чтение занимает 37.68 мс.\n", "README_RU.md")
+    assert check_claims.find_violations("<p>Reads take 12 ms</p>\n", "docs/index.html")
+
+
+def test_accepts_latency_number_with_log_link():
+    text = "Reads take 37.68 ms ([log](benchmarks/logs/agentic_live_2026-12-08.json)).\n"
+    assert check_claims.find_violations(text, "README.md") == []
+    para = "Reads take 37.68 ms.\nMethod: see [benchmarks](docs/benchmarks.md).\n"
+    assert check_claims.find_violations(para, "README.md") == []
+
+
+def test_table_rows_are_checked_individually():
+    text = (
+        "| a | b |\n|---|---|\n"
+        "| 5 ms | [log](benchmarks/logs/x.json) |\n"
+        "| 7 ms | nothing |\n"
+    )
+    found = check_claims.find_violations(text, "README.md")
+    assert [v.line for v in found] == [4]
+
+
+def test_latency_rule_only_for_storefront_files():
+    assert check_claims.find_violations("takes 5 ms\n", "docs/computer-use.md") == []
+
+
+def test_no_numbers_no_violations():
+    assert check_claims.find_violations("Fast and small.\n", "README.md") == []
+
+
+def test_main_exit_codes(tmp_path, capsys):
+    bad = tmp_path / "README.md"
+    bad.write_text("takes 5 ms\n")
+    assert check_claims.main([str(bad)]) == 1
+    assert "README.md:1:" in capsys.readouterr().out
+    good = tmp_path / "ok.md"
+    good.write_text("fine\n")
+    assert check_claims.main([str(good)]) == 0
+
+
+def test_current_readme_is_clean():
+    for name in ["README.md", "README_RU.md", "docs/index.html"]:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert check_claims.find_violations(text, name) == [], name
