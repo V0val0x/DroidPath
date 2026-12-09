@@ -13,6 +13,7 @@
 #   android-daemon/build.gradle.kts      (Kotlin daemon, feeds DaemonVersion)
 #   packages/droidpath-sdk-python/pyproject.toml (Python SDK)
 #   packages/droidpath-sdk-python/src/droidpath/__init__.py (Python SDK runtime)
+#   packages/droidpath-sdk-python/src/droidpath_computer_use/__init__.py (computer-use runtime)
 #
 # Usage:
 #   scripts/release.sh bump <version>   Rewrite all version locations.
@@ -66,6 +67,7 @@ case "$cmd" in
     sed_i 's/^version = ".*"/version = "'"${version}"'"/' android-daemon/build.gradle.kts
     sed_i 's/^version = "[0-9]*\.[0-9]*\.[0-9]*"/version = "'"${version}"'"/' packages/droidpath-sdk-python/pyproject.toml
     sed_i 's/__version__ = "[0-9]*\.[0-9]*\.[0-9]*"/__version__ = "'"${version}"'"/' packages/droidpath-sdk-python/src/droidpath/__init__.py
+    sed_i 's/__version__ = "[0-9]*\.[0-9]*\.[0-9]*"/__version__ = "'"${version}"'"/' packages/droidpath-sdk-python/src/droidpath_computer_use/__init__.py
 
     echo "Bumped all version locations to ${version}."
     echo "Next: add a '## [${version}] - <date>' entry to CHANGELOG.md, then run scripts/release.sh verify."

@@ -390,7 +390,8 @@ test("supports Gemini CLI, Antigravity, LM Studio, Ollama/OpenWebUI/Local AI con
   const expFn = toolsJson.tools.find((t) => t.function.name === "android_explore_and_click");
   assert.ok(navFn?.function.parameters.properties.auto_explore);
   assert.ok(expFn?.function.parameters.properties.target);
-  assert.ok(buildOpenAIToolSchemas().length >= 9);
+  assert.equal(buildOpenAIToolSchemas().length, 15);
+  assert.equal(toolsJson.tools.length, 15, "local-model export must list all 15 tools");
   assert.match(buildCompactLocalSystemPrompt(), /android_navigate_to_node/);
   assert.match(buildCompactLocalSystemPrompt(), /requires_confirmation/);
   assert.match(buildCompactLocalSystemPrompt(), /secure_screen_active/);
@@ -481,6 +482,7 @@ test("CLI rules command, --format exports, and init --no-rules flag work cleanly
   const schemas = JSON.parse(lines.join("\n"));
   assert.ok(Array.isArray(schemas));
   assert.ok(schemas.some((t) => t.function.name === "android_explore_and_click"));
+  assert.equal(schemas.length, 15, "rules --format openai must list all 15 tools");
 
   // 3. `droidpath rules --format prompt`, `local`, and `system-prompt` print compact local system prompt
   for (const fmt of ["prompt", "local", "system-prompt"]) {

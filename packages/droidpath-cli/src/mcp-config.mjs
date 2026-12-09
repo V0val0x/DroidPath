@@ -262,7 +262,31 @@ export function buildCompactLocalSystemPrompt({ port = 8766 } = {}) {
   ].join("\n");
 }
 
+/**
+ * OpenAI function tool list. The checked-in schema file is the single source of
+ * truth (generated from the Rust tool definitions); the hand-built list below
+ * is only a last-resort fallback when no schema file can be found.
+ */
 export function buildOpenAIToolSchemas() {
+  const candidateDirs = [
+    path.resolve(__dirname, "../assets/schemas"),
+    path.resolve(__dirname, "../../../schemas"),
+  ];
+  for (const dir of candidateDirs) {
+    const file = path.join(dir, "openai-tools.json");
+    if (existsSync(file)) {
+      try {
+        const parsed = JSON.parse(readFileSync(file, "utf8"));
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch {
+        // fall through to the next candidate / the built-in fallback
+      }
+    }
+  }
+  return buildFallbackOpenAIToolSchemas();
+}
+
+export function buildFallbackOpenAIToolSchemas() {
   const serialProp = {
     type: "string",
     description: "Optional ADB device serial. Defaults to the first connected device.",
