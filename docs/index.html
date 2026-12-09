@@ -6,14 +6,14 @@
 <title>DroidPath — a route planner for Android agents</title>
 <meta name="description" content="DroidPath gives AI agents a live, structured view of an Android screen and a persistent graph of how screens connect, so multi-step tasks run as one planned route. Rust core, Kotlin daemon, fifteen MCP tools, Python SDK. MIT.">
 <link rel="canonical" href="https://v0val0x.github.io/DroidPath/">
-<meta name="theme-color" content="#fbfbfa">
+<meta name="theme-color" content="#ffffff">
 <meta property="og:type" content="website">
 <meta property="og:title" content="DroidPath — a route planner for Android agents">
 <meta property="og:description" content="Live accessibility tree + persistent A* screen graph + fifteen MCP tools (all in release 2.5.2). Open source, MIT.">
 <meta property="og:url" content="https://v0val0x.github.io/DroidPath/">
 <meta property="og:image" content="https://v0val0x.github.io/DroidPath/assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23141414'/%3E%3Crect x='7' y='6' width='18' height='4' fill='%23fbfbfa'/%3E%3Crect x='11' y='14' width='14' height='4' fill='%23ffd60a'/%3E%3Crect x='11' y='22' width='14' height='4' fill='%23fbfbfa'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111418'/%3E%3Crect x='7' y='6' width='18' height='4' fill='%23ffffff'/%3E%3Crect x='11' y='14' width='14' height='4' fill='%233fb6e0'/%3E%3Crect x='11' y='22' width='14' height='4' fill='%23ffffff'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -21,8 +21,8 @@
 @font-face{font-family:"Source Serif 4";src:url(assets/fonts/source-serif-4-latin-wght-normal.woff2) format("woff2");font-weight:200 900;font-style:normal;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url(assets/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800;font-style:normal;font-display:swap}
 :root{
-  --bg:#fbfbfa; --ink:#141414; --ink-2:#4b4b48; --rule:#d8d8d4; --rule-2:#ececea; --panel:#f2f2f0;
-  --mark:#ffd60a;
+  --bg:#ffffff; --ink:#111418; --ink-2:#4a5058; --rule:#d9dce0; --rule-2:#e8eaed; --panel:#f4f5f6;
+  --mark:#0b6e99; --on-mark:#ffffff;
   --serif:"Source Serif 4","Iowan Old Style","Charter","Georgia",serif;
   --mono:"JetBrains Mono","SFMono-Regular","Cascadia Mono","Menlo","Consolas",monospace;
   --w:1180px;
@@ -31,8 +31,8 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 var(--serif);font-optical-sizing:auto;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
-a:hover{background:var(--mark);text-decoration-color:var(--ink)}
-:focus-visible{outline:2px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 6px var(--mark)}
+a:hover{text-decoration-color:var(--mark);text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
 code,kbd{font:500 .84em var(--mono);background:var(--panel);padding:.08em .32em;border:1px solid var(--rule-2)}
 .wrap{width:min(100% - 48px,var(--w));margin-inline:auto}
 .skip{position:absolute;left:-999px;background:var(--ink);color:var(--bg);padding:10px 14px;z-index:9}
@@ -55,7 +55,7 @@ h1{font-weight:620;font-size:clamp(42px,6.2vw,80px);line-height:.98;letter-spaci
 .lede{font-size:21px;line-height:1.5;color:var(--ink-2);max-width:31em;margin:0 0 32px}
 .cta{display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin-bottom:40px}
 .btn{font:600 15px var(--mono);text-decoration:none;padding:13px 20px;background:var(--ink);color:var(--bg);border:1px solid var(--ink)}
-.btn:hover{background:var(--mark);color:var(--ink)}
+.btn:hover{background:var(--mark);border-color:var(--mark);color:var(--on-mark)}
 .cta .plain{font:500 15px var(--mono)}
 .spec{display:grid;grid-template-columns:max-content 1fr;margin:0;font:400 14px/1.4 var(--mono);max-width:34em;border-top:1px solid var(--ink)}
 .spec dt,.spec dd{margin:0;padding:8px 0;border-bottom:1px solid var(--rule)}
@@ -74,14 +74,14 @@ h1{font-weight:620;font-size:clamp(42px,6.2vw,80px);line-height:.98;letter-spaci
 .tree .lbl::before{content:"\"";color:var(--ink-2)}.tree .lbl::after{content:"\"";color:var(--ink-2)}
 .tree .cls{color:var(--ink-2)}
 .tree li[data-n]{cursor:default}
-.tree li.on{background:var(--mark)}
-.tree li.on .b,.tree li.on .cls,.tree li.on .lbl::before,.tree li.on .lbl::after{color:var(--ink)}
+.tree li.on{background:var(--mark);color:var(--on-mark)}
+.tree li.on .b,.tree li.on .cls,.tree li.on .lbl::before,.tree li.on .lbl::after{color:var(--on-mark)}
 .phone{width:112px;height:auto;display:block}
 .phone rect[data-n]{fill:#fff;stroke:var(--ink);stroke-width:5}
 .phone rect[data-n].on{fill:var(--mark)}
 .call{border-top:1px solid var(--ink);padding:12px 14px 14px;font:400 12.5px/1.55 var(--mono);overflow-wrap:anywhere}
 .call .k{color:var(--ink-2)}
-.call b{font-weight:600;background:var(--mark);padding:0 3px}
+.call b{font-weight:600;background:var(--mark);color:var(--on-mark);padding:0 3px}
 .readout figcaption{border-top:1px solid var(--rule);padding:8px 14px;font:400 12px/1.45 var(--mono);color:var(--ink-2)}
 
 /* sections */
@@ -100,7 +100,7 @@ h1{font-weight:620;font-size:clamp(42px,6.2vw,80px);line-height:.98;letter-spaci
 
 .log{margin:32px 0 0}
 .log pre{margin:0;background:var(--panel);border:1px solid var(--rule);padding:16px 18px;font:400 13px/1.6 var(--mono);overflow:auto;color:var(--ink)}
-.log pre .c{color:#5b5b57}
+.log pre .c{color:#555c64}
 .log figcaption{font:400 13px/1.5 var(--mono);color:var(--ink-2);margin-top:10px}
 
 /* tool table */
@@ -109,7 +109,7 @@ h1{font-weight:620;font-size:clamp(42px,6.2vw,80px);line-height:.98;letter-spaci
 .tbl thead th{font:500 13px var(--mono);color:var(--ink-2);padding:8px 0}
 .tbl td:first-child,.tbl th:first-child{padding-right:28px;width:17.5em}
 .tbl td:first-child{font:500 14px/1.6 var(--mono);overflow-wrap:anywhere}
-.tbl tr.start td:first-child span{background:var(--mark);padding:1px 4px;margin-left:-4px}
+.tbl tr.start td:first-child span{color:var(--mark);font-weight:700}
 .tbl caption{caption-side:bottom;text-align:left;font:400 13px var(--mono);color:var(--ink-2);padding-top:10px}
 
 /* safety */
@@ -123,8 +123,8 @@ h1{font-weight:620;font-size:clamp(42px,6.2vw,80px);line-height:.98;letter-spaci
 .tabs button{font:500 14px var(--mono);background:none;border:0;border-bottom:4px solid transparent;padding:10px 12px 8px;cursor:pointer;color:var(--ink-2);margin-bottom:-1px}
 .tabs button:hover{color:var(--ink);border-bottom-color:var(--rule)}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--mark)}
-.panel pre{margin:0;background:var(--ink);color:#ededea;padding:20px 22px;overflow:auto;font:400 14px/1.7 var(--mono)}
-pre .c{color:#a3a39e}pre .k{color:var(--mark)}
+.panel pre{margin:0;background:var(--ink);color:#e8eaed;padding:20px 22px;overflow:auto;font:400 14px/1.7 var(--mono)}
+pre .c{color:#9aa3ad}pre .k{color:#7fd3f0}
 .note{font-size:15.5px;color:var(--ink-2);margin:16px 0 0;max-width:40em}
 
 footer{padding:28px 0 56px;font:400 13.5px var(--mono);color:var(--ink-2)}
@@ -164,7 +164,7 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#top" aria-label="DroidPath home">
-      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#141414"/><rect x="7" y="6" width="18" height="4" fill="#fbfbfa"/><rect x="11" y="14" width="14" height="4" fill="#ffd60a"/><rect x="11" y="22" width="14" height="4" fill="#fbfbfa"/></svg>
+      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#111418"/><rect x="7" y="6" width="18" height="4" fill="#ffffff"/><rect x="11" y="14" width="14" height="4" fill="#3fb6e0"/><rect x="11" y="22" width="14" height="4" fill="#ffffff"/></svg>
       DroidPath
     </a>
     <nav aria-label="Primary">
@@ -180,7 +180,7 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
       <h1>A route planner for Android agents.</h1>
       <p class="lede">A screenshot-per-tap loop re-reads the screen and re-asks the model at every tap. DroidPath reads the live accessibility tree, remembers how screens connect, and plans the whole trip, so “open Night Light” can be one call instead of a loop.</p>
       <div class="cta">
-        <a class="btn" href="#install">Install in 30 seconds</a>
+        <a class="btn" href="#install">Install</a>
         <a class="plain" href="https://github.com/V0val0x/DroidPath">View source</a>
       </div>
       <dl class="spec">
@@ -209,8 +209,8 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
           <li class="d2"><span class="lbl">About phone</span><span class="b">below fold</span></li>
         </ul>
         <svg class="phone" viewBox="0 0 1080 2400" aria-hidden="true">
-          <rect x="2.5" y="2.5" width="1075" height="2395" fill="#fff" stroke="#141414" stroke-width="5"/>
-          <rect x="60" y="300" width="960" height="110" fill="#ececea"/>
+          <rect x="2.5" y="2.5" width="1075" height="2395" fill="#fff" stroke="#111418" stroke-width="5"/>
+          <rect x="60" y="300" width="960" height="110" fill="#e8eaed"/>
           <rect data-n="net" x="40" y="480" width="1000" height="200"/>
           <rect data-n="dev" x="40" y="690" width="1000" height="200"/>
           <rect data-n="apps" x="40" y="900" width="1000" height="200"/>
@@ -222,7 +222,7 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
         </svg>
       </div>
       <div class="call"><span class="k">call</span> android_navigate_to_node(target: "Display &gt; Night Light", auto_explore: true)<br><span class="k">route</span> Settings &gt; <b>Display</b> &gt; Night Light</div>
-      <figcaption>Illustration: a Settings screen as labelled nodes with bounds, and one planned route. Hover a node to see its bounds on the screen.</figcaption>
+      <figcaption>Illustration: a Settings screen as labelled nodes with bounds, and one planned route. The labels and bounds are drawn for this page, not copied from a captured dump. Hover a node to see its bounds on the screen.</figcaption>
     </figure>
   </div>
 </div>
