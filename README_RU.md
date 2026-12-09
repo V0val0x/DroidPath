@@ -402,7 +402,7 @@ docker compose -f docker-compose.headless.yml up --build -d
 
 ## Стандартизированный набор инструментов (15 в релизе 2.5.2)
 
-Все **15 инструментов** входят в релиз **2.5.2**. Набор одинаков в MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`) и Anthropic (`schemas/anthropic-tools.json`):
+Релиз **2.5.2** содержит **15 инструментов**. Набор одинаков в MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`) и Anthropic (`schemas/anthropic-tools.json`):
 
 | Инструмент | Роль |
 |---|---|

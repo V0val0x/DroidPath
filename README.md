@@ -287,7 +287,7 @@ See [**docs/headless-docker.md**](docs/headless-docker.md) for fleet scaling and
 
 ## Standardized Agent Tool Surface (15 Tools)
 
-All 15 tools (15 in release 2.5.2) are exposed consistently across MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`), and Anthropic (`schemas/anthropic-tools.json`):
+The 15 tools in release 2.5.2 are exposed consistently across MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`), and Anthropic (`schemas/anthropic-tools.json`):
 
 | Tool | Role |
 |---|---|
