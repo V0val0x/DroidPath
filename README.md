@@ -67,7 +67,7 @@ Python SDK (PyPI): `pip install droidpath`
 
 ## What is in the box
 
-*Shadow DOM Streaming · Persistent A\* Symbolic UI Router · 12 MCP Tools & Python SDK · Anthropic Computer-Use Adapter · Self-Hostable WebSocket Relay · Standalone Companion App + On-Device JNI A\**
+*Shadow DOM Streaming · Persistent A\* Symbolic UI Router · 15 MCP Tools & Python SDK · Anthropic Computer-Use Adapter · Self-Hostable WebSocket Relay · Standalone Companion App + On-Device JNI A\**
 
 Rust core and `droidpath-mcp` server, Kotlin on-device daemon, persistent A\* graph router, Tauri desktop HUD, Python SDK, Anthropic computer-use adapter, self-hostable relay, headless Docker-Android fleets and the Companion app. Details are in the sections below.
 
@@ -83,7 +83,7 @@ Traditional Android automation tools were built for brittle QA scripts, and pure
 - **Plug-and-Play Agent Schemas (OpenAI · Anthropic · MCP):** Export ready-to-use JSON function-calling schemas via CLI (`droidpath schemas`), live HTTP (`GET /schemas/openai.json`, `/schemas/anthropic.json`, `/schemas/mcp.json`), or static files in [`schemas/`](./schemas/) — zero custom parsers required.
 - **Opt-In Hybrid UI Tree + Vision Streaming:** Need visual context for icons or canvases? Pass `include_vision: true` to `android_get_ui_tree` to receive both the structured UI tree and a downscaled, heavily compressed JPEG as multimodal MCP content (`text` + `image`). Strictly **off by default** and **hard-blocked on `FLAG_SECURE` screens**.
 - **Self-Correcting Agentic Feedback Loop:** When an element isn't found or a route deviates, DroidPath never returns a bare `"Error"`. It returns structured, **PII-redacted telemetry** (`screen_delta`, newly appeared nodes, ranked `closest_candidates`, and `suggested_next_actions`) so agents recover in 1 turn.
-- **Official Python SDK (`droidpath`):** Stdlib-only typed client over all 12 MCP tools with portable parameterized macros (`MacroStore`), SQLite episodic/factual `AgentMemory` + `DroidPathAgent`, CDP `BrowserSession`, and `UsageGuard` entitlements.
+- **Official Python SDK (`droidpath`):** Stdlib-only typed client over all 15 MCP tools with portable parameterized macros (`MacroStore`), SQLite episodic/factual `AgentMemory` + `DroidPathAgent`, CDP `BrowserSession`, and `UsageGuard` entitlements.
 - **Anthropic Computer-Use Adapter (`droidpath[computer-use]`):** Drop-in `computer_toolset_20260801` and `computer_20250124` backend combining live UI trees + compressed JPEGs with DroidPath safety gates.
 - **Self-Hostable WebSocket Cloud Relay (`droidpath-relay`, `--relay`):** Outbound WebSocket NAT traversal from `android-daemon --relay` to `droidpath-mcp --relay` with separate device/client tokens, zero inbound ports and no `adb forward`.
 - **Headless Docker-Android Fleets:** Scale parallel autonomous agents inside headless Linux containers with ephemeral non-colliding daemon ports (`--daemon-port 0`), `ADB_SERVER_SOCKET` routing, `sys.boot_completed` synchronization, and graceful `SIGTERM` shutdown.
@@ -129,6 +129,8 @@ Full methodology and reproduction commands: [**docs/benchmarks.md**](docs/benchm
 curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh | bash -s -- --configure-mcp all --deploy
 ```
 
+Read the script first: [scripts/install.sh](scripts/install.sh) is the exact file this command downloads and runs.
+
 **Windows (PowerShell):**
 ```powershell
 $env:DROIDPATH_DEPLOY="1"; $env:DROIDPATH_CONFIGURE_MCP="all"; irm https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.ps1 | iex
@@ -146,7 +148,7 @@ droidpath-mcp schemas --format openai       # Print standardized OpenAI function
 
 ## Python SDK (`droidpath`)
 
-The official stdlib-only SDK wraps all 12 MCP tools with typed methods, portable parameterized macros, SQLite agent memory, and a Chrome DevTools browser bridge:
+The official stdlib-only SDK wraps all 15 MCP tools with typed methods, portable parameterized macros, SQLite agent memory, and a Chrome DevTools browser bridge:
 
 ```bash
 pip install droidpath
@@ -283,9 +285,9 @@ See [**docs/headless-docker.md**](docs/headless-docker.md) for fleet scaling and
 
 ---
 
-## Standardized Agent Tool Surface (12 Tools)
+## Standardized Agent Tool Surface (15 Tools)
 
-The 12 tools in `main` (9 of them in the 2.5.1 release) are exposed consistently across MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`), and Anthropic (`schemas/anthropic-tools.json`):
+All 15 tools (15 in release 2.5.2) are exposed consistently across MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`), and Anthropic (`schemas/anthropic-tools.json`):
 
 | Tool | Role |
 |---|---|
@@ -298,9 +300,32 @@ The 12 tools in `main` (9 of them in the 2.5.1 release) are exposed consistently
 | `android_swipe` | Zero-fling daemon touch swipe / drag with graph recording. |
 | `android_type_text` | ASCII & Unicode text entry (safe shell quoting / clipboard paste) + optional ENTER. |
 | `android_keyevent` | System & hardware keyevents (`HOME`, `BACK`, `ENTER`, `APP_SWITCH`, etc.). |
-| `android_launch_app` | Opens an installed app by package name and returns the foreground window (hazardous packages need confirmation). *(next release)* |
-| `android_wait_for` | Waits until a text or content-desc label appears or disappears, so an agent verifies the screen changed instead of assuming it. *(next release)* |
-| `android_set_slider` | Sets a slider (brightness, volume) to an exact fraction; a raw swipe does not land reliably. *(next release)* |
+| `android_launch_app` | Opens an installed app by package name and returns the foreground window (hazardous packages need confirmation). |
+| `android_wait_for` | Waits until a text or content-desc label appears or disappears, so an agent verifies the screen changed instead of assuming it. |
+| `android_set_slider` | Sets a slider (brightness, volume) to an exact fraction; a raw swipe does not land reliably. |
+| `android_long_press` | Long-presses a node by label, or raw x/y, for `duration_ms` (default 600): context menus, drag handles. |
+| `android_open_url` | Opens a web link or deep link (https, market://, geo:, tel:, mailto: or an app scheme) through a VIEW intent. `file:`, `content:`, `javascript:`, `intent:` and `data:` URLs are rejected; checkout-like URLs need confirmation. Needs `adb`. |
+| `android_get_screen_info` | Read-only screen size, density, rotation and orientation. Needs `adb`. |
+
+---
+
+## Trace & replay
+
+Record every tool call of a session and read it back as an HTML report:
+
+```bash
+droidpath-mcp --trace ~/.droidpath/traces          # or set DROIDPATH_TRACE_DIR
+droidpath-mcp trace view ~/.droidpath/traces/trace-<time>-<id>.jsonl [--out report.html]
+```
+
+- `--trace <dir>` writes one `trace-<UTC time>-<id>.jsonl` file per server run and prints its path to stderr. `DROIDPATH_TRACE_DIR` is only a default: `--trace` wins and a blank value is ignored. The file is created with mode `0600` on Unix.
+- Each line records the tool name, arguments, duration, error flag, screen hash before and after, up to five on-screen labels and a result preview (at most 2000 characters).
+- Typed text is never saved: for `android_type_text` the arguments become `***`, the result is replaced by a summary and no labels are kept. Text typed earlier in the session (3 characters or more) is scrubbed from later labels, previews and arguments, and all strings pass through `redact_pii` (card numbers, OTP codes).
+- Other on-screen labels and tool results (app names, messages, addresses) are saved as they are after that redaction. Review a trace before attaching it to a public issue.
+- A trace failure never fails a tool call; it only logs to stderr.
+- `trace view` writes one self-contained HTML file (inline CSS, no JavaScript, no external resources) with the call count, errors, total tool time, screen changes and a table of every call. Without `--out` the report sits next to the trace with an `.html` extension. It refuses to overwrite the trace file, and the report is also created with mode `0600` on Unix. Malformed lines are skipped and counted in the report.
+
+"Replay" here means reading a recorded session; `trace view` does not re-run the calls.
 
 ---
 

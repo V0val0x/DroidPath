@@ -17,7 +17,7 @@ needs. Facts only: nothing here is aspirational.
 ## Short descriptions
 
 - **10 words:** Android control for AI agents, without screenshot guessing.
-- **25 words:** DroidPath streams Android's accessibility tree, routes multi-screen flows with a persistent A* graph, and exposes nine
+- **25 words:** DroidPath streams Android's accessibility tree, routes multi-screen flows with a persistent A* graph, and exposes fifteen
   MCP tools.
 - **50 words:** DroidPath is an open-source execution layer for Android agents.
   A Kotlin daemon streams accessibility diffs, a Rust core builds a persistent
@@ -27,8 +27,9 @@ needs. Facts only: nothing here is aspirational.
 
 ## Facts
 
-- Twelve MCP tools: navigate, explore-and-click, UI tree, graph stats, device
-  list, tap, swipe, type text, keyevent, launch app, wait for, set slider.
+- Fifteen MCP tools: navigate, explore-and-click, UI tree, graph stats, device
+  list, tap, swipe, type text, keyevent, launch app, wait for, set slider, long
+  press, open URL, screen info.
 - Hosts: Windows, macOS, Linux. Device: Android 8.0+ with USB debugging.
 - No root, no Play Store app, no account. The daemon runs through `adb`.
 - Optional hybrid vision: compressed JPEG plus the structured tree, blocked on

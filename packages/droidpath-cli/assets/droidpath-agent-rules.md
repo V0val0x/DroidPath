@@ -9,7 +9,7 @@ Follow this strict protocol whenever controlling an Android device through Droid
    - To find and tap a single element on the current screen (or via a breadcrumb prefix like `"Display > Night Light"`), call `android_explore_and_click(target: "...")`.
    - It scores live Shadow DOM nodes, auto-scrolls scrollable containers (up to `max_scrolls`, reversing at the bottom), dismisses occluding heads-up notifications, and records new edges into the Spatial Graph automatically.
 3. **Zero Screenshots While Shadow DOM Is Alive**:
-   - **NEVER** call `android_screenshot` (or ask for visual screenshots) while the Shadow DOM daemon stream is alive (`android_get_ui_tree`, `android_explore_and_click`, and `android_navigate_to_node` return sub-millisecond accessibility trees).
+   - **NEVER** call `android_screenshot` (or ask for visual screenshots) while the Shadow DOM daemon stream is alive (`android_get_ui_tree`, `android_explore_and_click`, and `android_navigate_to_node` return accessibility trees from the local Shadow DOM cache).
    - Use `android_get_ui_tree` only when you need to inspect structured labels/coordinates directly.
 4. **Handle `needs_selection` Without Guessing**:
    - If `android_explore_and_click` (or `auto_explore: true`) returns `status: "needs_selection"` with a compressed top-20 PII-scrubbed `candidates` list, pick the exact matching candidate from that list and tap it or refine `target`. Do NOT blindly retry the same missing label.

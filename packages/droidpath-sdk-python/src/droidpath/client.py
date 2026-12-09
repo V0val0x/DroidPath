@@ -66,7 +66,7 @@ def _require_text(name: str, value: str, *, allow_empty: bool = False) -> str:
 
 
 class DroidPathClient:
-    """Manage a ``droidpath-mcp --stdio`` process and call its nine MCP tools.
+    """Manage a ``droidpath-mcp --stdio`` process and call its fifteen MCP tools.
 
     The client speaks newline-delimited JSON-RPC 2.0 over the subprocess pipes,
     supports concurrent callers, and exposes typed wrappers for every DroidPath
@@ -370,7 +370,7 @@ class DroidPathClient:
     # ------------------------------------------------------------------ MCP surface
 
     def list_tools(self, *, timeout: Optional[float] = None) -> List[ToolInfo]:
-        """Return the twelve tools advertised by the server."""
+        """Return the fifteen tools advertised by the server."""
         payload = self.request("tools/list", {}, timeout=timeout or self._timeout)
         if not isinstance(payload, dict) or not isinstance(payload.get("tools"), list):
             raise DroidPathProtocolError("tools/list response is missing a tools array")
