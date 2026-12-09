@@ -3,101 +3,59 @@
 <head>
 <meta charset="utf-8">
 <title>DroidPath social card</title>
+<!-- Source for assets/social-preview.png (1280x640). Render with a headless browser at that viewport.
+     Every figure here must match README.md and carry its log path. -->
 <style>
-  :root {
-    --bg: #0b0d0f;
-    --surface: #12161a;
-    --line: rgba(244, 247, 250, 0.10);
-    --text: #f2f5f7;
-    --muted: #a3adb6;
-    --faint: #8f98a6;
-    --accent: #b6f36a;
-    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    --sans: "Inter Tight", "SF Pro Display", -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: var(--bg); }
-  .card {
-    position: relative; width: 1200px; height: 630px; padding: 64px 72px;
-    display: flex; flex-direction: column; justify-content: space-between;
-    color: var(--text); font-family: var(--sans);
-  }
-  .top { display: flex; align-items: center; gap: 14px; }
-  .mark { width: 34px; height: 34px; }
-  .brand { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; }
-  .badge {
-    margin-left: auto; font-family: var(--mono); font-size: 13px; color: var(--muted);
-    border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px;
-  }
-  .main { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 48px; align-items: center; }
-  h1 { margin: 0 0 16px; font-size: 64px; line-height: 1.0; letter-spacing: -0.035em; font-weight: 500; }
-  .lede { margin: 0 0 26px; font-size: 22px; line-height: 1.35; color: var(--muted); max-width: 560px; }
-  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
-  .pill {
-    font-family: var(--mono); font-size: 12.5px; color: var(--text);
-    background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px;
-  }
-  .pill.accent { color: #101408; background: var(--accent); border-color: var(--accent); }
-  .panel {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px;
-    font-family: var(--mono); font-size: 13px; line-height: 1.9; color: var(--muted);
-  }
-  .panel .head { display: flex; justify-content: space-between; color: var(--faint); font-size: 11.5px; margin-bottom: 10px; }
-  .panel .ok { color: var(--accent); }
-  .route { display: flex; align-items: center; margin-top: 12px; font-size: 10.5px; white-space: nowrap; }
-  .node { border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; color: var(--muted); }
-  .node.active { background: var(--accent); border-color: var(--accent); color: #101408; }
-  .line { flex: 1; height: 1px; margin: 0 6px; background: repeating-linear-gradient(90deg, #525a66 0 4px, transparent 4px 8px); }
-  .bottom { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 13px; color: var(--faint); }
-  .bottom .url { color: var(--muted); }
+  @font-face{font-family:"Source Serif 4";src:url(../docs/assets/fonts/source-serif-4-latin-wght-normal.woff2) format("woff2");font-weight:200 900}
+  @font-face{font-family:"JetBrains Mono";src:url(../docs/assets/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800}
+  :root{--bg:#fbfbfa;--ink:#141414;--ink2:#4b4b48;--rule:#d8d8d4;--mark:#ffd60a;
+    --serif:"Source Serif 4",Charter,Georgia,serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;width:1280px;height:640px;overflow:hidden;background:var(--bg);color:var(--ink)}
+  .card{width:1280px;height:640px;padding:60px 72px 52px;display:grid;grid-template-columns:1fr 520px;grid-template-rows:auto 1fr auto;column-gap:64px}
+  .brand{grid-column:1/-1;display:flex;align-items:center;gap:14px;font:700 28px var(--mono);letter-spacing:-.01em}
+  .left{align-self:center}
+  h1{font:620 76px/1 var(--serif);letter-spacing:-.03em;margin:0 0 26px}
+  .lede{font:400 25px/1.4 var(--serif);color:var(--ink2);margin:0;max-width:20em}
+  .ro{align-self:center;border:1px solid var(--ink);background:#fff;font:400 15px/1.2 var(--mono)}
+  .ro .h{display:flex;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--ink);font-weight:600}
+  .ro .h span:last-child{font-weight:400;color:var(--ink2)}
+  .ro ul{list-style:none;margin:0;padding:12px 12px 14px}
+  .ro li{display:flex;justify-content:space-between;padding:6px 8px;border-bottom:1px dotted var(--rule)}
+  .ro li.d2{padding-left:30px}.ro li.d1{padding-left:18px;color:var(--ink2)}.ro li.d0{color:var(--ink2)}
+  .ro li span:last-child{color:var(--ink2)}
+  .ro li.on{background:var(--mark)}.ro li.on span{color:var(--ink)}
+  .ro .r{border-top:1px solid var(--ink);padding:12px 16px}
+  .ro .r b{background:var(--mark);padding:0 3px}
+  .foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:flex-end;font:400 15px/1.5 var(--mono);color:var(--ink2);border-top:1px solid var(--ink);padding-top:14px}
+  .foot strong{color:var(--ink);font-weight:500}
 </style>
 </head>
 <body>
   <div class="card">
-    <div class="top">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="7" fill="#12161A"/>
-        <path d="M9 22V12l7 5 7-5v10" fill="none" stroke="#B6F36A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-        <circle cx="9" cy="22" r="2.2" fill="#B6F36A"/>
-        <circle cx="23" cy="22" r="2.2" fill="#B6F36A"/>
-      </svg>
-      <span class="brand">DroidPath</span>
-      <span class="badge">MIT · open source</span>
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#141414"/><rect x="7" y="6" width="18" height="4" fill="#fbfbfa"/><rect x="11" y="14" width="14" height="4" fill="#ffd60a"/><rect x="11" y="22" width="14" height="4" fill="#fbfbfa"/></svg>
+      DroidPath
     </div>
-
-    <div class="main">
-      <div>
-        <h1>Android,<br>at agent speed.</h1>
-        <p class="lede">Sub-millisecond accessibility streaming, a persistent A* UI graph, and one interface for every agent stack.</p>
-        <div class="pills">
-          <span class="pill accent">MCP</span>
-          <span class="pill">Python SDK · PyPI</span>
-          <span class="pill">Computer use</span>
-          <span class="pill">Cloud relay</span>
-          <span class="pill">Android Companion</span>
-          <span class="pill">Native A* · JNI</span>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="head"><span>droidpath</span><span>daemon ready</span></div>
-        <div>vertex_count&nbsp;&nbsp;&nbsp; 41</div>
-        <div>edge_count&nbsp;&nbsp;&nbsp;&nbsp; 65</div>
-        <div>tree_read&nbsp;&nbsp;&nbsp;&nbsp; <span class="ok">0.32 ms</span></div>
-        <div>uiautomator&nbsp;&nbsp; 2,423.9 ms</div>
-        <div class="route">
-          <span class="node">Settings</span>
-          <span class="line"></span>
-          <span class="node">Display</span>
-          <span class="line"></span>
-          <span class="node active">Night Light</span>
-        </div>
-      </div>
+    <div class="left">
+      <h1>A route planner for Android agents.</h1>
+      <p class="lede">Android control for AI agents through the accessibility tree, not screenshots. 15&nbsp;MCP tools, Python SDK, MIT.</p>
     </div>
-
-    <div class="bottom">
-      <span class="url">github.com/V0val0x/DroidPath</span>
-      <span>v0val0x.github.io/DroidPath · 15 MCP tools · 1 LLM call per route</span>
+    <div class="ro">
+      <div class="h"><span>android_get_ui_tree</span><span>com.android.settings</span></div>
+      <ul>
+        <li class="d0"><span>FrameLayout</span><span>[0,0][1080,2400]</span></li>
+        <li class="d1"><span>RecyclerView scrollable</span><span>[0,456][1080,2400]</span></li>
+        <li class="d2"><span>"Network &amp; internet"</span><span>[0,480][1080,690]</span></li>
+        <li class="d2"><span>"Battery"</span><span>[0,1320][1080,1530]</span></li>
+        <li class="d2 on"><span>"Display"</span><span>[0,1950][1080,2160]</span></li>
+        <li class="d2"><span>"About phone"</span><span>below fold</span></li>
+      </ul>
+      <div class="r"><span style="color:#4b4b48">route</span> Settings &gt; <b>Display</b> &gt; Night Light</div>
+    </div>
+    <div class="foot">
+      <span><strong>android_get_ui_tree 37.68 ms</strong> steady state against 2,504.7 ms for adb uiautomator dump, same run<br>log: benchmarks/logs/agentic_live_2026-12-08.json</span>
+      <span>github.com/V0val0x/DroidPath</span>
     </div>
   </div>
 </body>
