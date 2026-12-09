@@ -73,3 +73,35 @@ def test_current_readme_is_clean():
     for name in ["README.md", "README_RU.md", "docs/index.html"]:
         text = (ROOT / name).read_text(encoding="utf-8")
         assert check_claims.find_violations(text, name) == [], name
+
+
+def test_bypass_nbsp_and_entities_in_latency_number():
+    assert check_claims.find_violations("takes 37&nbsp;ms\n", "docs/index.html")
+    assert check_claims.find_violations("takes 37 ms\n", "README.md")
+    assert check_claims.find_violations("takes 37&#160;ms\n", "README.md")
+
+
+def test_bypass_spelled_out_units():
+    assert check_claims.find_violations("takes 37 milliseconds\n", "README.md")
+    assert check_claims.find_violations("занимает 37 миллисекунд\n", "README_RU.md")
+
+
+def test_bypass_forbidden_phrase_variants():
+    for text in ["0.32&nbsp;ms", "submillisecond", "sub millisecond", "sub‑millisecond",
+                 "Sub–Millisecond", "&lt;1&nbsp;ms"]:
+        assert check_claims.find_violations(f"fast: {text}\n", "docs/benchmarks.md"), text
+
+
+def test_normalisation_keeps_line_numbers():
+    text = "ok\n\nline&nbsp;three\ntakes 5&nbsp;ms\n"
+    assert [v.line for v in check_claims.find_violations(text, "README.md")] == [4]
+
+
+def test_ru_table_row():
+    text = "| a | b |\n|---|---|\n| 5 мс | нет |\n| 6 мс | [лог](benchmarks/logs/x.json) |\n"
+    assert [v.line for v in check_claims.find_violations(text, "README_RU.md")] == [3]
+
+
+def test_list_items_are_checked_individually():
+    text = "- 5 ms\n- see benchmarks/logs/x.json\n"
+    assert [v.line for v in check_claims.find_violations(text, "README.md")] == [1]

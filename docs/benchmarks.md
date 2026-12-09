@@ -86,7 +86,7 @@ there.
 
 | Architecture | Avg LLM Calls / Task | Avg Tokens / Task | Avg Est. Task Time | Est. Cost / 1,000 Tasks | Advantage of DroidPath |
 |---|---:|---:|---:|---:|---|
-| **DroidPath (Shadow DOM + A* Router)** | **1** | **39** *(warm A*)* / **~1,135** *(cold tree)* | **465 ms** *(563 ms live warm)* | **$0.12** | **100% live E2E success · 192× cheaper than Vision** |
+| **DroidPath (Shadow DOM + A* Router)** | **1** | **39** *(warm A*)* / **~1,135** *(mock 60-node tree)* / **2,923** *(live 59-node tree)* | **465 ms** *(563 ms live warm)* | **$0.12** | **100% live E2E success · 192× cheaper than Vision** |
 | **Pure Vision (Screenshots + VLM)** | 4.2 | 7,673 | 9,954 ms | $23.02 | Baseline |
 | **Appium / `uiautomator` XML** | 4.2 | 29,400 | 8,946 ms | $88.2 | **735×** more expensive than Warm DroidPath |
 

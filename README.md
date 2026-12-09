@@ -106,7 +106,7 @@ Every number below comes from the raw log [`benchmarks/logs/agentic_live_2026-12
 
 | Architecture | Avg LLM calls / task | Avg tokens / task | Avg modeled task time | Est. cost / 1k tasks | Source |
 |---|---:|---:|---:|---:|---|
-| **DroidPath (Shadow DOM + A\* router)** | 1.0 | 39 (warm A\*) / ~1,135 (cold tree) | 465 ms (563 ms live warm) | $0.12 | [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) |
+| **DroidPath (Shadow DOM + A\* router)** | 1.0 | 39 (warm A\*) / ~1,135 (mock 60-node tree) / 2,923 (live 59-node tree) | 465 ms (563 ms live warm) | $0.12 | [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) |
 | **Pure Vision (screenshots + VLM)** | 4.2 | 7,673 | 9,954 ms | $23.02 (192x the DroidPath model figure) | [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) |
 | **Appium / `uiautomator` XML** | 4.2 | 29,400 | 8,946 ms | $88.20 (735x the DroidPath model figure) | [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) |
 

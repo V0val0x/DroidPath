@@ -108,7 +108,7 @@ Python SDK (PyPI): `pip install droidpath`
 
 | Архитектура | Вызовов LLM / задачу | Токенов / задачу | Модельное время / задачу | Оценка стоимости / 1 000 задач | Источник |
 |---|---:|---:|---:|---:|---|
-| **DroidPath (Shadow DOM + A\* роутер)** | 1 | 39 (тёплый A\*) / ~1 135 (холодное дерево) | 465 мс (563 мс на живом тёплом запуске) | $0.12 | [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) |
+| **DroidPath (Shadow DOM + A\* роутер)** | 1 | 39 (тёплый A\*) / ~1 135 (mock-дерево на 60 узлов) / 2 923 (живое дерево на 59 узлов) | 465 мс (563 мс на живом тёплом запуске) | $0.12 | [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) |
 | **Pure Vision (скриншоты + VLM)** | 4.2 | 7 673 | 9 954 мс | $23.02 (в 192× больше модельной цифры DroidPath) | [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) |
 | **Appium / `uiautomator` XML** | 4.2 | 29 400 | 8 946 мс | $88.20 (в 735× больше модельной цифры DroidPath) | [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json) |
 

@@ -13,6 +13,7 @@ Rules:
 Usage: python scripts/check_claims.py README.md README_RU.md docs/*.md docs/index.html
 Exit code 1 if any violation is found. Standard library only.
 """
+import html
 import re
 import sys
 from typing import List, NamedTuple
@@ -24,19 +25,30 @@ class Violation(NamedTuple):
     message: str
 
 
+UNIT = r"(?:ms|мс|milliseconds?|миллисекунд\w*)"
 FORBIDDEN = [
-    ("sub-millisecond", re.compile(r"sub-millisecond", re.I)),
-    ("<1 ms", re.compile(r"<\s?1\s?(?:ms|мс)\b", re.I)),
+    ("sub-millisecond", re.compile(r"sub[\s-]?millisecond")),
+    ("<1 ms", re.compile(r"<\s?1\s?" + UNIT + r"(?!\w)")),
     ("7,575", re.compile(r"7,575")),
-    ("7 575", re.compile(r"7[   ]575")),
-    ("0.32 ms", re.compile(r"0\.32\s?(?:ms|мс)(?![\w])", re.I)),
+    ("7 575", re.compile(r"7[ \u00a0\u202f]575")),
+    ("0.32 ms", re.compile(r"0\.32\s?" + UNIT + r"(?!\w)")),
 ]
 ALLOWED_IN = {"0.32 ms": ("docs/compatibility.md",)}
 
 LATENCY_FILES = ("README.md", "README_RU.md", "docs/index.html")
-LATENCY = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)?\s?(?:ms|мс)(?![\w])", re.I)
+LATENCY = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)?\s?" + UNIT + r"(?!\w)")
 LOG_REF = re.compile(r"benchmarks/[\w.\-]|benchmarks\.md", re.I)
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
+
+
+_SPACES = dict.fromkeys(map(ord, "\u00a0\u202f\u2007\u2009\u200a\u2002\u2003"), " ")
+_DASHES = dict.fromkeys([*range(0x2010, 0x2016), 0x2212], "-")
+
+
+def _normalise(line: str) -> str:
+    """Per-line normalisation (never changes the number of lines)."""
+    out = html.unescape(line).translate(_SPACES).translate(_DASHES)
+    return out.replace("\r", " ").replace("\n", " ").lower()
 
 
 def _norm(path: str) -> str:
@@ -73,7 +85,8 @@ def _units(lines: List[str]):
 
 def find_violations(text: str, path: str) -> List[Violation]:
     out: List[Violation] = []
-    lines = text.splitlines()
+    raw = text.splitlines()
+    lines = [_normalise(x) for x in raw]
     for idx, line in enumerate(lines, 1):
         for name, rx in FORBIDDEN:
             if rx.search(line) and not _matches(path, ALLOWED_IN.get(name, ())):
