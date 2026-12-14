@@ -1,0 +1,503 @@
+//! v2.6 input variation (`natural_timing`) and `auto_vision_fallback`, driven
+//! through a fake TCP daemon that records commands and answers like a device.
+
+use std::io::Cursor;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+use droidpath_core::{DroidPathAdbRunner, DroidPathManager, DroidPathMcpServerCore};
+use image::{codecs::jpeg::JpegEncoder, Rgb, RgbImage};
+use serde_json::{json, Map, Value};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::TcpListener;
+
+const SERIAL: &str = "mock-serial";
+
+fn node_json(text: &str, bounds: &str, center_x: i32, center_y: i32) -> String {
+    json!({
+        "index": 0,
+        "text": text,
+        "resource_id": "com.android.settings:id/node",
+        "content_desc": "",
+        "class": "TextView",
+        "clickable": true,
+        "scrollable": false,
+        "bounds": bounds,
+        "center_x": center_x,
+        "center_y": center_y,
+        "node_id": 1,
+        "parent_id": null,
+        "window_id": 1,
+        "child_index": 0,
+        "depth": 1,
+        "package_name": "com.android.settings",
+        "editable": false,
+        "focused": false,
+        "checked": false,
+        "enabled": true,
+        "visible": true
+    })
+    .to_string()
+}
+
+fn nodes_json(nodes: &[String]) -> String {
+    format!("[{}]", nodes.join(","))
+}
+
+fn jpeg_base64() -> String {
+    let mut out = Cursor::new(Vec::new());
+    JpegEncoder::new_with_quality(&mut out, 80)
+        .encode_image(&RgbImage::from_pixel(270, 480, Rgb([210; 3])))
+        .expect("encode a tiny JPEG");
+    STANDARD.encode(out.into_inner())
+}
+
+struct DaemonOptions {
+    capabilities: Vec<&'static str>,
+    nodes: String,
+    initial_snapshot: bool,
+    respond_to_snapshots: bool,
+    vision_jpeg: Option<String>,
+    secure: bool,
+}
+
+impl Default for DaemonOptions {
+    fn default() -> Self {
+        Self {
+            capabilities: vec!["input"],
+            nodes: nodes_json(&[node_json("OK", "[100,200][300,400]", 200, 300)]),
+            initial_snapshot: true,
+            respond_to_snapshots: true,
+            vision_jpeg: None,
+            secure: false,
+        }
+    }
+}
+
+struct FakeDaemon {
+    port: u16,
+    received: Arc<Mutex<Vec<String>>>,
+}
+
+impl FakeDaemon {
+    fn commands(&self) -> Vec<Value> {
+        self.received
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .collect()
+    }
+
+    fn commands_named(&self, name: &str) -> Vec<Value> {
+        self.commands()
+            .into_iter()
+            .filter(|value| value["cmd"] == name)
+            .collect()
+    }
+
+    fn clear(&self) {
+        self.received.lock().unwrap().clear();
+    }
+}
+
+fn snapshot_frame(seq: u64, nodes: &str, secure: bool) -> String {
+    let count = serde_json::from_str::<Vec<Value>>(nodes)
+        .map(|nodes| nodes.len())
+        .unwrap_or(0);
+    format!(
+        "{{\"type\":\"snapshot\",\"seq\":{seq},\"ts_ms\":{},\"reason\":\"initial\",\
+         \"package\":\"com.android.settings\",\"window_id\":1,\"secure_screen\":{secure},\
+         \"node_count\":{count},\"nodes\":{nodes}}}\n",
+        1000 + seq
+    )
+}
+
+fn vision_frame(id: u64, data: &str) -> String {
+    let byte_length = STANDARD.decode(data).map(|bytes| bytes.len()).unwrap_or(0);
+    format!(
+        "{{\"type\":\"vision_frame\",\"id\":{id},\"ok\":true,\"mime_type\":\"image/jpeg\",\
+         \"width\":270,\"height\":480,\"quality\":50,\"byte_length\":{byte_length},\
+         \"data_base64\":\"{data}\",\"elapsed_ms\":3,\"ts_ms\":1000}}\n"
+    )
+}
+
+async fn spawn_fake_daemon(options: DaemonOptions) -> FakeDaemon {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.expect("bind");
+    let port = listener.local_addr().unwrap().port();
+    let received = Arc::new(Mutex::new(Vec::<String>::new()));
+    let received_server = Arc::clone(&received);
+
+    tokio::spawn(async move {
+        let Ok((socket, _)) = listener.accept().await else {
+            return;
+        };
+        let (read_half, mut write_half) = socket.into_split();
+        let capabilities: Vec<String> = options
+            .capabilities
+            .iter()
+            .map(|capability| format!("\"{capability}\""))
+            .collect();
+        let hello = format!(
+            "{{\"type\":\"hello\",\"protocol_version\":1,\"format\":\"ndjson/1\",\
+             \"sdk_int\":34,\"device_model\":\"FakePixel\",\"pid\":42,\
+             \"capabilities\":[{}]}}\n",
+            capabilities.join(",")
+        );
+        let _ = write_half.write_all(hello.as_bytes()).await;
+        let mut seq = 0u64;
+        if options.initial_snapshot {
+            seq += 1;
+            let frame = snapshot_frame(seq, &options.nodes, options.secure);
+            let _ = write_half.write_all(frame.as_bytes()).await;
+        }
+        let _ = write_half.flush().await;
+
+        let mut lines = BufReader::new(read_half).lines();
+        while let Ok(Some(line)) = lines.next_line().await {
+            received_server.lock().unwrap().push(line.clone());
+            let Ok(value) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            let command = value["cmd"].as_str().unwrap_or("");
+            let id = value["id"].as_u64().unwrap_or(0);
+            let response = match command {
+                "snapshot" if options.respond_to_snapshots => {
+                    seq += 1;
+                    Some(snapshot_frame(seq, &options.nodes, options.secure))
+                }
+                "tap" | "swipe" | "type_text" => Some(format!(
+                    "{{\"type\":\"input_result\",\"id\":{id},\"cmd\":\"{command}\",\
+                     \"ok\":true,\"elapsed_ms\":2,\"ts_ms\":1000}}\n"
+                )),
+                "capture_vision" => Some(match &options.vision_jpeg {
+                    Some(data) => vision_frame(id, data),
+                    None => format!(
+                        "{{\"type\":\"vision_frame\",\"id\":{id},\"ok\":false,\
+                         \"blocked_reason\":\"FLAG_SECURE\",\"elapsed_ms\":1,\"ts_ms\":1000}}\n"
+                    ),
+                }),
+                _ => None,
+            };
+            if let Some(response) = response {
+                let _ = write_half.write_all(response.as_bytes()).await;
+                let _ = write_half.flush().await;
+            }
+        }
+    });
+
+    FakeDaemon { port, received }
+}
+
+async fn setup(daemon: &FakeDaemon) -> (Arc<DroidPathManager>, DroidPathMcpServerCore) {
+    let tmp = std::env::temp_dir().join(format!("droidpath_v26_{}.json", uuid::Uuid::new_v4()));
+    let adb = DroidPathAdbRunner::default();
+    adb.set_disabled(true);
+    let manager = DroidPathManager::new(daemon.port, tmp, None, adb, None, None);
+    manager.ensure_started(Some(SERIAL), false).await;
+    assert!(
+        manager
+            .bridge
+            .client
+            .wait_for_hello(Duration::from_secs(2))
+            .await
+    );
+    let core = DroidPathMcpServerCore::new(Arc::clone(&manager)).with_relay_mode();
+    (manager, core)
+}
+
+fn base_args() -> Map<String, Value> {
+    let mut args = Map::new();
+    args.insert("device_serial".into(), json!(SERIAL));
+    args
+}
+
+fn swipe_args() -> Map<String, Value> {
+    let mut args = base_args();
+    args.insert("x1".into(), json!(100));
+    args.insert("y1".into(), json!(800));
+    args.insert("x2".into(), json!(100));
+    args.insert("y2".into(), json!(200));
+    args
+}
+
+#[tokio::test]
+async fn tap_element_is_centred_by_default_and_bounded_with_natural_timing() {
+    let daemon = spawn_fake_daemon(DaemonOptions::default()).await;
+    let (_manager, core) = setup(&daemon).await;
+
+    let mut args = base_args();
+    args.insert("x".into(), json!(200));
+    args.insert("y".into(), json!(300));
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    let taps = daemon.commands_named("tap");
+    assert_eq!(taps.len(), 1);
+    assert_eq!(
+        (taps[0]["x"].as_i64(), taps[0]["y"].as_i64()),
+        (Some(200), Some(300))
+    );
+    assert!(daemon.commands_named("swipe").is_empty());
+
+    daemon.clear();
+    args.insert("natural_timing".into(), json!(true));
+    args.insert("timing_seed".into(), json!(42));
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    assert!(result.text.contains("seed=42"), "{}", result.text);
+    let swipes = daemon.commands_named("swipe");
+    assert_eq!(swipes.len(), 1);
+    let swipe = &swipes[0];
+    assert_eq!(swipe["x1"], swipe["x2"], "zero-length swipe: {swipe}");
+    assert_eq!(swipe["y1"], swipe["y2"], "zero-length swipe: {swipe}");
+    let x = swipe["x1"].as_i64().unwrap() as i32;
+    let y = swipe["y1"].as_i64().unwrap() as i32;
+    assert!((100..300).contains(&x), "{swipe}");
+    assert!((200..400).contains(&y), "{swipe}");
+
+    // The same seed must reproduce the same point.
+    daemon.clear();
+    for _ in 0..2 {
+        let result = core.execute_tool("android_tap_element", &args).await;
+        assert!(!result.is_error, "{}", result.text);
+    }
+    let swipes = daemon.commands_named("swipe");
+    assert_eq!(swipes.len(), 2);
+    assert_eq!(
+        (swipes[0]["x1"].clone(), swipes[0]["y1"].clone()),
+        (swipes[1]["x1"].clone(), swipes[1]["y1"].clone())
+    );
+
+    // Every seed stays strictly inside the node bounds.
+    daemon.clear();
+    for seed in 0..50 {
+        args.insert("timing_seed".into(), json!(seed));
+        let result = core.execute_tool("android_tap_element", &args).await;
+        assert!(!result.is_error, "seed {seed}: {}", result.text);
+    }
+    let swipes = daemon.commands_named("swipe");
+    assert_eq!(swipes.len(), 50);
+    for swipe in swipes {
+        let x = swipe["x1"].as_i64().unwrap() as i32;
+        let y = swipe["y1"].as_i64().unwrap() as i32;
+        assert!((100..300).contains(&x), "{swipe}");
+        assert!((200..400).contains(&y), "{swipe}");
+    }
+}
+
+#[tokio::test]
+async fn swipe_only_sends_curve_px_when_natural_timing_and_the_daemon_supports_it() {
+    let daemon = spawn_fake_daemon(DaemonOptions::default()).await;
+    let (_manager, core) = setup(&daemon).await;
+    let result = core.execute_tool("android_swipe", &swipe_args()).await;
+    assert!(!result.is_error, "{}", result.text);
+    let swipes = daemon.commands_named("swipe");
+    assert_eq!(swipes.len(), 1);
+    assert!(swipes[0].get("curve_px").is_none(), "{}", swipes[0]);
+
+    let curved_daemon = spawn_fake_daemon(DaemonOptions {
+        capabilities: vec!["input", "curved_swipe"],
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, curved_core) = setup(&curved_daemon).await;
+    let mut args = swipe_args();
+    args.insert("natural_timing".into(), json!(true));
+    args.insert("timing_seed".into(), json!(5));
+    let result = curved_core.execute_tool("android_swipe", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    assert!(result.text.contains("curved"), "{}", result.text);
+    let swipes = curved_daemon.commands_named("swipe");
+    assert_eq!(swipes.len(), 1);
+    assert!(swipes[0].get("curve_px").is_some(), "{}", swipes[0]);
+
+    let straight_daemon = spawn_fake_daemon(DaemonOptions::default()).await;
+    let (_manager, straight_core) = setup(&straight_daemon).await;
+    let result = straight_core.execute_tool("android_swipe", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    assert!(result.text.contains("straight"), "{}", result.text);
+    let swipes = straight_daemon.commands_named("swipe");
+    assert_eq!(swipes.len(), 1);
+    assert!(swipes[0].get("curve_px").is_none(), "{}", swipes[0]);
+}
+
+#[tokio::test]
+async fn type_text_natural_sends_growing_prefixes_while_the_default_sends_once() {
+    let daemon = spawn_fake_daemon(DaemonOptions::default()).await;
+    let (_manager, core) = setup(&daemon).await;
+    let mut args = base_args();
+    args.insert("text".into(), json!("abc"));
+
+    let result = core.execute_tool("android_type_text", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    let typed = daemon.commands_named("type_text");
+    assert_eq!(typed.len(), 1);
+    assert_eq!(typed[0]["text"], "abc");
+
+    daemon.clear();
+    args.insert("natural_timing".into(), json!(true));
+    args.insert("timing_seed".into(), json!(3));
+    let result = core.execute_tool("android_type_text", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    let texts: Vec<String> = daemon
+        .commands_named("type_text")
+        .iter()
+        .map(|value| value["text"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(texts.len(), 3);
+    assert_eq!(texts[0], "a");
+    assert_eq!(texts[1], "ab");
+    assert_eq!(texts[2], "abc");
+    assert!(texts.windows(2).all(|pair| pair[1].starts_with(&pair[0])));
+}
+
+#[tokio::test]
+async fn get_ui_tree_keeps_the_array_shape_and_adds_marked_vision_only_when_asked() {
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        capabilities: vec!["input", "hybrid_vision"],
+        vision_jpeg: Some(jpeg_base64()),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+    let mut args = base_args();
+
+    let result = core.execute_tool("android_get_ui_tree", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    let payload: Value = serde_json::from_str(&result.text).unwrap();
+    assert!(
+        payload.is_array(),
+        "sparse tree keeps the array: {}",
+        result.text
+    );
+    assert_eq!(payload.as_array().unwrap().len(), 1);
+    assert!(daemon.commands_named("capture_vision").is_empty());
+
+    args.insert("auto_vision_fallback".into(), json!(true));
+    let result = core.execute_tool("android_get_ui_tree", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    let payload: Value = serde_json::from_str(&result.text).unwrap();
+    assert!(payload.is_object(), "{}", result.text);
+    assert_eq!(payload["vision"]["included"], json!(true));
+    assert!(
+        !payload["vision"]["marks"].as_array().unwrap().is_empty(),
+        "{}",
+        result.text
+    );
+    let content = result.to_json_value();
+    let blocks = content["content"].as_array().unwrap();
+    assert_eq!(blocks.len(), 2);
+    assert_eq!(blocks[1]["type"], "image");
+    let raw = STANDARD
+        .decode(blocks[1]["data"].as_str().unwrap())
+        .unwrap();
+    assert!(raw.starts_with(&[0xff, 0xd8]), "image block is not a JPEG");
+    assert_eq!(daemon.commands_named("capture_vision").len(), 1);
+}
+
+#[tokio::test]
+async fn get_ui_tree_on_a_secure_screen_never_captures_vision() {
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        capabilities: vec!["input", "hybrid_vision"],
+        vision_jpeg: Some(jpeg_base64()),
+        secure: true,
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+    let mut args = base_args();
+    args.insert("auto_vision_fallback".into(), json!(true));
+
+    let result = core.execute_tool("android_get_ui_tree", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    let payload: Value = serde_json::from_str(&result.text).unwrap();
+    assert_eq!(payload["vision"]["included"], json!(false));
+    assert_eq!(payload["vision"]["blocked_reason"], json!("FLAG_SECURE"));
+    assert!(daemon.commands_named("capture_vision").is_empty());
+}
+
+#[tokio::test]
+async fn two_tap_misses_attach_vision_only_to_the_second() {
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        capabilities: vec!["input", "hybrid_vision"],
+        vision_jpeg: Some(jpeg_base64()),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+    let mut args = base_args();
+    args.insert("text".into(), json!("NoSuchButton"));
+    args.insert("auto_vision_fallback".into(), json!(true));
+
+    let first = core.execute_tool("android_tap_element", &args).await;
+    assert!(first.is_error, "{}", first.text);
+    let first_payload: Value = serde_json::from_str(&first.text).unwrap();
+    assert_eq!(first_payload["status"], json!("element_not_found"));
+    assert!(first_payload.get("vision").is_none(), "{}", first.text);
+
+    let second = core.execute_tool("android_tap_element", &args).await;
+    assert!(second.is_error, "{}", second.text);
+    let second_payload: Value = serde_json::from_str(&second.text).unwrap();
+    assert_eq!(second_payload["vision"]["included"], json!(true));
+    assert!(!second_payload["vision"]["marks"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    assert_eq!(daemon.commands_named("capture_vision").len(), 1);
+}
+
+#[tokio::test]
+async fn wait_for_disappeared_without_a_tree_times_out_without_a_tree() {
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        initial_snapshot: false,
+        respond_to_snapshots: false,
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+    let mut args = base_args();
+    args.insert("text".into(), json!("NeverThere"));
+    args.insert("state".into(), json!("disappeared"));
+    args.insert("timeout_ms".into(), json!(100));
+
+    let result = core.execute_tool("android_wait_for", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    let payload: Value = serde_json::from_str(&result.text).unwrap();
+    assert_eq!(payload["status"], json!("timeout"));
+    assert_eq!(payload["has_ui_tree"], json!(false));
+}
+
+#[tokio::test]
+async fn set_slider_swipes_at_the_computed_x_and_rejects_an_out_of_range_fraction() {
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        nodes: nodes_json(&[node_json("Brightness", "[100,400][300,500]", 200, 450)]),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+    let mut args = base_args();
+    args.insert("fraction".into(), json!(0.5));
+    args.insert("text".into(), json!("Brightness"));
+
+    let result = core.execute_tool("android_set_slider", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    let payload: Value = serde_json::from_str(&result.text).unwrap();
+    assert_eq!(
+        (payload["x"].as_i64(), payload["y"].as_i64()),
+        (Some(200), Some(450))
+    );
+    let swipes = daemon.commands_named("swipe");
+    assert_eq!(swipes.len(), 1);
+    assert_eq!(swipes[0]["x1"], json!(199));
+    assert_eq!(swipes[0]["x2"], json!(201));
+    assert_eq!(swipes[0]["y1"], json!(450));
+    assert_eq!(swipes[0]["y2"], json!(450));
+
+    daemon.clear();
+    args.insert("fraction".into(), json!(1.5));
+    let result = core.execute_tool("android_set_slider", &args).await;
+    assert!(result.is_error, "{}", result.text);
+    assert!(daemon.commands_named("swipe").is_empty());
+}
