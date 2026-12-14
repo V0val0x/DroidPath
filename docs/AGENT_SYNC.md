@@ -61,5 +61,6 @@ Goal: while a route runs, light it up in the graph view, so the HUD can be recor
 - HUD route highlight done.
 - Direct input tools are gated.
 - All six recipes ran on an Android 16 emulator; the payment and send steps stopped without confirmation.
-- The old promo videos in `launch-video/` still say 9 tools (there are 15).
-- Nothing is pushed; push waits for Kirill.
+- 2.6.0 is merged (PR 59), tagged and published on GitHub and PyPI. The Homebrew formula has the real digests.
+- Still needs Kirill's accounts: `npm publish`, then `mcp-publisher publish` for the MCP Registry.
+- New promo videos are in `launch-video/v2.6/` (local, not in git).
