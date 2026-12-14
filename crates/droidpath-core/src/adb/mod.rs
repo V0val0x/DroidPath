@@ -10,6 +10,7 @@ use thiserror::Error;
 use tokio::process::Command;
 use tokio::sync::{Mutex, RwLock};
 
+use crate::input::NaturalSwipe;
 use crate::router::{MacroActionExecutor, PathDeviationError};
 use crate::spatial_graph::{AttributedUIAction, UIActionKind};
 use crate::transport::DaemonTcpClient;
@@ -626,6 +627,15 @@ impl DroidPathActionExecutor {
                 return Ok(());
             }
         }
+        self.adb_type_text(serial, text).await?;
+        if press_enter {
+            self.dispatch_keyevent_code(serial, "66").await?;
+        }
+        Ok(())
+    }
+
+    /// Appends `text` at the cursor through adb, without the daemon.
+    async fn adb_type_text(&self, serial: &str, text: &str) -> Result<(), DroidPathAdbError> {
         let (use_clipboard, quoted) = DroidPathAdbRunner::build_safe_type_text_command(text);
         if !use_clipboard {
             self.adb_runner
@@ -648,6 +658,82 @@ impl DroidPathActionExecutor {
                 )
                 .await?;
             self.dispatch_keyevent_code(serial, "279").await?;
+        }
+        Ok(())
+    }
+
+    /// `natural_timing` swipe. Returns `true` when the device drew the curve;
+    /// adb and daemons without `curved_swipe` draw a straight line.
+    pub async fn dispatch_natural_swipe(
+        &self,
+        serial: &str,
+        from: (i32, i32),
+        to: (i32, i32),
+        swipe: NaturalSwipe,
+        hold_ms: i32,
+    ) -> Result<bool, DroidPathAdbError> {
+        if let Some(client) = self.daemon_client_for_serial(serial).await {
+            if client.supports_curved_swipe().await
+                && client
+                    .inject_swipe_curved(
+                        from.0,
+                        from.1,
+                        to.0,
+                        to.1,
+                        swipe.duration_ms,
+                        hold_ms.clamp(0, 1000),
+                        swipe.curve_px,
+                    )
+                    .await
+                    .is_ok()
+            {
+                return Ok(true);
+            }
+        }
+        self.dispatch_swipe(
+            serial,
+            from.0,
+            from.1,
+            to.0,
+            to.1,
+            Some(swipe.duration_ms),
+            hold_ms,
+        )
+        .await?;
+        Ok(false)
+    }
+
+    /// `natural_timing` typing: inserts `plan` piece by piece with pauses.
+    ///
+    /// The daemon's `ACTION_SET_TEXT` replaces the whole field, so it gets a
+    /// growing prefix. adb appends, so it gets one piece at a time. The two must
+    /// not be mixed within one text: the path is chosen by the first piece.
+    pub async fn dispatch_natural_type_text(
+        &self,
+        serial: &str,
+        plan: &[(String, u64)],
+        press_enter: bool,
+    ) -> Result<(), DroidPathAdbError> {
+        let client = self.daemon_client_for_serial(serial).await;
+        let mut use_daemon = client.is_some();
+        let mut prefix = String::new();
+        for (i, (piece, delay_ms)) in plan.iter().enumerate() {
+            prefix.push_str(piece);
+            if let Some(client) = client.filter(|_| use_daemon) {
+                if let Err(e) = client.inject_type_text(&prefix, false).await {
+                    if i > 0 {
+                        return Err(DroidPathAdbError::CommandFailed {
+                            exit_code: 1,
+                            stderr: format!("typing stopped after {i} insertions: {e}"),
+                        });
+                    }
+                    use_daemon = false;
+                }
+            }
+            if !use_daemon {
+                self.adb_type_text(serial, piece).await?;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(*delay_ms)).await;
         }
         if press_enter {
             self.dispatch_keyevent_code(serial, "66").await?;

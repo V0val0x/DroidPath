@@ -9,7 +9,7 @@
 
 <div align="center">
 
-### Управление Android для ИИ-агентов через дерево доступности, а не скриншоты
+### Управляйте телефоном Android из ИИ-агента: известный маршрут за один вызов LLM
 
 [![PyPI](https://img.shields.io/pypi/v/droidpath?color=brightgreen&label=PyPI)](https://pypi.org/project/droidpath/)
 [![GitHub Release](https://img.shields.io/github/v/release/V0val0x/DroidPath?label=release&color=blue)](https://github.com/V0val0x/DroidPath/releases)
@@ -25,9 +25,25 @@
 
 </div>
 
-- **Что делает:** даёт ИИ-агенту (через MCP, Python SDK или адаптер computer-use) читать экран Android в виде компактного дерева доступности, нажимать, свайпать и вводить текст; живое дерево стримит демон на телефоне.
-- **Чем отличается:** помнит связи между экранами в персистентном графе (`shadow_graph.json`), поэтому известный маршрут выполняется одним вызовом инструмента, а не одним ходом LLM на каждое касание. Опасные действия (платежи, удаление) останавливаются на `requires_confirmation`, а экраны `FLAG_SECURE` ставят ввод на паузу.
-- **Что нужно для старта:** Android 8.0+ с отладкой по USB или Wi-Fi и `adb` на компьютере, root не нужен. Необязательный APK Companion работает на самом телефоне, без ПК (см. [Требования](#требования)).
+Управляйте телефоном Android из своего ИИ-агента. DroidPath выполняет известный маршрут одним вызовом инструмента, а не одним ходом LLM на каждое касание. Экран читается за 37.68 мс вместо 704.4 мс на скриншот, примерно в 18 раз быстрее, замерено на Pixel 10a ([docs/benchmarks.md](docs/benchmarks.md)). Работает через MCP внутри клиента Claude, Cursor или Gemini, за который вы уже платите, так что DroidPath не добавляет отдельного счёта за API; модельное потребление токенов намного ниже, чем в цикле со скриншотами ([docs/benchmarks.md](docs/benchmarks.md)).
+
+<!-- Слот демо-видео: вставьте сюда URL вложения user-attachments, когда он появится. До этого миниатюра ниже ведёт на релизное видео. -->
+
+[![Смотреть релизное видео DroidPath Stage 1 (60 с, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4)
+
+**Релизное видео (60 fps H.264 + AAC):** [▶ Смотреть 60 с Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) | [30 с Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_vertical_30s.mp4) | [15 с Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_teaser_15s.mp4) | [Субтитры (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1.srt) | [История изменений](CHANGELOG.md)
+
+| | **DroidPath** | [mobile-mcp](https://github.com/mobile-next/mobile-mcp) | [Droidrun / Mobilerun](https://github.com/droidrun/droidrun) | [Maestro](https://github.com/mobile-dev-inc/Maestro) | [Appium](https://github.com/appium/appium) |
+|---|---|---|---|---|---|
+| iOS | Нет | Симулятор и реальное устройство | Реальное устройство и симулятор | Симулятор; «Physical iOS devices are not yet supported» | Да, через драйверы вроде `xcuitest` |
+| Нужен ПК | Да, либо APK Companion на телефоне | Да (Node.js 20+, SDK-инструменты платформы) | Работает на вашей машине с `adb`; есть облако | Да (Java 17+) | Серверный процесс на хосте |
+| Чем читает экран | Дерево доступности; JPEG только по запросу | Снимки доступности, скриншоты как альтернатива | Дерево доступности плюс скриншоты | Слой доступности | WebDriver; формат для LLM не проверено |
+| Цена на токены | Только модель ([docs/benchmarks.md](docs/benchmarks.md)) | Не проверено (в README нет цифр) | Не проверено | Не проверено | Не проверено |
+| Лицензия | MIT | Apache-2.0 | MIT | Apache-2.0 | Apache-2.0 |
+
+Полная таблица с источниками: [docs/comparison.md](docs/comparison.md).
+
+**Безопасность простыми словами.** Начните в режиме Approval Mode, где вы подтверждаете каждый вызов инструмента в своём MCP-клиенте. Переходите в Autopilot, где клиент сам подтверждает обычные вызовы, когда доверяете сценарию. Это настройки MCP-клиента, а не переключатель DroidPath. В обоих режимах навигация, исследование, нажатия, долгие нажатия и слайдеры останавливаются с `requires_confirmation` на платежах, переводах, отправках и удалениях, в том числе по координатам. `confirmed: true` пропускает действие после согласия человека. На экранах `FLAG_SECURE` эти инструменты, а также ожидание, свайпы, ввод текста и клавиши останавливаются с `secure_screen_active`, скриншоты заблокированы. «Домой», «Назад», громкость и питание там работают. Ограничения: боковые свайпы с опасной метки (slide to pay) и ENTER, SPACE, DPAD_CENTER или `press_enter` при кнопке Send или Pay на экране тоже останавливаются до `confirmed: true`; координаты нельзя оценить без свежего дерева доступности, кнопки без подписи не распознать, а опасные слова известны только на английском и русском.
 
 ## Установка
 
@@ -54,30 +70,15 @@ Python SDK (PyPI): `pip install droidpath`
 
 `adb` на компьютере (`brew install android-platform-tools` / `winget install Google.PlatformTools` / `sudo apt install adb`) и устройство Android 8.0+ с отладкой по USB или Wi-Fi. Root не нужен. Чтобы работать без ПК, используйте **APK Companion** (arm64): он запускает демон на самом телефоне (см. [Android-приложение Companion](#android-приложение-companion-standalone-режим)).
 
-<!-- Слот демо-видео: владелец репозитория добавит автоплей-видео или GIF сюда, когда появится URL вложения. Ссылку на скачивание файла не ставить. -->
 
-[![Смотреть релизное видео DroidPath Stage 1 (60 с, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4)
-
-**Релизное видео (60 fps H.264 + AAC):** [▶ Смотреть 60 с Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) | [30 с Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_vertical_30s.mp4) | [15 с Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_teaser_15s.mp4) | [Субтитры (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1.srt) | [История изменений](CHANGELOG.md)
-
-<div align="center">
-
-<details>
-<summary>Встроенное демо в движении (GIF)</summary>
-
-![Демо персистентного A* UI-роутера DroidPath](./assets/demo-droidpath-presentation.gif)
-
-</details>
-
-</div>
 
 ## Что входит
 
-*Shadow DOM стриминг, Персистентный A\* символьный UI-роутер, 15 MCP-инструментов (15 в релизе 2.5.2) и Python SDK, Anthropic Computer-Use адаптер, Self-hosted WebSocket Cloud Relay, Standalone Companion APK + локальный JNI A\**
+*Shadow DOM стриминг, Персистентный A\* символьный UI-роутер, 15 MCP-инструментов (15 в релизе 2.6.0) и Python SDK, Anthropic Computer-Use адаптер, Self-hosted WebSocket Cloud Relay, Standalone Companion APK + локальный JNI A\**
 
 Построен на кроссплатформенном Rust (`droidpath-core`) без JVM, компактном нативном MCP CLI (`droidpath-mcp`, ~2 МБ), Tauri v2 Desktop HUD со встроенным зеркалом экрана (Windows, Linux Wayland/X11, macOS) и нативных установщиках в 1 клик с проверкой SHA-256 (`install.sh` / `install.ps1`). Формат `~/.droidpath/shadow_graph.json` совместим с нативным macOS-приложением [**AndOnMac**](https://github.com/V0val0x/AndOnMac).
 
-> **Версии и инструменты.** В релизе **2.5.2** доступны **15 MCP-инструментов** (см. [список инструментов](#стандартизированный-набор-инструментов-15-в-релизе-252)).
+> **Версии и инструменты.** В релизе **2.6.0** доступны **15 MCP-инструментов** (см. [список инструментов](#стандартизированный-набор-инструментов-15-в-релизе-260)).
 
 ---
 
@@ -91,11 +92,13 @@ Python SDK (PyPI): `pip install droidpath`
 - **Готовые схемы для агентов (OpenAI, Anthropic, MCP):** JSON-схемы function calling через CLI (`droidpath-mcp schemas`), по HTTP (`GET /schemas/openai.json`, `/schemas/anthropic.json`, `/schemas/mcp.json`) или статическими файлами в [`schemas/`](./schemas/): собственные парсеры не нужны.
 - **Опциональный гибрид «дерево UI + картинка»:** `include_vision: true` в `android_get_ui_tree` возвращает структурированное дерево и сжатый JPEG (мультимодальный MCP-контент `text` + `image`). По умолчанию выключено и жёстко заблокировано на экранах `FLAG_SECURE`.
 - **Самокорректирующаяся обратная связь:** если элемент не найден или маршрут отклонился, DroidPath возвращает не голое `"Error"`, а структурированную PII-очищенную телеметрию (`screen_delta`, новые узлы, ранжированные `closest_candidates`, `suggested_next_actions`).
+- **Вариация ввода для QA (`natural_timing`, `timing_seed`):** выключена по умолчанию; меняет точку касания, длительность нажатия, путь свайпа и темп ввода, чтобы проверять цели касания, обработку жестов и текстовые поля. Верните полученный seed, чтобы повторить упавший прогон.
+- **Запасное зрение (`auto_vision_fallback`):** выключено по умолчанию; добавляет нумерованные рамки к скриншоту, когда размеченных узлов меньше 5 или было 2 промаха подряд. Никогда на защищённых экранах.
 - **Официальный Python SDK (`droidpath`):** типизированный клиент без внешних зависимостей, переносимые макросы (`MacroStore`), SQLite-память `AgentMemory` + `DroidPathAgent`, CDP-мост `BrowserSession`, лимиты `UsageGuard`.
 - **Anthropic Computer-Use адаптер (`droidpath[computer-use]`):** drop-in бэкенд для `computer_toolset_20260801` и `computer_20250124`: живое дерево UI + сжатый JPEG + проверки безопасности DroidPath.
 - **Self-hosted WebSocket Cloud Relay (`droidpath-relay`, `--relay`):** исходящее WebSocket-соединение для устройств за NAT, раздельные токены устройства и клиента, без входящих портов и `adb forward`.
 - **Headless Docker-Android флоты:** параллельные агенты в контейнерах без GUI: эфемерные порты демона (`--daemon-port 0`), маршрутизация `ADB_SERVER_SOCKET`, ожидание `sys.boot_completed`, корректное завершение по `SIGTERM`.
-- **Безопасность и приватность по построению:** обязательное подтверждение человеком (`requires_confirmation`) для опасных действий (платежи, переводы, удаление), автоматическая пауза на `FLAG_SECURE` / биометрии, маскирование паролей на устройстве, очистка номеров карт (Луна) и OTP до хеширования и записи.
+- **Безопасность и приватность по построению:** обязательное подтверждение человеком (`requires_confirmation`) для опасных действий (платежи, переводы, удаление), остановка на `FLAG_SECURE` в навигации, explore, wait и прямом вводе с блокировкой скриншотов, маскирование паролей на устройстве, очистка номеров карт (Луна) и OTP до хеширования и записи.
 
 ---
 
@@ -108,7 +111,7 @@ Python SDK (PyPI): `pip install droidpath`
 - **Сквозная живая навигация (`Display`, `Battery`, `About phone`):** `100%` (3/3), в среднем `601 мс` при холодном старте (гидрация Seed Graph) и `563 мс` на тёплом A\*. Лог: [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json).
 - **Гибридное зрение (`include_vision: true`, JPEG 540×1212, q45, дерево на 59 узлов):** `826.45 мс`, JPEG `38 742 байт` против `704.4 мс`, PNG `230 246 байт` у `adb exec-out screencap -p` (картинка в 5.9× меньше, но PNG из `screencap` даёт только картинку, без дерева UI, и тут он быстрее). Лог: [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json).
 
-**Чтение из локального кэша:** ни один лог в репозитории не измеряет чтение кэша Shadow DOM внутри процесса отдельно, поэтому для него в README числа нет. См. [docs/benchmarks.md](docs/benchmarks.md#two-named-latency-methods).
+**Чтение из локального кэша (агент этого не видит):** чтение кэша Shadow DOM внутри процесса на 59 узлах, включая JSON-сериализацию, без устройства, TCP и RPC: медиана 0.04 мс, p95 0.05 мс на Apple Silicon macOS за 20 000 итераций ([лог](benchmarks/logs/shadow_cache_read_2026-12-14.json), [методика](docs/benchmarks.md#two-named-latency-methods)).
 
 **Модель, а не замер с живой LLM** (replay на mock-демоне плюс модель стоимости `$3.00 / 1M` входных токенов; токены и время задач у двух базовых вариантов это оценки):
 
@@ -261,7 +264,7 @@ droidpath mcp --stdio             # Нативный Rust MCP-сервер с а
 
 ## Python SDK (`droidpath`)
 
-Официальный SDK без внешних зависимостей оборачивает MCP-инструменты типизированными методами (15 в релизе 2.5.2), добавляет переносимые макросы, SQLite-память агента и мост Chrome DevTools:
+Официальный SDK без внешних зависимостей оборачивает MCP-инструменты типизированными методами (15 в релизе 2.6.0), добавляет переносимые макросы, SQLite-память агента и мост Chrome DevTools:
 
 ```bash
 pip install droidpath
@@ -275,10 +278,14 @@ with DroidPathClient() as client:
     print(result.status, result.data)
 ```
 
-- **Переносимые макросы (`client.recording`, `MacroStore`, `client.run_macro`):** запись версионируемых сценариев с параметрами `${parameter}` и воспроизведение через MCP или `--relay` с автоматической остановкой на `requires_confirmation` и `FLAG_SECURE`.
+- **Переносимые макросы (`client.recording`, `MacroStore`, `client.run_macro`):** запись версионируемых сценариев с параметрами `${parameter}` и воспроизведение через MCP или `--relay` с автоматической остановкой, когда инструмент возвращает `requires_confirmation` или `secure_screen_active`.
 - **Память агента и цикл планирования (`AgentMemory`, `DroidPathAgent`):** SQLite-память эпизодов и фактов с поиском по ключевым словам + `RulePlanner`, `ScriptedPlanner` или опциональный `AnthropicPlanner`.
 - **Мост браузера (`BrowserSession`):** клиент Chrome DevTools Protocol для текста страницы, координат элементов, кликов и дерева доступности с автоочисткой `adb forward`.
 - **Лицензии и учёт использования (`UsageGuard`):** тарифы `free` / `pro` / `team`, HMAC-подписанные офлайн-ключи и дневные лимиты.
+- **Медиа-фикстуры (`push_media`, `cleanup_media`):** копируют изображение или видео в галерею устройства, затем удаляют их.
+- **Проверка здоровья (`check_health`, `ensure_healthy`):** один раз читают живой экран или повторяют с задержкой и перезапускают умерший сервер между долгими задачами.
+- **Экспорт теста без модели (`export_test`, `npx droidpath export-test`):** превращает записанный макрос в автономный pytest-файл; команде npm нужны Python и пакет `droidpath`.
+- **Готовые рецепты (`recipes/`):** шесть версионированных макросов для частых сценариев, включая два human-in-the-loop рецепта, которые останавливаются на опасном шаге.
 
 Полное руководство: [packages/droidpath-sdk-python/README.md](packages/droidpath-sdk-python/README.md).
 
@@ -406,9 +413,9 @@ docker compose -f docker-compose.headless.yml up --build -d
 
 ---
 
-## Стандартизированный набор инструментов (15 в релизе 2.5.2)
+## Стандартизированный набор инструментов (15 в релизе 2.6.0)
 
-Релиз **2.5.2** содержит **15 инструментов**. Набор одинаков в MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`) и Anthropic (`schemas/anthropic-tools.json`):
+Релиз **2.6.0** содержит **15 инструментов**. Набор одинаков в MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`) и Anthropic (`schemas/anthropic-tools.json`):
 
 | Инструмент | Роль |
 |---|---|
@@ -452,15 +459,7 @@ droidpath-mcp trace view ~/.droidpath/traces/trace-<время>-<id>.jsonl [--ou
 
 ## DroidPath и другие инструменты
 
-Ячейки про другие проекты взяты из их собственных README (ссылки в заголовке, открыты 2026-12-09); «не проверено» означает, что README об этом не говорит, а мы сами не тестировали. Полная таблица с источниками: [docs/comparison.md](docs/comparison.md).
-
-| | **DroidPath** | [mobile-mcp](https://github.com/mobile-next/mobile-mcp) | [Droidrun / Mobilerun](https://github.com/droidrun/droidrun) | [Maestro](https://github.com/mobile-dev-inc/Maestro) | [Appium](https://github.com/appium/appium) |
-|---|---|---|---|---|---|
-| iOS | Нет | Симулятор и реальное устройство | Реальное устройство и симулятор | Симулятор; «Physical iOS devices are not yet supported» | Да, через драйверы вроде `xcuitest` |
-| Нужен ПК | Да, либо APK Companion на телефоне | Да (Node.js 20+, SDK-инструменты платформы) | Работает на вашей машине с `adb`; есть облако | Да (Java 17+) | Серверный процесс на хосте |
-| Чем читает экран | Дерево доступности; JPEG только по запросу | Снимки доступности, скриншоты как альтернатива | Дерево доступности плюс скриншоты | Слой доступности | WebDriver; формат для LLM не проверено |
-| Цена на токены | Только модель ([docs/benchmarks.md](docs/benchmarks.md)) | Не проверено (в README нет цифр) | Не проверено | Не проверено | Не проверено |
-| Лицензия | MIT | Apache-2.0 | MIT | Apache-2.0 | Apache-2.0 |
+Полное сравнение с источниками: [docs/comparison.md](docs/comparison.md).
 
 **Если нужен iOS, берите другой инструмент:** в README mobile-mcp, Droidrun и Appium заявлена поддержка iOS, а DroidPath её не поддерживает. Для повторяемых тестовых наборов, а не агентов, созданы Maestro и Appium.
 
@@ -478,7 +477,7 @@ droidpath-mcp trace view ~/.droidpath/traces/trace-<время>-<id>.jsonl [--ou
 │  droidpath-mcp и droidpath-core (нативный Rust, без JVM, ~2 МБ)            │
 │  • Layer 3: A* роутер по Spatial Graph, персистентный shadow_graph.json    │
 │  • Самокорректирующаяся обратная связь (дельта + PII-очищенный рейтинг)    │
-│  • Шлюз HITL для опасных действий и пауза на FLAG_SECURE                   │
+│  • Шлюз HITL и остановка на FLAG_SECURE (навигация/explore/wait и ввод)    │
 └───────────┬──────────────────────────────────────────┬─────────────────────┘
             │ Loopback TCP NDJSON (:27189 или :0)      │ --relay (исходящий WSS)
             ▼                                          ▼
@@ -496,7 +495,7 @@ droidpath-mcp trace view ~/.droidpath/traces/trace-<время>-<id>.jsonl [--ou
 
 1. **Layer 1: Kotlin Shadow DOM демон (`android-daemon/`).** Единый single-DEX JAR, запускается через `app_process` без установки APK. Выполняет нативный ввод `tap` / `swipe` / `keyevent` через `UiAutomation` по loopback TCP (с запасным путём через `adb`). Привязывает сокет строго к `127.0.0.1`, маскирует поля паролей в `***` до отправки, стримит полные снимки и инкрементальные NDJSON-диффы, привязывается к основному окну приложения под оверлеями `com.android.systemui` и шлёт события `SECURE_SCREEN_ACTIVE` / `SECURE_SCREEN_CLEARED` при `FLAG_SECURE` или биометрии.
 2. **Layer 2: ядро на Rust (`crates/droidpath-core`).** FNV-1a 64-bit `ScreenLayoutHasher` очищает часы, даты, цены и прочие динамические токены, номера карт (алгоритм Луна, `<CARD>`) и контекстные OTP-коды (`<OTP>`), декоративные баннеры и системные уведомления. `SpatialGraphEngine` строит мультиграф с компактификацией по Жаккару, классифицирует опасные рёбра, деградирует и удаляет нестабильные рёбра; формат `shadow_graph.json` двусторонне совместим с Swift-приложением AndOnMac. **Seed Graph для Android Settings** (`SeedGraphCatalog`) поставляется предзаполненным: **20 вершин и 19 рёбер** без координат и PII, с EN/RU и cross-OEM алиасами. На новом телефоне `android_navigate_to_node` строит маршрут с первого запуска и по ходу **гидрирует** пройденные seed-вершины в реальные хеши, селекторы и координаты устройства (отключается через `DROIDPATH_DISABLE_SEED_GRAPH=1`).
-3. **Layer 3: A\* роутер, MCP CLI (`crates/droidpath-mcp`) и Desktop HUD (`apps/droidpath-desktop`).** `AStarPathfinder` + `MacroExecutionEngine` с исследованием при холодном старте (`android_explore_and_click` / `auto_explore: true`), восстановлением с пропуском вперёд, размоткой стека экранов, поисковым скроллом, закрытием промо-попапов, смахиванием пуш-уведомлений, подтверждением опасных действий (`requires_confirmation` / `confirmed: true`) и паузой на `FLAG_SECURE`. Готовые правила для агентов (`.cursorrules`, `CLAUDE.md`, `GEMINI.md`, [docs/system_prompt.md](docs/system_prompt.md)) ставятся через `packages/droidpath-cli`, чтобы модели работали через Shadow DOM и не спамили `android_screenshot`. **Tauri v2 Desktop HUD** объединяет зеркало экрана, трёхцветный индикатор (красный: автономная работа, жёлтый: ожидание подтверждения HITL, синий: ожидание биометрии / `FLAG_SECURE`) и интерактивный инспектор графа.
+3. **Layer 3: A\* роутер, MCP CLI (`crates/droidpath-mcp`) и Desktop HUD (`apps/droidpath-desktop`).** `AStarPathfinder` + `MacroExecutionEngine` с исследованием при холодном старте (`android_explore_and_click` / `auto_explore: true`), восстановлением с пропуском вперёд, размоткой стека экранов, поисковым скроллом, закрытием промо-попапов, смахиванием пуш-уведомлений, подтверждением опасных действий (`requires_confirmation` / `confirmed: true`) и остановкой на `FLAG_SECURE` в навигации, explore, wait и прямом вводе. Готовые правила для агентов (`.cursorrules`, `CLAUDE.md`, `GEMINI.md`, [docs/system_prompt.md](docs/system_prompt.md)) ставятся через `packages/droidpath-cli`, чтобы модели работали через Shadow DOM и не спамили `android_screenshot`. **Tauri v2 Desktop HUD** объединяет зеркало экрана, трёхцветный индикатор (красный: автономная работа, жёлтый: ожидание подтверждения HITL, синий: ожидание биометрии / `FLAG_SECURE`) и интерактивный инспектор графа.
 
 Сравнение с другими стеками автоматизации Android (Appium, Maestro, `adb` + `uiautomator`, чистый computer-use на скриншотах): [docs/comparison.md](docs/comparison.md). DroidPath совместим по `shadow_graph.json` с нативным macOS-приложением [**AndOnMac**](https://github.com/V0val0x/AndOnMac).
 
@@ -508,7 +507,7 @@ droidpath-mcp trace view ~/.droidpath/traces/trace-<время>-<id>.jsonl [--ou
 
 - **Zero-PII на устройстве и на диске:** поля паролей маскируются в `***` внутри `android-daemon` до стриминга; номера карт (проверка Луна) и OTP-коды заменяются на `<CARD>` / `<OTP>` до хеширования и записи в `shadow_graph.json`.
 - **Строго loopback (`127.0.0.1`):** `android-daemon` и `droidpath-mcp --http` слушают только `127.0.0.1`, проверяют loopback `Origin`/`Host` (RFC 6454) и `Content-Length` (защита от DNS rebinding и CSRF) и поддерживают `Authorization: Bearer <token>`.
-- **Обязательные шлюзы HITL и биометрии:** необратимые действия (`Pay`, `Buy`, `Transfer`, `Send`, `Delete`, `Factory Reset`) останавливаются со статусом `requires_confirmation` до явного `confirmed: true`, а экраны `FLAG_SECURE` / биометрии ставят автоматизацию на паузу (`secure_screen_active`). Гибридное зрение там жёстко заблокировано.
+- **Обязательные шлюзы HITL и биометрии:** необратимые действия (`Pay`, `Buy`, `Transfer`, `Send`, `Delete`, `Factory Reset`) останавливаются со статусом `requires_confirmation` до явного `confirmed: true`, а на экранах `FLAG_SECURE` / биометрии `android_navigate_to_node`, `android_explore_and_click` и `android_wait_for` останавливаются с `secure_screen_active`; скриншоты и гибридное зрение там жёстко заблокированы, инструменты прямого ввода (`android_tap_element`, `android_long_press`, `android_set_slider`, `android_swipe`, `android_type_text`, `android_keyevent`) тоже останавливаются с `secure_screen_active`, а безопасные клавиши Home, Back, громкость, питание, недавние и пробуждение продолжают работать.
 - **Проверка SHA-256 релизов:** каждый GitHub Release публикует `checksums.txt`; `install.sh`, `install.ps1` и `packages/droidpath-cli` проверяют SHA-256 в режиме fail-closed.
 
 ---

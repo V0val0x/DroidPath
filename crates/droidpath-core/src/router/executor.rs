@@ -143,6 +143,9 @@ pub enum MacroExecutionEvent {
         total_steps: usize,
         #[serde(rename = "targetHint")]
         target_hint: Option<String>,
+        /// Graph edges of the whole route in order, so a HUD can draw the plan.
+        #[serde(rename = "edgeIds", default)]
+        edge_ids: Vec<uuid::Uuid>,
     },
     ExecutionStarted {
         #[serde(rename = "totalSteps")]

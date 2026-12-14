@@ -275,6 +275,10 @@ pub struct DroidPathManager {
     daemon_launcher: Option<DaemonLauncherHook>,
 }
 
+/// A still screen sends no diffs, so its tree stays valid well past a second.
+/// Same limit as the stream check that `android_tap_element` does first.
+const LOOKUP_MAX_AGE_SECS: f64 = 15.0;
+
 impl DroidPathManager {
     pub fn new(
         port: u16,
@@ -517,7 +521,7 @@ impl DroidPathManager {
         query: &str,
         prefer_clickable: bool,
     ) -> Option<ShadowUINode> {
-        if !self.bridge.dom_state.is_fresh(1.0).await {
+        if !self.bridge.dom_state.is_fresh(LOOKUP_MAX_AGE_SECS).await {
             return None;
         }
         self.bridge
@@ -530,7 +534,7 @@ impl DroidPathManager {
     }
 
     pub async fn find_node_by_resource_id(&self, resource_id: &str) -> Option<ShadowUINode> {
-        if !self.bridge.dom_state.is_fresh(1.0).await {
+        if !self.bridge.dom_state.is_fresh(LOOKUP_MAX_AGE_SECS).await {
             return None;
         }
         self.bridge
@@ -539,7 +543,7 @@ impl DroidPathManager {
     }
 
     pub async fn find_node_by_content_desc(&self, query: &str) -> Option<ShadowUINode> {
-        if !self.bridge.dom_state.is_fresh(1.0).await {
+        if !self.bridge.dom_state.is_fresh(LOOKUP_MAX_AGE_SECS).await {
             return None;
         }
         self.bridge

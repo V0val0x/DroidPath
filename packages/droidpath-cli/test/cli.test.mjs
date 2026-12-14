@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
@@ -29,7 +30,14 @@ import {
   resolveMcpBinaryPath,
   verifySha256Buffer,
 } from "../src/binary-resolver.mjs";
-import { parseCliArgs, runCli, expandClients } from "../src/index.mjs";
+import {
+  expandClients,
+  parseCliArgs,
+  pythonCandidates,
+  runCli,
+  runExportTest,
+  usageText,
+} from "../src/index.mjs";
 import {
   RULES_END_MARKER,
   RULES_START_MARKER,
@@ -46,7 +54,7 @@ import {
 } from "../src/mcp-config.mjs";
 
 test("validateSerial rejects command injection and flags", () => {
-  assert.equal(validateSerial("61061JEA307110"), true);
+  assert.equal(validateSerial("00000TEST00000"), true);
   assert.equal(validateSerial("192.168.1.42:5555"), true);
   assert.equal(validateSerial("adb-6106-abc._tls-connect"), true);
 
@@ -60,14 +68,14 @@ test("parseDevicesOutput extracts USB and Wi-Fi devices while skipping offline",
   const sample = `
 * daemon started successfully
 List of devices attached
-61061JEA307110         device usb:1-1 product:stallion model:Pixel_10a device:stallion transport_id:4
+00000TEST00000         device usb:1-1 product:stallion model:Pixel_10a device:stallion transport_id:4
 192.168.1.80:5555      device product:panther model:Pixel_7 device:panther transport_id:5
 offline_serial         offline transport_id:6
 `;
   const devices = parseDevicesOutput(sample);
   assert.equal(devices.length, 2);
   assert.deepEqual(devices[0], {
-    serial: "61061JEA307110",
+    serial: "00000TEST00000",
     model: "Pixel 10a",
     isWireless: false,
   });
@@ -100,7 +108,7 @@ test("deployDaemon caches SHA-256 push, sets adb forward, launches app_process a
   // Case 1: Remote SHA empty -> must adb push, forward, launch, and report READY
   const calls1 = [];
   const res1 = await deployDaemon({
-    serial: "61061JEA307110",
+    serial: "00000TEST00000",
     port: 27189,
     jarPath: fakeJar,
     adbPath: "/fake/adb",
@@ -122,7 +130,7 @@ test("deployDaemon caches SHA-256 push, sets adb forward, launches app_process a
   // Case 2: Remote SHA matches -> must SKIP adb push!
   const calls2 = [];
   const res2 = await deployDaemon({
-    serial: "61061JEA307110",
+    serial: "00000TEST00000",
     port: 27189,
     jarPath: fakeJar,
     adbPath: "/fake/adb",
@@ -142,7 +150,7 @@ test("deployDaemon caches SHA-256 push, sets adb forward, launches app_process a
   await assert.rejects(
     () =>
       deployDaemon({
-        serial: "61061JEA307110",
+        serial: "00000TEST00000",
         port: 27189,
         jarPath: fakeJar,
         adbPath: "/fake/adb",
@@ -1374,4 +1382,105 @@ test("CLI_VERSION follows package.json (no hard-coded version drift)", async () 
   const { CLI_VERSION } = await import("../src/index.mjs");
   const pkg = JSON.parse(readFileSync(path.join(__testDir, "..", "package.json"), "utf8"));
   assert.equal(CLI_VERSION, pkg.version);
+});
+
+function fakeSpawn({ code = 0, stderr = "", error = null } = {}) {
+  const calls = [];
+  const spawnFn = (command, args, options) => {
+    calls.push({ command, args, options });
+    const child = new EventEmitter();
+    child.stderr = new EventEmitter();
+    process.nextTick(() => {
+      if (error) {
+        child.emit("error", error);
+        return;
+      }
+      if (stderr) child.stderr.emit("data", stderr);
+      child.emit("close", code);
+    });
+    return child;
+  };
+  return { spawnFn, calls };
+}
+
+test("export-test forwards its arguments unchanged to the Python SDK", async () => {
+  const { spawnFn, calls } = fakeSpawn({ code: 0 });
+  const args = [
+    "recipes/browser_open_and_find.json",
+    "-o",
+    "-",
+    "--format",
+    "pytest",
+    "-p",
+    "url=https://example.com",
+  ];
+  const code = await runExportTest(args, { spawnFn, platform: "linux", err: () => {} });
+
+  assert.equal(code, 0);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, "python3");
+  assert.deepEqual(calls[0].args, ["-m", "droidpath", "export-test", ...args]);
+  assert.equal(calls[0].options.shell, false);
+
+  // runCli must not steal --out/--format from the forwarded command.
+  const viaCli = fakeSpawn({ code: 0 });
+  assert.equal(
+    await runCli(["export-test", "macro.json", "--out", "-"], {
+      out: () => {},
+      err: () => {},
+      spawnFn: viaCli.spawnFn,
+    }),
+    0
+  );
+  // Windows starts the launcher as `py -3`.
+  const forwarded = viaCli.calls[0].args.filter((arg) => arg !== "-3");
+  assert.deepEqual(forwarded, ["-m", "droidpath", "export-test", "macro.json", "--out", "-"]);
+});
+
+test("export-test returns the child exit code and explains a missing SDK", async () => {
+  const errors = [];
+  const { spawnFn } = fakeSpawn({
+    code: 1,
+    stderr: "/usr/bin/python3: No module named droidpath\n",
+  });
+  const code = await runExportTest(["macro.json"], {
+    spawnFn,
+    platform: "linux",
+    err: (text) => errors.push(text),
+  });
+  assert.equal(code, 1);
+  assert.ok(errors.join("").includes("pip install droidpath"));
+});
+
+test("export-test on Windows tries py -3, then python", async () => {
+  const calls = [];
+  const spawnFn = (command, args) => {
+    calls.push({ command, args });
+    const child = new EventEmitter();
+    child.stderr = new EventEmitter();
+    process.nextTick(() => {
+      if (command === "py") {
+        const error = new Error("spawn py ENOENT");
+        error.code = "ENOENT";
+        child.emit("error", error);
+      } else {
+        child.emit("close", 0);
+      }
+    });
+    return child;
+  };
+
+  const code = await runExportTest(["macro.json"], { spawnFn, platform: "win32", err: () => {} });
+  assert.equal(code, 0);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].command, "py");
+  assert.deepEqual(calls[0].args.slice(0, 2), ["-3", "-m"]);
+  assert.equal(calls[1].command, "python");
+  assert.deepEqual(calls[1].args, ["-m", "droidpath", "export-test", "macro.json"]);
+});
+
+test("pythonCandidates and --help know about export-test", () => {
+  assert.deepEqual(pythonCandidates("win32").map((item) => item.command), ["py", "python"]);
+  assert.deepEqual(pythonCandidates("darwin").map((item) => item.command), ["python3"]);
+  assert.match(usageText(), /export-test/);
 });

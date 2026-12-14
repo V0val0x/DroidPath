@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "recipe-settings-toggle-check",
+  "name": "Settings toggle check",
+  "description": "Open one Settings page and read it. Changes no setting.",
+  "created_at": "2026-12-14T00:00:00+00:00",
+  "parameters": [
+    {
+      "name": "settings_page",
+      "description": "Settings page to open and read. Depends on the device and its language.",
+      "required": true,
+      "default": null,
+      "example": "Battery"
+    }
+  ],
+  "tags": [
+    "android",
+    "settings",
+    "read-only"
+  ],
+  "steps": [
+    {
+      "tool": "android_launch_app",
+      "arguments": {
+        "package": "com.android.settings"
+      },
+      "note": "Open Android Settings."
+    },
+    {
+      "tool": "android_navigate_to_node",
+      "arguments": {
+        "target": "${settings_page}",
+        "auto_explore": true
+      },
+      "note": "Reach the page through the A* router, or discover it live."
+    },
+    {
+      "tool": "android_get_ui_tree",
+      "arguments": {},
+      "note": "Read the page. No tap, no toggle, no change."
+    }
+  ],
+  "metadata": {
+    "source": "droidpath recipes",
+    "device_required": true,
+    "read_only": true
+  }
+}

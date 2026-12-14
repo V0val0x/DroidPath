@@ -33,14 +33,22 @@ Which existing logs measure which:
 | `benchmarks/logs/agentic_live_2026-12-08.json` (`liveDeviceProbe`) | Full RPC round-trip from the host | Pixel 10a, 59 nodes: 37.68 ms steady state, 65.40 ms first call; `adb` baselines in the same run |
 | `benchmarks/free/logs/free_results.json` (`latency_ms`) | Full RPC round-trip from the host (Python SDK `get_ui_tree`, 40 calls) | Emulator `emulator-5554`: median 7.2 ms, p95 46.9 ms |
 | `benchmarks/logs/agentic_live_2026-12-08.json` (`measuredLocalRpc`) | Full RPC round-trip to a local `droidpath-mcp` with no device attached | `tools/list` and `android_graph_stats` only; says nothing about screen reads |
+| `benchmarks/logs/shadow_cache_read_2026-12-14.json` (`median_ms`, `p95_ms`) | Local Shadow DOM cache read | Apple Silicon macOS, 59 nodes: median 0.04 ms, p95 0.05 ms over 20,000 iterations |
 
-**No log in the repository measures the local Shadow DOM cache read.** An earlier
-headline figure (about a third of a millisecond) was a cached read of that kind, taken before the stale-tree
-fix; its log was not kept and it was never re-measured, so it is removed from
-the README, the landing page and the articles. It survives only, labelled as
-historical, in `docs/compatibility.md`. Real-device and emulator numbers are not
-comparable with each other: the emulator row shows only that the method works
-there.
+**Local Shadow DOM cache read:** the in-process cache read of 59 nodes,
+including JSON serialization, with no device, TCP or RPC, takes a median of
+0.04 ms and a p95 of 0.05 ms on Apple Silicon macOS over 20,000 iterations. Log:
+[`benchmarks/logs/shadow_cache_read_2026-12-14.json`](../benchmarks/logs/shadow_cache_read_2026-12-14.json).
+Reproduce: `cargo run --release -p droidpath-core --example shadow_cache_bench`.
+This is the cost of the data structure, not what an agent experiences: an agent
+never sees this number by itself.
+
+An earlier headline figure (about a third of a millisecond) was a cached read of
+that kind, taken before the stale-tree fix; its log was not kept and it was never
+re-measured, so it is removed from the README, the landing page and the articles.
+It survives only, labelled as historical, in `docs/compatibility.md`. Real-device
+and emulator numbers are not comparable with each other: the emulator row shows
+only that the method works there.
 
 ---
 
@@ -49,7 +57,7 @@ there.
 > **Transparency Note:** This table is generated from the raw log
 > [`benchmarks/logs/agentic_live_2026-12-08.json`](../benchmarks/logs/agentic_live_2026-12-08.json)
 > (`node scripts/benchmark_agentic.mjs --mode live --json`, `target/release/droidpath-mcp`,
-> Google Pixel 10a `61061JEA307110`, `Pixel_10a`, Android 17, `com.android.settings` root screen,
+> Google Pixel 10a, `Pixel_10a`, Android 17, `com.android.settings` root screen,
 > 59 live UI nodes). Multi-step Pure Vision and Appium/XML comparisons are replay + cost
 > model, not live LLM runs; the token and cost formulas are under **Methodology & Token Model**.
 > Any number without a path to a log should be deleted, not trusted.

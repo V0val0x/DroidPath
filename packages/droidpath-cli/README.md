@@ -46,6 +46,20 @@ droidpath mcp --http --port 8766
 droidpath doctor
 ```
 
+## Exporting a recorded macro as a test
+
+`droidpath export-test` forwards its arguments unchanged to the Python SDK
+(`python3 -m droidpath export-test`, or `py -3` then `python` on Windows):
+
+```bash
+pip install droidpath
+droidpath export-test my-macro.json -o test_my_macro.py --format pytest \
+  -p url=https://example.com
+```
+
+The command returns the SDK's exit code. If the SDK is not installed for that
+Python, it prints `pip install droidpath`. See `recipes/` for ready-made macros.
+
 ## Copy-Paste MCP Configuration (Direct Native Binary)
 
 ### Claude Desktop / Cursor / Gemini CLI / Antigravity (`stdio`)

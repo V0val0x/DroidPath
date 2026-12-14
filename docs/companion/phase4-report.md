@@ -1,7 +1,7 @@
 # Phase 4 device report: on-device A\* through JNI
 
 Date: 2026-12-08
-Device: Pixel 10a (`61061JEA307110`), Android 17
+Device: Pixel 10a, Android 17
 App: DroidPath Companion debug build, standalone mode (AccessibilityService on 27289)
 
 ## What was exercised

@@ -231,6 +231,13 @@ impl DaemonTcpClient {
         )
     }
 
+    pub async fn supports_curved_swipe(&self) -> bool {
+        matches!(
+            &*self.state_watch.read().await,
+            DaemonConnectionState::Connected { hello: Some(h) } if h.supports_curved_swipe()
+        )
+    }
+
     pub async fn supports_hybrid_vision(&self) -> bool {
         matches!(
             &*self.state_watch.read().await,
@@ -328,6 +335,36 @@ impl DaemonTcpClient {
                 y2,
                 duration_ms,
                 hold_ms,
+            },
+            Duration::from_millis(timeout_ms),
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn inject_swipe_curved(
+        &self,
+        x1: i32,
+        y1: i32,
+        x2: i32,
+        y2: i32,
+        duration_ms: i32,
+        hold_ms: i32,
+        curve_px: i32,
+    ) -> Result<WireInputResultPayload, DaemonClientError> {
+        let id = self.next_input_id.fetch_add(1, Ordering::Relaxed);
+        let timeout_ms = ((duration_ms.max(0) as u64) + (hold_ms.max(0) as u64) + 1500).max(2000);
+        self.send_input_and_await(
+            id,
+            DaemonCommand::SwipeCurved {
+                id,
+                x1,
+                y1,
+                x2,
+                y2,
+                duration_ms,
+                hold_ms,
+                curve_px,
             },
             Duration::from_millis(timeout_ms),
         )

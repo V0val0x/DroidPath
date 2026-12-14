@@ -2,6 +2,8 @@ import "./styles.css";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { renderSpatialGraphSvg } from "./graph-view";
+import { applyRoute, IDLE_ROUTE, reduceRoute } from "./route-highlight";
+import { version } from "../package.json";
 import {
   AgenticHudController,
   orientDisplayDimensions,
@@ -58,6 +60,7 @@ const statVertices = el<HTMLElement>("stat-vertices");
 const statEdges = el<HTMLElement>("stat-edges");
 const statPackage = el<HTMLElement>("stat-package");
 const statHash = el<HTMLElement>("stat-hash");
+document.getElementById("brand-badge")!.textContent = `v${version} · Cross-Platform HUD`;
 const graphSvg = document.getElementById("graph-svg") as unknown as SVGSVGElement;
 const graphEmpty = el<HTMLElement>("graph-empty");
 const btnRefreshGraph = el<HTMLButtonElement>("btn-refresh-graph");
@@ -74,6 +77,7 @@ let snapshotTimer: number | null = null;
 let passiveToastTimer: number | null = null;
 let mcpRunning = false;
 let lastGraphSignature = "";
+let route = IDLE_ROUTE;
 
 function syncHudDisplayDimensions(): void {
   const oriented = orientDisplayDimensions(
@@ -196,6 +200,7 @@ async function refreshGraph(): Promise<void> {
       navTargetInput.value = vertex.sampleInteractiveLabels[0] ?? vertex.layoutHashHex;
       void runNavigation(undefined, vertex.layoutHashHex, false);
     });
+    applyRoute(graphSvg, route);
   } catch (err) {
     appendLog(`Graph refresh error: ${String(err)}`);
   }
@@ -279,6 +284,8 @@ async function disconnectCurrent(): Promise<void> {
   player.stop();
   stopSnapshotFallback();
   hud.clear();
+  route = IDLE_ROUTE;
+  applyRoute(graphSvg, route);
   try {
     await invoke("disconnect_device");
   } catch {
@@ -556,6 +563,8 @@ window.addEventListener("resize", () => hud.renderReticle());
 async function init(): Promise<void> {
   await listen<MacroExecutionEvent>("hud-event", (ev) => {
     hud.handleEvent(ev.payload);
+    route = reduceRoute(route, ev.payload);
+    applyRoute(graphSvg, route);
     if (ev.payload.type === "completed" || ev.payload.type === "failed") {
       void refreshGraph();
     }

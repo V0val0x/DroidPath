@@ -68,6 +68,7 @@ struct HazardRegexes {
     url_payment: Regex,
     payment: Regex,
     destructive: Regex,
+    send: Regex,
 }
 
 fn hazard_regexes() -> &'static HazardRegexes {
@@ -85,6 +86,12 @@ fn hazard_regexes() -> &'static HazardRegexes {
             r"(?i)(?<!\p{L})(?:удалить|стереть|очистить\s+вс[её]|сбросить|деактивировать|отвязать|заблокировать|отменить\s+заказ|delete|remove\s+account|erase|wipe|factory\s+reset|reset\s+all|destroy|uninstall|deactivate|terminate|revoke|purge|close\s+account|cancel\s+subscription)(?!\p{L})",
         )
         .expect("destructive regex"),
+        // Matches the whole label, so menu entries such as "Send feedback"
+        // and prose that contains the word stay free to tap.
+        send: Regex::new(
+            r"(?i)^(?:send|отправить)(?:\s+(?:(?:end-to-end\s+)?encrypted\s+)?(?:now|message|sms|mms|text|e-?mail|mail|reply|voice\s+message|photo|file|invitation|сейчас|сообщение|смс|письмо|ответ|голосовое(?:\s+сообщение)?|фото|файл|приглашение))?$",
+        )
+        .expect("send regex"),
     })
 }
 
@@ -108,6 +115,14 @@ const DESTRUCTIVE_RESOURCE_SUFFIXES: &[&str] = &[
     "btn_erase",
     "btn_wipe",
     "factory_reset",
+];
+
+const SEND_RESOURCE_SUFFIXES: &[&str] = &[
+    "send",
+    "btn_send",
+    "send_button",
+    "send_btn",
+    "send_message_button",
 ];
 
 pub struct HazardousActionClassifier;
@@ -222,6 +237,14 @@ impl HazardousActionClassifier {
                     matched_label: Some(trimmed.to_string()),
                 };
             }
+            if let Ok(Some(m)) = re.send.find(trimmed) {
+                return HazardousActionAssessment {
+                    is_hazardous: true,
+                    category: Some(HazardCategory::ExternalSideEffect),
+                    matched_pattern: Some(m.as_str().to_string()),
+                    matched_label: Some(trimmed.to_string()),
+                };
+            }
         }
 
         for &raw_id in resource_ids {
@@ -252,6 +275,20 @@ impl HazardousActionClassifier {
                 return HazardousActionAssessment {
                     is_hazardous: true,
                     category: Some(HazardCategory::Destructive),
+                    matched_pattern: Some(short_id.clone()),
+                    matched_label: Some(
+                        labels
+                            .first()
+                            .copied()
+                            .unwrap_or(short_id.as_str())
+                            .to_string(),
+                    ),
+                };
+            }
+            if SEND_RESOURCE_SUFFIXES.contains(&short_id.as_str()) || short_id.ends_with("_send") {
+                return HazardousActionAssessment {
+                    is_hazardous: true,
+                    category: Some(HazardCategory::ExternalSideEffect),
                     matched_pattern: Some(short_id.clone()),
                     matched_label: Some(
                         labels
@@ -310,4 +347,56 @@ fn percent_decode_lossy(input: &str) -> String {
         i += 1;
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn label(text: &str) -> HazardousActionAssessment {
+        HazardousActionClassifier::assess(None, "", Some(text), None)
+    }
+
+    #[test]
+    fn send_buttons_need_confirmation() {
+        for text in [
+            "Send",
+            " SEND ",
+            "Send message",
+            "Send SMS",
+            "Send end-to-end encrypted message",
+            "Отправить",
+            "Отправить сообщение",
+        ] {
+            let a = label(text);
+            assert!(a.is_hazardous, "{text}");
+            assert_eq!(
+                a.category,
+                Some(HazardCategory::ExternalSideEffect),
+                "{text}"
+            );
+        }
+        for id in [
+            "com.app:id/send",
+            "com.app:id/btn_send",
+            "com.app:id/compose_send",
+        ] {
+            let a = HazardousActionClassifier::assess(None, "", None, Some(id));
+            assert!(a.is_hazardous, "{id}");
+        }
+    }
+
+    #[test]
+    fn labels_that_only_mention_sending_stay_free() {
+        for text in [
+            "Send feedback",
+            "Sender",
+            "Resend code in 30 s",
+            "Sent",
+            "Send usage statistics",
+            "Отправитель",
+        ] {
+            assert!(!label(text).is_hazardous, "{text}");
+        }
+    }
 }

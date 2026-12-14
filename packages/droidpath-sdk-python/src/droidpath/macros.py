@@ -40,6 +40,12 @@ KNOWN_TOOLS: Tuple[str, ...] = (
     "android_swipe",
     "android_type_text",
     "android_keyevent",
+    "android_launch_app",
+    "android_wait_for",
+    "android_set_slider",
+    "android_long_press",
+    "android_open_url",
+    "android_get_screen_info",
 )
 
 #: Statuses that mean the step did not achieve its goal and a macro must stop.
@@ -52,6 +58,8 @@ STOP_STATUSES = frozenset(
         "target_not_found",
         "path_deviation",
         "element_not_found",
+        # android_wait_for: the expected label never came (or never left).
+        "timeout",
     }
 )
 
@@ -423,7 +431,9 @@ class MacroRecorder:
         cleaned = {
             key: value
             for key, value in arguments.items()
-            if self._include_device_serial or key not in _DEVICE_SPECIFIC_ARGUMENTS
+            # An approval covers one action, so it is never stored.
+            if key != "confirmed"
+            and (self._include_device_serial or key not in _DEVICE_SPECIFIC_ARGUMENTS)
         }
         self._steps.append(MacroStep(tool=tool, arguments=cleaned))
 
@@ -519,7 +529,8 @@ def run_macro(
             outcomes.append(MacroStepOutcome(index=index, step=step))
             continue
         step_started = datetime.now(timezone.utc)
-        result = client.call_tool(step.tool, step.arguments)
+        arguments = {k: v for k, v in step.arguments.items() if k != "confirmed"}
+        result = client.call_tool(step.tool, arguments)
         elapsed = (datetime.now(timezone.utc) - step_started).total_seconds() * 1000.0
         outcomes.append(MacroStepOutcome(index=index, step=step, result=result, elapsed_ms=elapsed))
         if result.is_error and stop_on_error:

@@ -334,4 +334,50 @@ class InputInjectorTest {
         assertFalse(events[1].isDown)
         assertEquals(0x20, events[1].flags)
     }
+
+    @Test
+    fun `curveSwipeSteps with zero returns the same steps`() {
+        val steps = InputInjector.planSwipeSteps(
+            x1 = 540f,
+            y1 = 1900f,
+            x2 = 540f,
+            y2 = 450f,
+            durationMs = 145L,
+            holdMs = 25L
+        )
+        assertTrue(steps === InputInjector.curveSwipeSteps(steps, 0))
+    }
+
+    @Test
+    fun `curveSwipeSteps keeps endpoints and offsets and bulges up to the requested amount`() {
+        val steps = InputInjector.planSwipeSteps(
+            x1 = 100f,
+            y1 = 500f,
+            x2 = 900f,
+            y2 = 500f,
+            durationMs = 160L,
+            holdMs = 0L
+        )
+        val curved = InputInjector.curveSwipeSteps(steps, 40)
+
+        assertEquals(steps.size, curved.size)
+        assertEquals(steps.first(), curved.first())
+        assertEquals(steps.last(), curved.last())
+        for (i in steps.indices) {
+            assertEquals(steps[i].offsetMs, curved[i].offsetMs, "offset at $i")
+            assertEquals(steps[i].action, curved[i].action, "action at $i")
+        }
+
+        val moves = curved.filter { it.action == InputInjector.STEP_ACTION_MOVE }
+        val maxBulge = moves.maxOf { abs(it.y - 500f) }
+        assertTrue(maxBulge <= 40.01f, "bulge must not exceed 40 px, got $maxBulge")
+        assertTrue(maxBulge > 30f, "expected a near-full bulge in the middle, got $maxBulge")
+
+        // A horizontal stroke only bends vertically.
+        for (i in steps.indices) {
+            if (steps[i].action == InputInjector.STEP_ACTION_MOVE) {
+                assertEquals(steps[i].x, curved[i].x, "x at $i")
+            }
+        }
+    }
 }

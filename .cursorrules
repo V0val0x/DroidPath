@@ -28,3 +28,19 @@ Follow this strict protocol whenever controlling an Android device through Droid
 7. **Minimal-Token Efficiency (Cloud & Local / On-Device Models)**:
    - Prefer 1 high-level `android_navigate_to_node(target, auto_explore: true)` or `android_explore_and_click(target)` call over multi-turn `android_get_ui_tree` + coordinate tap loops.
 <!-- DROIDPATH_MCP_RULES_END -->
+
+## Connect my Android device and run a demo
+
+Use this when the user says "Connect my Android device and run a demo", asks the same in other words, or writes it in Russian ("Подключи мой Android и запусти демо").
+
+1. Run `droidpath-mcp doctor`, or `npx -y droidpath doctor` when the server is not installed. Doctor only reads.
+2. Fix one thing at a time. Run doctor again after each step the user takes, and never assume it worked.
+3. Connect the phone over USB, Wi-Fi or the Companion app:
+   - USB: enable Developer options and USB debugging, then approve the prompt on the phone.
+   - Wi-Fi (Android 11+): Developer options > Wireless debugging > Pair device with pairing code. The user types the code in their own terminal with `adb pair <ip:port>`; never ask for it in chat.
+   - Companion: see `docs/companion/README.md`.
+4. Run the read-only demo:
+   1. `android_launch_app(package: "com.android.settings")`
+   2. `android_explore_and_click(target: "Battery")`
+   3. `android_get_ui_tree()`, then tell the user the battery level.
+5. Ask before installing anything or changing a setting. Stop on `requires_confirmation` or `secure_screen_active`.

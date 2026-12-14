@@ -306,7 +306,7 @@ async fn test_hazardous_hitl_pauses_before_payment_and_resumes_when_confirmed() 
 
     let first = bridge
         .route_and_execute(
-            "61061JEA307110",
+            "00000TEST00000",
             exec.clone(),
             RouteExecuteOptions {
                 target_hash: Some(hash_receipt),
@@ -345,7 +345,7 @@ async fn test_hazardous_hitl_pauses_before_payment_and_resumes_when_confirmed() 
     // Resume with confirmed = true
     let second = bridge
         .route_and_execute(
-            "61061JEA307110",
+            "00000TEST00000",
             exec.clone(),
             RouteExecuteOptions {
                 target_hash: Some(hash_receipt),
@@ -472,7 +472,7 @@ async fn test_reflexive_swipe_dismisses_occluding_banner_without_poisoning_graph
         None,
     );
 
-    let report = engine.execute(&[edge], "61061JEA307110").await.unwrap();
+    let report = engine.execute(&[edge], "00000TEST00000").await.unwrap();
     assert_eq!(report.final_hash, h_target);
     let actions = exec.actions.lock().await;
     assert_eq!(actions.len(), 2);
@@ -634,7 +634,7 @@ async fn test_universal_dismiss_closes_promo_popup_and_refuses_hazardous_buttons
     });
     let outcome = bridge
         .route_and_execute(
-            "61061JEA307110",
+            "00000TEST00000",
             exec.clone(),
             RouteExecuteOptions {
                 target_hash: Some(h_profile),
@@ -762,7 +762,7 @@ async fn test_macro_execution_pauses_on_flag_secure_and_resumes_on_clear() {
     );
     let mut ev_rx = engine.subscribe_events();
 
-    let report = engine.execute(&[edge], "61061JEA307110").await.unwrap();
+    let report = engine.execute(&[edge], "00000TEST00000").await.unwrap();
     assert_eq!(report.final_hash, h_vault);
     assert!(report
         .recovered_steps
@@ -874,7 +874,7 @@ async fn test_suppressed_frame_between_significance_and_settle_threshold_and_for
 
     let outcome = bridge
         .route_and_execute(
-            "61061JEA307110",
+            "00000TEST00000",
             Arc::new(NoOpExec),
             RouteExecuteOptions {
                 target_hash: Some(h_dest),
@@ -1066,7 +1066,7 @@ async fn test_macro_execution_forward_skip_live_selector_retargeting_and_pre_sub
 
     let outcome = bridge
         .route_and_execute(
-            "61061JEA307110",
+            "00000TEST00000",
             exec.clone(),
             RouteExecuteOptions {
                 target_hash: Some(h4),

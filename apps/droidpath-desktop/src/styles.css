@@ -593,6 +593,68 @@ body,
   height: 100%;
 }
 
+/* A* route over the graph: set by applyRoute() from HUD events. */
+.graph-svg line[data-route] {
+  stroke-width: 3.4;
+  stroke-dasharray: none;
+  stroke-linecap: round;
+  marker-end: url(#dp-arrow-route);
+  transition: stroke 160ms ease-out;
+}
+
+.graph-svg line[data-route="planned"] {
+  stroke: rgba(56, 189, 248, 0.55);
+  stroke-dasharray: 2 6;
+}
+
+.graph-svg line[data-route="active"] {
+  stroke: #38bdf8;
+  stroke-dasharray: 10 6;
+  filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.9));
+  animation: route-flow 600ms linear infinite;
+}
+
+.graph-svg line[data-route="done"] {
+  stroke: #34d399;
+  filter: drop-shadow(0 0 3px rgba(52, 211, 153, 0.7));
+}
+
+.graph-svg line[data-route="awaiting"] {
+  stroke: #ffcc00;
+  animation: route-pulse 900ms ease-in-out infinite;
+}
+
+.graph-svg line[data-route="failed"] {
+  stroke: #ff3b30;
+}
+
+.graph-node[data-route="done"] circle:last-of-type {
+  stroke: #34d399;
+}
+
+.graph-node[data-route="planned"] circle:last-of-type,
+.graph-node[data-route="active"] circle:last-of-type {
+  stroke: #38bdf8;
+}
+
+@keyframes route-flow {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@keyframes route-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-svg line[data-route] {
+    animation: none;
+  }
+}
+
 .graph-empty {
   position: absolute;
   inset: 0;
