@@ -24,6 +24,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Security
 - **Send buttons need confirmation:** the hazard rules had no entry for sends, so a `Send` button was tapped without `requires_confirmation`, although the docs promised a stop. Whole labels such as `Send`, `Send message` and `Отправить`, and resource ids such as `btn_send`, are now gated in the core and in the Companion. Entries such as `Send feedback` stay free.
 - **Direct input tools run the hazard and secure-screen checks:** `android_tap_element`, `android_long_press` and `android_set_slider` now return `requires_confirmation` for hazardous targets (Pay, Send, Delete...), including raw coordinate taps; `confirmed: true` after a human approves lets the action through. All six direct input tools (`android_tap_element`, `android_long_press`, `android_set_slider`, `android_swipe`, `android_type_text`, `android_keyevent`) now return `secure_screen_active` on secure screens; safe keys (Home, Back, volume, power, recents, wake) still work there.
+- **`android_wait_for` daemon connect:** when it is the first call of a session, it connects to the daemon instead of timing out without a tree.
+- **First direct input call of a session:** it tries to connect first, so it passes the hazard and secure-screen checks too. If the daemon cannot start, input still goes over plain adb without a tree.
+- **`android_wait_for` secure-screen grace:** a window without an accessibility root gets up to 3 seconds to draw before it reports `secure_screen_active`; biometric prompts named by the daemon stop it at once.
+- **HITL recipes and browser timeout:** the `checkout_hitl` and `message_draft_hitl` recipes wait for the next screen before they tap; `browser_open_and_find` uses the tool's real 15 s maximum.
+- **Split demo layout:** `scripts/render_split_demo.py` places phone footage on the right, so the counters no longer cover it.
 
 ### Docs
 - README and comparison text now name the tools that stop on `FLAG_SECURE` screens (`android_navigate_to_node`, `android_explore_and_click`, `android_wait_for` and the six direct input tools) and say that screenshots are blocked, while safe keys still work.

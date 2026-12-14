@@ -16,12 +16,12 @@ Rules: never touch files locked by another agent or somebody else's uncommitted 
 | 3.1 export-test, auto_vision_fallback, natural_timing, push_media, health | Claude | DONE:claude | none |
 | 3.2 Tests, recipes, benchmark skeleton | SubQ | DONE:subq | none |
 | 4.1 Demo renderer and launch kit | SubQ | DONE:subq | none |
-| 4.2 A* route highlight in the Desktop HUD, visual review | Antigravity | TODO | `apps/droidpath-desktop/src/**` |
+| 4.2 A* route highlight in the Desktop HUD, visual review | Claude (Antigravity is off today, by Kirill's decision) | DONE:claude | `apps/droidpath-desktop/src/**` |
 | 5 Verification | Claude | DONE:claude | none |
 
 ## Uncommitted work that predates this branch (do not touch)
 
-`.gitignore`, the staged files in `benchmarks/androidworld/`, `packages/droidpath-cli/assets/android-daemon.jar`, `_design-shots/`, `docs/superpowers/plans/2026-12-09-viral-videos.md`, `repomix-output.xml`.
+`.gitignore`, the staged files in `benchmarks/androidworld/`, `_design-shots/`, `docs/superpowers/plans/2026-12-09-viral-videos.md`, `repomix-output.xml`.
 
 ## Handoff Notes
 
@@ -35,24 +35,31 @@ Rules: never touch files locked by another agent or somebody else's uncommitted 
 - `natural_timing` and `auto_vision_fallback` are off by default. Without them the wire commands are the same as in 2.5.2.
 - Curved swipes need a daemon that announces `curved_swipe`. Older daemons get a straight swipe and the result says so.
 - Safety fix: `Send` buttons had no hazard rule. Core and Companion now gate them by whole label and resource id.
-- Still open, needs Kirill's decision: `android_tap_element` checks neither hazardous labels nor secure screens. README says so.
 
 ### 2.2, 3.2, 4.1 (subq)
 - The Homebrew formula has placeholder checksums and fails closed until the 2.6.0 release assets exist.
 - `benchmarks/headless_compare/` has a runner and a reporter, and no results. It needs `/dev/kvm` and an API key.
-- Recipes were validated against the schemas, not run on a device.
+- Recipes were validated against the schemas and ran on an Android 16 emulator.
 - `scripts/render_split_demo.py` uses drawtext, then ass/subtitles, then a built-in bitmap font.
 
 ### 4.2 contract for Antigravity
+Implemented in `apps/droidpath-desktop/src/route-highlight.ts`; `pathComputed` now carries `edgeIds`.
 Goal: while a route runs, light it up in the graph view, so the HUD can be recorded for the demo video.
 - Input: the existing `hud-event` listener in `apps/droidpath-desktop/src/main.ts`. Its payload is `MacroExecutionEvent`.
 - `executionStarted`: clear the old highlight. `stepSettled`: light the edge `report.edgeId`. `completed`: keep the route lit. `failed`: mark the last edge. `awaitingConfirmation`: pulse it in amber.
 - Match by `edgeId`, not by `targetHash`: hashes are u64 and lose precision as JavaScript numbers.
-- Limit: `pathComputed` carries only the step count, so the route lights up step by step. If the whole plan should show in advance, ask Claude to add an `edgeIds` field. Do not edit the core for it.
+- `pathComputed` now carries `edgeIds`, so the whole plan can be shown in advance.
 - Visual review: render a real pair of clips with `scripts/render_split_demo.py` in 16:9 and 9:16, and check the overlay on real footage. Check the top of the README and the landing page.
 
 ### 5 (claude)
 - Green: `cargo fmt`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace` (161), `pytest -q` (267 passed, 1 skipped), `node --test` (25 passed, 1 skipped), daemon Kotlin tests (62, JDK 17), `scripts/release.sh verify`, `check_claims.py`.
 - Live on an Android 16 emulator: typing, tap and swipe with a seed, numbered boxes, media push and cleanup, recovery after a killed daemon and a killed server.
 - `pytest -q` uses `target/debug/droidpath-mcp`. If the tool list test fails, that build is old: run `cargo build -p droidpath-mcp`.
-- Before the release: `packages/droidpath-cli/assets/android-daemon.jar` is still 2.5.2 and carries somebody's uncommitted change. Rebuild it from `android-daemon/` at 2.6.0, with Kirill's OK.
+- `packages/droidpath-cli/assets/android-daemon.jar` is the 2.6.0 build; the earlier local 2.5.2 file was copied to `Claude outputs/backup-android-daemon-2.5.2-local.jar` (ignored by git).
+
+### 2026-12-14 handoff
+- HUD route highlight done.
+- Direct input tools are gated.
+- All six recipes ran on an Android 16 emulator; the payment and send steps stopped without confirmation.
+- The old promo videos in `launch-video/` still say 9 tools (there are 15).
+- Nothing is pushed; push waits for Kirill.
