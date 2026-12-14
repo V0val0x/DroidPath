@@ -21,6 +21,9 @@ use super::som;
 use super::url_guard::validate_open_url;
 use super::xml_fallback::DroidPathUITreeFallbackParser;
 
+/// HOME, BACK, VOLUME_UP, VOLUME_DOWN, POWER, APP_SWITCH, WAKEUP.
+const SECURE_SCREEN_SAFE_KEYS: [&str; 7] = ["3", "4", "24", "25", "26", "187", "224"];
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct McpJsonRpcRequest {
     pub jsonrpc: Option<String>,
@@ -461,7 +464,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_tap_element",
-                description: "Taps the first connected Android device (or device_serial) at exact screen pixel coordinates (x, y from top-left (0, 0); takes precedence if paired with selectors) or by matching a visible element via text, resource_id, or content_desc. Use when coordinates or exact selectors on the current screen are already known; prefer android_explore_and_click for off-screen scrolling or fuzzy matching, and android_swipe for dragging/scrolling. Records the tap in the persisted navigation graph, blocks briefly during selector lookup and input injection, and returns confirmation text with tapped coordinates or an error if inputs are missing or no node matches.",
+                description: "Taps the first connected Android device (or device_serial) at exact screen pixel coordinates (x, y from top-left (0, 0); takes precedence if paired with selectors) or by matching a visible element via text, resource_id, or content_desc. Use when coordinates or exact selectors on the current screen are already known; prefer android_explore_and_click for off-screen scrolling or fuzzy matching, and android_swipe for dragging/scrolling. Records the tap in the persisted navigation graph, blocks briefly during selector lookup and input injection, and returns confirmation text with tapped coordinates or an error if inputs are missing or no node matches. Stops with requires_confirmation when the target is hazardous (pay, send, delete), also for raw coordinates over a visible button, unless confirmed=true, and with secure_screen_active on FLAG_SECURE screens.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -502,6 +505,11 @@ impl DroidPathMcpServerCore {
                             "default": false,
                             "description": "When true, the second consecutive 'element not found' answer also returns a compressed screenshot with numbered boxes around the clickable elements. Never captures FLAG_SECURE screens. Default: false."
                         },
+                        "confirmed": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
+                        },
                         "device_serial": serial_prop
                     },
                     "required": []
@@ -516,7 +524,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_swipe",
-                description: "Performs a blocking touch swipe from start (x1, y1) to end (x2, y2) in screen pixel coordinates (top-left origin (0, 0)) over duration_ms on the first connected ADB device or device_serial, and records the swipe edge in the navigation graph. Use for custom coordinate-based scrolling, dismissing panels, or dragging when start and end pixels are known; prefer android_explore_and_click to scroll and click a named list item automatically, android_tap_element for single taps, and android_navigate_to_node for learned paths. Blocks until the swipe finishes and returns confirmation text with coordinates and effective duration in ms, or an error if ADB fails.",
+                description: "Performs a blocking touch swipe from start (x1, y1) to end (x2, y2) in screen pixel coordinates (top-left origin (0, 0)) over duration_ms on the first connected ADB device or device_serial, and records the swipe edge in the navigation graph. Use for custom coordinate-based scrolling, dismissing panels, or dragging when start and end pixels are known; prefer android_explore_and_click to scroll and click a named list item automatically, android_tap_element for single taps, and android_navigate_to_node for learned paths. Blocks until the swipe finishes and returns confirmation text with coordinates and effective duration in ms, or an error if ADB fails. Stops with secure_screen_active on FLAG_SECURE screens.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -571,7 +579,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_type_text",
-                description: "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward, and records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails.",
+                description: "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward, and records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails. Stops with secure_screen_active on FLAG_SECURE screens.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -609,7 +617,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_keyevent",
-                description: "Sends a system or hardware Android keyevent (such as HOME, BACK, ENTER, APP_SWITCH, POWER, VOLUME_UP, or an integer KeyEvent code) to the first connected ADB device (or device_serial) and records the action in the navigation graph. Use for system navigation, dismissing dialogs (BACK), toggling screen sleep (POWER), or hardware keys instead of coordinate/selector UI tools (android_tap_element, android_swipe, android_type_text); note POWER alters device lock state. Blocks until dispatched and returns the key name and numeric code, or an error on unrecognized key names or ADB failure.",
+                description: "Sends a system or hardware Android keyevent (such as HOME, BACK, ENTER, APP_SWITCH, POWER, VOLUME_UP, or an integer KeyEvent code) to the first connected ADB device (or device_serial) and records the action in the navigation graph. Use for system navigation, dismissing dialogs (BACK), toggling screen sleep (POWER), or hardware keys instead of coordinate/selector UI tools (android_tap_element, android_swipe, android_type_text); note POWER alters device lock state. Blocks until dispatched and returns the key name and numeric code, or an error on unrecognized key names or ADB failure. On FLAG_SECURE screens only HOME, BACK, APP_SWITCH, POWER, WAKEUP and volume keys are sent; other keys stop with secure_screen_active.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -697,7 +705,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_set_slider",
-                description: "Sets an Android slider (SeekBar, for example brightness or volume) to an exact fraction on the first connected ADB device (or device_serial). A plain swipe moves the slider but does not reliably land on a requested value, so this tool finds the element by text, resource_id or content_desc, computes the target x from its bounds and presses at that position. The fraction is a position on the element's track; the app may map it nonlinearly (Android maps the brightness slider through a perceptual curve), so read the resulting value back if you need an exact setting. Use android_swipe only when the exact value does not matter. Returns JSON with the target coordinates and the element bounds.",
+                description: "Sets an Android slider (SeekBar, for example brightness or volume) to an exact fraction on the first connected ADB device (or device_serial). A plain swipe moves the slider but does not reliably land on a requested value, so this tool finds the element by text, resource_id or content_desc, computes the target x from its bounds and presses at that position. The fraction is a position on the element's track; the app may map it nonlinearly (Android maps the brightness slider through a perceptual curve), so read the resulting value back if you need an exact setting. Use android_swipe only when the exact value does not matter. Returns JSON with the target coordinates and the element bounds. Stops with requires_confirmation on hazardous sliders (slide to pay) unless confirmed=true, and with secure_screen_active on FLAG_SECURE screens.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -719,6 +727,11 @@ impl DroidPathMcpServerCore {
                             "type": "string",
                             "description": "Case-insensitive substring match against accessibility content-desc."
                         },
+                        "confirmed": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
+                        },
                         "device_serial": serial_prop
                     },
                     "required": ["fraction"]
@@ -733,7 +746,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_long_press",
-                description: "Long-presses a node found by label, or raw x/y, for duration_ms (default 600). Use for context menus and drag handles.",
+                description: "Long-presses a node found by label, or raw x/y, for duration_ms (default 600). Use for context menus and drag handles. Stops with requires_confirmation on hazardous targets unless confirmed=true, and with secure_screen_active on FLAG_SECURE screens.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -920,7 +933,12 @@ impl DroidPathMcpServerCore {
             Err(err) => McpToolResult::text(format!("Tool '{name}' error: {err}"), true),
         };
         let result = self.track_misses(name, arguments, result).await;
-        if tracked && !result.is_error {
+        // A blocked call sent nothing: keep its JSON intact, so that clients
+        // can read `status` and stop.
+        let blocked = result.text.starts_with('{')
+            && serde_json::from_str::<Value>(&result.text)
+                .is_ok_and(|v| v["status"] == "requires_confirmation");
+        if tracked && !blocked && !result.is_error {
             if let Some(state_after) = self.state_after(before).await {
                 let mut text = result.text;
                 text.push_str("\nstate_after: ");
@@ -1114,12 +1132,90 @@ impl DroidPathMcpServerCore {
 
     /// Bounds of the smallest clickable node under `(x, y)`.
     fn clickable_bounds_at(nodes: &[ShadowCompactNode], x: i32, y: i32) -> Option<BoundsRect> {
+        Self::clickable_node_at(nodes, x, y)
+            .and_then(|n| ShadowTreeIndex::parse_bounds_rect(&n.bounds))
+    }
+
+    fn clickable_node_at(
+        nodes: &[ShadowCompactNode],
+        x: i32,
+        y: i32,
+    ) -> Option<&ShadowCompactNode> {
         nodes
             .iter()
             .filter(|n| n.clickable)
-            .filter_map(|n| ShadowTreeIndex::parse_bounds_rect(&n.bounds))
-            .filter(|b| (b.min_x..b.max_x).contains(&x) && (b.min_y..b.max_y).contains(&y))
-            .min_by_key(|b| i64::from(b.max_x - b.min_x) * i64::from(b.max_y - b.min_y))
+            .filter_map(|n| Some((n, ShadowTreeIndex::parse_bounds_rect(&n.bounds)?)))
+            .filter(|(_, b)| (b.min_x..b.max_x).contains(&x) && (b.min_y..b.max_y).contains(&y))
+            .min_by_key(|(_, b)| i64::from(b.max_x - b.min_x) * i64::from(b.max_y - b.min_y))
+            .map(|(n, _)| n)
+    }
+
+    /// Direct input stops on a secure screen, like navigation and explore do.
+    /// Waits briefly for a first tree so a fresh connection is not let through.
+    async fn secure_screen_stop(&self, tool: &str) -> Option<McpToolResult> {
+        let bridge = &self.manager.bridge;
+        let _ = bridge.ensure_shadow_stream_ready(0.3, 15.0).await;
+        let (is_secure, reason, active_package) = bridge.dom_state.secure_screen_info().await;
+        is_secure.then(|| {
+            McpToolResult::text(
+                json!({
+                    "status": "secure_screen_active",
+                    "code": "SECURE_SCREEN_ACTIVE",
+                    "reason": reason,
+                    "active_package": active_package,
+                    "message": format!("{tool} sent nothing: a protected screen is open. Ask the user to unlock or finish it on the phone, then retry.")
+                })
+                .to_string(),
+                true,
+            )
+        })
+    }
+
+    /// `requires_confirmation` when the label or resource id is hazardous.
+    fn hazard_stop(
+        action: &str,
+        label: &str,
+        resource_id: &str,
+        confirmed: bool,
+    ) -> Option<McpToolResult> {
+        let hazard = HazardousActionClassifier::assess(None, "", Some(label), Some(resource_id));
+        (hazard.is_hazardous && !confirmed).then(|| {
+            McpToolResult::text(
+                json!({
+                    "status": "requires_confirmation",
+                    "is_hazardous": true,
+                    "hazard_category": hazard
+                        .category
+                        .unwrap_or(HazardCategory::Destructive)
+                        .as_str(),
+                    "hazard_reason": hazard.reason(),
+                    "blocked_action": format!("{action} {label}"),
+                    "message": "Irreversible action blocked pending human approval. Ask the user in chat to confirm, then repeat the call with confirmed: true."
+                })
+                .to_string(),
+                false,
+            )
+        })
+    }
+
+    /// Checks what raw coordinates would hit: the smallest clickable element
+    /// under the point, with the label found inside it.
+    async fn hazard_stop_at(
+        &self,
+        action: &str,
+        x: i32,
+        y: i32,
+        confirmed: bool,
+    ) -> Option<McpToolResult> {
+        let index = self.manager.bridge.dom_state.current_index().await?;
+        let nodes = &index.compact_nodes;
+        let hit = Self::clickable_node_at(nodes, x, y)?;
+        Self::hazard_stop(
+            action,
+            &som::label_of(hit, nodes),
+            &hit.resource_id,
+            confirmed,
+        )
     }
 
     /// Plain tap, or a varied one when `natural` is set. Returns the point hit.
@@ -1590,6 +1686,15 @@ impl DroidPathMcpServerCore {
                         .bridge
                         .ensure_shadow_stream_ready(0.5, 15.0)
                         .await;
+                    if let Some(stop) = self.secure_screen_stop(name).await {
+                        return Ok(stop);
+                    }
+                    if let Some(stop) = self
+                        .hazard_stop_at("tap", x, y, get_bool("confirmed").unwrap_or(false))
+                        .await
+                    {
+                        return Ok(stop);
+                    }
                     let attributed = if self.manager.bridge.dom_state.is_fresh(15.0).await {
                         if let Some(idx) = self.manager.bridge.dom_state.current_index().await {
                             idx.attributed_tap_action(x, y, chrono::Utc::now())
@@ -1642,6 +1747,9 @@ impl DroidPathMcpServerCore {
                         shadow_ready = self.manager.bridge.dom_state.is_fresh(15.0).await;
                     }
                 }
+                if let Some(stop) = self.secure_screen_stop(name).await {
+                    return Ok(stop);
+                }
                 let mut resolved: Option<ShadowCompactNode> = None;
 
                 if let (Some(t), None, None) = (text_q, id_q, desc_q) {
@@ -1691,6 +1799,20 @@ impl DroidPathMcpServerCore {
                 } else {
                     m.resource_id.clone()
                 };
+
+                // A match by id or a bare row has no label of its own.
+                let label = match self.manager.bridge.dom_state.current_index().await {
+                    Some(idx) => som::label_of(&m, &idx.compact_nodes),
+                    None => target_desc.clone(),
+                };
+                if let Some(stop) = Self::hazard_stop(
+                    "tap",
+                    &label,
+                    &m.resource_id,
+                    get_bool("confirmed").unwrap_or(false),
+                ) {
+                    return Ok(stop);
+                }
 
                 let mut act =
                     AttributedUIAction::tap(target_desc, Some(m.center_x), Some(m.center_y));
@@ -1747,8 +1869,12 @@ impl DroidPathMcpServerCore {
                 };
                 let serial = self.resolve_serial(get_serial()).await?;
 
+                self.manager.ensure_started(Some(&serial), false).await;
+                if let Some(stop) = self.secure_screen_stop(name).await {
+                    return Ok(stop);
+                }
+
                 let (x, y) = if let Some(label) = label {
-                    self.manager.ensure_started(Some(&serial), false).await;
                     let _ = self
                         .manager
                         .bridge
@@ -1791,8 +1917,14 @@ impl DroidPathMcpServerCore {
                     }
                     (node.center_x, node.center_y)
                 } else {
-                    // Raw coordinates have no node to assess, so no hazard check here.
-                    (x_arg.unwrap_or(0), y_arg.unwrap_or(0))
+                    let (x, y) = (x_arg.unwrap_or(0), y_arg.unwrap_or(0));
+                    if let Some(stop) = self
+                        .hazard_stop_at("long_press", x, y, get_bool("confirmed").unwrap_or(false))
+                        .await
+                    {
+                        return Ok(stop);
+                    }
+                    (x, y)
                 };
 
                 self.manager
@@ -1910,6 +2042,9 @@ impl DroidPathMcpServerCore {
                     .client
                     .wait_for_hello(std::time::Duration::from_millis(150))
                     .await;
+                if let Some(stop) = self.secure_screen_stop(name).await {
+                    return Ok(stop);
+                }
                 let executor = self.manager.action_executor();
                 let effective_dur =
                     duration_opt.unwrap_or(if executor.supports_zero_fling_swipes(&serial).await {
@@ -1979,6 +2114,9 @@ impl DroidPathMcpServerCore {
                     .client
                     .wait_for_hello(std::time::Duration::from_millis(150))
                     .await;
+                if let Some(stop) = self.secure_screen_stop(name).await {
+                    return Ok(stop);
+                }
                 self.manager
                     .record_action(AttributedUIAction::type_text(text, press_enter))
                     .await;
@@ -2029,6 +2167,13 @@ impl DroidPathMcpServerCore {
                     .client
                     .wait_for_hello(std::time::Duration::from_millis(150))
                     .await;
+                // Keys that leave the screen, wake it or change the volume cannot
+                // confirm anything, so they stay available on a secure screen.
+                if !SECURE_SCREEN_SAFE_KEYS.contains(&key_code.as_str()) {
+                    if let Some(stop) = self.secure_screen_stop(name).await {
+                        return Ok(stop);
+                    }
+                }
                 self.manager
                     .record_action(AttributedUIAction::keyevent(raw.to_uppercase()))
                     .await;
@@ -2280,6 +2425,9 @@ impl DroidPathMcpServerCore {
                             .await;
                     }
                 }
+                if let Some(stop) = self.secure_screen_stop(name).await {
+                    return Ok(stop);
+                }
                 let node = if let Some(text) = text_q {
                     self.manager.find_node_by_text(text, true).await
                 } else if let Some(rid) = id_q {
@@ -2295,6 +2443,19 @@ impl DroidPathMcpServerCore {
                         true,
                     ));
                 };
+                let label = if node.text.is_empty() {
+                    &node.content_desc
+                } else {
+                    &node.text
+                };
+                if let Some(stop) = Self::hazard_stop(
+                    "set_slider",
+                    label,
+                    &node.resource_id,
+                    get_bool("confirmed").unwrap_or(false),
+                ) {
+                    return Ok(stop);
+                }
                 let Some(x) = slider_target_x(&node.bounds, fraction) else {
                     return Ok(McpToolResult::text(
                         format!(

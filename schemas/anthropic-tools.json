@@ -151,12 +151,17 @@
     "name": "android_list_devices"
   },
   {
-    "description": "Taps the first connected Android device (or device_serial) at exact screen pixel coordinates (x, y from top-left (0, 0); takes precedence if paired with selectors) or by matching a visible element via text, resource_id, or content_desc. Use when coordinates or exact selectors on the current screen are already known; prefer android_explore_and_click for off-screen scrolling or fuzzy matching, and android_swipe for dragging/scrolling. Records the tap in the persisted navigation graph, blocks briefly during selector lookup and input injection, and returns confirmation text with tapped coordinates or an error if inputs are missing or no node matches.",
+    "description": "Taps the first connected Android device (or device_serial) at exact screen pixel coordinates (x, y from top-left (0, 0); takes precedence if paired with selectors) or by matching a visible element via text, resource_id, or content_desc. Use when coordinates or exact selectors on the current screen are already known; prefer android_explore_and_click for off-screen scrolling or fuzzy matching, and android_swipe for dragging/scrolling. Records the tap in the persisted navigation graph, blocks briefly during selector lookup and input injection, and returns confirmation text with tapped coordinates or an error if inputs are missing or no node matches. Stops with requires_confirmation when the target is hazardous (pay, send, delete), also for raw coordinates over a visible button, unless confirmed=true, and with secure_screen_active on FLAG_SECURE screens.",
     "input_schema": {
       "properties": {
         "auto_vision_fallback": {
           "default": false,
           "description": "When true, the second consecutive 'element not found' answer also returns a compressed screenshot with numbered boxes around the clickable elements. Never captures FLAG_SECURE screens. Default: false.",
+          "type": "boolean"
+        },
+        "confirmed": {
+          "default": false,
+          "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false.",
           "type": "boolean"
         },
         "content_desc": {
@@ -202,7 +207,7 @@
     "name": "android_tap_element"
   },
   {
-    "description": "Performs a blocking touch swipe from start (x1, y1) to end (x2, y2) in screen pixel coordinates (top-left origin (0, 0)) over duration_ms on the first connected ADB device or device_serial, and records the swipe edge in the navigation graph. Use for custom coordinate-based scrolling, dismissing panels, or dragging when start and end pixels are known; prefer android_explore_and_click to scroll and click a named list item automatically, android_tap_element for single taps, and android_navigate_to_node for learned paths. Blocks until the swipe finishes and returns confirmation text with coordinates and effective duration in ms, or an error if ADB fails.",
+    "description": "Performs a blocking touch swipe from start (x1, y1) to end (x2, y2) in screen pixel coordinates (top-left origin (0, 0)) over duration_ms on the first connected ADB device or device_serial, and records the swipe edge in the navigation graph. Use for custom coordinate-based scrolling, dismissing panels, or dragging when start and end pixels are known; prefer android_explore_and_click to scroll and click a named list item automatically, android_tap_element for single taps, and android_navigate_to_node for learned paths. Blocks until the swipe finishes and returns confirmation text with coordinates and effective duration in ms, or an error if ADB fails. Stops with secure_screen_active on FLAG_SECURE screens.",
     "input_schema": {
       "properties": {
         "device_serial": {
@@ -258,7 +263,7 @@
     "name": "android_swipe"
   },
   {
-    "description": "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward, and records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails.",
+    "description": "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward, and records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails. Stops with secure_screen_active on FLAG_SECURE screens.",
     "input_schema": {
       "properties": {
         "device_serial": {
@@ -294,7 +299,7 @@
     "name": "android_type_text"
   },
   {
-    "description": "Sends a system or hardware Android keyevent (such as HOME, BACK, ENTER, APP_SWITCH, POWER, VOLUME_UP, or an integer KeyEvent code) to the first connected ADB device (or device_serial) and records the action in the navigation graph. Use for system navigation, dismissing dialogs (BACK), toggling screen sleep (POWER), or hardware keys instead of coordinate/selector UI tools (android_tap_element, android_swipe, android_type_text); note POWER alters device lock state. Blocks until dispatched and returns the key name and numeric code, or an error on unrecognized key names or ADB failure.",
+    "description": "Sends a system or hardware Android keyevent (such as HOME, BACK, ENTER, APP_SWITCH, POWER, VOLUME_UP, or an integer KeyEvent code) to the first connected ADB device (or device_serial) and records the action in the navigation graph. Use for system navigation, dismissing dialogs (BACK), toggling screen sleep (POWER), or hardware keys instead of coordinate/selector UI tools (android_tap_element, android_swipe, android_type_text); note POWER alters device lock state. Blocks until dispatched and returns the key name and numeric code, or an error on unrecognized key names or ADB failure. On FLAG_SECURE screens only HOME, BACK, APP_SWITCH, POWER, WAKEUP and volume keys are sent; other keys stop with secure_screen_active.",
     "input_schema": {
       "properties": {
         "device_serial": {
@@ -377,9 +382,14 @@
     "name": "android_wait_for"
   },
   {
-    "description": "Sets an Android slider (SeekBar, for example brightness or volume) to an exact fraction on the first connected ADB device (or device_serial). A plain swipe moves the slider but does not reliably land on a requested value, so this tool finds the element by text, resource_id or content_desc, computes the target x from its bounds and presses at that position. The fraction is a position on the element's track; the app may map it nonlinearly (Android maps the brightness slider through a perceptual curve), so read the resulting value back if you need an exact setting. Use android_swipe only when the exact value does not matter. Returns JSON with the target coordinates and the element bounds.",
+    "description": "Sets an Android slider (SeekBar, for example brightness or volume) to an exact fraction on the first connected ADB device (or device_serial). A plain swipe moves the slider but does not reliably land on a requested value, so this tool finds the element by text, resource_id or content_desc, computes the target x from its bounds and presses at that position. The fraction is a position on the element's track; the app may map it nonlinearly (Android maps the brightness slider through a perceptual curve), so read the resulting value back if you need an exact setting. Use android_swipe only when the exact value does not matter. Returns JSON with the target coordinates and the element bounds. Stops with requires_confirmation on hazardous sliders (slide to pay) unless confirmed=true, and with secure_screen_active on FLAG_SECURE screens.",
     "input_schema": {
       "properties": {
+        "confirmed": {
+          "default": false,
+          "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false.",
+          "type": "boolean"
+        },
         "content_desc": {
           "description": "Case-insensitive substring match against accessibility content-desc.",
           "type": "string"
@@ -411,7 +421,7 @@
     "name": "android_set_slider"
   },
   {
-    "description": "Long-presses a node found by label, or raw x/y, for duration_ms (default 600). Use for context menus and drag handles.",
+    "description": "Long-presses a node found by label, or raw x/y, for duration_ms (default 600). Use for context menus and drag handles. Stops with requires_confirmation on hazardous targets unless confirmed=true, and with secure_screen_active on FLAG_SECURE screens.",
     "input_schema": {
       "properties": {
         "confirmed": {

@@ -624,6 +624,7 @@ class DroidPathClient:
         natural_timing: bool = False,
         timing_seed: Optional[int] = None,
         auto_vision_fallback: bool = False,
+        confirmed: bool = False,
         device_serial: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> ToolResult:
@@ -632,7 +633,10 @@ class DroidPathClient:
         ``natural_timing`` varies the touch point inside the element's bounds and
         the touch duration, to exercise touch targets in QA runs. It is off by
         default; the result names the seed, and ``timing_seed`` repeats a run.
+        A hazardous target stops with ``requires_confirmation`` unless
+        ``confirmed`` is true; set it only after the user approved that tap.
         """
+        _require_bool("confirmed", confirmed)
         if (x is None) != (y is None):
             raise ValueError("x and y must be provided together")
         if x is not None:
@@ -658,6 +662,7 @@ class DroidPathClient:
                     "content_desc": content_desc,
                     **_timing_arguments(natural_timing, timing_seed),
                     "auto_vision_fallback": _flag("auto_vision_fallback", auto_vision_fallback),
+                    "confirmed": True if confirmed else None,
                     "device_serial": device_serial,
                 }
             ),
@@ -889,10 +894,12 @@ class DroidPathClient:
         text: Optional[str] = None,
         resource_id: Optional[str] = None,
         content_desc: Optional[str] = None,
+        confirmed: bool = False,
         device_serial: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> ToolResult:
         """Set a slider to an exact fraction (0.0-1.0) of its range."""
+        _require_bool("confirmed", confirmed)
         if not 0.0 <= fraction <= 1.0:
             raise ValueError("fraction must be between 0.0 and 1.0")
         if text is None and resource_id is None and content_desc is None:
@@ -905,6 +912,7 @@ class DroidPathClient:
                     "text": text,
                     "resource_id": resource_id,
                     "content_desc": content_desc,
+                    "confirmed": True if confirmed else None,
                     "device_serial": device_serial,
                 }
             ),

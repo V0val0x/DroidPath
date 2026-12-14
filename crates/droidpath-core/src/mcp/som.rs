@@ -109,6 +109,14 @@ fn mark_label(node: &ShadowCompactNode, rect: BoundsRect, nodes: &[ShadowCompact
         .clone()
 }
 
+/// Label of `node` for checks: its own, or the first one inside its box.
+pub fn label_of(node: &ShadowCompactNode, nodes: &[ShadowCompactNode]) -> String {
+    match ShadowTreeIndex::parse_bounds_rect(&node.bounds) {
+        Some(rect) => mark_label(node, rect, nodes),
+        None => node.text.clone(),
+    }
+}
+
 /// Draws `marks` on a base64 JPEG and returns a base64 JPEG of the same size.
 /// `device_width` is the screen width that the mark coordinates refer to.
 pub fn annotate_jpeg(

@@ -501,3 +501,116 @@ async fn set_slider_swipes_at_the_computed_x_and_rejects_an_out_of_range_fractio
     assert!(result.is_error, "{}", result.text);
     assert!(daemon.commands_named("swipe").is_empty());
 }
+
+fn status_of(text: &str) -> Value {
+    serde_json::from_str::<Value>(text).unwrap_or_default()["status"].clone()
+}
+
+fn row_json(text: &str, bounds: &str, clickable: bool, resource_id: &str) -> String {
+    let mut node: Value = serde_json::from_str(&node_json(text, bounds, 200, 300)).unwrap();
+    node["clickable"] = json!(clickable);
+    node["resource_id"] = json!(resource_id);
+    node.to_string()
+}
+
+#[tokio::test]
+async fn direct_taps_on_hazardous_targets_wait_for_confirmation() {
+    // A bare clickable container whose label sits in a child, as in many apps.
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        nodes: nodes_json(&[
+            row_json("", "[100,200][300,400]", true, "app:id/row"),
+            row_json("Pay now", "[120,280][280,320]", false, "app:id/label"),
+            row_json("Send feedback", "[100,500][300,600]", true, "app:id/fb"),
+        ]),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+
+    for (tool, selector) in [
+        ("android_tap_element", json!({"x": 110, "y": 210})),
+        ("android_tap_element", json!({"text": "Pay now"})),
+        ("android_tap_element", json!({"resource_id": "app:id/row"})),
+        ("android_long_press", json!({"x": 110, "y": 210})),
+        (
+            "android_set_slider",
+            json!({"text": "Pay now", "fraction": 1.0}),
+        ),
+    ] {
+        let mut args = base_args();
+        args.extend(selector.as_object().unwrap().clone());
+        let result = core.execute_tool(tool, &args).await;
+        assert_eq!(
+            status_of(&result.text),
+            json!("requires_confirmation"),
+            "{tool} {selector}: {}",
+            result.text
+        );
+        assert!(daemon.commands_named("tap").is_empty(), "{tool}");
+        assert!(daemon.commands_named("swipe").is_empty(), "{tool}");
+    }
+
+    let mut args = base_args();
+    args.insert("x".into(), json!(110));
+    args.insert("y".into(), json!(210));
+    args.insert("confirmed".into(), json!(true));
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(result.text.starts_with("Tapped"), "{}", result.text);
+
+    let mut args = base_args();
+    args.insert("x".into(), json!(200));
+    args.insert("y".into(), json!(550));
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(result.text.starts_with("Tapped"), "{}", result.text);
+    assert_eq!(daemon.commands_named("tap").len(), 2);
+}
+
+#[tokio::test]
+async fn direct_input_stops_on_a_secure_screen() {
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        secure: true,
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+
+    for (tool, extra) in [
+        (
+            "android_tap_element",
+            json!({"x": 200, "y": 300, "confirmed": true}),
+        ),
+        ("android_tap_element", json!({"text": "OK"})),
+        ("android_long_press", json!({"x": 200, "y": 300})),
+        (
+            "android_swipe",
+            json!({"x1": 10, "y1": 900, "x2": 10, "y2": 100}),
+        ),
+        ("android_type_text", json!({"text": "abc"})),
+        ("android_keyevent", json!({"keycode": "ENTER"})),
+        ("android_set_slider", json!({"text": "OK", "fraction": 0.5})),
+    ] {
+        let mut args = base_args();
+        args.extend(extra.as_object().unwrap().clone());
+        let result = core.execute_tool(tool, &args).await;
+        assert_eq!(
+            status_of(&result.text),
+            json!("secure_screen_active"),
+            "{tool}: {}",
+            result.text
+        );
+    }
+    for command in ["tap", "swipe", "type_text", "keyevent"] {
+        assert!(daemon.commands_named(command).is_empty(), "{command}");
+    }
+
+    // Leaving the screen must stay possible.
+    let mut args = base_args();
+    args.insert("keycode".into(), json!("BACK"));
+    let result = core.execute_tool("android_keyevent", &args).await;
+    assert_ne!(
+        status_of(&result.text),
+        json!("secure_screen_active"),
+        "{}",
+        result.text
+    );
+}

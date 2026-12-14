@@ -134,6 +134,20 @@ def test_recorder_captures_calls_and_skips_errors(fake_client: DroidPathClient) 
     assert recording.skipped == [("test_error", "tool error")]
 
 
+def test_approvals_are_neither_recorded_nor_replayed(fake_client: DroidPathClient) -> None:
+    with fake_client.recording("approved") as recording:
+        fake_client.call_tool("android_graph_stats", {"confirmed": True})
+    assert "confirmed" not in recording.finish().steps[0].arguments
+
+    macro = Macro(
+        name="by hand",
+        steps=(MacroStep("android_tap_element", {"text": "Pay", "confirmed": True}),),
+    )
+    caller = FakeCaller([_result()])
+    run_macro(caller, macro)
+    assert caller.calls == [("android_tap_element", {"text": "Pay"})]
+
+
 def test_recorder_without_steps_cannot_finish(fake_client: DroidPathClient) -> None:
     with fake_client.recording("nothing") as recording:
         fake_client.call_tool("test_error")

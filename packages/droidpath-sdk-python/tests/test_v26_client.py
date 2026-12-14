@@ -146,3 +146,15 @@ def test_set_slider_arguments_and_validation() -> None:
             recorder.set_slider(fraction=fraction, text="Brightness")
     with pytest.raises(ValueError, match="text, resource_id or content_desc"):
         recorder.set_slider(fraction=0.5)
+
+
+def test_confirmed_is_sent_only_when_set() -> None:
+    recorder = Recorder()
+    recorder.tap_element(text="Pay")
+    assert sent(recorder) == {"text": "Pay"}
+    recorder.tap_element(text="Pay", confirmed=True)
+    assert sent(recorder) == {"text": "Pay", "confirmed": True}
+    recorder.set_slider(fraction=1.0, text="Slide to pay", confirmed=True)
+    assert sent(recorder)["confirmed"] is True
+    with pytest.raises(TypeError, match="confirmed"):
+        recorder.tap_element(text="Pay", confirmed="yes")  # type: ignore[arg-type]

@@ -431,7 +431,9 @@ class MacroRecorder:
         cleaned = {
             key: value
             for key, value in arguments.items()
-            if self._include_device_serial or key not in _DEVICE_SPECIFIC_ARGUMENTS
+            # An approval covers one action, so it is never stored.
+            if key != "confirmed"
+            and (self._include_device_serial or key not in _DEVICE_SPECIFIC_ARGUMENTS)
         }
         self._steps.append(MacroStep(tool=tool, arguments=cleaned))
 
@@ -527,7 +529,8 @@ def run_macro(
             outcomes.append(MacroStepOutcome(index=index, step=step))
             continue
         step_started = datetime.now(timezone.utc)
-        result = client.call_tool(step.tool, step.arguments)
+        arguments = {k: v for k, v in step.arguments.items() if k != "confirmed"}
+        result = client.call_tool(step.tool, arguments)
         elapsed = (datetime.now(timezone.utc) - step_started).total_seconds() * 1000.0
         outcomes.append(MacroStepOutcome(index=index, step=step, result=result, elapsed_ms=elapsed))
         if result.is_error and stop_on_error:
