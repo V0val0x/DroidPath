@@ -309,6 +309,7 @@ def test_base_graph_uses_layout_and_freezes_the_shorter_side():
     assert "hstack=inputs=2" in graph
     assert "tpad=stop_mode=clone:stop_duration=1.000" in graph
     assert "overlay=1576:876" in graph
+    assert graph.startswith("[0:v]scale=960:1080") and ":ow-iw:(oh-ih)/2:" in graph
     assert "scale=960:1080" in graph
     assert "scale=320:180" in graph
 

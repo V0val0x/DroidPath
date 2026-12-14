@@ -784,7 +784,8 @@ def build_bitmap_overlays(
 def _fit_chain(rect: Rect) -> str:
     return (
         f"scale={rect.width}:{rect.height}:force_original_aspect_ratio=decrease,"
-        f"pad={rect.width}:{rect.height}:(ow-iw)/2:(oh-ih)/2:color={BACKGROUND},"
+        # Phone footage goes right, so the counters on the left stay off the screen.
+        f"pad={rect.width}:{rect.height}:ow-iw:(oh-ih)/2:color={BACKGROUND},"
         "setsar=1"
     )
 
