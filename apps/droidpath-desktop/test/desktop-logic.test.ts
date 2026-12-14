@@ -7,6 +7,8 @@ import {
   orientDisplayDimensions,
   stageToNormalizedDevice,
 } from "../src/hud-overlay.ts";
+import { IDLE_ROUTE, reduceRoute, routeEdgeState } from "../src/route-highlight.ts";
+import type { MacroExecutionEvent } from "../src/types.ts";
 import {
   buildAvccDescription,
   packAvccFrame,
@@ -121,4 +123,44 @@ test("orientDisplayDimensions and parseH264AnnexBPacket handle rotation and SEI/
   assert.equal(idrPacket.hasIdr, true);
   assert.equal(idrPacket.hasVclSlice, true);
   assert.equal(idrPacket.sliceNals.length, 1);
+});
+
+test("route highlight follows a run from plan to arrival", () => {
+  const settled = (stepIndex: number, edgeId: string): MacroExecutionEvent => ({
+    type: "stepSettled",
+    stepIndex,
+    totalSteps: 2,
+    report: {
+      stepIndex,
+      edgeId,
+      actionSignature: "tap:x",
+      targetHash: 1,
+      elapsedMs: 5,
+      matchedByExactHash: true,
+      wasSkipped: false,
+    },
+  });
+  const action = { kind: "tap", targetDescription: "x", timestamp: "" } as const;
+  const states = (route: typeof IDLE_ROUTE) => ["a", "b", "z"].map((id) => routeEdgeState(route, id));
+
+  let route = reduceRoute(IDLE_ROUTE, { type: "pathComputed", totalSteps: 2, edgeIds: ["a", "b"] });
+  assert.deepEqual(states(route), ["planned", "planned", null]);
+  route = reduceRoute(route, { type: "willExecuteAction", stepIndex: 0, totalSteps: 2, action });
+  assert.deepEqual(states(route), ["active", "planned", null]);
+  route = reduceRoute(route, settled(0, "a"));
+  assert.deepEqual(states(route), ["done", "planned", null]);
+
+  const failed = reduceRoute(
+    reduceRoute(route, { type: "willExecuteAction", stepIndex: 1, totalSteps: 2, action }),
+    { type: "failed", message: "lost" }
+  );
+  assert.deepEqual(states(failed), ["done", "failed", null]);
+
+  route = reduceRoute(route, settled(1, "b"));
+  assert.deepEqual(states(route), ["done", "done", null]);
+
+  // A new route replaces the old one; a core without edgeIds lights up step by step.
+  route = reduceRoute(route, { type: "pathComputed", totalSteps: 1 });
+  assert.deepEqual(states(route), [null, null, null]);
+  assert.deepEqual(states(reduceRoute(route, settled(0, "z"))), [null, null, "done"]);
 });

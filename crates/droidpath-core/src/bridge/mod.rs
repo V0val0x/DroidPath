@@ -778,6 +778,7 @@ impl ShadowGraphBridge {
             self.emit_macro_event(MacroExecutionEvent::PathComputed {
                 total_steps: route.edges.len(),
                 target_hint: opts.target_hint.clone(),
+                edge_ids: route.edges.iter().map(|edge| edge.id).collect(),
             });
 
             let tx_clone = self.macro_event_tx.clone();
