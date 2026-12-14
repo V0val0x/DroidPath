@@ -61,6 +61,20 @@ struct DaemonOptions {
     respond_to_snapshots: bool,
     vision_jpeg: Option<String>,
     secure: bool,
+    /// Snapshots with a null root before the window draws its first frame.
+    blank_snapshots: u64,
+}
+
+impl DaemonOptions {
+    fn frame(&self, seq: u64) -> String {
+        if seq <= self.blank_snapshots {
+            // The status bar is still there, as on a real phone.
+            let status_bar = nodes_json(&[node_json("9:41", "[0,0][1080,142]", 540, 71)]);
+            return snapshot_frame(seq, &status_bar, true)
+                .replace("com.android.settings", "com.android.systemui");
+        }
+        snapshot_frame(seq, &self.nodes, self.secure)
+    }
 }
 
 impl Default for DaemonOptions {
@@ -72,6 +86,7 @@ impl Default for DaemonOptions {
             respond_to_snapshots: true,
             vision_jpeg: None,
             secure: false,
+            blank_snapshots: 0,
         }
     }
 }
@@ -125,7 +140,11 @@ fn vision_frame(id: u64, data: &str) -> String {
 }
 
 async fn spawn_fake_daemon(options: DaemonOptions) -> FakeDaemon {
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await.expect("bind");
+    spawn_fake_daemon_on(0, options).await
+}
+
+async fn spawn_fake_daemon_on(port: u16, options: DaemonOptions) -> FakeDaemon {
+    let listener = TcpListener::bind(("127.0.0.1", port)).await.expect("bind");
     let port = listener.local_addr().unwrap().port();
     let received = Arc::new(Mutex::new(Vec::<String>::new()));
     let received_server = Arc::clone(&received);
@@ -150,7 +169,7 @@ async fn spawn_fake_daemon(options: DaemonOptions) -> FakeDaemon {
         let mut seq = 0u64;
         if options.initial_snapshot {
             seq += 1;
-            let frame = snapshot_frame(seq, &options.nodes, options.secure);
+            let frame = options.frame(seq);
             let _ = write_half.write_all(frame.as_bytes()).await;
         }
         let _ = write_half.flush().await;
@@ -166,7 +185,7 @@ async fn spawn_fake_daemon(options: DaemonOptions) -> FakeDaemon {
             let response = match command {
                 "snapshot" if options.respond_to_snapshots => {
                     seq += 1;
-                    Some(snapshot_frame(seq, &options.nodes, options.secure))
+                    Some(options.frame(seq))
                 }
                 "tap" | "swipe" | "type_text" => Some(format!(
                     "{{\"type\":\"input_result\",\"id\":{id},\"cmd\":\"{command}\",\
@@ -613,4 +632,109 @@ async fn direct_input_stops_on_a_secure_screen() {
         "{}",
         result.text
     );
+}
+
+#[tokio::test]
+async fn wait_for_outlasts_a_window_that_is_still_drawing() {
+    let wait_args = || {
+        let mut args = base_args();
+        args.insert("text".into(), json!("OK"));
+        args.insert("timeout_ms".into(), json!(15_000));
+        args
+    };
+
+    let drawing = spawn_fake_daemon(DaemonOptions {
+        blank_snapshots: 3,
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&drawing).await;
+    let result = core.execute_tool("android_wait_for", &wait_args()).await;
+    assert_eq!(
+        status_of(&result.text),
+        json!("appeared"),
+        "{}",
+        result.text
+    );
+
+    // A window that stays blank is still reported as secure, well before the timeout.
+    let blank = spawn_fake_daemon(DaemonOptions {
+        blank_snapshots: u64::MAX,
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&blank).await;
+    let started = std::time::Instant::now();
+    let result = core.execute_tool("android_wait_for", &wait_args()).await;
+    assert_eq!(status_of(&result.text), json!("secure_screen_active"));
+    assert!(started.elapsed() < Duration::from_secs(10));
+
+    // A biometric prompt (secure, but with visible nodes) stops at once.
+    let prompt = spawn_fake_daemon(DaemonOptions {
+        secure: true,
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&prompt).await;
+    let started = std::time::Instant::now();
+    let result = core.execute_tool("android_wait_for", &wait_args()).await;
+    assert_eq!(status_of(&result.text), json!("secure_screen_active"));
+    assert!(started.elapsed() < Duration::from_secs(2));
+}
+
+/// Nothing listens until the launcher runs, as on the first call of a session.
+async fn setup_unstarted(nodes: String) -> (DroidPathMcpServerCore, Arc<Mutex<Vec<FakeDaemon>>>) {
+    let free = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let port = free.local_addr().unwrap().port();
+    drop(free);
+    let launched = Arc::new(Mutex::new(Vec::new()));
+    let launched_by_hook = Arc::clone(&launched);
+    let launcher: droidpath_core::manager::DaemonLauncherHook = Arc::new(move |_, port| {
+        let launched = Arc::clone(&launched_by_hook);
+        let options = DaemonOptions {
+            nodes: nodes.clone(),
+            ..DaemonOptions::default()
+        };
+        Box::pin(async move {
+            let daemon = spawn_fake_daemon_on(port, options).await;
+            launched.lock().unwrap().push(daemon);
+            Ok(())
+        })
+    });
+    let tmp = std::env::temp_dir().join(format!("droidpath_v26_{}.json", uuid::Uuid::new_v4()));
+    let adb = DroidPathAdbRunner::default();
+    adb.set_disabled(true);
+    let manager = DroidPathManager::new(port, tmp, None, adb, None, Some(launcher));
+    (
+        DroidPathMcpServerCore::new(manager).with_relay_mode(),
+        launched,
+    )
+}
+
+#[tokio::test]
+async fn the_first_call_of_a_session_connects_before_it_waits_or_taps() {
+    let (core, launched) = setup_unstarted(DaemonOptions::default().nodes).await;
+    let mut args = base_args();
+    args.insert("text".into(), json!("OK"));
+    let result = core.execute_tool("android_wait_for", &args).await;
+    assert_eq!(
+        status_of(&result.text),
+        json!("appeared"),
+        "{}",
+        result.text
+    );
+    assert_eq!(launched.lock().unwrap().len(), 1);
+
+    let pay = nodes_json(&[node_json("Pay", "[100,200][300,400]", 200, 300)]);
+    let (core, launched) = setup_unstarted(pay).await;
+    let mut args = base_args();
+    args.extend(json!({"x": 200, "y": 300}).as_object().unwrap().clone());
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert_eq!(
+        status_of(&result.text),
+        json!("requires_confirmation"),
+        "{}",
+        result.text
+    );
+    assert!(launched.lock().unwrap()[0].commands_named("tap").is_empty());
 }

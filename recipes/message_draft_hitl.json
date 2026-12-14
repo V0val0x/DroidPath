@@ -55,6 +55,15 @@
       "note": "Open the messaging app."
     },
     {
+      "tool": "android_wait_for",
+      "arguments": {
+        "text": "${chat_label}",
+        "state": "appeared",
+        "timeout_ms": 15000
+      },
+      "note": "Wait until the chat list is on screen."
+    },
+    {
       "tool": "android_explore_and_click",
       "arguments": {
         "target": "${chat_label}"

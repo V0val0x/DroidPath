@@ -375,7 +375,7 @@
   },
   {
     "function": {
-      "description": "Waits until a text or content-desc label appears or disappears in the live Android accessibility tree on the first connected ADB device (or device_serial). Use it right after an action to verify the screen really changed instead of assuming it did; it forces snapshots from the daemon while polling. Returns JSON with status (appeared, disappeared or timeout), the matched flag and elapsed time.",
+      "description": "Waits until a text or content-desc label appears or disappears in the live Android accessibility tree on the first connected ADB device (or device_serial). Use it right after an action to verify the screen really changed instead of assuming it did; it forces snapshots from the daemon while polling. Returns JSON with status (appeared, disappeared, timeout or secure_screen_active), the matched flag and elapsed time.",
       "name": "android_wait_for",
       "parameters": {
         "properties": {

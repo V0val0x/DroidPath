@@ -49,6 +49,15 @@
       "note": "Reach the checkout screen through the A* router, or discover it live."
     },
     {
+      "tool": "android_wait_for",
+      "arguments": {
+        "text": "${pay_label}",
+        "state": "appeared",
+        "timeout_ms": 15000
+      },
+      "note": "Wait until the order is on screen."
+    },
+    {
       "tool": "android_explore_and_click",
       "arguments": {
         "target": "${pay_label}"

@@ -21,6 +21,10 @@ use super::som;
 use super::url_guard::validate_open_url;
 use super::xml_fallback::DroidPathUITreeFallbackParser;
 
+/// How long `android_wait_for` waits for a window without an accessibility root
+/// to draw before it reports a secure screen. Biometric prompts stop at once.
+const SECURE_SCREEN_WAIT_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// HOME, BACK, VOLUME_UP, VOLUME_DOWN, POWER, APP_SWITCH, WAKEUP.
 const SECURE_SCREEN_SAFE_KEYS: [&str; 7] = ["3", "4", "24", "25", "26", "187", "224"];
 
@@ -163,6 +167,8 @@ pub struct DroidPathMcpServerCore {
     trace: Option<Arc<super::trace::TraceWriter>>,
     /// Consecutive "element not found" answers, for `auto_vision_fallback`.
     miss_streak: AtomicU32,
+    /// When the daemon last failed to start for a direct input or wait call.
+    stream_failed_at: tokio::sync::Mutex<Option<std::time::Instant>>,
 }
 
 impl DroidPathMcpServerCore {
@@ -177,6 +183,7 @@ impl DroidPathMcpServerCore {
             relay_mode: false,
             trace: None,
             miss_streak: AtomicU32::new(0),
+            stream_failed_at: tokio::sync::Mutex::new(None),
         }
     }
 
@@ -666,7 +673,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_wait_for",
-                description: "Waits until a text or content-desc label appears or disappears in the live Android accessibility tree on the first connected ADB device (or device_serial). Use it right after an action to verify the screen really changed instead of assuming it did; it forces snapshots from the daemon while polling. Returns JSON with status (appeared, disappeared or timeout), the matched flag and elapsed time.",
+                description: "Waits until a text or content-desc label appears or disappears in the live Android accessibility tree on the first connected ADB device (or device_serial). Use it right after an action to verify the screen really changed instead of assuming it did; it forces snapshots from the daemon while polling. Returns JSON with status (appeared, disappeared, timeout or secure_screen_active), the matched flag and elapsed time.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -1150,11 +1157,33 @@ impl DroidPathMcpServerCore {
             .map(|(n, _)| n)
     }
 
-    /// Direct input stops on a secure screen, like navigation and explore do.
-    /// Waits briefly for a first tree so a fresh connection is not let through.
-    async fn secure_screen_stop(&self, tool: &str) -> Option<McpToolResult> {
+    /// Makes sure a tree has arrived, launching the daemon when needed. A failed
+    /// launch is not repeated for a while: input over plain adb must stay quick.
+    async fn connect_stream(&self, serial: &str) {
+        const RETRY_AFTER: std::time::Duration = std::time::Duration::from_secs(30);
         let bridge = &self.manager.bridge;
-        let _ = bridge.ensure_shadow_stream_ready(0.3, 15.0).await;
+        if bridge.ensure_shadow_stream_ready(0.3, 15.0).await
+            || bridge.dom_state.current_index().await.is_some()
+        {
+            return;
+        }
+        let port = bridge.client.configuration().port;
+        let mut failed_at = self.stream_failed_at.lock().await;
+        if port == 0 || failed_at.is_some_and(|at| at.elapsed() < RETRY_AFTER) {
+            return;
+        }
+        let connected = self
+            .manager
+            .recover_daemon_and_await_stream(serial, port)
+            .await;
+        *failed_at = (!connected).then(std::time::Instant::now);
+    }
+
+    /// Direct input stops on a secure screen, like navigation and explore do.
+    /// Connects first, so the first call of a session is checked as well.
+    async fn secure_screen_stop(&self, tool: &str, serial: &str) -> Option<McpToolResult> {
+        self.connect_stream(serial).await;
+        let bridge = &self.manager.bridge;
         let (is_secure, reason, active_package) = bridge.dom_state.secure_screen_info().await;
         is_secure.then(|| {
             McpToolResult::text(
@@ -1686,7 +1715,7 @@ impl DroidPathMcpServerCore {
                         .bridge
                         .ensure_shadow_stream_ready(0.5, 15.0)
                         .await;
-                    if let Some(stop) = self.secure_screen_stop(name).await {
+                    if let Some(stop) = self.secure_screen_stop(name, &serial).await {
                         return Ok(stop);
                     }
                     if let Some(stop) = self
@@ -1747,7 +1776,7 @@ impl DroidPathMcpServerCore {
                         shadow_ready = self.manager.bridge.dom_state.is_fresh(15.0).await;
                     }
                 }
-                if let Some(stop) = self.secure_screen_stop(name).await {
+                if let Some(stop) = self.secure_screen_stop(name, &serial).await {
                     return Ok(stop);
                 }
                 let mut resolved: Option<ShadowCompactNode> = None;
@@ -1870,7 +1899,7 @@ impl DroidPathMcpServerCore {
                 let serial = self.resolve_serial(get_serial()).await?;
 
                 self.manager.ensure_started(Some(&serial), false).await;
-                if let Some(stop) = self.secure_screen_stop(name).await {
+                if let Some(stop) = self.secure_screen_stop(name, &serial).await {
                     return Ok(stop);
                 }
 
@@ -2042,7 +2071,7 @@ impl DroidPathMcpServerCore {
                     .client
                     .wait_for_hello(std::time::Duration::from_millis(150))
                     .await;
-                if let Some(stop) = self.secure_screen_stop(name).await {
+                if let Some(stop) = self.secure_screen_stop(name, &serial).await {
                     return Ok(stop);
                 }
                 let executor = self.manager.action_executor();
@@ -2114,7 +2143,7 @@ impl DroidPathMcpServerCore {
                     .client
                     .wait_for_hello(std::time::Duration::from_millis(150))
                     .await;
-                if let Some(stop) = self.secure_screen_stop(name).await {
+                if let Some(stop) = self.secure_screen_stop(name, &serial).await {
                     return Ok(stop);
                 }
                 self.manager
@@ -2170,7 +2199,7 @@ impl DroidPathMcpServerCore {
                 // Keys that leave the screen, wake it or change the volume cannot
                 // confirm anything, so they stay available on a secure screen.
                 if !SECURE_SCREEN_SAFE_KEYS.contains(&key_code.as_str()) {
-                    if let Some(stop) = self.secure_screen_stop(name).await {
+                    if let Some(stop) = self.secure_screen_stop(name, &serial).await {
                         return Ok(stop);
                     }
                 }
@@ -2328,12 +2357,24 @@ impl DroidPathMcpServerCore {
                 let timeout_ms = get_i32("timeout_ms").unwrap_or(3000).clamp(100, 15_000) as u64;
                 let serial = self.resolve_serial(get_serial()).await?;
                 self.manager.ensure_started(Some(&serial), false).await;
+                self.connect_stream(&serial).await;
                 let dom = &self.manager.bridge.dom_state;
                 let started = std::time::Instant::now();
                 let deadline = started + std::time::Duration::from_millis(timeout_ms);
+                // An app drawing its first frame has no accessibility root, which
+                // looks like FLAG_SECURE. Waiting sends no input, so give it a moment.
+                let secure_deadline = deadline.min(started + SECURE_SCREEN_WAIT_GRACE);
                 let mut seq = dom.snapshot_seq().await.unwrap_or(0);
                 loop {
-                    if dom.is_secure_screen_active().await {
+                    let (is_secure, reason, _) = dom.secure_screen_info().await;
+                    if is_secure {
+                        let biometric = reason.as_deref() == Some("biometric_prompt");
+                        if !biometric && std::time::Instant::now() < secure_deadline {
+                            let _ = self.manager.bridge.client.request_snapshot().await;
+                            let _ = dom.wait_for_snapshot_after(seq, 0.25).await;
+                            seq = dom.snapshot_seq().await.unwrap_or(seq);
+                            continue;
+                        }
                         return Ok(McpToolResult::text(
                             json!({
                                 "status": "secure_screen_active",
@@ -2425,7 +2466,7 @@ impl DroidPathMcpServerCore {
                             .await;
                     }
                 }
-                if let Some(stop) = self.secure_screen_stop(name).await {
+                if let Some(stop) = self.secure_screen_stop(name, &serial).await {
                     return Ok(stop);
                 }
                 let node = if let Some(text) = text_q {
