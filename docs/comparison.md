@@ -53,8 +53,9 @@ Sources (all opened 2026-12-09):
 ## Latency
 
 DroidPath's one measured number is a full RPC round-trip from the host for
-`android_get_ui_tree` on a Pixel 10a, 37.68 ms steady state. Both the method and
-the log are in [`docs/benchmarks.md`](benchmarks.md#two-named-latency-methods).
+`android_get_ui_tree` on a Pixel 10a, 37.68 ms steady state, against 704.4 ms for
+a raw PNG screenshot over `adb` in the same run. Both the method and the log are
+in [`docs/benchmarks.md`](benchmarks.md#two-named-latency-methods).
 We have no comparable measurement for the other tools, so this page does not
 rank latency.
 

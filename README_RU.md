@@ -9,7 +9,7 @@
 
 <div align="center">
 
-### Управление Android для ИИ-агентов через дерево доступности, а не скриншоты
+### Управляйте телефоном Android из ИИ-агента: известный маршрут за один вызов LLM
 
 [![PyPI](https://img.shields.io/pypi/v/droidpath?color=brightgreen&label=PyPI)](https://pypi.org/project/droidpath/)
 [![GitHub Release](https://img.shields.io/github/v/release/V0val0x/DroidPath?label=release&color=blue)](https://github.com/V0val0x/DroidPath/releases)
@@ -25,9 +25,25 @@
 
 </div>
 
-- **Что делает:** даёт ИИ-агенту (через MCP, Python SDK или адаптер computer-use) читать экран Android в виде компактного дерева доступности, нажимать, свайпать и вводить текст; живое дерево стримит демон на телефоне.
-- **Чем отличается:** помнит связи между экранами в персистентном графе (`shadow_graph.json`), поэтому известный маршрут выполняется одним вызовом инструмента, а не одним ходом LLM на каждое касание. Опасные действия (платежи, удаление) останавливаются на `requires_confirmation`, а экраны `FLAG_SECURE` ставят ввод на паузу.
-- **Что нужно для старта:** Android 8.0+ с отладкой по USB или Wi-Fi и `adb` на компьютере, root не нужен. Необязательный APK Companion работает на самом телефоне, без ПК (см. [Требования](#требования)).
+Управляйте телефоном Android из своего ИИ-агента. DroidPath выполняет известный маршрут одним вызовом инструмента, а не одним ходом LLM на каждое касание. Экран читается за 37.68 мс вместо 704.4 мс на скриншот, примерно в 18 раз быстрее, замерено на Pixel 10a ([docs/benchmarks.md](docs/benchmarks.md)). Работает через MCP внутри клиента Claude, Cursor или Gemini, за который вы уже платите, так что DroidPath не добавляет отдельного счёта за API; модельное потребление токенов намного ниже, чем в цикле со скриншотами ([docs/benchmarks.md](docs/benchmarks.md)).
+
+<!-- Слот демо-видео: вставьте сюда URL вложения user-attachments, когда он появится. До этого миниатюра ниже ведёт на релизное видео. -->
+
+[![Смотреть релизное видео DroidPath Stage 1 (60 с, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4)
+
+**Релизное видео (60 fps H.264 + AAC):** [▶ Смотреть 60 с Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) | [30 с Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_vertical_30s.mp4) | [15 с Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_teaser_15s.mp4) | [Субтитры (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1.srt) | [История изменений](CHANGELOG.md)
+
+| | **DroidPath** | [mobile-mcp](https://github.com/mobile-next/mobile-mcp) | [Droidrun / Mobilerun](https://github.com/droidrun/droidrun) | [Maestro](https://github.com/mobile-dev-inc/Maestro) | [Appium](https://github.com/appium/appium) |
+|---|---|---|---|---|---|
+| iOS | Нет | Симулятор и реальное устройство | Реальное устройство и симулятор | Симулятор; «Physical iOS devices are not yet supported» | Да, через драйверы вроде `xcuitest` |
+| Нужен ПК | Да, либо APK Companion на телефоне | Да (Node.js 20+, SDK-инструменты платформы) | Работает на вашей машине с `adb`; есть облако | Да (Java 17+) | Серверный процесс на хосте |
+| Чем читает экран | Дерево доступности; JPEG только по запросу | Снимки доступности, скриншоты как альтернатива | Дерево доступности плюс скриншоты | Слой доступности | WebDriver; формат для LLM не проверено |
+| Цена на токены | Только модель ([docs/benchmarks.md](docs/benchmarks.md)) | Не проверено (в README нет цифр) | Не проверено | Не проверено | Не проверено |
+| Лицензия | MIT | Apache-2.0 | MIT | Apache-2.0 | Apache-2.0 |
+
+Полная таблица с источниками: [docs/comparison.md](docs/comparison.md).
+
+**Безопасность простыми словами.** Начните в режиме Approval Mode, где вы подтверждаете каждый вызов инструмента в своём MCP-клиенте. Переходите в Autopilot, где клиент сам подтверждает обычные вызовы, когда доверяете сценарию. Это настройки MCP-клиента, а не переключатель DroidPath. В обоих режимах `android_navigate_to_node`, `android_explore_and_click` и `android_long_press` по метке останавливаются с `requires_confirmation` на платежах, переводах, отправках и удалениях, а на экранах `FLAG_SECURE` всё встаёт на паузу. Ограничение: `android_tap_element` и тапы по координатам не проверяются на опасные метки.
 
 ## Установка
 
@@ -54,22 +70,7 @@ Python SDK (PyPI): `pip install droidpath`
 
 `adb` на компьютере (`brew install android-platform-tools` / `winget install Google.PlatformTools` / `sudo apt install adb`) и устройство Android 8.0+ с отладкой по USB или Wi-Fi. Root не нужен. Чтобы работать без ПК, используйте **APK Companion** (arm64): он запускает демон на самом телефоне (см. [Android-приложение Companion](#android-приложение-companion-standalone-режим)).
 
-<!-- Слот демо-видео: владелец репозитория добавит автоплей-видео или GIF сюда, когда появится URL вложения. Ссылку на скачивание файла не ставить. -->
 
-[![Смотреть релизное видео DroidPath Stage 1 (60 с, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4)
-
-**Релизное видео (60 fps H.264 + AAC):** [▶ Смотреть 60 с Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) | [30 с Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_vertical_30s.mp4) | [15 с Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_teaser_15s.mp4) | [Субтитры (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1.srt) | [История изменений](CHANGELOG.md)
-
-<div align="center">
-
-<details>
-<summary>Встроенное демо в движении (GIF)</summary>
-
-![Демо персистентного A* UI-роутера DroidPath](./assets/demo-droidpath-presentation.gif)
-
-</details>
-
-</div>
 
 ## Что входит
 
@@ -108,7 +109,7 @@ Python SDK (PyPI): `pip install droidpath`
 - **Сквозная живая навигация (`Display`, `Battery`, `About phone`):** `100%` (3/3), в среднем `601 мс` при холодном старте (гидрация Seed Graph) и `563 мс` на тёплом A\*. Лог: [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json).
 - **Гибридное зрение (`include_vision: true`, JPEG 540×1212, q45, дерево на 59 узлов):** `826.45 мс`, JPEG `38 742 байт` против `704.4 мс`, PNG `230 246 байт` у `adb exec-out screencap -p` (картинка в 5.9× меньше, но PNG из `screencap` даёт только картинку, без дерева UI, и тут он быстрее). Лог: [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json).
 
-**Чтение из локального кэша:** ни один лог в репозитории не измеряет чтение кэша Shadow DOM внутри процесса отдельно, поэтому для него в README числа нет. См. [docs/benchmarks.md](docs/benchmarks.md#two-named-latency-methods).
+**Чтение из локального кэша (агент этого не видит):** чтение кэша Shadow DOM внутри процесса на 59 узлах, включая JSON-сериализацию, без устройства, TCP и RPC: медиана 0.04 мс, p95 0.05 мс на Apple Silicon macOS за 20 000 итераций ([лог](benchmarks/logs/shadow_cache_read_2026-12-14.json), [методика](docs/benchmarks.md#two-named-latency-methods)).
 
 **Модель, а не замер с живой LLM** (replay на mock-демоне плюс модель стоимости `$3.00 / 1M` входных токенов; токены и время задач у двух базовых вариантов это оценки):
 
@@ -452,15 +453,7 @@ droidpath-mcp trace view ~/.droidpath/traces/trace-<время>-<id>.jsonl [--ou
 
 ## DroidPath и другие инструменты
 
-Ячейки про другие проекты взяты из их собственных README (ссылки в заголовке, открыты 2026-12-09); «не проверено» означает, что README об этом не говорит, а мы сами не тестировали. Полная таблица с источниками: [docs/comparison.md](docs/comparison.md).
-
-| | **DroidPath** | [mobile-mcp](https://github.com/mobile-next/mobile-mcp) | [Droidrun / Mobilerun](https://github.com/droidrun/droidrun) | [Maestro](https://github.com/mobile-dev-inc/Maestro) | [Appium](https://github.com/appium/appium) |
-|---|---|---|---|---|---|
-| iOS | Нет | Симулятор и реальное устройство | Реальное устройство и симулятор | Симулятор; «Physical iOS devices are not yet supported» | Да, через драйверы вроде `xcuitest` |
-| Нужен ПК | Да, либо APK Companion на телефоне | Да (Node.js 20+, SDK-инструменты платформы) | Работает на вашей машине с `adb`; есть облако | Да (Java 17+) | Серверный процесс на хосте |
-| Чем читает экран | Дерево доступности; JPEG только по запросу | Снимки доступности, скриншоты как альтернатива | Дерево доступности плюс скриншоты | Слой доступности | WebDriver; формат для LLM не проверено |
-| Цена на токены | Только модель ([docs/benchmarks.md](docs/benchmarks.md)) | Не проверено (в README нет цифр) | Не проверено | Не проверено | Не проверено |
-| Лицензия | MIT | Apache-2.0 | MIT | Apache-2.0 | Apache-2.0 |
+Полное сравнение с источниками: [docs/comparison.md](docs/comparison.md).
 
 **Если нужен iOS, берите другой инструмент:** в README mobile-mcp, Droidrun и Appium заявлена поддержка iOS, а DroidPath её не поддерживает. Для повторяемых тестовых наборов, а не агентов, созданы Maestro и Appium.
 
