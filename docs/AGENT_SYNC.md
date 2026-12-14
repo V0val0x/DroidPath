@@ -9,15 +9,15 @@ Rules: never touch files locked by another agent or somebody else's uncommitted 
 | Stage | Owner | Status | Locked Files |
 |---|---|---|---|
 | 1.1 Consistency audit | SubQ | DONE:subq | none |
-| 1.2 Core gaps in launch_app / wait_for / set_slider | Claude | IN_PROGRESS:claude | `crates/droidpath-core/src/mcp/protocol.rs`, `crates/droidpath-core/tests/agentic_v23_tests.rs`, `packages/droidpath-sdk-python/**` |
-| 1.3 Storefront sync | SubQ | TODO | `README.md`, `README_RU.md`, `docs/benchmarks.md`, `docs/relay.md`, `docs/comparison.md`, `schemas/*.json` |
-| 2.1 Onboarding design | Claude | TODO | none |
-| 2.2 Onboarding files and packaging | SubQ | TODO | `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `packaging/**`, `packages/droidpath-cli/**` except `assets/android-daemon.jar` |
-| 3.1 export-test, auto_vision_fallback, natural_timing, push_media | Claude | TODO | `crates/droidpath-core/**`, `android-daemon/src/**`, `packages/droidpath-sdk-python/**` |
-| 3.2 Tests, recipes, benchmark skeleton | SubQ | TODO | `recipes/**`, new files only in `benchmarks/` |
-| 4.1 Demo renderer and launch kit | SubQ | TODO | `scripts/render_split_demo.py`, `docs/launch/**`, `docs/good_first_issues.md` |
-| 4.2 A* route highlight in the Desktop HUD, visual review | Antigravity | TODO | `apps/droidpath-desktop/**` |
-| 5 Verification | Claude | TODO | none |
+| 1.2 Core gaps in launch_app / wait_for / set_slider | Claude | DONE:claude | none |
+| 1.3 Storefront sync | SubQ | DONE:subq | none |
+| 2.1 Onboarding design (`docs/onboarding.md`) | Claude | DONE:claude | none |
+| 2.2 Onboarding files and packaging | SubQ | DONE:subq | none |
+| 3.1 export-test, auto_vision_fallback, natural_timing, push_media, health | Claude | DONE:claude | none |
+| 3.2 Tests, recipes, benchmark skeleton | SubQ | DONE:subq | none |
+| 4.1 Demo renderer and launch kit | SubQ | DONE:subq | none |
+| 4.2 A* route highlight in the Desktop HUD, visual review | Antigravity | TODO | `apps/droidpath-desktop/src/**` |
+| 5 Verification | Claude | DONE:claude | none |
 
 ## Uncommitted work that predates this branch (do not touch)
 
@@ -30,3 +30,29 @@ Rules: never touch files locked by another agent or somebody else's uncommitted 
 - No `(next release)` markers are left outside the changelog and the roadmap.
 - `launch_app`, `wait_for` and `set_slider` exist in Rust, all schemas and the SDK. Missing: a Rust test for `set_slider` and dedicated Python tests for all three.
 - The old in-process cache figure has no log, and `scripts/check_claims.py` forbids it. The measured figure is 37.68 ms for a full RPC.
+
+### 1.2, 2.1, 3.1 (claude)
+- `natural_timing` and `auto_vision_fallback` are off by default. Without them the wire commands are the same as in 2.5.2.
+- Curved swipes need a daemon that announces `curved_swipe`. Older daemons get a straight swipe and the result says so.
+- Safety fix: `Send` buttons had no hazard rule. Core and Companion now gate them by whole label and resource id.
+- Still open, needs Kirill's decision: `android_tap_element` checks neither hazardous labels nor secure screens. README says so.
+
+### 2.2, 3.2, 4.1 (subq)
+- The Homebrew formula has placeholder checksums and fails closed until the 2.6.0 release assets exist.
+- `benchmarks/headless_compare/` has a runner and a reporter, and no results. It needs `/dev/kvm` and an API key.
+- Recipes were validated against the schemas, not run on a device.
+- `scripts/render_split_demo.py` uses drawtext, then ass/subtitles, then a built-in bitmap font.
+
+### 4.2 contract for Antigravity
+Goal: while a route runs, light it up in the graph view, so the HUD can be recorded for the demo video.
+- Input: the existing `hud-event` listener in `apps/droidpath-desktop/src/main.ts`. Its payload is `MacroExecutionEvent`.
+- `executionStarted`: clear the old highlight. `stepSettled`: light the edge `report.edgeId`. `completed`: keep the route lit. `failed`: mark the last edge. `awaitingConfirmation`: pulse it in amber.
+- Match by `edgeId`, not by `targetHash`: hashes are u64 and lose precision as JavaScript numbers.
+- Limit: `pathComputed` carries only the step count, so the route lights up step by step. If the whole plan should show in advance, ask Claude to add an `edgeIds` field. Do not edit the core for it.
+- Visual review: render a real pair of clips with `scripts/render_split_demo.py` in 16:9 and 9:16, and check the overlay on real footage. Check the top of the README and the landing page.
+
+### 5 (claude)
+- Green: `cargo fmt`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace` (161), `pytest -q` (267 passed, 1 skipped), `node --test` (25 passed, 1 skipped), daemon Kotlin tests (62, JDK 17), `scripts/release.sh verify`, `check_claims.py`.
+- Live on an Android 16 emulator: typing, tap and swipe with a seed, numbered boxes, media push and cleanup, recovery after a killed daemon and a killed server.
+- `pytest -q` uses `target/debug/droidpath-mcp`. If the tool list test fails, that build is old: run `cargo build -p droidpath-mcp`.
+- Before the release: `packages/droidpath-cli/assets/android-daemon.jar` is still 2.5.2 and carries somebody's uncommitted change. Rebuild it from `android-daemon/` at 2.6.0, with Kirill's OK.
