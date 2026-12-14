@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
@@ -29,7 +30,14 @@ import {
   resolveMcpBinaryPath,
   verifySha256Buffer,
 } from "../src/binary-resolver.mjs";
-import { parseCliArgs, runCli, expandClients } from "../src/index.mjs";
+import {
+  expandClients,
+  parseCliArgs,
+  pythonCandidates,
+  runCli,
+  runExportTest,
+  usageText,
+} from "../src/index.mjs";
 import {
   RULES_END_MARKER,
   RULES_START_MARKER,
@@ -1374,4 +1382,103 @@ test("CLI_VERSION follows package.json (no hard-coded version drift)", async () 
   const { CLI_VERSION } = await import("../src/index.mjs");
   const pkg = JSON.parse(readFileSync(path.join(__testDir, "..", "package.json"), "utf8"));
   assert.equal(CLI_VERSION, pkg.version);
+});
+
+function fakeSpawn({ code = 0, stderr = "", error = null } = {}) {
+  const calls = [];
+  const spawnFn = (command, args, options) => {
+    calls.push({ command, args, options });
+    const child = new EventEmitter();
+    child.stderr = new EventEmitter();
+    process.nextTick(() => {
+      if (error) {
+        child.emit("error", error);
+        return;
+      }
+      if (stderr) child.stderr.emit("data", stderr);
+      child.emit("close", code);
+    });
+    return child;
+  };
+  return { spawnFn, calls };
+}
+
+test("export-test forwards its arguments unchanged to the Python SDK", async () => {
+  const { spawnFn, calls } = fakeSpawn({ code: 0 });
+  const args = [
+    "recipes/browser_open_and_find.json",
+    "-o",
+    "-",
+    "--format",
+    "pytest",
+    "-p",
+    "url=https://example.com",
+  ];
+  const code = await runExportTest(args, { spawnFn, platform: "linux", err: () => {} });
+
+  assert.equal(code, 0);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, "python3");
+  assert.deepEqual(calls[0].args, ["-m", "droidpath", "export-test", ...args]);
+  assert.equal(calls[0].options.shell, false);
+
+  // runCli must not steal --out/--format from the forwarded command.
+  const viaCli = fakeSpawn({ code: 0 });
+  assert.equal(
+    await runCli(["export-test", "macro.json", "--out", "-"], {
+      out: () => {},
+      err: () => {},
+      spawnFn: viaCli.spawnFn,
+    }),
+    0
+  );
+  assert.deepEqual(viaCli.calls[0].args, ["-m", "droidpath", "export-test", "macro.json", "--out", "-"]);
+});
+
+test("export-test returns the child exit code and explains a missing SDK", async () => {
+  const errors = [];
+  const { spawnFn } = fakeSpawn({
+    code: 1,
+    stderr: "/usr/bin/python3: No module named droidpath\n",
+  });
+  const code = await runExportTest(["macro.json"], {
+    spawnFn,
+    platform: "linux",
+    err: (text) => errors.push(text),
+  });
+  assert.equal(code, 1);
+  assert.ok(errors.join("").includes("pip install droidpath"));
+});
+
+test("export-test on Windows tries py -3, then python", async () => {
+  const calls = [];
+  const spawnFn = (command, args) => {
+    calls.push({ command, args });
+    const child = new EventEmitter();
+    child.stderr = new EventEmitter();
+    process.nextTick(() => {
+      if (command === "py") {
+        const error = new Error("spawn py ENOENT");
+        error.code = "ENOENT";
+        child.emit("error", error);
+      } else {
+        child.emit("close", 0);
+      }
+    });
+    return child;
+  };
+
+  const code = await runExportTest(["macro.json"], { spawnFn, platform: "win32", err: () => {} });
+  assert.equal(code, 0);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].command, "py");
+  assert.deepEqual(calls[0].args.slice(0, 2), ["-3", "-m"]);
+  assert.equal(calls[1].command, "python");
+  assert.deepEqual(calls[1].args, ["-m", "droidpath", "export-test", "macro.json"]);
+});
+
+test("pythonCandidates and --help know about export-test", () => {
+  assert.deepEqual(pythonCandidates("win32").map((item) => item.command), ["py", "python"]);
+  assert.deepEqual(pythonCandidates("darwin").map((item) => item.command), ["python3"]);
+  assert.match(usageText(), /export-test/);
 });
