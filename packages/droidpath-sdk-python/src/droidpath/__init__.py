@@ -73,7 +73,7 @@ from .memory import (
 )
 from .models import ImageContent, ServerInfo, ToolInfo, ToolResult
 
-__version__ = "2.5.2"
+__version__ = "2.6.0"
 __all__ = [
     "DEFAULT_MEMORY_PATH",
     "MACRO_SCHEMA_VERSION",

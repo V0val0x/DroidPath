@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-14
+
 ### Added
 - **QA input variation (`natural_timing`, `timing_seed`):** `android_tap_element`, `android_swipe` and `android_type_text` can vary the touch point inside the element bounds, the touch duration, the swipe path and the typing pace. Off by default; the result reports the seed, and `timing_seed` repeats a failing run.
 - **`auto_vision_fallback`:** off by default on `android_get_ui_tree`, `android_explore_and_click` and `android_tap_element`; attaches a compressed screenshot with numbered boxes when fewer than 5 labelled nodes are visible or after 2 misses in a row. Never captures `FLAG_SECURE` screens.
