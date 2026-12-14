@@ -71,8 +71,9 @@ call because the A* router executes it on the host. Payments, transfers, sends
 and deletes return requires_confirmation from the navigate and explore tools,
 and taps, long presses and sliders return it too for hazardous targets,
 including raw coordinates. All of them, plus swipes, typing and key presses,
-stop on FLAG_SECURE screens until the phone is unlocked. Limit:
-android_swipe is not checked for hazardous labels.
+stop on FLAG_SECURE screens until the phone is unlocked. Slide to pay
+stops too, and so does ENTER while a Send or Pay button is on screen. Limit:
+buttons drawn without a label cannot be recognized.
 
 Known limitations: Android only, adb required, no iOS. Fuzzy matching can
 return needs_selection on unlabeled controls. The token and call comparison

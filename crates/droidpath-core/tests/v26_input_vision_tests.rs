@@ -533,6 +533,23 @@ fn row_json(text: &str, bounds: &str, clickable: bool, resource_id: &str) -> Str
 }
 
 #[tokio::test]
+async fn tap_by_text_finds_a_node_on_a_still_screen() {
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        nodes: nodes_json(&[row_json("Details", "[100,200][300,400]", true, "app:id/d")]),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+    // No diffs arrive while nothing on the screen moves.
+    tokio::time::sleep(std::time::Duration::from_millis(1300)).await;
+    let mut args = base_args();
+    args.insert("text".into(), json!("Details"));
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    assert_eq!(daemon.commands_named("tap").len(), 1);
+}
+
+#[tokio::test]
 async fn direct_taps_on_hazardous_targets_wait_for_confirmation() {
     // A bare clickable container whose label sits in a child, as in many apps.
     let daemon = spawn_fake_daemon(DaemonOptions {
@@ -582,6 +599,127 @@ async fn direct_taps_on_hazardous_targets_wait_for_confirmation() {
     let result = core.execute_tool("android_tap_element", &args).await;
     assert!(result.text.starts_with("Tapped"), "{}", result.text);
     assert_eq!(daemon.commands_named("tap").len(), 2);
+}
+
+#[tokio::test]
+async fn submit_keys_wait_for_confirmation_while_a_send_button_is_on_screen() {
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        nodes: nodes_json(&[
+            row_json("Send", "[100,200][300,400]", true, "app:id/send"),
+            row_json("Message", "[100,500][900,600]", false, "app:id/field"),
+        ]),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+
+    for (tool, extra) in [
+        ("android_keyevent", json!({"keycode": "ENTER"})),
+        (
+            "android_type_text",
+            json!({"text": "hello", "press_enter": true}),
+        ),
+    ] {
+        let mut args = base_args();
+        args.extend(extra.as_object().unwrap().clone());
+        let result = core.execute_tool(tool, &args).await;
+        assert_eq!(
+            status_of(&result.text),
+            json!("requires_confirmation"),
+            "{tool}: {}",
+            result.text
+        );
+        assert!(daemon.commands_named("keyevent").is_empty(), "{tool}");
+        assert!(daemon.commands_named("type_text").is_empty(), "{tool}");
+    }
+
+    let mut args = base_args();
+    args.insert("keycode".into(), json!("ENTER"));
+    args.insert("confirmed".into(), json!(true));
+    let result = core.execute_tool("android_keyevent", &args).await;
+    assert_ne!(
+        status_of(&result.text),
+        json!("requires_confirmation"),
+        "{}",
+        result.text
+    );
+
+    daemon.clear();
+    let mut args = base_args();
+    args.insert("text".into(), json!("hello"));
+    args.insert("press_enter".into(), json!(true));
+    args.insert("confirmed".into(), json!(true));
+    let result = core.execute_tool("android_type_text", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    assert_eq!(daemon.commands_named("type_text").len(), 1);
+
+    // BACK never submits, so a Send button does not block it.
+    let mut args = base_args();
+    args.insert("keycode".into(), json!("BACK"));
+    let result = core.execute_tool("android_keyevent", &args).await;
+    assert_ne!(
+        status_of(&result.text),
+        json!("requires_confirmation"),
+        "{}",
+        result.text
+    );
+
+    // A harmless button on screen leaves ENTER free.
+    let harmless = spawn_fake_daemon(DaemonOptions {
+        nodes: nodes_json(&[row_json("OK", "[100,200][300,400]", true, "app:id/ok")]),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&harmless).await;
+    let mut args = base_args();
+    args.insert("keycode".into(), json!("ENTER"));
+    let result = core.execute_tool("android_keyevent", &args).await;
+    assert_ne!(
+        status_of(&result.text),
+        json!("requires_confirmation"),
+        "{}",
+        result.text
+    );
+}
+
+#[tokio::test]
+async fn sideways_slides_from_a_hazardous_label_wait_for_confirmation() {
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        nodes: nodes_json(&[node_json("Slide to pay", "[100,700][400,800]", 250, 750)]),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+
+    let mut args = base_args();
+    args.insert("x1".into(), json!(150));
+    args.insert("y1".into(), json!(750));
+    args.insert("x2".into(), json!(350));
+    args.insert("y2".into(), json!(750));
+    let result = core.execute_tool("android_swipe", &args).await;
+    assert_eq!(
+        status_of(&result.text),
+        json!("requires_confirmation"),
+        "{}",
+        result.text
+    );
+    assert!(daemon.commands_named("swipe").is_empty());
+
+    args.insert("confirmed".into(), json!(true));
+    let result = core.execute_tool("android_swipe", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    assert_eq!(daemon.commands_named("swipe").len(), 1);
+
+    // A vertical swipe only scrolls past the label, so it is never blocked.
+    daemon.clear();
+    let mut args = base_args();
+    args.insert("x1".into(), json!(150));
+    args.insert("y1".into(), json!(750));
+    args.insert("x2".into(), json!(150));
+    args.insert("y2".into(), json!(300));
+    let result = core.execute_tool("android_swipe", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    assert_eq!(daemon.commands_named("swipe").len(), 1);
 }
 
 #[tokio::test]

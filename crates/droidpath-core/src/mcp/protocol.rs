@@ -25,6 +25,9 @@ use super::xml_fallback::DroidPathUITreeFallbackParser;
 /// to draw before it reports a secure screen. Biometric prompts stop at once.
 const SECURE_SCREEN_WAIT_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
 
+/// DPAD_CENTER, SPACE, ENTER and NUMPAD_ENTER activate a button or submit a form.
+const SUBMIT_KEYS: [&str; 4] = ["23", "62", "66", "160"];
+
 /// HOME, BACK, VOLUME_UP, VOLUME_DOWN, POWER, APP_SWITCH, WAKEUP.
 const SECURE_SCREEN_SAFE_KEYS: [&str; 7] = ["3", "4", "24", "25", "26", "187", "224"];
 
@@ -531,7 +534,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_swipe",
-                description: "Performs a blocking touch swipe from start (x1, y1) to end (x2, y2) in screen pixel coordinates (top-left origin (0, 0)) over duration_ms on the first connected ADB device or device_serial, and records the swipe edge in the navigation graph. Use for custom coordinate-based scrolling, dismissing panels, or dragging when start and end pixels are known; prefer android_explore_and_click to scroll and click a named list item automatically, android_tap_element for single taps, and android_navigate_to_node for learned paths. Blocks until the swipe finishes and returns confirmation text with coordinates and effective duration in ms, or an error if ADB fails. Stops with secure_screen_active on FLAG_SECURE screens.",
+                description: "Performs a blocking touch swipe from start (x1, y1) to end (x2, y2) in screen pixel coordinates (top-left origin (0, 0)) over duration_ms on the first connected ADB device or device_serial, and records the swipe edge in the navigation graph. Use for custom coordinate-based scrolling, dismissing panels, or dragging when start and end pixels are known; prefer android_explore_and_click to scroll and click a named list item automatically, android_tap_element for single taps, and android_navigate_to_node for learned paths. Blocks until the swipe finishes and returns confirmation text with coordinates and effective duration in ms, or an error if ADB fails. A sideways swipe that starts on a hazardous label (slide to pay) stops with requires_confirmation unless confirmed=true. Stops with secure_screen_active on FLAG_SECURE screens.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -572,6 +575,11 @@ impl DroidPathMcpServerCore {
                             "minimum": 0,
                             "description": "Seed for natural_timing. Pass the seed from an earlier result to repeat the same variation. Random when omitted."
                         },
+                        "confirmed": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
+                        },
                         "device_serial": serial_prop
                     },
                     "required": ["x1", "y1", "x2", "y2"]
@@ -586,7 +594,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_type_text",
-                description: "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward, and records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails. Stops with secure_screen_active on FLAG_SECURE screens.",
+                description: "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward, and records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails. With press_enter it stops with requires_confirmation, typing nothing, while a hazardous button (Send, Pay) is on screen, unless confirmed=true. Stops with secure_screen_active on FLAG_SECURE screens.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -610,6 +618,11 @@ impl DroidPathMcpServerCore {
                             "minimum": 0,
                             "description": "Seed for natural_timing. Pass the seed from an earlier result to repeat the same variation. Random when omitted."
                         },
+                        "confirmed": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
+                        },
                         "device_serial": serial_prop
                     },
                     "required": ["text"]
@@ -624,13 +637,18 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_keyevent",
-                description: "Sends a system or hardware Android keyevent (such as HOME, BACK, ENTER, APP_SWITCH, POWER, VOLUME_UP, or an integer KeyEvent code) to the first connected ADB device (or device_serial) and records the action in the navigation graph. Use for system navigation, dismissing dialogs (BACK), toggling screen sleep (POWER), or hardware keys instead of coordinate/selector UI tools (android_tap_element, android_swipe, android_type_text); note POWER alters device lock state. Blocks until dispatched and returns the key name and numeric code, or an error on unrecognized key names or ADB failure. On FLAG_SECURE screens only HOME, BACK, APP_SWITCH, POWER, WAKEUP and volume keys are sent; other keys stop with secure_screen_active.",
+                description: "Sends a system or hardware Android keyevent (such as HOME, BACK, ENTER, APP_SWITCH, POWER, VOLUME_UP, or an integer KeyEvent code) to the first connected ADB device (or device_serial) and records the action in the navigation graph. Use for system navigation, dismissing dialogs (BACK), toggling screen sleep (POWER), or hardware keys instead of coordinate/selector UI tools (android_tap_element, android_swipe, android_type_text); note POWER alters device lock state. Blocks until dispatched and returns the key name and numeric code, or an error on unrecognized key names or ADB failure. ENTER, SPACE and DPAD_CENTER stop with requires_confirmation while a hazardous button (Send, Pay) is on screen, unless confirmed=true. On FLAG_SECURE screens only HOME, BACK, APP_SWITCH, POWER, WAKEUP and volume keys are sent; other keys stop with secure_screen_active.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
                         "keycode": {
                             "type": "string",
                             "description": "Case-insensitive Android key name (optional 'KEYCODE_' prefix: HOME, BACK, RECENTS, APP_SWITCH, ENTER, DELETE, VOLUME_UP, VOLUME_DOWN, POWER, WAKEUP, NOTIFICATION, PASTE) or unsigned integer Android KeyEvent code (e.g. '3', '4', '26')."
+                        },
+                        "confirmed": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
                         },
                         "device_serial": serial_prop
                     },
@@ -1245,6 +1263,48 @@ impl DroidPathMcpServerCore {
             &hit.resource_id,
             confirmed,
         )
+    }
+
+    /// ENTER and its kin can press the default button of a form or a chat, so
+    /// they stop while a hazardous button (Send, Pay) is on screen.
+    async fn submit_key_stop(&self, action: &str, confirmed: bool) -> Option<McpToolResult> {
+        let index = self.manager.bridge.dom_state.current_index().await?;
+        let nodes = &index.compact_nodes;
+        nodes.iter().filter(|n| n.clickable).find_map(|n| {
+            Self::hazard_stop(action, &som::label_of(n, nodes), &n.resource_id, confirmed)
+        })
+    }
+
+    /// A sideways swipe that starts on a hazardous label is a "slide to pay".
+    /// Vertical swipes only scroll past such labels.
+    async fn slide_stop(
+        &self,
+        from: (i32, i32),
+        to: (i32, i32),
+        confirmed: bool,
+    ) -> Option<McpToolResult> {
+        if (to.0 - from.0).abs() <= (to.1 - from.1).abs() {
+            return None;
+        }
+        if let Some(stop) = self
+            .hazard_stop_at("swipe", from.0, from.1, confirmed)
+            .await
+        {
+            return Some(stop);
+        }
+        let index = self.manager.bridge.dom_state.current_index().await?;
+        let hit = index
+            .compact_nodes
+            .iter()
+            .filter(|n| {
+                ShadowTreeIndex::parse_bounds_rect(&n.bounds).is_some_and(|b| {
+                    (b.min_x..b.max_x).contains(&from.0) && (b.min_y..b.max_y).contains(&from.1)
+                })
+            })
+            .flat_map(|n| [&n.text, &n.content_desc])
+            .filter(|label| !label.is_empty())
+            .find_map(|label| Self::hazard_stop("swipe", label, "", confirmed));
+        hit
     }
 
     /// Plain tap, or a varied one when `natural` is set. Returns the point hit.
@@ -2074,6 +2134,12 @@ impl DroidPathMcpServerCore {
                 if let Some(stop) = self.secure_screen_stop(name, &serial).await {
                     return Ok(stop);
                 }
+                if let Some(stop) = self
+                    .slide_stop((x1, y1), (x2, y2), get_bool("confirmed").unwrap_or(false))
+                    .await
+                {
+                    return Ok(stop);
+                }
                 let executor = self.manager.action_executor();
                 let effective_dur =
                     duration_opt.unwrap_or(if executor.supports_zero_fling_swipes(&serial).await {
@@ -2146,6 +2212,14 @@ impl DroidPathMcpServerCore {
                 if let Some(stop) = self.secure_screen_stop(name, &serial).await {
                     return Ok(stop);
                 }
+                if press_enter {
+                    if let Some(stop) = self
+                        .submit_key_stop("press ENTER near", get_bool("confirmed").unwrap_or(false))
+                        .await
+                    {
+                        return Ok(stop);
+                    }
+                }
                 self.manager
                     .record_action(AttributedUIAction::type_text(text, press_enter))
                     .await;
@@ -2200,6 +2274,17 @@ impl DroidPathMcpServerCore {
                 // confirm anything, so they stay available on a secure screen.
                 if !SECURE_SCREEN_SAFE_KEYS.contains(&key_code.as_str()) {
                     if let Some(stop) = self.secure_screen_stop(name, &serial).await {
+                        return Ok(stop);
+                    }
+                }
+                if SUBMIT_KEYS.contains(&key_code.as_str()) {
+                    if let Some(stop) = self
+                        .submit_key_stop(
+                            "press a submit key near",
+                            get_bool("confirmed").unwrap_or(false),
+                        )
+                        .await
+                    {
                         return Ok(stop);
                     }
                 }

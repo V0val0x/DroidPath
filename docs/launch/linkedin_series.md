@@ -33,8 +33,9 @@ long presses and sliders return it too when the target is hazardous, including
 raw coordinates. All of them, plus swipes, typing and key presses, stop on
 FLAG_SECURE screens until the phone is unlocked. This holds in both approval and
 autopilot modes of the MCP client, because the gate is in the tool, not in the
-prompt. Limit: android_swipe is not checked for hazardous labels. Android only.
-MIT license.
+prompt. Slide to pay stops too, and so does ENTER while a Send or Pay button is
+on screen. Limit: buttons drawn without a label cannot be recognized. Android
+only. MIT license.
 
 **First comment:** https://github.com/V0val0x/DroidPath
 

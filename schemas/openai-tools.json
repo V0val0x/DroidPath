@@ -226,10 +226,15 @@
   },
   {
     "function": {
-      "description": "Performs a blocking touch swipe from start (x1, y1) to end (x2, y2) in screen pixel coordinates (top-left origin (0, 0)) over duration_ms on the first connected ADB device or device_serial, and records the swipe edge in the navigation graph. Use for custom coordinate-based scrolling, dismissing panels, or dragging when start and end pixels are known; prefer android_explore_and_click to scroll and click a named list item automatically, android_tap_element for single taps, and android_navigate_to_node for learned paths. Blocks until the swipe finishes and returns confirmation text with coordinates and effective duration in ms, or an error if ADB fails. Stops with secure_screen_active on FLAG_SECURE screens.",
+      "description": "Performs a blocking touch swipe from start (x1, y1) to end (x2, y2) in screen pixel coordinates (top-left origin (0, 0)) over duration_ms on the first connected ADB device or device_serial, and records the swipe edge in the navigation graph. Use for custom coordinate-based scrolling, dismissing panels, or dragging when start and end pixels are known; prefer android_explore_and_click to scroll and click a named list item automatically, android_tap_element for single taps, and android_navigate_to_node for learned paths. Blocks until the swipe finishes and returns confirmation text with coordinates and effective duration in ms, or an error if ADB fails. A sideways swipe that starts on a hazardous label (slide to pay) stops with requires_confirmation unless confirmed=true. Stops with secure_screen_active on FLAG_SECURE screens.",
       "name": "android_swipe",
       "parameters": {
         "properties": {
+          "confirmed": {
+            "default": false,
+            "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false.",
+            "type": "boolean"
+          },
           "device_serial": {
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
@@ -285,10 +290,15 @@
   },
   {
     "function": {
-      "description": "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward, and records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails. Stops with secure_screen_active on FLAG_SECURE screens.",
+      "description": "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward, and records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails. With press_enter it stops with requires_confirmation, typing nothing, while a hazardous button (Send, Pay) is on screen, unless confirmed=true. Stops with secure_screen_active on FLAG_SECURE screens.",
       "name": "android_type_text",
       "parameters": {
         "properties": {
+          "confirmed": {
+            "default": false,
+            "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false.",
+            "type": "boolean"
+          },
           "device_serial": {
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
@@ -324,10 +334,15 @@
   },
   {
     "function": {
-      "description": "Sends a system or hardware Android keyevent (such as HOME, BACK, ENTER, APP_SWITCH, POWER, VOLUME_UP, or an integer KeyEvent code) to the first connected ADB device (or device_serial) and records the action in the navigation graph. Use for system navigation, dismissing dialogs (BACK), toggling screen sleep (POWER), or hardware keys instead of coordinate/selector UI tools (android_tap_element, android_swipe, android_type_text); note POWER alters device lock state. Blocks until dispatched and returns the key name and numeric code, or an error on unrecognized key names or ADB failure. On FLAG_SECURE screens only HOME, BACK, APP_SWITCH, POWER, WAKEUP and volume keys are sent; other keys stop with secure_screen_active.",
+      "description": "Sends a system or hardware Android keyevent (such as HOME, BACK, ENTER, APP_SWITCH, POWER, VOLUME_UP, or an integer KeyEvent code) to the first connected ADB device (or device_serial) and records the action in the navigation graph. Use for system navigation, dismissing dialogs (BACK), toggling screen sleep (POWER), or hardware keys instead of coordinate/selector UI tools (android_tap_element, android_swipe, android_type_text); note POWER alters device lock state. Blocks until dispatched and returns the key name and numeric code, or an error on unrecognized key names or ADB failure. ENTER, SPACE and DPAD_CENTER stop with requires_confirmation while a hazardous button (Send, Pay) is on screen, unless confirmed=true. On FLAG_SECURE screens only HOME, BACK, APP_SWITCH, POWER, WAKEUP and volume keys are sent; other keys stop with secure_screen_active.",
       "name": "android_keyevent",
       "parameters": {
         "properties": {
+          "confirmed": {
+            "default": false,
+            "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false.",
+            "type": "boolean"
+          },
           "device_serial": {
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"

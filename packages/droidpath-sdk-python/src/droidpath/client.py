@@ -681,10 +681,14 @@ class DroidPathClient:
         timing_seed: Optional[int] = None,
         device_serial: Optional[str] = None,
         timeout: Optional[float] = None,
+        confirmed: bool = False,
     ) -> ToolResult:
         """Perform a touch swipe between two screen-space points.
 
         ``natural_timing`` varies the duration and bends the path slightly.
+        A sideways swipe that starts on a hazardous label (slide to pay) stops
+        with ``requires_confirmation`` unless ``confirmed`` is true; set it only
+        after the user approved that slide.
         """
         _require_int("x1", x1, 0)
         _require_int("y1", y1, 0)
@@ -692,6 +696,7 @@ class DroidPathClient:
         _require_int("y2", y2, 0)
         if duration_ms is not None:
             _require_int("duration_ms", duration_ms, 50, 5000)
+        _require_bool("confirmed", confirmed)
         return self.call_tool(
             "android_swipe",
             _drop_none(
@@ -702,6 +707,7 @@ class DroidPathClient:
                     "y2": y2,
                     "duration_ms": duration_ms,
                     **_timing_arguments(natural_timing, timing_seed),
+                    "confirmed": True if confirmed else None,
                     "device_serial": device_serial,
                 }
             ),
@@ -717,14 +723,19 @@ class DroidPathClient:
         timing_seed: Optional[int] = None,
         device_serial: Optional[str] = None,
         timeout: Optional[float] = None,
+        confirmed: bool = False,
     ) -> ToolResult:
         """Type ASCII or Unicode text into the focused input field.
 
         ``natural_timing`` inserts the text character by character with pauses,
-        so that text watchers run between keystrokes.
+        so that text watchers run between keystrokes. With ``press_enter`` a
+        hazardous button (Send, Pay) on screen stops it with
+        ``requires_confirmation`` unless ``confirmed`` is true; nothing is typed
+        then. Set it only after the user approved that submit.
         """
         _require_text("text", text)
         _require_bool("press_enter", press_enter)
+        _require_bool("confirmed", confirmed)
         return self.call_tool(
             "android_type_text",
             _drop_none(
@@ -732,6 +743,7 @@ class DroidPathClient:
                     "text": text,
                     "press_enter": press_enter,
                     **_timing_arguments(natural_timing, timing_seed),
+                    "confirmed": True if confirmed else None,
                     "device_serial": device_serial,
                 }
             ),
@@ -744,12 +756,24 @@ class DroidPathClient:
         *,
         device_serial: Optional[str] = None,
         timeout: Optional[float] = None,
+        confirmed: bool = False,
     ) -> ToolResult:
-        """Send a named or numeric Android keyevent."""
+        """Send a named or numeric Android keyevent.
+
+        ENTER, SPACE and DPAD_CENTER stop with ``requires_confirmation`` while a
+        hazardous button (Send, Pay) is on screen, unless ``confirmed`` is true.
+        """
         _require_text("keycode", keycode)
+        _require_bool("confirmed", confirmed)
         return self.call_tool(
             "android_keyevent",
-            _drop_none({"keycode": keycode, "device_serial": device_serial}),
+            _drop_none(
+                {
+                    "keycode": keycode,
+                    "confirmed": True if confirmed else None,
+                    "device_serial": device_serial,
+                }
+            ),
             timeout=timeout,
         )
 

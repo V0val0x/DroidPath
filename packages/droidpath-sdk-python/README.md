@@ -82,12 +82,13 @@ elif result.status == "needs_selection":
         print(candidate)
 ```
 
-`tap_element` and `set_slider` accept `confirmed=True` after a human approves a
-hazardous target; without it they return `requires_confirmation`. All six direct
-input methods (`tap_element`, `long_press`, `set_slider`, `swipe`, `type_text`,
-`keyevent`) return `secure_screen_active` on secure screens, where safe keys
-(Home, Back, volume, power, recents, wake) still work. Recorded macros never
-store or replay an approval.
+`tap_element`, `set_slider`, `swipe`, `type_text` and `keyevent` accept
+`confirmed=True` after a human approves a hazardous target; without it they
+return `requires_confirmation`. All six direct input methods (`tap_element`,
+`long_press`, `set_slider`, `swipe`, `type_text`, `keyevent`) return
+`secure_screen_active` on secure screens, where safe keys (Home, Back, volume,
+power, recents, wake) still work. Recorded macros never store or replay an
+approval.
 
 ## QA input variation
 

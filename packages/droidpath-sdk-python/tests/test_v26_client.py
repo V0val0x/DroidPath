@@ -156,5 +156,23 @@ def test_confirmed_is_sent_only_when_set() -> None:
     assert sent(recorder) == {"text": "Pay", "confirmed": True}
     recorder.set_slider(fraction=1.0, text="Slide to pay", confirmed=True)
     assert sent(recorder)["confirmed"] is True
+    recorder.swipe(10, 20, 10, 200)
+    assert "confirmed" not in sent(recorder)
+    recorder.swipe(10, 20, 10, 200, confirmed=True)
+    assert sent(recorder)["confirmed"] is True
+    recorder.type_text("hi")
+    assert "confirmed" not in sent(recorder)
+    recorder.type_text("hi", press_enter=True, confirmed=True)
+    assert sent(recorder)["confirmed"] is True
+    recorder.keyevent("ENTER")
+    assert "confirmed" not in sent(recorder)
+    recorder.keyevent("ENTER", confirmed=True)
+    assert sent(recorder)["confirmed"] is True
     with pytest.raises(TypeError, match="confirmed"):
         recorder.tap_element(text="Pay", confirmed="yes")  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="confirmed"):
+        recorder.swipe(0, 0, 10, 10, confirmed="yes")  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="confirmed"):
+        recorder.type_text("hi", confirmed=1)  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="confirmed"):
+        recorder.keyevent("ENTER", confirmed=1)  # type: ignore[arg-type]

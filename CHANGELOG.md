@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Security
 - **Send buttons need confirmation:** the hazard rules had no entry for sends, so a `Send` button was tapped without `requires_confirmation`, although the docs promised a stop. Whole labels such as `Send`, `Send message` and `Отправить`, and resource ids such as `btn_send`, are now gated in the core and in the Companion. Entries such as `Send feedback` stay free.
 - **Direct input tools run the hazard and secure-screen checks:** `android_tap_element`, `android_long_press` and `android_set_slider` now return `requires_confirmation` for hazardous targets (Pay, Send, Delete...), including raw coordinate taps; `confirmed: true` after a human approves lets the action through. All six direct input tools (`android_tap_element`, `android_long_press`, `android_set_slider`, `android_swipe`, `android_type_text`, `android_keyevent`) now return `secure_screen_active` on secure screens; safe keys (Home, Back, volume, power, recents, wake) still work there.
+- **Slide to pay and ENTER:** a sideways swipe that starts on a hazardous label, and ENTER, SPACE, DPAD_CENTER or `press_enter` while a Send or Pay button is on screen, stop with `requires_confirmation` until `confirmed: true`.
+- **`android_tap_element` on a still screen:** a lookup by text, id or description no longer returns `element_not_found` when the screen has not changed for more than a second.
 - **`android_wait_for` daemon connect:** when it is the first call of a session, it connects to the daemon instead of timing out without a tree.
 - **First direct input call of a session:** it tries to connect first, so it passes the hazard and secure-screen checks too. If the daemon cannot start, input still goes over plain adb without a tree.
 - **`android_wait_for` secure-screen grace:** a window without an accessibility root gets up to 3 seconds to draw before it reports `secure_screen_active`; biometric prompts named by the daemon stop it at once.
@@ -34,9 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - README and comparison text now name the tools that stop on `FLAG_SECURE` screens (`android_navigate_to_node`, `android_explore_and_click`, `android_wait_for` and the six direct input tools) and say that screenshots are blocked, while safe keys still work.
 
 ### Current limitations
-- `android_swipe` is not checked for hazardous labels.
-- ENTER (or `press_enter`) can submit a message without a check.
 - Coordinates cannot be judged when there is no fresh accessibility tree.
+- Buttons drawn without a label cannot be recognized.
 - Hazard words cover English and Russian only.
 
 ## [2.5.2] - 2026-12-09
