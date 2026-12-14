@@ -1,6 +1,7 @@
 pub mod protocol;
 pub mod schemas;
 pub mod screen_info;
+pub mod som;
 pub mod trace;
 pub mod trace_report;
 pub mod transport;

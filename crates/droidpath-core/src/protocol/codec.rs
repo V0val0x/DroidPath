@@ -201,6 +201,34 @@ impl WireCodec for NdjsonWireCodec {
                 )
                 .into_bytes())
             }
+            DaemonCommand::SwipeCurved {
+                id,
+                x1,
+                y1,
+                x2,
+                y2,
+                duration_ms,
+                hold_ms,
+                curve_px,
+            } => {
+                if !(-200..=200).contains(&curve_px) {
+                    return Err(WireCodecError::InvalidInputParameter(format!(
+                        "swipe curve_px {curve_px} out of range -200..=200"
+                    )));
+                }
+                let mut line = self.encode_command(DaemonCommand::Swipe {
+                    id,
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    duration_ms,
+                    hold_ms,
+                })?;
+                line.truncate(line.len() - 2); // drop "}\n"
+                line.extend_from_slice(format!(",\"curve_px\":{curve_px}}}\n").as_bytes());
+                Ok(line)
+            }
             DaemonCommand::Keyevent { id, keycode } => {
                 if !(1..=1024).contains(&keycode) {
                     return Err(WireCodecError::InvalidInputParameter(format!(

@@ -8,6 +8,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.sin
 
 /**
  * Pure trajectory step emitted by [InputInjector.planSwipeSteps] so swipe planning
@@ -189,6 +190,30 @@ object InputInjector {
     }
 
     /**
+     * Bends a planned straight swipe sideways by up to [curvePx] at its middle
+     * (`natural_timing`). End points and timing are unchanged, so the gesture
+     * still lands where it was asked to, and 0 returns [steps] as is.
+     */
+    internal fun curveSwipeSteps(steps: List<SwipeStep>, curvePx: Int): List<SwipeStep> {
+        if (curvePx == 0 || steps.size < 3) return steps
+        val start = steps.first()
+        val end = steps.last()
+        val dx = end.x - start.x
+        val dy = end.y - start.y
+        val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
+        if (dist < 1.0f) return steps
+        return steps.map { step ->
+            if (step.action != STEP_ACTION_MOVE) return@map step
+            val t = ((step.x - start.x) * dx + (step.y - start.y) * dy) / (dist * dist)
+            val offset = curvePx * sin(Math.PI * t.coerceIn(0.0f, 1.0f)).toFloat()
+            step.copy(
+                x = (step.x - dy / dist * offset).coerceAtLeast(0.0f),
+                y = (step.y + dx / dist * offset).coerceAtLeast(0.0f)
+            )
+        }
+    }
+
+    /**
      * Computes the target uptime for [step] during swipe playback.
      * For stationary terminal hold steps (`MOVE` at the same `(x, y)` with a later `offsetMs`),
      * guarantees at least `step.offsetMs - prevStepOffsetMs` after `prevEventTime` so mid-swipe
@@ -308,7 +333,8 @@ object InputInjector {
         x2: Int,
         y2: Int,
         durationMs: Long = DEFAULT_SWIPE_DURATION_MS,
-        holdMs: Long = DEFAULT_SWIPE_HOLD_MS
+        holdMs: Long = DEFAULT_SWIPE_HOLD_MS,
+        curvePx: Int = 0
     ): InputExecutionResult =
         injectSwipeWith(
             x1 = x1,
@@ -317,6 +343,7 @@ object InputInjector {
             y2 = y2,
             durationMs = durationMs,
             holdMs = holdMs,
+            curvePx = curvePx,
             uptimeMillis = { SystemClock.uptimeMillis() },
             sleepMs = { ms -> Thread.sleep(ms) },
             injectTouch = { downTime, eventTime, stepAction, tx, ty, pressure, sync ->
@@ -340,6 +367,7 @@ object InputInjector {
         y2: Int,
         durationMs: Long = DEFAULT_SWIPE_DURATION_MS,
         holdMs: Long = DEFAULT_SWIPE_HOLD_MS,
+        curvePx: Int = 0,
         uptimeMillis: () -> Long,
         sleepMs: (Long) -> Unit,
         injectTouch: (
@@ -353,13 +381,16 @@ object InputInjector {
         ) -> Boolean
     ): InputExecutionResult {
         val startNs = System.nanoTime()
-        val steps = planSwipeSteps(
-            x1 = x1.toFloat(),
-            y1 = y1.toFloat(),
-            x2 = x2.toFloat(),
-            y2 = y2.toFloat(),
-            durationMs = durationMs,
-            holdMs = holdMs
+        val steps = curveSwipeSteps(
+            planSwipeSteps(
+                x1 = x1.toFloat(),
+                y1 = y1.toFloat(),
+                x2 = x2.toFloat(),
+                y2 = y2.toFloat(),
+                durationMs = durationMs,
+                holdMs = holdMs
+            ),
+            curvePx
         )
 
         var downSent = false

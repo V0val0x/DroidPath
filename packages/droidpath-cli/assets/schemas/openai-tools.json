@@ -54,6 +54,11 @@
       "name": "android_explore_and_click",
       "parameters": {
         "properties": {
+          "auto_vision_fallback": {
+            "default": false,
+            "description": "When true, the second consecutive miss also returns a compressed screenshot with numbered boxes around the clickable elements. Never captures FLAG_SECURE screens. Default: false.",
+            "type": "boolean"
+          },
           "confirmed": {
             "default": false,
             "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous/irreversible element. Default: false.",
@@ -101,6 +106,11 @@
       "name": "android_get_ui_tree",
       "parameters": {
         "properties": {
+          "auto_vision_fallback": {
+            "default": false,
+            "description": "When true, attaches a compressed screenshot with numbered boxes around the clickable elements, but only if fewer than 5 nodes have labels or the last 2 element lookups missed; the result is then an object with nodes and vision.marks instead of an array. Ignored when include_vision is true. Never captures FLAG_SECURE screens. Default: false.",
+            "type": "boolean"
+          },
           "device_serial": {
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
@@ -161,6 +171,11 @@
       "name": "android_tap_element",
       "parameters": {
         "properties": {
+          "auto_vision_fallback": {
+            "default": false,
+            "description": "When true, the second consecutive 'element not found' answer also returns a compressed screenshot with numbered boxes around the clickable elements. Never captures FLAG_SECURE screens. Default: false.",
+            "type": "boolean"
+          },
           "content_desc": {
             "description": "Case-insensitive substring match against accessibility content-desc.",
             "type": "string"
@@ -169,6 +184,11 @@
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
           },
+          "natural_timing": {
+            "default": false,
+            "description": "QA input variation, off by default: taps 4-10 px away from the centre but always inside the element's bounds, and holds the touch for 60-140 ms. Slower than a plain tap.",
+            "type": "boolean"
+          },
           "resource_id": {
             "description": "Substring/suffix match against view resource-id (e.g. 'com.android.settings:id/search_bar').",
             "type": "string"
@@ -176,6 +196,11 @@
           "text": {
             "description": "Case-insensitive text match against visible UI nodes (combined with resource_id/content_desc when multiple selectors are provided).",
             "type": "string"
+          },
+          "timing_seed": {
+            "description": "Seed for natural_timing. Pass the seed from an earlier result to repeat the same variation. Random when omitted.",
+            "minimum": 0,
+            "type": "integer"
           },
           "x": {
             "description": "Horizontal tap position in screen pixels from the left edge (top-left origin 0, 0). Requires y; takes precedence over text/id/desc selectors.",
@@ -209,6 +234,16 @@
             "description": "Optional swipe duration in milliseconds (clamped to 50-5000). When omitted, uses zero-fling daemon timing or 300 ms on ADB shell fallback.",
             "maximum": 5000,
             "minimum": 50,
+            "type": "integer"
+          },
+          "natural_timing": {
+            "default": false,
+            "description": "QA input variation, off by default: varies the duration by up to 15% and draws a slightly curved path between the same end points (a straight one when the daemon is older than 2.6.0 or input goes through adb).",
+            "type": "boolean"
+          },
+          "timing_seed": {
+            "description": "Seed for natural_timing. Pass the seed from an earlier result to repeat the same variation. Random when omitted.",
+            "minimum": 0,
             "type": "integer"
           },
           "x1": {
@@ -253,6 +288,11 @@
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
           },
+          "natural_timing": {
+            "default": false,
+            "description": "QA input variation, off by default: inserts the text character by character with varied pauses, so that text watchers and live search run between keystrokes. Much slower than a plain insert.",
+            "type": "boolean"
+          },
           "press_enter": {
             "default": false,
             "description": "When true, sends Android ENTER (keycode 66) immediately after typing. Default: false.",
@@ -262,6 +302,11 @@
             "description": "Non-empty ASCII or Unicode string to type into the currently focused field.",
             "minLength": 1,
             "type": "string"
+          },
+          "timing_seed": {
+            "description": "Seed for natural_timing. Pass the seed from an earlier result to repeat the same variation. Random when omitted.",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [

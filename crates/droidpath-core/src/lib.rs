@@ -2,6 +2,7 @@
 
 pub mod adb;
 pub mod bridge;
+pub mod input;
 pub mod manager;
 pub mod mcp;
 pub mod protocol;

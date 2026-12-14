@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -5,16 +6,18 @@ use serde_json::{json, Map, Value};
 
 use crate::adb::DroidPathAdbRunner;
 use crate::bridge::{ExploreOutcome, ShadowNavigationOutcome};
+use crate::input::NaturalTiming;
 use crate::manager::DroidPathManager;
 use crate::protocol::ShadowCompactNode;
 use crate::router::{MacroActionExecutor, PathDeviationError};
-use crate::shadow_dom::ShadowTreeIndex;
+use crate::shadow_dom::{BoundsRect, ShadowTreeIndex};
 use crate::spatial_graph::{
     AgenticFeedback, AgenticFeedbackBuilder, AttributedUIAction, HazardCategory,
     HazardousActionClassifier, ScreenLayoutHasher,
 };
 
 use super::screen_info::{parse_rotation, parse_wm_density, parse_wm_size, ScreenInfo};
+use super::som;
 use super::url_guard::validate_open_url;
 use super::xml_fallback::DroidPathUITreeFallbackParser;
 
@@ -155,6 +158,8 @@ pub struct DroidPathMcpServerCore {
     /// bridge and all serials resolve to the synthetic `relay` device id.
     pub relay_mode: bool,
     trace: Option<Arc<super::trace::TraceWriter>>,
+    /// Consecutive "element not found" answers, for `auto_vision_fallback`.
+    miss_streak: AtomicU32,
 }
 
 impl DroidPathMcpServerCore {
@@ -168,6 +173,7 @@ impl DroidPathMcpServerCore {
             adb_runner,
             relay_mode: false,
             trace: None,
+            miss_streak: AtomicU32::new(0),
         }
     }
 
@@ -362,6 +368,11 @@ impl DroidPathMcpServerCore {
                             "default": true,
                             "description": "When true, tries known graph routes before performing live on-screen scrolling search. Default: true."
                         },
+                        "auto_vision_fallback": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "When true, the second consecutive miss also returns a compressed screenshot with numbered boxes around the clickable elements. Never captures FLAG_SECURE screens. Default: false."
+                        },
                         "device_serial": serial_prop
                     },
                     "required": ["target"]
@@ -398,6 +409,11 @@ impl DroidPathMcpServerCore {
                             "maximum": 85,
                             "default": 50,
                             "description": "JPEG compression quality (10-85) when include_vision is true. Lower values minimize multimodal token and bandwidth overhead. Default: 50."
+                        },
+                        "auto_vision_fallback": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "When true, attaches a compressed screenshot with numbered boxes around the clickable elements, but only if fewer than 5 nodes have labels or the last 2 element lookups missed; the result is then an object with nodes and vision.marks instead of an array. Ignored when include_vision is true. Never captures FLAG_SECURE screens. Default: false."
                         },
                         "device_serial": serial_prop
                     },
@@ -471,6 +487,21 @@ impl DroidPathMcpServerCore {
                             "type": "string",
                             "description": "Case-insensitive substring match against accessibility content-desc."
                         },
+                        "natural_timing": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "QA input variation, off by default: taps 4-10 px away from the centre but always inside the element's bounds, and holds the touch for 60-140 ms. Slower than a plain tap."
+                        },
+                        "timing_seed": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Seed for natural_timing. Pass the seed from an earlier result to repeat the same variation. Random when omitted."
+                        },
+                        "auto_vision_fallback": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "When true, the second consecutive 'element not found' answer also returns a compressed screenshot with numbered boxes around the clickable elements. Never captures FLAG_SECURE screens. Default: false."
+                        },
                         "device_serial": serial_prop
                     },
                     "required": []
@@ -516,6 +547,16 @@ impl DroidPathMcpServerCore {
                             "default": 300,
                             "description": "Optional swipe duration in milliseconds (clamped to 50-5000). When omitted, uses zero-fling daemon timing or 300 ms on ADB shell fallback."
                         },
+                        "natural_timing": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "QA input variation, off by default: varies the duration by up to 15% and draws a slightly curved path between the same end points (a straight one when the daemon is older than 2.6.0 or input goes through adb)."
+                        },
+                        "timing_seed": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Seed for natural_timing. Pass the seed from an earlier result to repeat the same variation. Random when omitted."
+                        },
                         "device_serial": serial_prop
                     },
                     "required": ["x1", "y1", "x2", "y2"]
@@ -543,6 +584,16 @@ impl DroidPathMcpServerCore {
                             "type": "boolean",
                             "default": false,
                             "description": "When true, sends Android ENTER (keycode 66) immediately after typing. Default: false."
+                        },
+                        "natural_timing": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "QA input variation, off by default: inserts the text character by character with varied pauses, so that text watchers and live search run between keystrokes. Much slower than a plain insert."
+                        },
+                        "timing_seed": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Seed for natural_timing. Pass the seed from an earlier result to repeat the same variation. Random when omitted."
                         },
                         "device_serial": serial_prop
                     },
@@ -868,6 +919,7 @@ impl DroidPathMcpServerCore {
             Ok(res) => res,
             Err(err) => McpToolResult::text(format!("Tool '{name}' error: {err}"), true),
         };
+        let result = self.track_misses(name, arguments, result).await;
         if tracked && !result.is_error {
             if let Some(state_after) = self.state_after(before).await {
                 let mut text = result.text;
@@ -881,6 +933,219 @@ impl DroidPathMcpServerCore {
             }
         }
         result
+    }
+
+    /// Counts consecutive misses of the element-finding tools. With
+    /// `auto_vision_fallback` the second miss in a row gets a marked screenshot.
+    async fn track_misses(
+        &self,
+        name: &str,
+        arguments: &Map<String, Value>,
+        result: McpToolResult,
+    ) -> McpToolResult {
+        if !matches!(
+            name,
+            "android_tap_element"
+                | "android_long_press"
+                | "android_explore_and_click"
+                | "android_navigate_to_node"
+        ) {
+            return result;
+        }
+        let payload = serde_json::from_str::<Value>(&result.text).ok();
+        let missed = payload
+            .as_ref()
+            .and_then(|v| v.get("status"))
+            .and_then(Value::as_str)
+            .is_some_and(|status| {
+                matches!(
+                    status,
+                    "element_not_found" | "needs_selection" | "target_not_found" | "no_route"
+                )
+            });
+        if !missed {
+            if !result.is_error {
+                self.miss_streak.store(0, Ordering::Relaxed);
+            }
+            return result;
+        }
+        let misses = self.miss_streak.fetch_add(1, Ordering::Relaxed) + 1;
+        let enabled = arguments
+            .get("auto_vision_fallback")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let (Some(payload), true) = (payload, enabled && misses >= som::MISS_THRESHOLD) else {
+            return result;
+        };
+        let nodes = match self.manager.bridge.dom_state.current_index().await {
+            Some(index) => index.compact_nodes.clone(),
+            None => Vec::new(),
+        };
+        let requested = arguments
+            .get("device_serial")
+            .or_else(|| arguments.get("serial"))
+            .and_then(Value::as_str);
+        let Ok(serial) = self.resolve_serial(requested).await else {
+            return result;
+        };
+        self.attach_marked_frame(
+            payload,
+            &nodes,
+            "consecutive_misses",
+            &serial,
+            (540, 50),
+            result.is_error,
+        )
+        .await
+    }
+
+    /// Adds a screenshot with numbered boxes around the clickable nodes.
+    /// `FLAG_SECURE` screens are never captured.
+    async fn attach_marked_frame(
+        &self,
+        mut payload: Value,
+        nodes: &[ShadowCompactNode],
+        reason: &str,
+        serial: &str,
+        (max_width, quality): (i32, i32),
+        is_error: bool,
+    ) -> McpToolResult {
+        let bridge = &self.manager.bridge;
+        if bridge.dom_state.is_secure_screen_active().await {
+            payload["vision"] = json!({
+                "included": false,
+                "fallback_reason": reason,
+                "blocked_reason": "FLAG_SECURE",
+            });
+            return McpToolResult::text(payload.to_string(), is_error);
+        }
+        let _ = bridge
+            .client
+            .wait_for_hello(std::time::Duration::from_millis(150))
+            .await;
+        let frame = bridge
+            .client
+            .request_vision_frame(max_width, quality, std::time::Duration::from_secs(3))
+            .await;
+        let (frame, data) = match frame {
+            Ok(mut f) if f.ok && f.data_base64.as_deref().is_some_and(|d| !d.is_empty()) => {
+                let data = f.data_base64.take().unwrap_or_default();
+                (f, data)
+            }
+            Ok(f) => {
+                payload["vision"] = json!({
+                    "included": false,
+                    "fallback_reason": reason,
+                    "blocked_reason": f.blocked_reason,
+                    "error": f.error,
+                });
+                return McpToolResult::text(payload.to_string(), is_error);
+            }
+            Err(e) => {
+                payload["vision"] = json!({
+                    "included": false,
+                    "fallback_reason": reason,
+                    "error": e.to_string(),
+                });
+                return McpToolResult::text(payload.to_string(), is_error);
+            }
+        };
+        let mut marks = som::clickable_marks(nodes);
+        for m in &mut marks {
+            m.label = ScreenLayoutHasher::redact_pii(&m.label);
+        }
+        let device_width = self
+            .device_width(serial, nodes, frame.width > frame.height)
+            .await;
+        // Decoding and encoding a JPEG is CPU work: keep it off the async threads.
+        let drawn = {
+            let (data, marks) = (data.clone(), marks.clone());
+            tokio::task::spawn_blocking(move || {
+                som::annotate_jpeg(&data, &marks, device_width, quality)
+            })
+            .await
+            .unwrap_or_else(|e| Err(e.to_string()))
+        };
+        payload["vision"] = json!({
+            "included": true,
+            "fallback_reason": reason,
+            "mime_type": frame.mime_type,
+            "width": frame.width,
+            "height": frame.height,
+        });
+        let image = match drawn {
+            Ok(image) => {
+                payload["vision"]["marks"] = json!(marks);
+                image
+            }
+            // An unmarked frame is still better than none.
+            Err(e) => {
+                payload["vision"]["marks_error"] = json!(e);
+                data
+            }
+        };
+        McpToolResult::text_with_image(payload.to_string(), image, frame.mime_type, is_error)
+    }
+
+    /// Screen width that node coordinates refer to, in the current rotation.
+    async fn device_width(
+        &self,
+        serial: &str,
+        nodes: &[ShadowCompactNode],
+        landscape: bool,
+    ) -> i32 {
+        if !self.relay_mode {
+            let size = self
+                .manager
+                .action_executor()
+                .shell_query(serial, &["wm", "size"])
+                .await;
+            if let Some((w, h)) = size.ok().as_deref().and_then(parse_wm_size) {
+                return if landscape { w.max(h) } else { w.min(h) };
+            }
+        }
+        nodes
+            .iter()
+            .filter_map(|n| ShadowTreeIndex::parse_bounds_rect(&n.bounds))
+            .map(|b| b.max_x)
+            .max()
+            .unwrap_or(1080)
+    }
+
+    /// Bounds of the smallest clickable node under `(x, y)`.
+    fn clickable_bounds_at(nodes: &[ShadowCompactNode], x: i32, y: i32) -> Option<BoundsRect> {
+        nodes
+            .iter()
+            .filter(|n| n.clickable)
+            .filter_map(|n| ShadowTreeIndex::parse_bounds_rect(&n.bounds))
+            .filter(|b| (b.min_x..b.max_x).contains(&x) && (b.min_y..b.max_y).contains(&y))
+            .min_by_key(|b| i64::from(b.max_x - b.min_x) * i64::from(b.max_y - b.min_y))
+    }
+
+    /// Plain tap, or a varied one when `natural` is set. Returns the point hit.
+    async fn tap_at(
+        &self,
+        serial: &str,
+        x: i32,
+        y: i32,
+        bounds: Option<BoundsRect>,
+        natural: Option<&mut NaturalTiming>,
+    ) -> Result<(i32, i32), String> {
+        let executor = self.manager.action_executor();
+        let Some(timing) = natural else {
+            executor
+                .dispatch_tap(serial, x, y)
+                .await
+                .map_err(|e| e.to_string())?;
+            return Ok((x, y));
+        };
+        let (tx, ty) = timing.tap_point(x, y, bounds);
+        // A zero-length swipe is a touch held for the given time.
+        executor
+            .dispatch_long_press(serial, tx, ty, timing.tap_duration_ms())
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok((tx, ty))
     }
 
     /// Sequence number plus semantic layout hash of the current tree.
@@ -946,6 +1211,14 @@ impl DroidPathMcpServerCore {
                 .map(|n| n as i32)
         };
         let get_bool = |k: &str| arguments.get(k).and_then(Value::as_bool);
+        let mut natural = get_bool("natural_timing")
+            .unwrap_or(false)
+            .then(|| NaturalTiming::new(arguments.get("timing_seed").and_then(Value::as_u64)));
+        // Reported with the result, so that a failing QA run can be repeated.
+        let timing_note = natural
+            .as_ref()
+            .map(|t| format!(" natural_timing seed={}.", t.seed()))
+            .unwrap_or_default();
 
         match name {
             "android_graph_stats" => {
@@ -1044,6 +1317,22 @@ impl DroidPathMcpServerCore {
                         DroidPathUITreeFallbackParser::parse(&xml)
                     }
                 };
+
+                if !include_vision && get_bool("auto_vision_fallback").unwrap_or(false) {
+                    let misses = self.miss_streak.load(Ordering::Relaxed);
+                    if let Some(reason) = som::fallback_reason(&nodes, misses) {
+                        return Ok(self
+                            .attach_marked_frame(
+                                json!({ "nodes": &nodes }),
+                                &nodes,
+                                reason,
+                                &serial,
+                                (vision_max_width, vision_quality),
+                                false,
+                            )
+                            .await);
+                    }
+                }
 
                 if !include_vision {
                     // Only the cached path can be stale; the XML fallback is
@@ -1311,12 +1600,18 @@ impl DroidPathMcpServerCore {
                         AttributedUIAction::tap(format!("({x},{y})"), Some(x), Some(y))
                     };
                     self.manager.record_action(attributed).await;
-                    self.manager
-                        .action_executor()
-                        .dispatch_tap(&serial, x, y)
-                        .await
-                        .map_err(|e| e.to_string())?;
-                    return Ok(McpToolResult::text(format!("Tapped at ({x}, {y})."), false));
+                    let bounds = match (
+                        &natural,
+                        self.manager.bridge.dom_state.current_index().await,
+                    ) {
+                        (Some(_), Some(idx)) => Self::clickable_bounds_at(&idx.compact_nodes, x, y),
+                        _ => None,
+                    };
+                    let (x, y) = self.tap_at(&serial, x, y, bounds, natural.as_mut()).await?;
+                    return Ok(McpToolResult::text(
+                        format!("Tapped at ({x}, {y}).{timing_note}"),
+                        false,
+                    ));
                 }
 
                 let text_q = get_str("text");
@@ -1406,21 +1701,22 @@ impl DroidPathMcpServerCore {
                     (!m.content_desc.is_empty()).then(|| m.content_desc.clone());
                 self.manager.record_action(act).await;
 
-                self.manager
-                    .action_executor()
-                    .dispatch_tap(&serial, m.center_x, m.center_y)
-                    .await
-                    .map_err(|e| e.to_string())?;
+                let (x, y) = self
+                    .tap_at(
+                        &serial,
+                        m.center_x,
+                        m.center_y,
+                        ShadowTreeIndex::parse_bounds_rect(&m.bounds),
+                        natural.as_mut(),
+                    )
+                    .await?;
                 let display_name = if !m.text.is_empty() {
                     &m.text
                 } else {
                     &m.resource_id
                 };
                 Ok(McpToolResult::text(
-                    format!(
-                        "Tapped '{display_name}' at ({}, {}).",
-                        m.center_x, m.center_y
-                    ),
+                    format!("Tapped '{display_name}' at ({x}, {y}).{timing_note}"),
                     false,
                 ))
             }
@@ -1631,6 +1927,27 @@ impl DroidPathMcpServerCore {
                         Some(effective_dur),
                     ))
                     .await;
+                if let Some(timing) = natural.as_mut() {
+                    let plan = timing.swipe((x1, y1), (x2, y2), effective_dur);
+                    let curved = executor
+                        .dispatch_natural_swipe(
+                            &serial,
+                            (x1, y1),
+                            (x2, y2),
+                            plan,
+                            crate::adb::DroidPathActionExecutor::DEFAULT_ZERO_FLING_HOLD_MS,
+                        )
+                        .await
+                        .map_err(|e| e.to_string())?;
+                    let path = if curved { "curved" } else { "straight" };
+                    return Ok(McpToolResult::text(
+                        format!(
+                            "Swiped ({x1},{y1}) -> ({x2},{y2}) in {}ms ({path}).{timing_note}",
+                            plan.duration_ms
+                        ),
+                        false,
+                    ));
+                }
                 executor
                     .dispatch_swipe(
                         &serial,
@@ -1665,14 +1982,24 @@ impl DroidPathMcpServerCore {
                 self.manager
                     .record_action(AttributedUIAction::type_text(text, press_enter))
                     .await;
-                self.manager
-                    .action_executor()
-                    .dispatch_type_text(&serial, text, press_enter)
-                    .await
-                    .map_err(|e| e.to_string())?;
+                let executor = self.manager.action_executor();
+                match natural.as_mut() {
+                    Some(timing) => {
+                        let plan = timing.typing_plan(text);
+                        executor
+                            .dispatch_natural_type_text(&serial, &plan, press_enter)
+                            .await
+                    }
+                    None => {
+                        executor
+                            .dispatch_type_text(&serial, text, press_enter)
+                            .await
+                    }
+                }
+                .map_err(|e| e.to_string())?;
                 Ok(McpToolResult::text(
                     format!(
-                        "Typed {} characters{}.",
+                        "Typed {} characters{}.{timing_note}",
                         text.chars().count(),
                         if press_enter { " + ENTER" } else { "" }
                     ),
@@ -1831,6 +2158,9 @@ impl DroidPathMcpServerCore {
                     json!({
                         "status": "launched",
                         "package": package,
+                        // False when a permission dialog, a lock screen or a
+                        // splash from another package is still in front.
+                        "foreground_confirmed": foreground.contains(package),
                         "state_after": { "foreground": foreground },
                     })
                     .to_string(),
@@ -1858,9 +2188,22 @@ impl DroidPathMcpServerCore {
                 let deadline = started + std::time::Duration::from_millis(timeout_ms);
                 let mut seq = dom.snapshot_seq().await.unwrap_or(0);
                 loop {
-                    let matched = dom
-                        .current_index()
-                        .await
+                    if dom.is_secure_screen_active().await {
+                        return Ok(McpToolResult::text(
+                            json!({
+                                "status": "secure_screen_active",
+                                "code": "SECURE_SCREEN_ACTIVE",
+                                "elapsed_ms": started.elapsed().as_millis() as u64,
+                            })
+                            .to_string(),
+                            false,
+                        ));
+                    }
+                    let index = dom.current_index().await;
+                    // Without a tree nothing is known: "not matched" must not
+                    // be reported as "disappeared".
+                    let has_tree = index.is_some();
+                    let matched = index
                         .map(|index| {
                             index.compact_nodes.iter().any(|node| {
                                 let hit = |query: Option<&str>, value: &str| {
@@ -1872,7 +2215,7 @@ impl DroidPathMcpServerCore {
                             })
                         })
                         .unwrap_or(false);
-                    if matched != want_gone {
+                    if has_tree && matched != want_gone {
                         return Ok(McpToolResult::text(
                             json!({
                                 "status": if want_gone { "disappeared" } else { "appeared" },
@@ -1888,6 +2231,7 @@ impl DroidPathMcpServerCore {
                             json!({
                                 "status": "timeout",
                                 "matched": matched,
+                                "has_ui_tree": has_tree,
                                 "timeout_ms": timeout_ms,
                             })
                             .to_string(),

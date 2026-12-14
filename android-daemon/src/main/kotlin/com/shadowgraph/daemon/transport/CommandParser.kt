@@ -22,6 +22,7 @@ object CommandParser {
     private const val MIN_SWIPE_DURATION_MS = 10L
     private const val MAX_SWIPE_DURATION_MS = 10_000L
     private const val MAX_SWIPE_HOLD_MS = 1_000L
+    private const val MAX_SWIPE_CURVE_PX = 200L
     private const val MIN_KEYCODE = 1
     private const val MAX_KEYCODE = 1024
 
@@ -121,6 +122,17 @@ object CommandParser {
             raw
         }
 
+        val curvePx = if (fields["curve_px"] == null) {
+            0L
+        } else {
+            val raw = fields["curve_px"] as? Long
+                ?: return InboundCommand.Unknown(line, "invalid_curve_px", id = replyId, cmd = "swipe")
+            if (raw !in -MAX_SWIPE_CURVE_PX..MAX_SWIPE_CURVE_PX) {
+                return InboundCommand.Unknown(line, "curve_px_out_of_range", id = replyId, cmd = "swipe")
+            }
+            raw
+        }
+
         return InboundCommand.Swipe(
             id = id,
             x1 = x1,
@@ -128,7 +140,8 @@ object CommandParser {
             x2 = x2,
             y2 = y2,
             durationMs = durationMs,
-            holdMs = holdMs
+            holdMs = holdMs,
+            curvePx = curvePx.toInt()
         )
     }
 
