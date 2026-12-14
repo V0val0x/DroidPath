@@ -52,7 +52,7 @@ def _mcp_wrapper(tmp_path: Path) -> Path:
     return wrapper
 
 
-def _run_generated(tmp_path: Path, source: str) -> subprocess.CompletedProcess:
+def _run_generated(tmp_path: Path, source: str) -> subprocess.CompletedProcess[str]:
     test_file = tmp_path / "test_generated.py"
     test_file.write_text(source, encoding="utf-8")
     env = os.environ.copy()

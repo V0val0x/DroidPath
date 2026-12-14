@@ -114,9 +114,12 @@ def device(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNa
     script = tmp_path / "fake_adb.py"
     script.write_text(FAKE_ADB, encoding="utf-8")
     log = tmp_path / "adb.log"
-    adb = tmp_path / "adb"
-    adb.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
-    adb.chmod(0o755)
+    adb = tmp_path / ("adb.cmd" if sys.platform == "win32" else "adb")
+    if sys.platform == "win32":
+        adb.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
+    else:
+        adb.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
+        adb.chmod(0o755)
     monkeypatch.setenv("FAKE_DEVICE_ROOT", str(root))
     monkeypatch.setenv("FAKE_ADB_LOG", str(log))
     monkeypatch.delenv("FAKE_ADB_INDEXED", raising=False)
@@ -130,10 +133,10 @@ def _local(tmp_path: Path, name: str = "clip.mp4", data: bytes = b"media-bytes")
     return path
 
 
-def _logged(device: SimpleNamespace) -> list:
+def _logged(device: SimpleNamespace) -> list[list[str]]:
     if not device.log.exists():
         return []
-    return [json.loads(line) for line in device.log.read_text().splitlines()]
+    return [json.loads(line) for line in device.log.read_text(encoding="utf-8").splitlines()]
 
 
 def test_push_video_and_image_go_to_their_droidpath_folders(

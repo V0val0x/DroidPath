@@ -1432,7 +1432,9 @@ test("export-test forwards its arguments unchanged to the Python SDK", async () 
     }),
     0
   );
-  assert.deepEqual(viaCli.calls[0].args, ["-m", "droidpath", "export-test", "macro.json", "--out", "-"]);
+  // Windows starts the launcher as `py -3`.
+  const forwarded = viaCli.calls[0].args.filter((arg) => arg !== "-3");
+  assert.deepEqual(forwarded, ["-m", "droidpath", "export-test", "macro.json", "--out", "-"]);
 });
 
 test("export-test returns the child exit code and explains a missing SDK", async () => {

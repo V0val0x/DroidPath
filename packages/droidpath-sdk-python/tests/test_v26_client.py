@@ -81,13 +81,12 @@ def test_timing_and_vision_flags_are_opt_in() -> None:
 
 def test_timing_seed_without_natural_timing_is_rejected() -> None:
     recorder = Recorder()
-    for call in (
-        lambda: recorder.tap_element(text="OK", timing_seed=1),
-        lambda: recorder.swipe(0, 0, 10, 10, timing_seed=1),
-        lambda: recorder.type_text("hi", timing_seed=1),
-    ):
-        with pytest.raises(ValueError, match="timing_seed"):
-            call()
+    with pytest.raises(ValueError, match="timing_seed"):
+        recorder.tap_element(text="OK", timing_seed=1)
+    with pytest.raises(ValueError, match="timing_seed"):
+        recorder.swipe(0, 0, 10, 10, timing_seed=1)
+    with pytest.raises(ValueError, match="timing_seed"):
+        recorder.type_text("hi", timing_seed=1)
 
 
 def test_timing_and_vision_values_are_type_checked() -> None:
