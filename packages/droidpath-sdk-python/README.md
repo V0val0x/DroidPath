@@ -66,9 +66,10 @@ image = result.image         # ImageContent | None
 image.save("screen.jpg")     # decode base64 and write
 ```
 
-`navigate_to_node` and `explore_and_click` return structured statuses
-(`arrived`, `needs_selection`, `requires_confirmation`, `secure_screen_active`,
-`no_route`, ...) instead of raising, so agent loops can branch on them:
+`navigate_to_node`, `explore_and_click` and the direct input methods return
+structured statuses (`arrived`, `needs_selection`, `requires_confirmation`,
+`secure_screen_active`, `no_route`, ...) instead of raising, so agent loops can
+branch on them:
 
 ```python
 result = client.explore_and_click("Send")
@@ -80,6 +81,13 @@ elif result.status == "needs_selection":
     for candidate in result.data["candidates"][:20]:
         print(candidate)
 ```
+
+`tap_element` and `set_slider` accept `confirmed=True` after a human approves a
+hazardous target; without it they return `requires_confirmation`. All six direct
+input methods (`tap_element`, `long_press`, `set_slider`, `swipe`, `type_text`,
+`keyevent`) return `secure_screen_active` on secure screens, where safe keys
+(Home, Back, volume, power, recents, wake) still work. Recorded macros never
+store or replay an approval.
 
 ## QA input variation
 

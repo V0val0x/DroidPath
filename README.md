@@ -43,7 +43,7 @@ Control an Android phone from your AI agent. DroidPath runs a known route as one
 
 Full table with per-source notes: [docs/comparison.md](docs/comparison.md).
 
-**Safety in plain words.** Start in Approval Mode, where you approve each tool call in your MCP client. Move to Autopilot, where the client auto-approves ordinary calls, once you trust a flow. Both are settings of the MCP client, not a DroidPath switch. In both modes `android_navigate_to_node`, `android_explore_and_click` and `android_long_press` by label stop with `requires_confirmation` on payments, transfers, sends and deletes. On `FLAG_SECURE` screens `android_navigate_to_node`, `android_explore_and_click` and `android_wait_for` stop with `secure_screen_active`, and screenshots are blocked. `android_tap_element`, `android_long_press`, `android_swipe`, `android_type_text`, `android_keyevent` and `android_set_slider` do not check for a secure screen, so an agent must still stop when it sees `secure_screen_active`. Limit: `android_tap_element` and raw coordinate taps are not checked for hazardous labels.
+**Safety in plain words.** Start in Approval Mode, where you approve each tool call in your MCP client. Move to Autopilot, where the client auto-approves ordinary calls, once you trust a flow. Both are settings of the MCP client, not a DroidPath switch. In both modes navigation, exploring, taps, long presses and sliders stop with `requires_confirmation` on payments, transfers, sends and deletes, raw coordinates included. `confirmed: true` lets the action through after a person approves it. On `FLAG_SECURE` screens those tools, plus waiting, swiping, typing and key presses, stop with `secure_screen_active`, and screenshots are blocked. Home, Back, volume and power still work there. Limits: swipes are not checked for hazardous labels, ENTER can send a message without a check, coordinates cannot be judged without a fresh accessibility tree, and hazard words cover English and Russian only.
 
 ## Install
 
@@ -94,7 +94,7 @@ A pure Vision-Language Model (VLM) loop that takes a screenshot at every tap nee
 - **Anthropic Computer-Use Adapter (`droidpath[computer-use]`):** Drop-in `computer_toolset_20260801` and `computer_20250124` backend combining live UI trees + compressed JPEGs with DroidPath safety gates.
 - **Self-Hostable WebSocket Cloud Relay (`droidpath-relay`, `--relay`):** Outbound WebSocket NAT traversal from `android-daemon --relay` to `droidpath-mcp --relay` with separate device/client tokens, zero inbound ports and no `adb forward`.
 - **Headless Docker-Android Fleets:** Scale parallel autonomous agents inside headless Linux containers with ephemeral non-colliding daemon ports (`--daemon-port 0`), `ADB_SERVER_SOCKET` routing, `sys.boot_completed` synchronization, and graceful `SIGTERM` shutdown.
-- **Safety & Privacy by Construction:** Mandatory Human-in-the-Loop (`requires_confirmation`) gating for hazardous actions (payments, transfers, deletes), `FLAG_SECURE` stops in navigation, explore and wait with screenshots blocked, on-device password masking, and Luhn card / OTP PII redaction before hashing or persistence.
+- **Safety & Privacy by Construction:** Mandatory Human-in-the-Loop (`requires_confirmation`) gating for hazardous actions (payments, transfers, deletes), `FLAG_SECURE` stops in navigation, explore, wait and direct input with screenshots blocked, on-device password masking, and Luhn card / OTP PII redaction before hashing or persistence.
 
 ---
 
@@ -298,7 +298,7 @@ See [**docs/headless-docker.md**](docs/headless-docker.md) for fleet scaling and
 
 ## Standardized Agent Tool Surface (15 Tools)
 
-The 15 tools in release 2.5.2 are exposed consistently across MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`), and Anthropic (`schemas/anthropic-tools.json`):
+The 15 tools in release 2.6.0 are exposed consistently across MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`), and Anthropic (`schemas/anthropic-tools.json`):
 
 | Tool | Role |
 |---|---|
@@ -360,7 +360,7 @@ The full comparison, with per-source notes, is in [docs/comparison.md](docs/comp
 │  droidpath-mcp & droidpath-core (Native Rust, Zero JVM, ~2 MB)             │
 │  • Layer 3 A* Spatial Graph Router & Persistent shadow_graph.json          │
 │  • Self-Correcting Agentic Feedback Loop (Delta + PII-Redacted Ranking)    │
-│  • Hazardous HITL Gatekeeper & FLAG_SECURE Stops (Nav/Explore/Wait)        │
+│  • Hazardous HITL Gatekeeper & FLAG_SECURE Stops (Nav/Explore/Wait/Input)  │
 └───────────┬──────────────────────────────────────────┬─────────────────────┘
             │ Loopback TCP NDJSON (:27189 or :0)       │ --relay (WSS Outbound)
             ▼                                          ▼

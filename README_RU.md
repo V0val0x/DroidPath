@@ -43,7 +43,7 @@
 
 Полная таблица с источниками: [docs/comparison.md](docs/comparison.md).
 
-**Безопасность простыми словами.** Начните в режиме Approval Mode, где вы подтверждаете каждый вызов инструмента в своём MCP-клиенте. Переходите в Autopilot, где клиент сам подтверждает обычные вызовы, когда доверяете сценарию. Это настройки MCP-клиента, а не переключатель DroidPath. В обоих режимах `android_navigate_to_node`, `android_explore_and_click` и `android_long_press` по метке останавливаются с `requires_confirmation` на платежах, переводах, отправках и удалениях. На экранах `FLAG_SECURE` `android_navigate_to_node`, `android_explore_and_click` и `android_wait_for` останавливаются с `secure_screen_active`, а скриншоты блокируются. `android_tap_element`, `android_long_press`, `android_swipe`, `android_type_text`, `android_keyevent` и `android_set_slider` не проверяют защищённый экран, поэтому агент всё равно должен остановиться, увидев `secure_screen_active`. Ограничение: `android_tap_element` и тапы по координатам не проверяются на опасные метки.
+**Безопасность простыми словами.** Начните в режиме Approval Mode, где вы подтверждаете каждый вызов инструмента в своём MCP-клиенте. Переходите в Autopilot, где клиент сам подтверждает обычные вызовы, когда доверяете сценарию. Это настройки MCP-клиента, а не переключатель DroidPath. В обоих режимах навигация, исследование, нажатия, долгие нажатия и слайдеры останавливаются с `requires_confirmation` на платежах, переводах, отправках и удалениях, в том числе по координатам. `confirmed: true` пропускает действие после согласия человека. На экранах `FLAG_SECURE` эти инструменты, а также ожидание, свайпы, ввод текста и клавиши останавливаются с `secure_screen_active`, скриншоты заблокированы. «Домой», «Назад», громкость и питание там работают. Ограничения: свайпы не проверяются на опасные метки, ENTER может отправить сообщение без проверки, координаты нельзя оценить без свежего дерева доступности, а опасные слова известны только на английском и русском.
 
 ## Установка
 
@@ -74,11 +74,11 @@ Python SDK (PyPI): `pip install droidpath`
 
 ## Что входит
 
-*Shadow DOM стриминг, Персистентный A\* символьный UI-роутер, 15 MCP-инструментов (15 в релизе 2.5.2) и Python SDK, Anthropic Computer-Use адаптер, Self-hosted WebSocket Cloud Relay, Standalone Companion APK + локальный JNI A\**
+*Shadow DOM стриминг, Персистентный A\* символьный UI-роутер, 15 MCP-инструментов (15 в релизе 2.6.0) и Python SDK, Anthropic Computer-Use адаптер, Self-hosted WebSocket Cloud Relay, Standalone Companion APK + локальный JNI A\**
 
 Построен на кроссплатформенном Rust (`droidpath-core`) без JVM, компактном нативном MCP CLI (`droidpath-mcp`, ~2 МБ), Tauri v2 Desktop HUD со встроенным зеркалом экрана (Windows, Linux Wayland/X11, macOS) и нативных установщиках в 1 клик с проверкой SHA-256 (`install.sh` / `install.ps1`). Формат `~/.droidpath/shadow_graph.json` совместим с нативным macOS-приложением [**AndOnMac**](https://github.com/V0val0x/AndOnMac).
 
-> **Версии и инструменты.** В релизе **2.5.2** доступны **15 MCP-инструментов** (см. [список инструментов](#стандартизированный-набор-инструментов-15-в-релизе-252)).
+> **Версии и инструменты.** В релизе **2.6.0** доступны **15 MCP-инструментов** (см. [список инструментов](#стандартизированный-набор-инструментов-15-в-релизе-260)).
 
 ---
 
@@ -98,7 +98,7 @@ Python SDK (PyPI): `pip install droidpath`
 - **Anthropic Computer-Use адаптер (`droidpath[computer-use]`):** drop-in бэкенд для `computer_toolset_20260801` и `computer_20250124`: живое дерево UI + сжатый JPEG + проверки безопасности DroidPath.
 - **Self-hosted WebSocket Cloud Relay (`droidpath-relay`, `--relay`):** исходящее WebSocket-соединение для устройств за NAT, раздельные токены устройства и клиента, без входящих портов и `adb forward`.
 - **Headless Docker-Android флоты:** параллельные агенты в контейнерах без GUI: эфемерные порты демона (`--daemon-port 0`), маршрутизация `ADB_SERVER_SOCKET`, ожидание `sys.boot_completed`, корректное завершение по `SIGTERM`.
-- **Безопасность и приватность по построению:** обязательное подтверждение человеком (`requires_confirmation`) для опасных действий (платежи, переводы, удаление), остановка на `FLAG_SECURE` в навигации, explore и wait с блокировкой скриншотов, маскирование паролей на устройстве, очистка номеров карт (Луна) и OTP до хеширования и записи.
+- **Безопасность и приватность по построению:** обязательное подтверждение человеком (`requires_confirmation`) для опасных действий (платежи, переводы, удаление), остановка на `FLAG_SECURE` в навигации, explore, wait и прямом вводе с блокировкой скриншотов, маскирование паролей на устройстве, очистка номеров карт (Луна) и OTP до хеширования и записи.
 
 ---
 
@@ -264,7 +264,7 @@ droidpath mcp --stdio             # Нативный Rust MCP-сервер с а
 
 ## Python SDK (`droidpath`)
 
-Официальный SDK без внешних зависимостей оборачивает MCP-инструменты типизированными методами (15 в релизе 2.5.2), добавляет переносимые макросы, SQLite-память агента и мост Chrome DevTools:
+Официальный SDK без внешних зависимостей оборачивает MCP-инструменты типизированными методами (15 в релизе 2.6.0), добавляет переносимые макросы, SQLite-память агента и мост Chrome DevTools:
 
 ```bash
 pip install droidpath
@@ -413,9 +413,9 @@ docker compose -f docker-compose.headless.yml up --build -d
 
 ---
 
-## Стандартизированный набор инструментов (15 в релизе 2.5.2)
+## Стандартизированный набор инструментов (15 в релизе 2.6.0)
 
-Релиз **2.5.2** содержит **15 инструментов**. Набор одинаков в MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`) и Anthropic (`schemas/anthropic-tools.json`):
+Релиз **2.6.0** содержит **15 инструментов**. Набор одинаков в MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`) и Anthropic (`schemas/anthropic-tools.json`):
 
 | Инструмент | Роль |
 |---|---|
@@ -477,7 +477,7 @@ droidpath-mcp trace view ~/.droidpath/traces/trace-<время>-<id>.jsonl [--ou
 │  droidpath-mcp и droidpath-core (нативный Rust, без JVM, ~2 МБ)            │
 │  • Layer 3: A* роутер по Spatial Graph, персистентный shadow_graph.json    │
 │  • Самокорректирующаяся обратная связь (дельта + PII-очищенный рейтинг)    │
-│  • Шлюз HITL и остановка на FLAG_SECURE (навигация/explore/wait)           │
+│  • Шлюз HITL и остановка на FLAG_SECURE (навигация/explore/wait и ввод)    │
 └───────────┬──────────────────────────────────────────┬─────────────────────┘
             │ Loopback TCP NDJSON (:27189 или :0)      │ --relay (исходящий WSS)
             ▼                                          ▼
@@ -495,7 +495,7 @@ droidpath-mcp trace view ~/.droidpath/traces/trace-<время>-<id>.jsonl [--ou
 
 1. **Layer 1: Kotlin Shadow DOM демон (`android-daemon/`).** Единый single-DEX JAR, запускается через `app_process` без установки APK. Выполняет нативный ввод `tap` / `swipe` / `keyevent` через `UiAutomation` по loopback TCP (с запасным путём через `adb`). Привязывает сокет строго к `127.0.0.1`, маскирует поля паролей в `***` до отправки, стримит полные снимки и инкрементальные NDJSON-диффы, привязывается к основному окну приложения под оверлеями `com.android.systemui` и шлёт события `SECURE_SCREEN_ACTIVE` / `SECURE_SCREEN_CLEARED` при `FLAG_SECURE` или биометрии.
 2. **Layer 2: ядро на Rust (`crates/droidpath-core`).** FNV-1a 64-bit `ScreenLayoutHasher` очищает часы, даты, цены и прочие динамические токены, номера карт (алгоритм Луна, `<CARD>`) и контекстные OTP-коды (`<OTP>`), декоративные баннеры и системные уведомления. `SpatialGraphEngine` строит мультиграф с компактификацией по Жаккару, классифицирует опасные рёбра, деградирует и удаляет нестабильные рёбра; формат `shadow_graph.json` двусторонне совместим с Swift-приложением AndOnMac. **Seed Graph для Android Settings** (`SeedGraphCatalog`) поставляется предзаполненным: **20 вершин и 19 рёбер** без координат и PII, с EN/RU и cross-OEM алиасами. На новом телефоне `android_navigate_to_node` строит маршрут с первого запуска и по ходу **гидрирует** пройденные seed-вершины в реальные хеши, селекторы и координаты устройства (отключается через `DROIDPATH_DISABLE_SEED_GRAPH=1`).
-3. **Layer 3: A\* роутер, MCP CLI (`crates/droidpath-mcp`) и Desktop HUD (`apps/droidpath-desktop`).** `AStarPathfinder` + `MacroExecutionEngine` с исследованием при холодном старте (`android_explore_and_click` / `auto_explore: true`), восстановлением с пропуском вперёд, размоткой стека экранов, поисковым скроллом, закрытием промо-попапов, смахиванием пуш-уведомлений, подтверждением опасных действий (`requires_confirmation` / `confirmed: true`) и остановкой на `FLAG_SECURE` в навигации, explore и wait. Готовые правила для агентов (`.cursorrules`, `CLAUDE.md`, `GEMINI.md`, [docs/system_prompt.md](docs/system_prompt.md)) ставятся через `packages/droidpath-cli`, чтобы модели работали через Shadow DOM и не спамили `android_screenshot`. **Tauri v2 Desktop HUD** объединяет зеркало экрана, трёхцветный индикатор (красный: автономная работа, жёлтый: ожидание подтверждения HITL, синий: ожидание биометрии / `FLAG_SECURE`) и интерактивный инспектор графа.
+3. **Layer 3: A\* роутер, MCP CLI (`crates/droidpath-mcp`) и Desktop HUD (`apps/droidpath-desktop`).** `AStarPathfinder` + `MacroExecutionEngine` с исследованием при холодном старте (`android_explore_and_click` / `auto_explore: true`), восстановлением с пропуском вперёд, размоткой стека экранов, поисковым скроллом, закрытием промо-попапов, смахиванием пуш-уведомлений, подтверждением опасных действий (`requires_confirmation` / `confirmed: true`) и остановкой на `FLAG_SECURE` в навигации, explore, wait и прямом вводе. Готовые правила для агентов (`.cursorrules`, `CLAUDE.md`, `GEMINI.md`, [docs/system_prompt.md](docs/system_prompt.md)) ставятся через `packages/droidpath-cli`, чтобы модели работали через Shadow DOM и не спамили `android_screenshot`. **Tauri v2 Desktop HUD** объединяет зеркало экрана, трёхцветный индикатор (красный: автономная работа, жёлтый: ожидание подтверждения HITL, синий: ожидание биометрии / `FLAG_SECURE`) и интерактивный инспектор графа.
 
 Сравнение с другими стеками автоматизации Android (Appium, Maestro, `adb` + `uiautomator`, чистый computer-use на скриншотах): [docs/comparison.md](docs/comparison.md). DroidPath совместим по `shadow_graph.json` с нативным macOS-приложением [**AndOnMac**](https://github.com/V0val0x/AndOnMac).
 
@@ -507,7 +507,7 @@ droidpath-mcp trace view ~/.droidpath/traces/trace-<время>-<id>.jsonl [--ou
 
 - **Zero-PII на устройстве и на диске:** поля паролей маскируются в `***` внутри `android-daemon` до стриминга; номера карт (проверка Луна) и OTP-коды заменяются на `<CARD>` / `<OTP>` до хеширования и записи в `shadow_graph.json`.
 - **Строго loopback (`127.0.0.1`):** `android-daemon` и `droidpath-mcp --http` слушают только `127.0.0.1`, проверяют loopback `Origin`/`Host` (RFC 6454) и `Content-Length` (защита от DNS rebinding и CSRF) и поддерживают `Authorization: Bearer <token>`.
-- **Обязательные шлюзы HITL и биометрии:** необратимые действия (`Pay`, `Buy`, `Transfer`, `Send`, `Delete`, `Factory Reset`) останавливаются со статусом `requires_confirmation` до явного `confirmed: true`, а на экранах `FLAG_SECURE` / биометрии `android_navigate_to_node`, `android_explore_and_click` и `android_wait_for` останавливаются с `secure_screen_active`; скриншоты и гибридное зрение там жёстко заблокированы, а остальные инструменты ввода защищённый экран не проверяют.
+- **Обязательные шлюзы HITL и биометрии:** необратимые действия (`Pay`, `Buy`, `Transfer`, `Send`, `Delete`, `Factory Reset`) останавливаются со статусом `requires_confirmation` до явного `confirmed: true`, а на экранах `FLAG_SECURE` / биометрии `android_navigate_to_node`, `android_explore_and_click` и `android_wait_for` останавливаются с `secure_screen_active`; скриншоты и гибридное зрение там жёстко заблокированы, инструменты прямого ввода (`android_tap_element`, `android_long_press`, `android_set_slider`, `android_swipe`, `android_type_text`, `android_keyevent`) тоже останавливаются с `secure_screen_active`, а безопасные клавиши Home, Back, громкость, питание, недавние и пробуждение продолжают работать.
 - **Проверка SHA-256 релизов:** каждый GitHub Release публикует `checksums.txt`; `install.sh`, `install.ps1` и `packages/droidpath-cli` проверяют SHA-256 в режиме fail-closed.
 
 ---

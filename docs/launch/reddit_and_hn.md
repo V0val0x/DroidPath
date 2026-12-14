@@ -69,8 +69,10 @@ The tool surface is 15 tools. The main ones are android_navigate_to_node,
 android_explore_and_click and android_get_ui_tree. A known route runs as one
 call because the A* router executes it on the host. Payments, transfers, sends
 and deletes return requires_confirmation from the navigate and explore tools,
-and the same tools stop on FLAG_SECURE screens until the phone is unlocked.
-Direct input tools such as android_tap_element skip both checks.
+and taps, long presses and sliders return it too for hazardous targets,
+including raw coordinates. All of them, plus swipes, typing and key presses,
+stop on FLAG_SECURE screens until the phone is unlocked. Limit:
+android_swipe is not checked for hazardous labels.
 
 Known limitations: Android only, adb required, no iOS. Fuzzy matching can
 return needs_selection on unlabeled controls. The token and call comparison

@@ -77,7 +77,7 @@ Spatial Graph while an agent works.
 | Port already in use | Run the server with `--daemon-port 0` to pick a free port |
 | The agent cannot find an element | The screen may need scrolling: use `android_explore_and_click`, or inspect with `android_get_ui_tree` |
 | An app shows nothing | Some apps expose little accessibility data; retry with `include_vision: true` |
-| Phone locked or a biometric prompt | Unlock it. Navigation, explore and wait tools stop on `FLAG_SECURE` screens, and screenshots are blocked |
+| Phone locked or a biometric prompt | Unlock it. Navigation, explore, wait and direct input tools stop on `FLAG_SECURE` screens, and screenshots are blocked; safe keys (Home, Back, volume, power, recents, wake) still work |
 | Nothing works after an update | `droidpath-mcp doctor` and `droidpath-mcp --version` |
 
 ## Privacy

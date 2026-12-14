@@ -19,11 +19,14 @@ The last two are human-in-the-loop recipes. Their final step is a hazardous
 action without approval, so the run stops with `requires_confirmation` and a
 person has to decide what happens next.
 
-The stop depends on DroidPath recognizing the button label. It knows English and
-Russian wording, plus the languages listed in
-`crates/droidpath-core/src/spatial_graph/hazard.rs`. With a label it does not know,
-the final step taps the button. Pass a label in a language you have checked, or
-remove the last step.
+The stop depends on DroidPath recognizing the button label. Only English and
+Russian wording is covered in `crates/droidpath-core/src/spatial_graph/hazard.rs`.
+With a label it does not know, the final step taps the button. Pass a label in a
+language you have checked, or remove the last step.
+
+An app that is still drawing its first screen can look like a secure screen and
+stop a recipe with `secure_screen_active`. Check the phone. If nothing needs
+unlocking, run the recipe again once the app is open.
 
 ## Parameters
 

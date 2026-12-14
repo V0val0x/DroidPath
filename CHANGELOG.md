@@ -18,12 +18,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`android_launch_app` `foreground_confirmed`:** the result now says whether the launched package is the foreground window.
 - **`android_wait_for` `has_ui_tree`:** the result now says whether a tree was available, so a timeout without a tree is not read as a missing label.
 - **Python SDK `deploy()`:** now passes `daemon_jar` to `droidpath-mcp deploy`, along with the existing `serial` and `daemon_port`.
+- **Python SDK confirmation parameters:** `tap_element(..., confirmed=True)` and `set_slider(..., confirmed=True)` proceed after a human approves a hazardous target; recorded macros never store or replay an approval.
+- **Desktop HUD A\* route highlight:** the graph view marks the planned, active and finished route edges.
 
 ### Security
 - **Send buttons need confirmation:** the hazard rules had no entry for sends, so a `Send` button was tapped without `requires_confirmation`, although the docs promised a stop. Whole labels such as `Send`, `Send message` and `Отправить`, and resource ids such as `btn_send`, are now gated in the core and in the Companion. Entries such as `Send feedback` stay free.
+- **Direct input tools run the hazard and secure-screen checks:** `android_tap_element`, `android_long_press` and `android_set_slider` now return `requires_confirmation` for hazardous targets (Pay, Send, Delete...), including raw coordinate taps; `confirmed: true` after a human approves lets the action through. All six direct input tools (`android_tap_element`, `android_long_press`, `android_set_slider`, `android_swipe`, `android_type_text`, `android_keyevent`) now return `secure_screen_active` on secure screens; safe keys (Home, Back, volume, power, recents, wake) still work there.
 
 ### Docs
-- README and comparison text now name the tools that stop on `FLAG_SECURE` screens (`android_navigate_to_node`, `android_explore_and_click`, `android_wait_for`) and say that screenshots are blocked, instead of promising a pause for every tool.
+- README and comparison text now name the tools that stop on `FLAG_SECURE` screens (`android_navigate_to_node`, `android_explore_and_click`, `android_wait_for` and the six direct input tools) and say that screenshots are blocked, while safe keys still work.
+
+### Current limitations
+- `android_swipe` is not checked for hazardous labels.
+- ENTER (or `press_enter`) can submit a message without a check.
+- Coordinates cannot be judged when there is no fresh accessibility tree.
+- Hazard words cover English and Russian only.
 
 ## [2.5.2] - 2026-12-09
 

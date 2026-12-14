@@ -28,11 +28,13 @@ navigation suite on a Pixel 10a.
 ## Post 3: the safety gate
 
 DroidPath stops on actions that can hurt. Payments, transfers, sends and deletes
-return requires_confirmation from the navigate and explore tools. The same
-tools stop on FLAG_SECURE screens until the phone is unlocked. This holds in
-both approval and autopilot modes of the MCP client, because the gate is in the
-tool, not in the prompt. Limit: direct input tools such as android_tap_element
-skip both checks. Android only. MIT license.
+return requires_confirmation from the navigate and explore tools, and taps,
+long presses and sliders return it too when the target is hazardous, including
+raw coordinates. All of them, plus swipes, typing and key presses, stop on
+FLAG_SECURE screens until the phone is unlocked. This holds in both approval and
+autopilot modes of the MCP client, because the gate is in the tool, not in the
+prompt. Limit: android_swipe is not checked for hazardous labels. Android only.
+MIT license.
 
 **First comment:** https://github.com/V0val0x/DroidPath
 

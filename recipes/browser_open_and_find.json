@@ -38,7 +38,7 @@
       "arguments": {
         "text": "${expected_text}",
         "state": "appeared",
-        "timeout_ms": 20000
+        "timeout_ms": 15000
       },
       "note": "Wait for the text instead of a fixed sleep."
     }
