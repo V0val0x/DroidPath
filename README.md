@@ -9,7 +9,7 @@
 
 <div align="center">
 
-### Android control for AI agents through the accessibility tree, not screenshots
+### Control an Android phone from your AI agent, one known route in one LLM call
 
 [![PyPI](https://img.shields.io/pypi/v/droidpath?color=brightgreen&label=PyPI)](https://pypi.org/project/droidpath/)
 [![GitHub Release](https://img.shields.io/github/v/release/V0val0x/DroidPath?label=release&color=blue)](https://github.com/V0val0x/DroidPath/releases)
@@ -25,9 +25,25 @@
 
 </div>
 
-- **What it does:** gives an AI agent (over MCP, a Python SDK or a computer-use adapter) the ability to read an Android screen as a compact accessibility tree and to tap, swipe and type, using a daemon that streams the live tree from the phone.
-- **What is different:** it remembers how screens connect in a persistent graph (`shadow_graph.json`), so a known route can run as one tool call instead of one LLM turn per tap. Hazardous actions (payments, deletes) stop at `requires_confirmation` and `FLAG_SECURE` screens pause input.
-- **What you need to start:** Android 8.0+ with USB or wireless debugging and `adb` on the host, no root. The optional Companion APK runs on the phone alone, without a PC (see [Requirements](#requirements)).
+Control an Android phone from your AI agent. DroidPath runs a known route as one tool call instead of one LLM turn per tap. The screen is read in 37.68 ms instead of 704.4 ms for a screenshot, about 18x faster, measured on a Pixel 10a ([docs/benchmarks.md](docs/benchmarks.md)). It works through MCP inside the Claude, Cursor or Gemini client you already pay for, so DroidPath itself adds no separate API bill; modeled token use is far lower than a screenshot loop ([docs/benchmarks.md](docs/benchmarks.md)).
+
+<!-- Demo video slot: paste the user-attachments URL here when it exists. Until then the thumbnail below links to the launch video. -->
+
+[![Watch DroidPath Stage 1 Launch Video (60s, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4)
+
+**Launch Video (60 fps H.264 + AAC):** [▶ Watch 60s Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) | [30s Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_vertical_30s.mp4) | [15s Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_teaser_15s.mp4) | [Captions (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1.srt) | [Comparison](docs/comparison.md) | [Changelog](CHANGELOG.md)
+
+| | **DroidPath** | [mobile-mcp](https://github.com/mobile-next/mobile-mcp) | [Droidrun / Mobilerun](https://github.com/droidrun/droidrun) | [Maestro](https://github.com/mobile-dev-inc/Maestro) | [Appium](https://github.com/appium/appium) |
+|---|---|---|---|---|---|
+| iOS | No | Simulator and real device | Real device and simulator | Simulator; "Physical iOS devices are not yet supported" | Yes, through drivers such as `xcuitest` |
+| Needs a PC | Yes, or the Companion APK on the phone | Yes (Node.js 20+, platform SDK tools) | Runs on your machine with `adb`; cloud option | Yes (Java 17+) | Host-side server |
+| Reads the screen with | Accessibility tree; JPEG only on request | Accessibility snapshots, screenshots as alternative | Accessibility tree plus screenshots | Accessibility layer | WebDriver; LLM-facing format not verified |
+| Token cost | Modeled only ([docs/benchmarks.md](docs/benchmarks.md)) | Not verified (no figures in README) | Not verified | Not verified | Not verified |
+| License | MIT | Apache-2.0 | MIT | Apache-2.0 | Apache-2.0 |
+
+Full table with per-source notes: [docs/comparison.md](docs/comparison.md).
+
+**Safety in plain words.** Start in Approval Mode, where you approve each tool call in your MCP client. Move to Autopilot, where the client auto-approves ordinary calls, once you trust a flow. Both are settings of the MCP client, not a DroidPath switch. In both modes navigation, exploring, taps, long presses and sliders stop with `requires_confirmation` on payments, transfers, sends and deletes, raw coordinates included. `confirmed: true` lets the action through after a person approves it. On `FLAG_SECURE` screens those tools, plus waiting, swiping, typing and key presses, stop with `secure_screen_active`, and screenshots are blocked. Home, Back, volume and power still work there. Limits: a sideways swipe from a hazardous label (slide to pay) and ENTER, SPACE, DPAD_CENTER or `press_enter` while a Send or Pay button is on screen also stop until `confirmed: true`; coordinates cannot be judged without a fresh accessibility tree, buttons drawn without a label cannot be recognized, and hazard words cover English and Russian only.
 
 ## Install
 
@@ -54,23 +70,6 @@ Python SDK (PyPI): `pip install droidpath`
 
 `adb` on the host (`brew install android-platform-tools` / `winget install Google.PlatformTools` / `sudo apt install adb`) and an Android 8.0+ device with USB or Wireless Debugging. No root. The **Companion APK** (arm64) is the way to run without a PC: it hosts the daemon on the phone itself (see [Android Companion App](#android-companion-app-standalone-mode)).
 
-<!-- Demo video slot: the repository owner adds the autoplay video or GIF here once the attachment URL exists. Do not link a file download. -->
-
-[![Watch DroidPath Stage 1 Launch Video (60s, 1080p60 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/thumbnail_16x9.png)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4)
-
-**Launch Video (60 fps H.264 + AAC):** [▶ Watch 60s Master (16:9 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_master_60s.mp4) | [30s Vertical (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_vertical_30s.mp4) | [15s Teaser (9:16 MP4)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1_teaser_15s.mp4) | [Captions (.srt)](https://github.com/V0val0x/DroidPath/releases/download/v2.5.0/droidpath_stage1.srt) | [Comparison](docs/comparison.md) | [Changelog](CHANGELOG.md)
-
-<div align="center">
-
-<details>
-<summary>Inline motion preview (GIF)</summary>
-
-![DroidPath Autonomous Android Agent Infrastructure Demo](./assets/demo-droidpath-presentation.gif)
-
-</details>
-
-</div>
-
 ## What is in the box
 
 *Shadow DOM Streaming, Persistent A\* Symbolic UI Router, 15 MCP Tools & Python SDK, Anthropic Computer-Use Adapter, Self-Hostable WebSocket Relay, Standalone Companion App + On-Device JNI A\**
@@ -89,11 +88,13 @@ A pure Vision-Language Model (VLM) loop that takes a screenshot at every tap nee
 - **Plug-and-Play Agent Schemas (OpenAI, Anthropic, MCP):** Export ready-to-use JSON function-calling schemas via CLI (`droidpath schemas`), live HTTP (`GET /schemas/openai.json`, `/schemas/anthropic.json`, `/schemas/mcp.json`), or static files in [`schemas/`](./schemas/) — zero custom parsers required.
 - **Opt-In Hybrid UI Tree + Vision Streaming:** Need visual context for icons or canvases? Pass `include_vision: true` to `android_get_ui_tree` to receive both the structured UI tree and a downscaled, heavily compressed JPEG as multimodal MCP content (`text` + `image`). Off by default and hard-blocked on `FLAG_SECURE` screens.
 - **Self-Correcting Agentic Feedback Loop:** When an element isn't found or a route deviates, DroidPath never returns a bare `"Error"`. It returns structured, PII-redacted telemetry (`screen_delta`, newly appeared nodes, ranked `closest_candidates`, and `suggested_next_actions`).
+- **QA Input Variation (`natural_timing`, `timing_seed`):** Off by default; varies tap position, touch duration, swipe path and typing pace to test touch targets, gesture handling and text fields. Pass the returned seed back to repeat a failing run.
+- **Vision Fallback (`auto_vision_fallback`):** Off by default; adds numbered boxes to the screenshot when fewer than 5 labelled nodes are visible or after 2 misses in a row. Never on secure screens.
 - **Official Python SDK (`droidpath`):** Stdlib-only typed client over all 15 MCP tools with portable parameterized macros (`MacroStore`), SQLite episodic/factual `AgentMemory` + `DroidPathAgent`, CDP `BrowserSession`, and `UsageGuard` entitlements.
 - **Anthropic Computer-Use Adapter (`droidpath[computer-use]`):** Drop-in `computer_toolset_20260801` and `computer_20250124` backend combining live UI trees + compressed JPEGs with DroidPath safety gates.
 - **Self-Hostable WebSocket Cloud Relay (`droidpath-relay`, `--relay`):** Outbound WebSocket NAT traversal from `android-daemon --relay` to `droidpath-mcp --relay` with separate device/client tokens, zero inbound ports and no `adb forward`.
 - **Headless Docker-Android Fleets:** Scale parallel autonomous agents inside headless Linux containers with ephemeral non-colliding daemon ports (`--daemon-port 0`), `ADB_SERVER_SOCKET` routing, `sys.boot_completed` synchronization, and graceful `SIGTERM` shutdown.
-- **Safety & Privacy by Construction:** Mandatory Human-in-the-Loop (`requires_confirmation`) gating for hazardous actions (payments, transfers, deletes), automatic `FLAG_SECURE` / biometric pause, on-device password masking, and Luhn card / OTP PII redaction before hashing or persistence.
+- **Safety & Privacy by Construction:** Mandatory Human-in-the-Loop (`requires_confirmation`) gating for hazardous actions (payments, transfers, deletes), `FLAG_SECURE` stops in navigation, explore, wait and direct input with screenshots blocked, on-device password masking, and Luhn card / OTP PII redaction before hashing or persistence.
 
 ---
 
@@ -106,7 +107,7 @@ Every number below comes from the raw log [`benchmarks/logs/agentic_live_2026-12
 - **Live multi-step navigation (`Display`, `Battery`, `About phone`):** `100%` (3/3) at `601 ms` average from a cold start (Seed Graph hydration) and `563 ms` average on the warm A\* graph. Log: [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json).
 - **Opt-in hybrid vision (`include_vision: true`, 540x1212 JPEG q45 plus 59 nodes):** `826.45 ms` and `38.7 KB`, against `704.4 ms` and `230.2 KB` for a raw PNG from `adb screencap -p` (the JPEG is 5.9x smaller; the PNG carries no UI tree and is faster to take). Log: [`benchmarks/logs/agentic_live_2026-12-08.json`](benchmarks/logs/agentic_live_2026-12-08.json).
 
-**Local cache read:** no log in this repository measures the in-process Shadow DOM cache read on its own, so this README quotes no figure for it. See [docs/benchmarks.md](docs/benchmarks.md#two-named-latency-methods).
+**Local cache read (not what an agent sees):** an in-process Shadow DOM cache read of 59 nodes, including JSON serialization with no device, TCP or RPC, has a median of 0.04 ms and a p95 of 0.05 ms on Apple Silicon macOS over 20,000 iterations ([log](benchmarks/logs/shadow_cache_read_2026-12-14.json), [method](docs/benchmarks.md#two-named-latency-methods)).
 
 **Modeled, not measured with a live LLM** (replay against a mock daemon plus a cost model of `$3.00 / 1M` input tokens; token counts and task times for the two baselines are estimates):
 
@@ -168,9 +169,13 @@ with DroidPathClient() as client:
     print(result.status, result.data)
 ```
 
-- **Portable Macros (`client.recording`, `MacroStore`, `client.run_macro`):** Record versioned, `${parameter}`-parameterized flows across MCP or `--relay` with automatic safety stops on `requires_confirmation` and `FLAG_SECURE`.
+- **Portable Macros (`client.recording`, `MacroStore`, `client.run_macro`):** Record versioned, `${parameter}`-parameterized flows across MCP or `--relay` with automatic stops when a tool returns `requires_confirmation` or `secure_screen_active`.
 - **Agent Memory & Planner Loop (`AgentMemory`, `DroidPathAgent`):** SQLite episodic/factual memory with keyword recall paired with `RulePlanner`, `ScriptedPlanner`, or optional `AnthropicPlanner`.
 - **Browser Content Bridge (`BrowserSession`):** Stdlib-only Chrome DevTools Protocol client for page text, element rects, clicks, and accessibility trees with automatic `adb forward` cleanup.
+- **Media Fixtures (`push_media`, `cleanup_media`):** Copy an image or video into the device gallery, then remove it.
+- **Health Checks (`check_health`, `ensure_healthy`):** Probe the live screen once, or retry with backoff and restart a dead server between long jobs.
+- **Model-Free Test Export (`export_test`, `npx droidpath export-test`):** Turn a recorded macro into a standalone pytest file; the npm command needs Python and the `droidpath` package.
+- **Ready-Made Recipes (`recipes/`):** Six versioned macros for common flows, including two human-in-the-loop recipes that stop at a hazardous step.
 
 See [packages/droidpath-sdk-python/README.md](packages/droidpath-sdk-python/README.md) for the full SDK guide.
 
@@ -293,7 +298,7 @@ See [**docs/headless-docker.md**](docs/headless-docker.md) for fleet scaling and
 
 ## Standardized Agent Tool Surface (15 Tools)
 
-The 15 tools in release 2.5.2 are exposed consistently across MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`), and Anthropic (`schemas/anthropic-tools.json`):
+The 15 tools in release 2.6.0 are exposed consistently across MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`), and Anthropic (`schemas/anthropic-tools.json`):
 
 | Tool | Role |
 |---|---|
@@ -337,15 +342,7 @@ droidpath-mcp trace view ~/.droidpath/traces/trace-<time>-<id>.jsonl [--out repo
 
 ## DroidPath vs Other Tools
 
-Cells about other projects come from each project's own README (linked in the header, opened 2026-12-09); "not verified" means the README does not say and we did not test it. Full table with per-source notes: [docs/comparison.md](docs/comparison.md).
-
-| | **DroidPath** | [mobile-mcp](https://github.com/mobile-next/mobile-mcp) | [Droidrun / Mobilerun](https://github.com/droidrun/droidrun) | [Maestro](https://github.com/mobile-dev-inc/Maestro) | [Appium](https://github.com/appium/appium) |
-|---|---|---|---|---|---|
-| iOS | No | Simulator and real device | Real device and simulator | Simulator; "Physical iOS devices are not yet supported" | Yes, through drivers such as `xcuitest` |
-| Needs a PC | Yes, or the Companion APK on the phone | Yes (Node.js 20+, platform SDK tools) | Runs on your machine with `adb`; cloud option | Yes (Java 17+) | Host-side server |
-| Reads the screen with | Accessibility tree; JPEG only on request | Accessibility snapshots, screenshots as alternative | Accessibility tree plus screenshots | Accessibility layer | WebDriver; LLM-facing format not verified |
-| Token cost | Modeled only ([docs/benchmarks.md](docs/benchmarks.md)) | Not verified (no figures in README) | Not verified | Not verified | Not verified |
-| License | MIT | Apache-2.0 | MIT | Apache-2.0 | Apache-2.0 |
+The full comparison, with per-source notes, is in [docs/comparison.md](docs/comparison.md).
 
 **If you need iOS, use another tool:** mobile-mcp, Droidrun and Appium list iOS support in their READMEs, and DroidPath does not support it. For repeatable test suites rather than agents, Maestro and Appium are built for that.
 
@@ -363,7 +360,7 @@ Cells about other projects come from each project's own README (linked in the he
 │  droidpath-mcp & droidpath-core (Native Rust, Zero JVM, ~2 MB)             │
 │  • Layer 3 A* Spatial Graph Router & Persistent shadow_graph.json          │
 │  • Self-Correcting Agentic Feedback Loop (Delta + PII-Redacted Ranking)    │
-│  • Hazardous HITL Gatekeeper & FLAG_SECURE Privacy Pause                   │
+│  • Hazardous HITL Gatekeeper & FLAG_SECURE Stops (Nav/Explore/Wait/Input)  │
 └───────────┬──────────────────────────────────────────┬─────────────────────┘
             │ Loopback TCP NDJSON (:27189 or :0)       │ --relay (WSS Outbound)
             ▼                                          ▼

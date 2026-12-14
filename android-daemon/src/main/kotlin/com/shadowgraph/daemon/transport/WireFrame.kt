@@ -90,7 +90,8 @@ sealed class InboundCommand {
         val x2: Int,
         val y2: Int,
         val durationMs: Long,
-        val holdMs: Long
+        val holdMs: Long,
+        val curvePx: Int = 0
     ) : InboundCommand()
     data class Keyevent(val id: Long, val keycode: Int) : InboundCommand()
     data class TypeText(val id: Long, val text: String, val pressEnter: Boolean) : InboundCommand()

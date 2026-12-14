@@ -72,6 +72,9 @@ export function renderSpatialGraphSvg(
     <marker id="dp-arrow-warn" viewBox="0 0 10 10" refX="14" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#F59E0B" />
     </marker>
+    <marker id="dp-arrow-route" viewBox="0 0 10 10" refX="13" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="context-stroke" />
+    </marker>
   `;
   svg.appendChild(defs);
 
@@ -81,6 +84,9 @@ export function renderSpatialGraphSvg(
     const to = positions.get(edge.toHashHex);
     if (!from || !to) continue;
     const line = document.createElementNS(SVG_NS, "line");
+    line.dataset.edgeId = edge.id;
+    line.dataset.from = edge.fromHashHex;
+    line.dataset.to = edge.toHashHex;
     line.setAttribute("x1", from.x.toFixed(1));
     line.setAttribute("y1", from.y.toFixed(1));
     line.setAttribute("x2", to.x.toFixed(1));
@@ -120,6 +126,7 @@ export function renderSpatialGraphSvg(
 
     const g = document.createElementNS(SVG_NS, "g");
     g.setAttribute("class", "graph-node");
+    g.dataset.hash = v.layoutHashHex;
     g.setAttribute("transform", `translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`);
     g.style.cursor = "pointer";
     g.addEventListener("click", () => onSelectVertex(v));

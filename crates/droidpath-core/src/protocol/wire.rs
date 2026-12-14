@@ -42,6 +42,10 @@ impl WireHelloPayload {
         self.capabilities.iter().any(|c| c == "input")
     }
 
+    pub fn supports_curved_swipe(&self) -> bool {
+        self.capabilities.iter().any(|c| c == "curved_swipe")
+    }
+
     pub fn supports_hybrid_vision(&self) -> bool {
         self.capabilities.iter().any(|c| c == "hybrid_vision")
     }
@@ -268,6 +272,18 @@ pub enum DaemonCommand {
         y2: i32,
         duration_ms: i32,
         hold_ms: i32,
+    },
+    /// `Swipe` with a sideways bulge (`natural_timing`). Daemons without the
+    /// `curved_swipe` capability ignore `curve_px` and draw a straight line.
+    SwipeCurved {
+        id: u64,
+        x1: i32,
+        y1: i32,
+        x2: i32,
+        y2: i32,
+        duration_ms: i32,
+        hold_ms: i32,
+        curve_px: i32,
     },
     Keyevent {
         id: u64,

@@ -110,6 +110,11 @@ class RecipeEngineTest {
         assertTrue(HazardClassifier.isHazardous("Pay now"))
         assertTrue(HazardClassifier.isHazardous("Удалить приложение"))
         assertTrue(HazardClassifier.isHazardous("Factory reset"))
+        assertTrue(HazardClassifier.isHazardous("Send"))
+        assertTrue(HazardClassifier.isHazardous("Send encrypted message"))
+        assertTrue(HazardClassifier.isHazardous("Отправить сообщение"))
+        assertFalse(HazardClassifier.isHazardous("Send feedback"))
+        assertFalse(HazardClassifier.isHazardous("Отправитель"))
         assertFalse(HazardClassifier.isHazardous("Display and touch"))
         assertFalse(HazardClassifier.isHazardous(""))
     }

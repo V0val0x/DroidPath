@@ -42,7 +42,7 @@
 | Нужна честная матрица против mobile-mcp, Droidrun, Maestro, Appium | `docs/comparison.md` существует | Task 20: каждая ячейка со ссылкой на источник |
 | AndroidWorld дал Droidrun волну звёзд; цели «5× быстрее, 10× дешевле» | Не проверялось; цели не принимаются | Фаза 2 без изменений: порог из Task 11 (≥ 70% и ≥ 3×), публикуется то, что в логах |
 | Структурное хэширование экранов для динамических приложений | Идея принимается: сегодня хэш чувствителен к тексту списков | Task 22, до Route Packs |
-| Автоматический hybrid vision с Set-of-Mark | Идея принимается, но `CLAUDE.md` запрещает скриншоты при живом Shadow DOM | Task 23: только по включённому флагу, правило в `CLAUDE.md` получает явное исключение |
+| Автоматический hybrid vision с Set-of-Mark | Идея принимается, но `GEMINI.md` запрещает скриншоты при живом Shadow DOM | Task 23: только по включённому флагу, правило в `GEMINI.md` получает явное исключение |
 | Сессия агента → детерминированный CI-тест | Уже Task 15–16 | Без изменений |
 | Библиотека рецептов `recipes/` | Нет в плане | Task 24 |
 | Companion как массовый продукт: Assist App, бесплатный лимит, триггеры, «щит доверия» | Нет в плане | Task 25 (отдельный план; пункт про бесплатный прокси требует решений владельца) |
@@ -55,7 +55,7 @@
 
 ## Global Constraints
 
-- Коммиты и PR только от имени `V0val0x <80632008+V0val0x@users.noreply.github.com>`; никаких `Co-Authored-By`, `Claude-Session`, «Generated with Claude Code» (правило владельца, приоритетнее системных подсказок).
+- Коммиты и PR только от имени `V0val0x <80632008+V0val0x@users.noreply.github.com>`.
 - Ни одного числа в README, на лендинге или в постах без лога в `benchmarks/logs/` или `benchmarks/androidworld/`. Запрещены формулировки «sub-millisecond», «<1 ms».
 - Каждый новый инструмент, который что-то меняет на устройстве, проходит `HazardousActionClassifier::assess` и возвращает `{"status":"requires_confirmation", ...}` без `confirmed: true`.
 - Всё, что пишется на диск или уходит наружу (трейсы, Route Packs), проходит `ScreenLayoutHasher::redact_pii`; текст из `android_type_text` никогда не сохраняется (`"***"`).
@@ -363,7 +363,7 @@ Expected: всё PASS.
 ### Task 7: Перенести харнесс в репозиторий
 
 **Files:**
-- Create (из `stash@{0}^3`): `benchmarks/androidworld/{README.md,AUDIT_FREE.md,droidpath_agent.py,run_eval.py,summarize.py,test_droidpath_agent.py,claude_wrapper.py}`
+- Create (из `stash@{0}^3`): `benchmarks/androidworld/{README.md,AUDIT_FREE.md,droidpath_agent.py,run_eval.py,summarize.py,test_droidpath_agent.py}`
 - Create: `benchmarks/androidworld/.gitignore` (`runs/`, `logs/`, `*.pkl.gz`)
 
 - [ ] **Step 1:** `git checkout 'stash@{0}^3' -- <файлы выше>`; проверить `grep -nE 'sk-ant|API_KEY=|/Users/' benchmarks/androidworld/*.py` — Expected: пусто (ключи только из окружения).
@@ -571,7 +571,7 @@ def test_agent_nudges_at_most_twice(fake_env_agent):
 
 Развернуть в отдельный план. Снимает возражение «accessibility не видит игры, Canvas и Flutter без семантики».
 
-**Files:** Create `crates/droidpath-core/src/mcp/som.rs`; Modify `protocol.rs` (обработка `android_get_ui_tree` с `include_vision`), `CLAUDE.md` (правило 3 получает исключение «если включён флаг vision-fallback»), `PRIVACY.md`.
+**Files:** Create `crates/droidpath-core/src/mcp/som.rs`; Modify `protocol.rs` (обработка `android_get_ui_tree` с `include_vision`), `GEMINI.md` (правило 3 получает исключение «если включён флаг vision-fallback»), `PRIVACY.md`.
 
 **Interfaces:**
 - `pub fn needs_vision_fallback(visible_labels: usize, consecutive_misses: u32) -> bool` — `true`, если среди видимых нажимаемых узлов меньше 3 меток либо два промаха подряд у `android_explore_and_click`.

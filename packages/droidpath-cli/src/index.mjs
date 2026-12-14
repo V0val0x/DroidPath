@@ -55,6 +55,8 @@ COMMANDS:
   mcp                   Launch native Rust droidpath-mcp server (--stdio or --http) with auto-daemon inject
   hud                   Launch cross-platform Tauri Desktop HUD
   doctor                Run full diagnostic check (ADB, devices, daemon JAR, :27189, MCP binary, configs)
+  export-test           Forward all arguments to \`python3 -m droidpath export-test\`
+                        (macro to pytest; needs the Python SDK: pip install droidpath)
 
 OPTIONS:
   --serial <id>         Target ADB device serial (auto-selects first authorized device)
@@ -83,6 +85,64 @@ OPTIONS:
   -v, --version         Print version
   -h, --help            Show help
 `;
+}
+
+export function pythonCandidates(platform = process.platform) {
+  if (platform === "win32") {
+    return [
+      { command: "py", args: ["-3"] },
+      { command: "python", args: [] },
+    ];
+  }
+  return [{ command: "python3", args: [] }];
+}
+
+const PYTHON_MODULE_MISSING = /No module named ['"]?droidpath/;
+
+/**
+ * Run `droidpath export-test` through the Python SDK.
+ *
+ * The arguments are forwarded unchanged. The child is spawned without a shell.
+ * On Windows the first attempt is `py -3`, then `python`. When the SDK is not
+ * installed, it prints how to install it and still returns the child's code.
+ */
+export function runExportTest(
+  args,
+  { spawnFn = spawn, platform = process.platform, err = (text) => process.stderr.write(text) } = {}
+) {
+  const candidates = pythonCandidates(platform);
+  return new Promise((resolve) => {
+    const attempt = (index) => {
+      const candidate = candidates[index];
+      const child = spawnFn(
+        candidate.command,
+        [...candidate.args, "-m", "droidpath", "export-test", ...args],
+        { shell: false, stdio: ["inherit", "inherit", "pipe"] }
+      );
+      let stderrText = "";
+      if (child.stderr) {
+        child.stderr.on("data", (chunk) => {
+          stderrText += String(chunk);
+        });
+      }
+      child.on("error", (error) => {
+        if (error && error.code === "ENOENT" && index + 1 < candidates.length) {
+          attempt(index + 1);
+          return;
+        }
+        err(`[DroidPath Error] ${error.message}\n`);
+        resolve(127);
+      });
+      child.on("close", (code) => {
+        if (stderrText) err(stderrText);
+        if (PYTHON_MODULE_MISSING.test(stderrText)) {
+          err("The droidpath SDK is not installed for this Python. Install it with: pip install droidpath\n");
+        }
+        resolve(code ?? 1);
+      });
+    };
+    attempt(0);
+  });
 }
 
 export function parseCliArgs(argv) {
@@ -327,6 +387,12 @@ function installRulesForClients(clients, { projectDir, homeDir, globalInstall, p
 }
 
 export async function runCli(argv, io = { out: console.log, err: console.error }) {
+  // export-test forwards everything after it unchanged, so it skips the flag
+  // parser: --out, --format and -p belong to the Python command, not to us.
+  if (argv[0] === "export-test") {
+    return await runExportTest(argv.slice(1), { err: io.err, spawnFn: io.spawnFn });
+  }
+
   let positional;
   let flags;
   try {
@@ -627,7 +693,7 @@ export async function runCli(argv, io = { out: console.log, err: console.error }
 
       return await new Promise((resolve) => {
         const child = spawn(binPath, childArgs, { stdio: "inherit", env: childEnv });
-        child.on("exit", (code) => resolve(code ?? 0));
+        child.on("close", (code) => resolve(code ?? 0));
         child.on("error", (err) => {
           io.err(`Failed to launch ${binPath}: ${err.message}`);
           resolve(1);

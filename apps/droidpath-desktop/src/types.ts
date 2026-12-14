@@ -91,7 +91,12 @@ export interface MacroExecutionReport {
 }
 
 export type MacroExecutionEvent =
-  | { type: "pathComputed"; totalSteps: number; targetHint?: string | null }
+  | {
+      type: "pathComputed";
+      totalSteps: number;
+      targetHint?: string | null;
+      edgeIds?: string[];
+    }
   | { type: "executionStarted"; totalSteps: number }
   | {
       type: "willExecuteAction";

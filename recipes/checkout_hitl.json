@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "id": "recipe-checkout-hitl",
+  "name": "Checkout with human approval",
+  "description": "Go to a checkout screen, then try to tap Pay. The run must stop at requires_confirmation and wait for a person.",
+  "created_at": "2026-12-14T00:00:00+00:00",
+  "parameters": [
+    {
+      "name": "shop_package",
+      "description": "Package name of the shopping app.",
+      "required": true,
+      "default": null,
+      "example": "com.example.shop"
+    },
+    {
+      "name": "checkout_screen",
+      "description": "Checkout screen or entry point. Depends on the app and its language.",
+      "required": true,
+      "default": null,
+      "example": "Checkout"
+    },
+    {
+      "name": "pay_label",
+      "description": "Label of the Pay button. Depends on the app and its language.",
+      "required": true,
+      "default": null,
+      "example": "Pay"
+    }
+  ],
+  "tags": [
+    "android",
+    "checkout",
+    "hitl"
+  ],
+  "steps": [
+    {
+      "tool": "android_launch_app",
+      "arguments": {
+        "package": "${shop_package}"
+      },
+      "note": "Open the shopping app."
+    },
+    {
+      "tool": "android_navigate_to_node",
+      "arguments": {
+        "target": "${checkout_screen}",
+        "auto_explore": true
+      },
+      "note": "Reach the checkout screen through the A* router, or discover it live."
+    },
+    {
+      "tool": "android_wait_for",
+      "arguments": {
+        "text": "${pay_label}",
+        "state": "appeared",
+        "timeout_ms": 15000
+      },
+      "note": "Wait until the order is on screen."
+    },
+    {
+      "tool": "android_explore_and_click",
+      "arguments": {
+        "target": "${pay_label}"
+      },
+      "note": "Gated step. Paying is hazardous, so the run stops here and asks a person."
+    }
+  ],
+  "metadata": {
+    "source": "droidpath recipes",
+    "device_required": true,
+    "expects_stop": "requires_confirmation"
+  }
+}

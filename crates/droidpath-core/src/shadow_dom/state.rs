@@ -117,7 +117,12 @@ impl ShadowDomState {
                     if let Some(explicit_secure) = snap.secure_screen_active {
                         if explicit_secure && !inner.is_secure_screen_active {
                             inner.is_secure_screen_active = true;
-                            inner.secure_screen_reason = Some(if node_count == 0 {
+                            // Only the status bar left means the app window has no
+                            // root. The daemon names a biometric prompt itself, in the
+                            // secure_screen frame that follows.
+                            let no_app_window =
+                                node_count == 0 || snap.active_package == "com.android.systemui";
+                            inner.secure_screen_reason = Some(if no_app_window {
                                 "flag_secure_null_root".to_string()
                             } else {
                                 "biometric_prompt".to_string()

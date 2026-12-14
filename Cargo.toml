@@ -9,7 +9,7 @@ members = [
 ]
 
 [workspace.package]
-version = "2.5.2"
+version = "2.6.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/V0val0x/DroidPath"
@@ -17,11 +17,13 @@ authors = ["Kirill Zaitsev"]
 
 [workspace.dependencies]
 async-trait = "0.1"
+base64 = "0.22"
 chrono = { version = "0.4", features = ["serde", "clock"] }
 dirs = "6"
 fancy-regex = "0.14"
 flate2 = "1"
 futures-util = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 quick-xml = "0.42"
 rand = "0.10"
 serde = { version = "1", features = ["derive"] }

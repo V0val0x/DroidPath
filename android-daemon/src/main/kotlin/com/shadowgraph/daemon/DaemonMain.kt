@@ -309,7 +309,7 @@ object DaemonMain {
                         sdkInt = Build.VERSION.SDK_INT,
                         deviceModel = Build.MODEL ?: "Android",
                         daemonPid = Process.myPid().toLong(),
-                        capabilities = listOf("input", "hybrid_vision"),
+                        capabilities = listOf("input", "hybrid_vision", "curved_swipe"),
                         daemonVersion = DaemonVersion.VERSION
                     )
                     server.sendHello(session, hello)
@@ -431,7 +431,8 @@ object DaemonMain {
                                         x2 = command.x2,
                                         y2 = command.y2,
                                         durationMs = command.durationMs,
-                                        holdMs = command.holdMs
+                                        holdMs = command.holdMs,
+                                        curvePx = command.curvePx
                                     )
                                 } else {
                                     com.shadowgraph.daemon.input.InputExecutionResult(

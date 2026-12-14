@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#ffffff">
 <meta property="og:type" content="website">
 <meta property="og:title" content="DroidPath — a route planner for Android agents">
-<meta property="og:description" content="Live accessibility tree + persistent A* screen graph + fifteen MCP tools (all in release 2.5.2). Open source, MIT.">
+<meta property="og:description" content="Live accessibility tree + persistent A* screen graph + fifteen MCP tools (all in release 2.6.0). Open source, MIT.">
 <meta property="og:url" content="https://v0val0x.github.io/DroidPath/">
 <meta property="og:image" content="https://v0val0x.github.io/DroidPath/assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -184,7 +184,7 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
         <a class="plain" href="https://github.com/V0val0x/DroidPath">View source</a>
       </div>
       <dl class="spec">
-        <dt>release</dt><dd>v2.5.2, open source, MIT</dd>
+        <dt>release</dt><dd>v2.6.0, open source, MIT</dd>
         <dt>core</dt><dd>Rust</dd>
         <dt>daemon</dt><dd>Kotlin, on-device</dd>
         <dt>transport</dt><dd>MCP over stdio / HTTP</dd>
@@ -254,7 +254,7 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
   <div class="wrap">
     <div class="side">
       <h2 id="tools-h">Fifteen MCP tools. Same surface for OpenAI and Anthropic schemas.</h2>
-      <p class="sub">Exposed over MCP (<code>stdio</code> or HTTP/SSE). Static JSON schemas for OpenAI and Anthropic function calling ship in the repo. All fifteen ship in release 2.5.2.</p>
+      <p class="sub">Exposed over MCP (<code>stdio</code> or HTTP/SSE). Static JSON schemas for OpenAI and Anthropic function calling ship in the repo. All fifteen ship in release 2.6.0.</p>
     </div>
     <table class="tbl">
       <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
@@ -291,7 +291,7 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
         <h3>Safety &amp; privacy</h3>
         <ul>
           <li>Hazardous actions (payments, transfers, sends, deletes) return <code>requires_confirmation</code> and stop until a human approves.</li>
-          <li>Secure screens (<code>FLAG_SECURE</code>, biometric prompts) pause the agent; vision is hard-blocked there.</li>
+          <li>Secure screens (<code>FLAG_SECURE</code>, biometric prompts) stop the navigate, explore, wait and direct input tools; vision is hard-blocked there, and safe keys still work.</li>
           <li>Password fields are masked on the device; card numbers and one-time codes are scrubbed before anything is hashed or stored.</li>
         </ul>
       </div>

@@ -46,15 +46,16 @@ Sources (all opened 2026-12-09):
 - The target is Android and the agent has to act across several screens, and you
   want a known route executed locally instead of re-planned every turn.
 - You want safety gates in the tool layer (`requires_confirmation` for payments
-  and deletes, `FLAG_SECURE` pause).
+  and deletes, `FLAG_SECURE` stops in navigation, explore, wait and direct input).
 - You want one MCP interface that also works through a relay to a device behind
   NAT (`docs/relay.md`).
 
 ## Latency
 
 DroidPath's one measured number is a full RPC round-trip from the host for
-`android_get_ui_tree` on a Pixel 10a, 37.68 ms steady state. Both the method and
-the log are in [`docs/benchmarks.md`](benchmarks.md#two-named-latency-methods).
+`android_get_ui_tree` on a Pixel 10a, 37.68 ms steady state, against 704.4 ms for
+a raw PNG screenshot over `adb` in the same run. Both the method and the log are
+in [`docs/benchmarks.md`](benchmarks.md#two-named-latency-methods).
 We have no comparable measurement for the other tools, so this page does not
 rank latency.
 

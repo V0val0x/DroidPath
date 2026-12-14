@@ -314,4 +314,40 @@ class WireEncoderTest {
         assertEquals(778L, badKeyWithId.id)
         assertEquals("keyevent", badKeyWithId.cmd)
     }
+
+    @Test
+    fun `parses swipe curve_px with a zero default and strict bounds`() {
+        val plain = assertIs<InboundCommand.Swipe>(
+            CommandParser.parseLine("{\"cmd\":\"swipe\",\"x1\":10,\"y1\":20,\"x2\":30,\"y2\":40}")
+        )
+        assertEquals(0, plain.curvePx)
+
+        val negative = assertIs<InboundCommand.Swipe>(
+            CommandParser.parseLine(
+                "{\"cmd\":\"swipe\",\"x1\":10,\"y1\":20,\"x2\":30,\"y2\":40,\"curve_px\":-200}"
+            )
+        )
+        assertEquals(-200, negative.curvePx)
+
+        val maximum = assertIs<InboundCommand.Swipe>(
+            CommandParser.parseLine(
+                "{\"cmd\":\"swipe\",\"x1\":10,\"y1\":20,\"x2\":30,\"y2\":40,\"curve_px\":200}"
+            )
+        )
+        assertEquals(200, maximum.curvePx)
+
+        val tooLarge = assertIs<InboundCommand.Unknown>(
+            CommandParser.parseLine(
+                "{\"cmd\":\"swipe\",\"x1\":10,\"y1\":20,\"x2\":30,\"y2\":40,\"curve_px\":201}"
+            )
+        )
+        assertEquals("curve_px_out_of_range", tooLarge.reason)
+
+        val notANumber = assertIs<InboundCommand.Unknown>(
+            CommandParser.parseLine(
+                "{\"cmd\":\"swipe\",\"x1\":10,\"y1\":20,\"x2\":30,\"y2\":40,\"curve_px\":\"40\"}"
+            )
+        )
+        assertEquals("invalid_curve_px", notANumber.reason)
+    }
 }

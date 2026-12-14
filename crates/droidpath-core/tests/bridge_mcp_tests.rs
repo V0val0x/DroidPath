@@ -7,10 +7,10 @@ use uuid::Uuid;
 
 #[test]
 fn test_adb_validation_quoting_device_parsing_and_keycodes() {
-    assert!(DroidPathAdbRunner::validate_serial("61061JEA307110"));
+    assert!(DroidPathAdbRunner::validate_serial("00000TEST00000"));
     assert!(DroidPathAdbRunner::validate_serial("192.168.1.42:5555"));
     assert!(DroidPathAdbRunner::validate_serial(
-        "adb-61061JEA307110-abc._tls-connect"
+        "adb-00000TEST00000-abc._tls-connect"
     ));
     assert!(!DroidPathAdbRunner::validate_serial(""));
     assert!(!DroidPathAdbRunner::validate_serial("-s"));
@@ -20,13 +20,13 @@ fn test_adb_validation_quoting_device_parsing_and_keycodes() {
     let sample = "\
 * daemon started successfully
 List of devices attached
-61061JEA307110         device usb:1-1 product:tegu model:Pixel_10a device:tegu transport_id:4
+00000TEST00000         device usb:1-1 product:tegu model:Pixel_10a device:tegu transport_id:4
 192.168.1.80:5555      device product:panther model:Pixel_7 device:panther transport_id:5
 offline_serial         offline transport_id:6
 ";
     let parsed = DroidPathAdbRunner::parse_devices_output(sample);
     assert_eq!(parsed.len(), 2);
-    assert_eq!(parsed[0].serial, "61061JEA307110");
+    assert_eq!(parsed[0].serial, "00000TEST00000");
     assert_eq!(parsed[0].model, "Pixel 10a");
     assert!(!parsed[0].is_wireless);
     assert_eq!(parsed[1].serial, "192.168.1.80:5555");

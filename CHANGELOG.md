@@ -6,6 +6,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-14
+
+### Added
+- **QA input variation (`natural_timing`, `timing_seed`):** `android_tap_element`, `android_swipe` and `android_type_text` can vary the touch point inside the element bounds, the touch duration, the swipe path and the typing pace. Off by default; the result reports the seed, and `timing_seed` repeats a failing run.
+- **`auto_vision_fallback`:** off by default on `android_get_ui_tree`, `android_explore_and_click` and `android_tap_element`; attaches a compressed screenshot with numbered boxes when fewer than 5 labelled nodes are visible or after 2 misses in a row. Never captures `FLAG_SECURE` screens.
+- **SDK media fixtures (`push_media`, `cleanup_media`):** copy an image or video into the `DroidPath` gallery folders, wait for MediaStore to index it, and remove it afterwards.
+- **SDK health checks (`check_health`, `ensure_healthy`):** probe the live screen once, or retry with exponential backoff and restart the server process when it has exited.
+- **Model-free test export (`export_test`, `python -m droidpath export-test`, `npx droidpath export-test`):** turn a recorded macro into a standalone pytest file that replays fixed tool calls, with parameter overrides and an optional final `android_wait_for`. The npm command needs Python and the `droidpath` package.
+- **Recipes (`recipes/`):** six versioned macros for common flows, including two human-in-the-loop recipes that stop at a hazardous step, with parameter docs and pytest export examples.
+- **`android_launch_app` `foreground_confirmed`:** the result now says whether the launched package is the foreground window.
+- **`android_wait_for` `has_ui_tree`:** the result now says whether a tree was available, so a timeout without a tree is not read as a missing label.
+- **Python SDK `deploy()`:** now passes `daemon_jar` to `droidpath-mcp deploy`, along with the existing `serial` and `daemon_port`.
+- **Python SDK confirmation parameters:** `tap_element(..., confirmed=True)` and `set_slider(..., confirmed=True)` proceed after a human approves a hazardous target; recorded macros never store or replay an approval.
+- **Desktop HUD A\* route highlight:** the graph view marks the planned, active and finished route edges.
+
+### Security
+- **Send buttons need confirmation:** the hazard rules had no entry for sends, so a `Send` button was tapped without `requires_confirmation`, although the docs promised a stop. Whole labels such as `Send`, `Send message` and `Отправить`, and resource ids such as `btn_send`, are now gated in the core and in the Companion. Entries such as `Send feedback` stay free.
+- **Direct input tools run the hazard and secure-screen checks:** `android_tap_element`, `android_long_press` and `android_set_slider` now return `requires_confirmation` for hazardous targets (Pay, Send, Delete...), including raw coordinate taps; `confirmed: true` after a human approves lets the action through. All six direct input tools (`android_tap_element`, `android_long_press`, `android_set_slider`, `android_swipe`, `android_type_text`, `android_keyevent`) now return `secure_screen_active` on secure screens; safe keys (Home, Back, volume, power, recents, wake) still work there.
+- **Slide to pay and ENTER:** a sideways swipe that starts on a hazardous label, and ENTER, SPACE, DPAD_CENTER or `press_enter` while a Send or Pay button is on screen, stop with `requires_confirmation` until `confirmed: true`.
+- **`android_tap_element` on a still screen:** a lookup by text, id or description no longer returns `element_not_found` when the screen has not changed for more than a second.
+- **`android_wait_for` daemon connect:** when it is the first call of a session, it connects to the daemon instead of timing out without a tree.
+- **First direct input call of a session:** it tries to connect first, so it passes the hazard and secure-screen checks too. If the daemon cannot start, input still goes over plain adb without a tree.
+- **`android_wait_for` secure-screen grace:** a window without an accessibility root gets up to 3 seconds to draw before it reports `secure_screen_active`; biometric prompts named by the daemon stop it at once.
+- **HITL recipes and browser timeout:** the `checkout_hitl` and `message_draft_hitl` recipes wait for the next screen before they tap; `browser_open_and_find` uses the tool's real 15 s maximum.
+- **Split demo layout:** `scripts/render_split_demo.py` places phone footage on the right, so the counters no longer cover it.
+
+### Docs
+- README and comparison text now name the tools that stop on `FLAG_SECURE` screens (`android_navigate_to_node`, `android_explore_and_click`, `android_wait_for` and the six direct input tools) and say that screenshots are blocked, while safe keys still work.
+
+### Current limitations
+- Coordinates cannot be judged when there is no fresh accessibility tree.
+- Buttons drawn without a label cannot be recognized.
+- Hazard words cover English and Russian only.
+
 ## [2.5.2] - 2026-12-09
 
 ### Added
