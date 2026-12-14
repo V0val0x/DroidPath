@@ -65,6 +65,22 @@ def _require_text(name: str, value: str, *, allow_empty: bool = False) -> str:
     return value
 
 
+def _flag(name: str, value: bool) -> Optional[bool]:
+    """An off-by-default flag: left out when off, so older servers see no change."""
+    return _require_bool(name, value) or None
+
+
+def _timing_arguments(natural_timing: bool, timing_seed: Optional[int]) -> Dict[str, Any]:
+    """Arguments of the optional QA input variation. Empty when it is off."""
+    if not _require_bool("natural_timing", natural_timing):
+        if timing_seed is not None:
+            raise ValueError("timing_seed needs natural_timing=True")
+        return {}
+    if timing_seed is not None:
+        _require_int("timing_seed", timing_seed, 0)
+    return _drop_none({"natural_timing": True, "timing_seed": timing_seed})
+
+
 class DroidPathClient:
     """Manage a ``droidpath-mcp --stdio`` process and call its fifteen MCP tools.
 
@@ -299,6 +315,8 @@ class DroidPathClient:
             command.extend(["--serial", target_serial])
         if self._daemon_port is not None:
             command.extend(["--daemon-port", str(self._daemon_port)])
+        if self._daemon_jar:
+            command.extend(["--daemon-jar", self._daemon_jar])
         completed = subprocess.run(
             command,
             capture_output=True,
@@ -529,6 +547,7 @@ class DroidPathClient:
         step_timeout_ms: int = 2000,
         confirmed: bool = False,
         prefer_graph_route: bool = True,
+        auto_vision_fallback: bool = False,
         device_serial: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> ToolResult:
@@ -547,6 +566,7 @@ class DroidPathClient:
                     "step_timeout_ms": step_timeout_ms,
                     "confirmed": confirmed,
                     "prefer_graph_route": prefer_graph_route,
+                    "auto_vision_fallback": _flag("auto_vision_fallback", auto_vision_fallback),
                     "device_serial": device_serial,
                 }
             ),
@@ -559,10 +579,15 @@ class DroidPathClient:
         include_vision: bool = False,
         vision_max_width: int = 540,
         vision_quality: int = 50,
+        auto_vision_fallback: bool = False,
         device_serial: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> ToolResult:
-        """Read the live accessibility tree, optionally with a compressed JPEG."""
+        """Read the live accessibility tree, optionally with a compressed JPEG.
+
+        With ``auto_vision_fallback`` a JPEG with numbered boxes is attached only
+        when the tree has few labels or the last two element lookups missed.
+        """
         _require_bool("include_vision", include_vision)
         _require_int("vision_max_width", vision_max_width, 160, 1080)
         _require_int("vision_quality", vision_quality, 10, 85)
@@ -573,6 +598,7 @@ class DroidPathClient:
                     "include_vision": include_vision,
                     "vision_max_width": vision_max_width,
                     "vision_quality": vision_quality,
+                    "auto_vision_fallback": _flag("auto_vision_fallback", auto_vision_fallback),
                     "device_serial": device_serial,
                 }
             ),
@@ -595,10 +621,18 @@ class DroidPathClient:
         text: Optional[str] = None,
         resource_id: Optional[str] = None,
         content_desc: Optional[str] = None,
+        natural_timing: bool = False,
+        timing_seed: Optional[int] = None,
+        auto_vision_fallback: bool = False,
         device_serial: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> ToolResult:
-        """Tap exact coordinates or the first visible element matching a selector."""
+        """Tap exact coordinates or the first visible element matching a selector.
+
+        ``natural_timing`` varies the touch point inside the element's bounds and
+        the touch duration, to exercise touch targets in QA runs. It is off by
+        default; the result names the seed, and ``timing_seed`` repeats a run.
+        """
         if (x is None) != (y is None):
             raise ValueError("x and y must be provided together")
         if x is not None:
@@ -622,6 +656,8 @@ class DroidPathClient:
                     "text": text,
                     "resource_id": resource_id,
                     "content_desc": content_desc,
+                    **_timing_arguments(natural_timing, timing_seed),
+                    "auto_vision_fallback": _flag("auto_vision_fallback", auto_vision_fallback),
                     "device_serial": device_serial,
                 }
             ),
@@ -636,10 +672,15 @@ class DroidPathClient:
         y2: int,
         *,
         duration_ms: Optional[int] = None,
+        natural_timing: bool = False,
+        timing_seed: Optional[int] = None,
         device_serial: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> ToolResult:
-        """Perform a touch swipe between two screen-space points."""
+        """Perform a touch swipe between two screen-space points.
+
+        ``natural_timing`` varies the duration and bends the path slightly.
+        """
         _require_int("x1", x1, 0)
         _require_int("y1", y1, 0)
         _require_int("x2", x2, 0)
@@ -655,6 +696,7 @@ class DroidPathClient:
                     "x2": x2,
                     "y2": y2,
                     "duration_ms": duration_ms,
+                    **_timing_arguments(natural_timing, timing_seed),
                     "device_serial": device_serial,
                 }
             ),
@@ -666,10 +708,16 @@ class DroidPathClient:
         text: str,
         *,
         press_enter: bool = False,
+        natural_timing: bool = False,
+        timing_seed: Optional[int] = None,
         device_serial: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> ToolResult:
-        """Type ASCII or Unicode text into the focused input field."""
+        """Type ASCII or Unicode text into the focused input field.
+
+        ``natural_timing`` inserts the text character by character with pauses,
+        so that text watchers run between keystrokes.
+        """
         _require_text("text", text)
         _require_bool("press_enter", press_enter)
         return self.call_tool(
@@ -678,6 +726,7 @@ class DroidPathClient:
                 {
                     "text": text,
                     "press_enter": press_enter,
+                    **_timing_arguments(natural_timing, timing_seed),
                     "device_serial": device_serial,
                 }
             ),

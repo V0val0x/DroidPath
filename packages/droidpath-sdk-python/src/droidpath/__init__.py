@@ -46,6 +46,8 @@ from .errors import (
     DroidPathTimeout,
     DroidPathToolError,
 )
+from .export_test import export_test
+from .health import Health, check_health, ensure_healthy
 from .macros import (
     MACRO_SCHEMA_VERSION,
     Macro,
@@ -59,6 +61,7 @@ from .macros import (
     MacroValidationError,
     run_macro,
 )
+from .media import MediaError, PushedMedia, cleanup_media, push_media
 from .memory import (
     DEFAULT_MEMORY_PATH,
     MEMORY_SCHEMA_VERSION,
@@ -97,6 +100,7 @@ __all__ = [
     "DroidPathToolError",
     "Episode",
     "Fact",
+    "Health",
     "ImageContent",
     "Macro",
     "MacroError",
@@ -107,16 +111,23 @@ __all__ = [
     "MacroStepOutcome",
     "MacroStore",
     "MacroValidationError",
+    "MediaError",
     "MemoryStep",
     "Planner",
+    "PushedMedia",
     "RulePlanner",
     "ScriptedPlanner",
     "ServerInfo",
     "ToolInfo",
     "ToolResult",
     "__version__",
+    "check_health",
+    "cleanup_media",
+    "ensure_healthy",
+    "export_test",
     "make_client",
     "parse_tabs",
     "pick_tab",
+    "push_media",
     "run_macro",
 ]

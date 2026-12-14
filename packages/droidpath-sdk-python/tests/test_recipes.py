@@ -33,8 +33,7 @@ HITL_LAST_TARGET = {
 def _tool_arguments() -> Dict[str, Set[str]]:
     payload = json.loads(SCHEMAS.read_text(encoding="utf-8"))
     return {
-        tool["name"]: set(tool["inputSchema"].get("properties", {}))
-        for tool in payload["tools"]
+        tool["name"]: set(tool["inputSchema"].get("properties", {})) for tool in payload["tools"]
     }
 
 
@@ -48,7 +47,9 @@ def allowed_arguments() -> Dict[str, Set[str]]:
 
 
 @pytest.mark.parametrize("filename", RECIPE_FILES)
-def test_recipe_loads_validates_and_plans(filename: str, allowed_arguments: Dict[str, Set[str]]) -> None:
+def test_recipe_loads_validates_and_plans(
+    filename: str, allowed_arguments: Dict[str, Set[str]]
+) -> None:
     path = RECIPES / filename
     assert path.is_file(), f"missing recipe {path}"
 
@@ -58,7 +59,9 @@ def test_recipe_loads_validates_and_plans(filename: str, allowed_arguments: Dict
     assert macro.steps, "a recipe needs at least one step"
 
     for parameter in macro.parameters:
-        assert parameter.example is not None, f"{filename}: parameter {parameter.name} has no example"
+        assert parameter.example is not None, (
+            f"{filename}: parameter {parameter.name} has no example"
+        )
 
     planned = macro.plan(_example_values(macro))
     assert len(planned) == len(macro.steps)

@@ -40,6 +40,12 @@ KNOWN_TOOLS: Tuple[str, ...] = (
     "android_swipe",
     "android_type_text",
     "android_keyevent",
+    "android_launch_app",
+    "android_wait_for",
+    "android_set_slider",
+    "android_long_press",
+    "android_open_url",
+    "android_get_screen_info",
 )
 
 #: Statuses that mean the step did not achieve its goal and a macro must stop.
@@ -52,6 +58,8 @@ STOP_STATUSES = frozenset(
         "target_not_found",
         "path_deviation",
         "element_not_found",
+        # android_wait_for: the expected label never came (or never left).
+        "timeout",
     }
 )
 

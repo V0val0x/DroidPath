@@ -79,16 +79,34 @@ pub fn clickable_marks(nodes: &[ShadowCompactNode]) -> Vec<Mark> {
         .enumerate()
         .map(|(i, (n, rect))| Mark {
             mark: i + 1,
-            label: [&n.text, &n.content_desc, &n.resource_id]
-                .into_iter()
-                .find(|s| !s.trim().is_empty())
-                .cloned()
-                .unwrap_or_default(),
+            label: mark_label(n, rect, nodes),
             center_x: n.center_x,
             center_y: n.center_y,
             rect,
         })
         .collect()
+}
+
+/// The node's own label, else the first label inside its box (list rows keep
+/// their text in children), else its resource id.
+fn mark_label(node: &ShadowCompactNode, rect: BoundsRect, nodes: &[ShadowCompactNode]) -> String {
+    fn own(n: &ShadowCompactNode) -> Option<&String> {
+        [&n.text, &n.content_desc]
+            .into_iter()
+            .find(|s| !s.trim().is_empty())
+    }
+    let inside = |n: &&ShadowCompactNode| {
+        ShadowTreeIndex::parse_bounds_rect(&n.bounds).is_some_and(|b| {
+            b.min_x >= rect.min_x
+                && b.min_y >= rect.min_y
+                && b.max_x <= rect.max_x
+                && b.max_y <= rect.max_y
+        })
+    };
+    own(node)
+        .or_else(|| nodes.iter().filter(inside).find_map(own))
+        .unwrap_or(&node.resource_id)
+        .clone()
 }
 
 /// Draws `marks` on a base64 JPEG and returns a base64 JPEG of the same size.
@@ -200,6 +218,16 @@ mod tests {
         assert_eq!((marks[0].mark, marks[0].label.as_str()), (1, "ok"));
         nodes.extend((0..100).map(|_| node("x", "[0,0][10,10]", true)));
         assert_eq!(clickable_marks(&nodes).len(), MAX_MARKS);
+    }
+
+    #[test]
+    fn a_row_takes_its_label_from_the_text_inside_it() {
+        let marks = clickable_marks(&[
+            node("", "[0,0][100,100]", true),
+            node("outside", "[0,200][100,300]", false),
+            node("Battery", "[10,10][90,40]", false),
+        ]);
+        assert_eq!(marks[0].label, "Battery");
     }
 
     #[test]

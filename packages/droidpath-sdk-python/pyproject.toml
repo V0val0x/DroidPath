@@ -47,6 +47,9 @@ dev = [
     "websockets>=12,<18",
 ]
 
+[project.scripts]
+droidpath-py = "droidpath.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/V0val0x/DroidPath"
 Documentation = "https://github.com/V0val0x/DroidPath/blob/main/docs/integrations.md"
