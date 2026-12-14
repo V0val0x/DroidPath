@@ -43,7 +43,7 @@ Control an Android phone from your AI agent. DroidPath runs a known route as one
 
 Full table with per-source notes: [docs/comparison.md](docs/comparison.md).
 
-**Safety in plain words.** Start in Approval Mode, where you approve each tool call in your MCP client. Move to Autopilot, where the client auto-approves ordinary calls, once you trust a flow. Both are settings of the MCP client, not a DroidPath switch. In both modes `android_navigate_to_node`, `android_explore_and_click` and `android_long_press` by label stop with `requires_confirmation` on payments, transfers, sends and deletes, and everything pauses on `FLAG_SECURE` screens. Limit: `android_tap_element` and raw coordinate taps are not checked for hazardous labels.
+**Safety in plain words.** Start in Approval Mode, where you approve each tool call in your MCP client. Move to Autopilot, where the client auto-approves ordinary calls, once you trust a flow. Both are settings of the MCP client, not a DroidPath switch. In both modes `android_navigate_to_node`, `android_explore_and_click` and `android_long_press` by label stop with `requires_confirmation` on payments, transfers, sends and deletes. On `FLAG_SECURE` screens `android_navigate_to_node`, `android_explore_and_click` and `android_wait_for` stop with `secure_screen_active`, and screenshots are blocked. `android_tap_element`, `android_long_press`, `android_swipe`, `android_type_text`, `android_keyevent` and `android_set_slider` do not check for a secure screen, so an agent must still stop when it sees `secure_screen_active`. Limit: `android_tap_element` and raw coordinate taps are not checked for hazardous labels.
 
 ## Install
 
@@ -88,11 +88,13 @@ A pure Vision-Language Model (VLM) loop that takes a screenshot at every tap nee
 - **Plug-and-Play Agent Schemas (OpenAI, Anthropic, MCP):** Export ready-to-use JSON function-calling schemas via CLI (`droidpath schemas`), live HTTP (`GET /schemas/openai.json`, `/schemas/anthropic.json`, `/schemas/mcp.json`), or static files in [`schemas/`](./schemas/) — zero custom parsers required.
 - **Opt-In Hybrid UI Tree + Vision Streaming:** Need visual context for icons or canvases? Pass `include_vision: true` to `android_get_ui_tree` to receive both the structured UI tree and a downscaled, heavily compressed JPEG as multimodal MCP content (`text` + `image`). Off by default and hard-blocked on `FLAG_SECURE` screens.
 - **Self-Correcting Agentic Feedback Loop:** When an element isn't found or a route deviates, DroidPath never returns a bare `"Error"`. It returns structured, PII-redacted telemetry (`screen_delta`, newly appeared nodes, ranked `closest_candidates`, and `suggested_next_actions`).
+- **QA Input Variation (`natural_timing`, `timing_seed`):** Off by default; varies tap position, touch duration, swipe path and typing pace to test touch targets, gesture handling and text fields. Pass the returned seed back to repeat a failing run.
+- **Vision Fallback (`auto_vision_fallback`):** Off by default; adds numbered boxes to the screenshot when fewer than 5 labelled nodes are visible or after 2 misses in a row. Never on secure screens.
 - **Official Python SDK (`droidpath`):** Stdlib-only typed client over all 15 MCP tools with portable parameterized macros (`MacroStore`), SQLite episodic/factual `AgentMemory` + `DroidPathAgent`, CDP `BrowserSession`, and `UsageGuard` entitlements.
 - **Anthropic Computer-Use Adapter (`droidpath[computer-use]`):** Drop-in `computer_toolset_20260801` and `computer_20250124` backend combining live UI trees + compressed JPEGs with DroidPath safety gates.
 - **Self-Hostable WebSocket Cloud Relay (`droidpath-relay`, `--relay`):** Outbound WebSocket NAT traversal from `android-daemon --relay` to `droidpath-mcp --relay` with separate device/client tokens, zero inbound ports and no `adb forward`.
 - **Headless Docker-Android Fleets:** Scale parallel autonomous agents inside headless Linux containers with ephemeral non-colliding daemon ports (`--daemon-port 0`), `ADB_SERVER_SOCKET` routing, `sys.boot_completed` synchronization, and graceful `SIGTERM` shutdown.
-- **Safety & Privacy by Construction:** Mandatory Human-in-the-Loop (`requires_confirmation`) gating for hazardous actions (payments, transfers, deletes), automatic `FLAG_SECURE` / biometric pause, on-device password masking, and Luhn card / OTP PII redaction before hashing or persistence.
+- **Safety & Privacy by Construction:** Mandatory Human-in-the-Loop (`requires_confirmation`) gating for hazardous actions (payments, transfers, deletes), `FLAG_SECURE` stops in navigation, explore and wait with screenshots blocked, on-device password masking, and Luhn card / OTP PII redaction before hashing or persistence.
 
 ---
 
@@ -167,9 +169,13 @@ with DroidPathClient() as client:
     print(result.status, result.data)
 ```
 
-- **Portable Macros (`client.recording`, `MacroStore`, `client.run_macro`):** Record versioned, `${parameter}`-parameterized flows across MCP or `--relay` with automatic safety stops on `requires_confirmation` and `FLAG_SECURE`.
+- **Portable Macros (`client.recording`, `MacroStore`, `client.run_macro`):** Record versioned, `${parameter}`-parameterized flows across MCP or `--relay` with automatic stops when a tool returns `requires_confirmation` or `secure_screen_active`.
 - **Agent Memory & Planner Loop (`AgentMemory`, `DroidPathAgent`):** SQLite episodic/factual memory with keyword recall paired with `RulePlanner`, `ScriptedPlanner`, or optional `AnthropicPlanner`.
 - **Browser Content Bridge (`BrowserSession`):** Stdlib-only Chrome DevTools Protocol client for page text, element rects, clicks, and accessibility trees with automatic `adb forward` cleanup.
+- **Media Fixtures (`push_media`, `cleanup_media`):** Copy an image or video into the device gallery, then remove it.
+- **Health Checks (`check_health`, `ensure_healthy`):** Probe the live screen once, or retry with backoff and restart a dead server between long jobs.
+- **Model-Free Test Export (`export_test`, `npx droidpath export-test`):** Turn a recorded macro into a standalone pytest file; the npm command needs Python and the `droidpath` package.
+- **Ready-Made Recipes (`recipes/`):** Six versioned macros for common flows, including two human-in-the-loop recipes that stop at a hazardous step.
 
 See [packages/droidpath-sdk-python/README.md](packages/droidpath-sdk-python/README.md) for the full SDK guide.
 
@@ -354,7 +360,7 @@ The full comparison, with per-source notes, is in [docs/comparison.md](docs/comp
 │  droidpath-mcp & droidpath-core (Native Rust, Zero JVM, ~2 MB)             │
 │  • Layer 3 A* Spatial Graph Router & Persistent shadow_graph.json          │
 │  • Self-Correcting Agentic Feedback Loop (Delta + PII-Redacted Ranking)    │
-│  • Hazardous HITL Gatekeeper & FLAG_SECURE Privacy Pause                   │
+│  • Hazardous HITL Gatekeeper & FLAG_SECURE Stops (Nav/Explore/Wait)        │
 └───────────┬──────────────────────────────────────────┬─────────────────────┘
             │ Loopback TCP NDJSON (:27189 or :0)       │ --relay (WSS Outbound)
             ▼                                          ▼

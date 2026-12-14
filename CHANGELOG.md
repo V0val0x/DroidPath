@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **QA input variation (`natural_timing`, `timing_seed`):** `android_tap_element`, `android_swipe` and `android_type_text` can vary the touch point inside the element bounds, the touch duration, the swipe path and the typing pace. Off by default; the result reports the seed, and `timing_seed` repeats a failing run.
+- **`auto_vision_fallback`:** off by default on `android_get_ui_tree`, `android_explore_and_click` and `android_tap_element`; attaches a compressed screenshot with numbered boxes when fewer than 5 labelled nodes are visible or after 2 misses in a row. Never captures `FLAG_SECURE` screens.
+- **SDK media fixtures (`push_media`, `cleanup_media`):** copy an image or video into the `DroidPath` gallery folders, wait for MediaStore to index it, and remove it afterwards.
+- **SDK health checks (`check_health`, `ensure_healthy`):** probe the live screen once, or retry with exponential backoff and restart the server process when it has exited.
+- **Model-free test export (`export_test`, `python -m droidpath export-test`, `npx droidpath export-test`):** turn a recorded macro into a standalone pytest file that replays fixed tool calls, with parameter overrides and an optional final `android_wait_for`. The npm command needs Python and the `droidpath` package.
+- **Recipes (`recipes/`):** six versioned macros for common flows, including two human-in-the-loop recipes that stop at a hazardous step, with parameter docs and pytest export examples.
+- **`android_launch_app` `foreground_confirmed`:** the result now says whether the launched package is the foreground window.
+- **`android_wait_for` `has_ui_tree`:** the result now says whether a tree was available, so a timeout without a tree is not read as a missing label.
+- **Python SDK `deploy()`:** now passes `daemon_jar` to `droidpath-mcp deploy`, along with the existing `serial` and `daemon_port`.
+
+### Security
+- **Send buttons need confirmation:** the hazard rules had no entry for sends, so a `Send` button was tapped without `requires_confirmation`, although the docs promised a stop. Whole labels such as `Send`, `Send message` and `Отправить`, and resource ids such as `btn_send`, are now gated in the core and in the Companion. Entries such as `Send feedback` stay free.
+
+### Docs
+- README and comparison text now name the tools that stop on `FLAG_SECURE` screens (`android_navigate_to_node`, `android_explore_and_click`, `android_wait_for`) and say that screenshots are blocked, instead of promising a pause for every tool.
+
 ## [2.5.2] - 2026-12-09
 
 ### Added

@@ -46,7 +46,7 @@ Sources (all opened 2026-12-09):
 - The target is Android and the agent has to act across several screens, and you
   want a known route executed locally instead of re-planned every turn.
 - You want safety gates in the tool layer (`requires_confirmation` for payments
-  and deletes, `FLAG_SECURE` pause).
+  and deletes, `FLAG_SECURE` stops in navigation, explore and wait).
 - You want one MCP interface that also works through a relay to a device behind
   NAT (`docs/relay.md`).
 

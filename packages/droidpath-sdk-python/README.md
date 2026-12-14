@@ -81,6 +81,97 @@ elif result.status == "needs_selection":
         print(candidate)
 ```
 
+## QA input variation
+
+`natural_timing=True` on `tap_element`, `swipe` and `type_text` varies the touch
+point inside the element bounds, the touch duration, the swipe path and the
+typing pace. It is off by default and meant for testing touch targets, gesture
+handling and text fields. The result text carries the seed, and `timing_seed`
+repeats the same variation:
+
+```python
+import re
+
+first = client.tap_element(text="OK", natural_timing=True)
+seed = int(re.search(r"seed=(\d+)", first.text).group(1))
+again = client.tap_element(text="OK", natural_timing=True, timing_seed=seed)
+```
+
+## Vision fallback
+
+`auto_vision_fallback=True` on `get_ui_tree`, `explore_and_click` and
+`tap_element` attaches a JPEG with numbered boxes only when the tree has fewer
+than 5 labelled nodes or the last two element lookups missed. It is off by
+default and never captures a `FLAG_SECURE` screen:
+
+```python
+result = client.get_ui_tree(auto_vision_fallback=True)
+if result.image:
+    result.image.save("marked.jpg")
+    print(result.data["vision"]["marks"])
+```
+
+## Media fixtures
+
+`push_media` copies an image or video into the device gallery and waits until
+MediaStore lists it. `cleanup_media` removes the file and its entry again:
+
+```python
+from droidpath import cleanup_media, push_media
+
+pushed = push_media("fixtures/photo.jpg", serial="emulator-5554")
+print(pushed.remote_path, pushed.indexed)
+cleanup_media(pushed)
+```
+
+## Health checks
+
+`check_health` reads the live screen once and reports whether it is usable.
+`ensure_healthy` retries with exponential backoff and restarts the server
+process if it has exited, for long unattended runs:
+
+```python
+from droidpath import DroidPathClient, check_health, ensure_healthy
+
+with DroidPathClient() as client:
+    print(check_health(client))
+    print(ensure_healthy(client, attempts=5))
+```
+
+## Export a macro as a test
+
+`export_test` turns a recorded macro into a standalone pytest file that replays
+fixed tool calls, with no model. The generated test fails instead of confirming
+a gated step:
+
+```bash
+python -m droidpath export-test recipes/browser_open_and_find.json \
+  -o test_browser.py \
+  -p url=https://example.com -p expected_text="Example Domain"
+```
+
+`npx droidpath export-test` forwards the same arguments from the npm CLI and
+needs Python and the `droidpath` package installed.
+
+## Recipes
+
+`recipes/` ships six versioned macros for common flows, including two
+human-in-the-loop recipes that stop at a hazardous step. Parameters and the
+first-run caveats are in `recipes/README.md`:
+
+```python
+from droidpath import DroidPathClient, Macro
+
+macro = Macro.load("recipes/browser_open_and_find.json")
+with DroidPathClient() as client:
+    run = client.run_macro(
+        macro,
+        {"url": "https://example.com", "expected_text": "Example Domain"},
+        dry_run=True,
+    )
+    print(run.success, run.stopped_reason)
+```
+
 ## Agent memory and macro-aware agent
 
 `AgentMemory` stores episodes and facts in local SQLite, and `DroidPathAgent`
@@ -114,7 +205,7 @@ socket so the page itself is readable and clickable:
 ```python
 from droidpath import BrowserSession, pick_tab
 
-with BrowserSession(serial="61061JEA307110") as browser:
+with BrowserSession(serial="emulator-5554") as browser:
     tab = pick_tab(browser.tabs(), url_prefix="https://example.com")
     print(browser.page_text(tab))          # visible page text
     print(browser.element_rect(tab, "a"))  # CSS-pixel rect
