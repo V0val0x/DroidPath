@@ -20,21 +20,17 @@ brew reinstall --formula ./packaging/homebrew/droidpath.rb
 A tap can come later. Once a `homebrew-droidpath` tap exists, the commands will
 be `brew tap V0val0x/droidpath` and `brew install droidpath`.
 
-## The 2.6.0 checksums do not exist yet
+## Checksums
 
-The release has not been published, so every `sha256` in the formula is the
-placeholder `REPLACE_WITH_SHA256_FROM_checksums.txt`. Brew fails closed on it:
-it will not install an unverified binary. Do not remove the placeholder to make
-an install pass.
+The formula carries the digests of the 2.6.0 release assets. For a later
+release, change the version and the URLs, then:
 
-After the 2.6.0 release:
-
-1. Download the manifest:
+1. Download the manifest of that release, for example:
    ```bash
    curl -fsSL https://github.com/V0val0x/DroidPath/releases/download/v2.6.0/checksums.txt
    ```
 2. Find the line for the asset that matches your branch and replace that
-   branch's placeholder with the digest.
+   branch's digest.
 
 | Platform | Asset name in `checksums.txt` |
 |---|---|
