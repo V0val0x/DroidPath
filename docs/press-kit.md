@@ -34,7 +34,8 @@ needs. Facts only: nothing here is aspirational.
 - No root, no Play Store app, no account. The daemon runs through `adb`.
 - Optional hybrid vision: compressed JPEG plus the structured tree, blocked on
   `FLAG_SECURE`.
-- Hazardous actions stop at `requires_confirmation`; secure screens pause input.
+- Hazardous actions stop at `requires_confirmation`; navigation,
+  explore and wait tools stop on secure screens. Direct input tools skip both checks.
 - Self-hostable WebSocket relay for devices behind NAT.
 - Python SDK: macros, SQLite agent memory, macro-aware agent, browser CDP bridge.
 - Anthropic computer-use adapter with a reproducible five-task benchmark.
