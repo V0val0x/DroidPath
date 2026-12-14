@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "recipe-browser-open-and-find",
+  "name": "Browser open and find",
+  "description": "Open a URL in the browser and wait until the expected text is visible.",
+  "created_at": "2026-12-14T00:00:00+00:00",
+  "parameters": [
+    {
+      "name": "url",
+      "description": "Page to open. Must be an http(s) URL.",
+      "required": true,
+      "default": null,
+      "example": "https://example.com"
+    },
+    {
+      "name": "expected_text",
+      "description": "Text that must appear on the page. Depends on the page and its language.",
+      "required": true,
+      "default": null,
+      "example": "Example Domain"
+    }
+  ],
+  "tags": [
+    "android",
+    "browser",
+    "smoke"
+  ],
+  "steps": [
+    {
+      "tool": "android_open_url",
+      "arguments": {
+        "url": "${url}"
+      },
+      "note": "Open the page through an Android VIEW intent."
+    },
+    {
+      "tool": "android_wait_for",
+      "arguments": {
+        "text": "${expected_text}",
+        "state": "appeared",
+        "timeout_ms": 20000
+      },
+      "note": "Wait for the text instead of a fixed sleep."
+    }
+  ],
+  "metadata": {
+    "source": "droidpath recipes",
+    "device_required": true
+  }
+}

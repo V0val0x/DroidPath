@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "recipe-android-dev-debug-loop",
+  "name": "Android dev debug loop",
+  "description": "Launch a debug build, wait for its start label, open one screen and assert the result label.",
+  "created_at": "2026-12-14T00:00:00+00:00",
+  "parameters": [
+    {
+      "name": "package",
+      "description": "Package name of the debug build.",
+      "required": true,
+      "default": null,
+      "example": "com.example.debug"
+    },
+    {
+      "name": "start_label",
+      "description": "Label that proves the debug build is on screen. Depends on the app and its language.",
+      "required": true,
+      "default": null,
+      "example": "Debug menu"
+    },
+    {
+      "name": "screen_label",
+      "description": "Item to tap to reach the screen under test. Depends on the app and its language.",
+      "required": true,
+      "default": null,
+      "example": "Network"
+    },
+    {
+      "name": "result_label",
+      "description": "Label that must appear on the result screen. Depends on the app and its language.",
+      "required": true,
+      "default": null,
+      "example": "Network log"
+    }
+  ],
+  "tags": [
+    "android",
+    "debug",
+    "developer"
+  ],
+  "steps": [
+    {
+      "tool": "android_launch_app",
+      "arguments": {
+        "package": "${package}"
+      },
+      "note": "Start the debug build."
+    },
+    {
+      "tool": "android_wait_for",
+      "arguments": {
+        "text": "${start_label}",
+        "state": "appeared",
+        "timeout_ms": 15000
+      },
+      "note": "Wait until the app is ready instead of assuming it."
+    },
+    {
+      "tool": "android_explore_and_click",
+      "arguments": {
+        "target": "${screen_label}"
+      },
+      "note": "Tap through to the screen under test."
+    },
+    {
+      "tool": "android_wait_for",
+      "arguments": {
+        "text": "${result_label}",
+        "state": "appeared",
+        "timeout_ms": 10000
+      },
+      "note": "Assert the result label."
+    }
+  ],
+  "metadata": {
+    "source": "droidpath recipes",
+    "device_required": true
+  }
+}
