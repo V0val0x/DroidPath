@@ -57,7 +57,7 @@ only that the method works there.
 > **Transparency Note:** This table is generated from the raw log
 > [`benchmarks/logs/agentic_live_2026-12-08.json`](../benchmarks/logs/agentic_live_2026-12-08.json)
 > (`node scripts/benchmark_agentic.mjs --mode live --json`, `target/release/droidpath-mcp`,
-> Google Pixel 10a `61061JEA307110`, `Pixel_10a`, Android 17, `com.android.settings` root screen,
+> Google Pixel 10a, `Pixel_10a`, Android 17, `com.android.settings` root screen,
 > 59 live UI nodes). Multi-step Pure Vision and Appium/XML comparisons are replay + cost
 > model, not live LLM runs; the token and cost formulas are under **Methodology & Token Model**.
 > Any number without a path to a log should be deleted, not trusted.

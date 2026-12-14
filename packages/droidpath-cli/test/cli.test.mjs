@@ -54,7 +54,7 @@ import {
 } from "../src/mcp-config.mjs";
 
 test("validateSerial rejects command injection and flags", () => {
-  assert.equal(validateSerial("61061JEA307110"), true);
+  assert.equal(validateSerial("00000TEST00000"), true);
   assert.equal(validateSerial("192.168.1.42:5555"), true);
   assert.equal(validateSerial("adb-6106-abc._tls-connect"), true);
 
@@ -68,14 +68,14 @@ test("parseDevicesOutput extracts USB and Wi-Fi devices while skipping offline",
   const sample = `
 * daemon started successfully
 List of devices attached
-61061JEA307110         device usb:1-1 product:stallion model:Pixel_10a device:stallion transport_id:4
+00000TEST00000         device usb:1-1 product:stallion model:Pixel_10a device:stallion transport_id:4
 192.168.1.80:5555      device product:panther model:Pixel_7 device:panther transport_id:5
 offline_serial         offline transport_id:6
 `;
   const devices = parseDevicesOutput(sample);
   assert.equal(devices.length, 2);
   assert.deepEqual(devices[0], {
-    serial: "61061JEA307110",
+    serial: "00000TEST00000",
     model: "Pixel 10a",
     isWireless: false,
   });
@@ -108,7 +108,7 @@ test("deployDaemon caches SHA-256 push, sets adb forward, launches app_process a
   // Case 1: Remote SHA empty -> must adb push, forward, launch, and report READY
   const calls1 = [];
   const res1 = await deployDaemon({
-    serial: "61061JEA307110",
+    serial: "00000TEST00000",
     port: 27189,
     jarPath: fakeJar,
     adbPath: "/fake/adb",
@@ -130,7 +130,7 @@ test("deployDaemon caches SHA-256 push, sets adb forward, launches app_process a
   // Case 2: Remote SHA matches -> must SKIP adb push!
   const calls2 = [];
   const res2 = await deployDaemon({
-    serial: "61061JEA307110",
+    serial: "00000TEST00000",
     port: 27189,
     jarPath: fakeJar,
     adbPath: "/fake/adb",
@@ -150,7 +150,7 @@ test("deployDaemon caches SHA-256 push, sets adb forward, launches app_process a
   await assert.rejects(
     () =>
       deployDaemon({
-        serial: "61061JEA307110",
+        serial: "00000TEST00000",
         port: 27189,
         jarPath: fakeJar,
         adbPath: "/fake/adb",
