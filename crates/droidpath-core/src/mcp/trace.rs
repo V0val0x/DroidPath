@@ -27,6 +27,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::manager::DroidPathManager;
 use crate::spatial_graph::ScreenLayoutHasher;
 
 const PREVIEW_MAX_CHARS: usize = 2000;
@@ -183,14 +184,14 @@ impl TraceWriter {
         let mut line = match serde_json::to_string(&event) {
             Ok(l) => l,
             Err(err) => {
-                eprintln!("droidpath trace: serialize failed: {err}");
+                DroidPathManager::log_stderr(&format!("trace: serialize failed: {err}"));
                 return;
             }
         };
         line.push('\n');
         let mut file = self.file.lock().await;
         if let Err(err) = file.write_all(line.as_bytes()).and_then(|_| file.flush()) {
-            eprintln!("droidpath trace: write failed: {err}");
+            DroidPathManager::log_stderr(&format!("trace: write failed: {err}"));
         }
     }
 }

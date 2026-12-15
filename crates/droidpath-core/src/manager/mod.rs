@@ -981,8 +981,11 @@ impl DroidPathManager {
         Ok(())
     }
 
+    /// Logging must not end the server: `eprintln!` panics once the client has closed stderr, and release
+    /// builds abort on panic.
     pub fn log_stderr(message: &str) {
-        eprintln!("[DroidPath] {message}");
+        use std::io::Write;
+        let _ = writeln!(std::io::stderr(), "[DroidPath] {message}");
     }
 }
 
