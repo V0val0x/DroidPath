@@ -28,7 +28,7 @@ def _sum_steps(episode: dict, key: str) -> int:
     return int(sum(v for v in values if isinstance(v, (int, float))))
 
 
-def summarise(episodes: list[dict], in_price: float, out_price: float) -> dict:
+def summarise(episodes: list[dict], in_price: float, out_price: float, strict: bool = False) -> dict:
     ok = [e for e in episodes if e.get("exception_info") is None]
     n = len(ok)
     wins = sum(1 for e in ok if e.get("is_successful") == 1.0 or e.get("is_successful") is True)
@@ -41,7 +41,7 @@ def summarise(episodes: list[dict], in_price: float, out_price: float) -> dict:
     return {
         "episodes": len(episodes),
         "excluded_exceptions": len(episodes) - n,
-        "success_rate": wins / n if n else None,
+        "success_rate": wins / (len(episodes) if strict else n) if n else None,
         "median_steps": statistics.median([e.get("episode_length", 0) for e in ok]) if n else None,
         "median_seconds": statistics.median([e.get("run_time", 0.0) for e in ok]) if n else None,
         "mean_input_tokens": statistics.mean(in_tok) if have_tokens and n else None,
@@ -58,6 +58,8 @@ def fmt(value, spec="{:.1f}"):
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("runs", nargs="+")
+    parser.add_argument("--strict", action="store_true",
+                        help="count episodes lost to exceptions as failures (the number to publish)")
     parser.add_argument("--in_price", type=float, default=0.0)
     parser.add_argument("--out_price", type=float, default=0.0)
     args = parser.parse_args()
@@ -65,7 +67,7 @@ def main() -> int:
     for run in args.runs:
         meta_path = os.path.join(run, "meta.json")
         meta = json.load(open(meta_path, encoding="utf-8")) if os.path.exists(meta_path) else {}
-        s = summarise(load_episodes(run), args.in_price, args.out_price)
+        s = summarise(load_episodes(run), args.in_price, args.out_price, args.strict)
         rows.append((meta, s))
     print("| arm | model | episodes | success | median steps | median s | mean in tok | mean out tok | mean cost $ |")
     print("|---|---|---:|---:|---:|---:|---:|---:|---:|")

@@ -18,6 +18,7 @@ import sys
 import time
 import traceback
 
+os.environ.setdefault("GRPC_ENABLE_FORK_SUPPORT", "false")  # adb children crash now and then on macOS otherwise
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "benchmarks", "common"))
@@ -384,9 +385,12 @@ def run_one(task, env, guard, binary, jar, policy):
     try:
         guard.release_for_grading(env)
         record["success"] = float(task.is_successful(env)) > 0.5
-        task.tear_down(env)
     except Exception:
         record["infra"] = traceback.format_exc()[-1500:]
+    try:
+        task.tear_down(env)
+    except Exception:  # already graded; AndroidWorld's own cleanup fails on some empty folders
+        record["teardown_error"] = traceback.format_exc()[-500:]
     record["total_seconds"] = round(time.time() - started, 1)
     return record
 
@@ -411,7 +415,7 @@ def main() -> int:
         parser.error(f"no policy for {unknown}")
     guard = DeviceGuard(f"emulator-{args.console_port}")
     env = env_launcher.load_and_setup_env(
-        console_port=args.console_port, emulator_setup=False, adb_path=guard.real_adb)
+        console_port=args.console_port, emulator_setup=False, adb_path=guard.adb)
     suite = suite_utils.create_suite(
         registry.TaskRegistry().get_registry(family="android_world"),
         n_task_combinations=args.repeats, seed=args.seed, tasks=names)
