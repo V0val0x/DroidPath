@@ -2590,7 +2590,7 @@ impl DroidPathMcpServerCore {
                 ) {
                     return Ok(stop);
                 }
-                let Some(x) = slider_target_x(&node.bounds, fraction) else {
+                let Some((press_x, x)) = slider_gesture_x(&node.bounds, fraction) else {
                     return Ok(McpToolResult::text(
                         format!(
                             "Cannot compute a slider position from bounds '{}'.",
@@ -2604,7 +2604,7 @@ impl DroidPathMcpServerCore {
                     .action_executor()
                     .dispatch_swipe(
                         &serial,
-                        x.saturating_sub(1),
+                        press_x,
                         y,
                         x + 1,
                         y,
@@ -3145,7 +3145,7 @@ fn is_valid_android_package(package: &str) -> bool {
 }
 
 /// Parses "[x1,y1][x2,y2]" and returns the x coordinate for `fraction`.
-fn slider_target_x(bounds: &str, fraction: f64) -> Option<i32> {
+fn slider_gesture_x(bounds: &str, fraction: f64) -> Option<(i32, i32)> {
     let numbers: Vec<i32> = bounds
         .split(|c: char| !c.is_ascii_digit() && c != '-')
         .filter(|part| !part.is_empty())
@@ -3159,21 +3159,29 @@ fn slider_target_x(bounds: &str, fraction: f64) -> Option<i32> {
         return None;
     }
     let fraction = fraction.clamp(0.0, 1.0);
-    Some(x1 + ((x2 - x1) as f64 * fraction).round() as i32)
+    let target = x1 + ((x2 - x1) as f64 * fraction).round() as i32;
+    // The finger has to land on the slider itself: a press one pixel left of the
+    // bounds goes to whatever lies underneath and the value never changes.
+    Some(((target - 1).clamp(x1, x2 - 1), target))
 }
 
 #[cfg(test)]
 mod slider_tests {
-    use super::slider_target_x;
+    use super::slider_gesture_x;
 
     #[test]
     fn computes_the_target_x_from_bounds() {
         let bounds = "[42,149][1038,275]";
-        assert_eq!(slider_target_x(bounds, 0.0), Some(42));
-        assert_eq!(slider_target_x(bounds, 0.5), Some(540));
-        assert_eq!(slider_target_x(bounds, 1.0), Some(1038));
-        assert_eq!(slider_target_x(bounds, 2.0), Some(1038));
-        assert_eq!(slider_target_x("[10,0][10,10]", 0.5), None);
-        assert_eq!(slider_target_x("nonsense", 0.5), None);
+        assert_eq!(slider_gesture_x(bounds, 0.5), Some((539, 540)));
+        assert_eq!(slider_gesture_x(bounds, 1.0), Some((1037, 1038)));
+        assert_eq!(slider_gesture_x(bounds, 2.0), Some((1037, 1038)));
+        assert_eq!(slider_gesture_x("[10,0][10,10]", 0.5), None);
+        assert_eq!(slider_gesture_x("nonsense", 0.5), None);
+    }
+
+    #[test]
+    fn presses_inside_the_slider_at_the_minimum() {
+        // Was 41: outside the bounds, so fraction 0.0 reported success and did nothing.
+        assert_eq!(slider_gesture_x("[42,149][1038,275]", 0.0), Some((42, 42)));
     }
 }
