@@ -1,0 +1,257 @@
+//! Decides when the screen has finished reacting to an action.
+//!
+//! Android starts a transition some time after the touch: 0.7 to 2.1 s on an
+//! emulator. The first tree after a tap therefore usually still shows the old
+//! screen. The tracker waits for a change and then for a quiet period.
+
+use std::hash::{Hash, Hasher};
+use std::time::Duration;
+
+use crate::shadow_dom::ShadowTreeIndex;
+
+/// Time limits of one wait. All of them start at the action.
+#[derive(Debug, Clone, Copy)]
+pub struct SettleConfig {
+    /// How long to wait for the first change before calling the screen unchanged.
+    pub first_change: Duration,
+    /// How long the tree must stay the same after a change.
+    pub quiet: Duration,
+    /// The same for a nearly empty tree, which is usually a page still loading.
+    pub quiet_sparse: Duration,
+    /// Upper limit, for screens that never stop moving.
+    pub max: Duration,
+}
+
+impl Default for SettleConfig {
+    fn default() -> Self {
+        Self {
+            first_change: Duration::from_millis(2000),
+            quiet: Duration::from_millis(400),
+            quiet_sparse: Duration::from_millis(1000),
+            max: Duration::from_millis(5000),
+        }
+    }
+}
+
+const SYSTEM_UI: &str = "com.android.systemui";
+const SPARSE_NODES: usize = 4;
+
+/// What is compared between two trees of the same screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScreenSignature {
+    /// Everything visible, without the system UI (clock, battery, signal).
+    pub exact: u64,
+    /// The same with digits masked, so that a running timer counts as quiet.
+    pub shape: u64,
+    pub sparse: bool,
+}
+
+impl ScreenSignature {
+    pub fn of(index: &ShadowTreeIndex) -> Self {
+        let mut exact = std::collections::hash_map::DefaultHasher::new();
+        let mut shape = std::collections::hash_map::DefaultHasher::new();
+        index.active_package.hash(&mut exact);
+        index.active_package.hash(&mut shape);
+        let own_ui = index.active_package == SYSTEM_UI;
+        let mut count = 0;
+        for node in &index.ordered_nodes {
+            // Panels and dialogs of the system UI matter, its status bar does not:
+            // only what can be pressed there is compared.
+            if node.package_name == SYSTEM_UI && !own_ui && !node.clickable {
+                continue;
+            }
+            count += 1;
+            let rest = (
+                &node.resource_id,
+                &node.class_name,
+                &node.bounds,
+                node.checked,
+                node.enabled,
+                node.focused && node.editable,
+            );
+            (&node.text, &node.content_desc, rest).hash(&mut exact);
+            (
+                mask_digits(&node.text),
+                mask_digits(&node.content_desc),
+                rest,
+            )
+                .hash(&mut shape);
+        }
+        Self {
+            exact: exact.finish(),
+            shape: shape.finish(),
+            sparse: count < SPARSE_NODES,
+        }
+    }
+}
+
+/// A run of digits becomes one `0`: "9:59" and "10:00" have the same shape.
+fn mask_digits(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if !c.is_ascii_digit() {
+            out.push(c);
+        } else if !out.ends_with('0') {
+            out.push('0');
+        }
+    }
+    out
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettleState {
+    Waiting,
+    /// The screen is quiet.
+    Settled,
+    /// The time limit passed while the screen was still changing.
+    StillMoving,
+}
+
+pub struct SettleTracker {
+    config: SettleConfig,
+    before: Option<ScreenSignature>,
+    last: Option<ScreenSignature>,
+    last_change: Duration,
+}
+
+impl SettleTracker {
+    /// `before` is the screen at the time of the action. Without it (the action
+    /// already waited for its own result) only the quiet period is awaited.
+    pub fn new(config: SettleConfig, before: Option<ScreenSignature>) -> Self {
+        Self {
+            config,
+            before,
+            last: before,
+            last_change: Duration::ZERO,
+        }
+    }
+
+    /// Feeds the current tree, `elapsed` after the action.
+    pub fn observe(&mut self, now: ScreenSignature, elapsed: Duration) -> SettleState {
+        if self.last.map(|last| last.shape) != Some(now.shape) {
+            self.last_change = elapsed;
+        }
+        self.last = Some(now);
+        if elapsed >= self.config.max {
+            return if elapsed - self.last_change >= self.config.quiet {
+                SettleState::Settled
+            } else {
+                SettleState::StillMoving
+            };
+        }
+        let quiet = if now.sparse {
+            self.config.quiet_sparse
+        } else {
+            self.config.quiet
+        };
+        let expected = match self.before {
+            Some(before) if before.shape == now.shape => elapsed >= self.config.first_change,
+            _ => true,
+        };
+        if expected && elapsed - self.last_change >= quiet {
+            SettleState::Settled
+        } else {
+            SettleState::Waiting
+        }
+    }
+
+    /// Whether the screen differs from the one before the action.
+    pub fn changed(&self) -> Option<bool> {
+        Some(self.before?.exact != self.last?.exact)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OLD: ScreenSignature = ScreenSignature {
+        exact: 1,
+        shape: 1,
+        sparse: false,
+    };
+
+    fn sig(value: u64) -> ScreenSignature {
+        ScreenSignature {
+            exact: value,
+            shape: value,
+            sparse: false,
+        }
+    }
+
+    /// Feeds `(ms, signature)` pairs and returns when the tracker finished.
+    fn run(
+        before: Option<ScreenSignature>,
+        frames: &[(u64, ScreenSignature)],
+    ) -> (u64, SettleState, Option<bool>) {
+        let mut tracker = SettleTracker::new(SettleConfig::default(), before);
+        let mut current = before.unwrap_or(frames[0].1);
+        for ms in (0..=6000).step_by(50) {
+            if let Some(frame) = frames.iter().rev().find(|f| f.0 <= ms) {
+                current = frame.1;
+            }
+            let state = tracker.observe(current, Duration::from_millis(ms));
+            if state != SettleState::Waiting {
+                return (ms, state, tracker.changed());
+            }
+        }
+        panic!("never finished");
+    }
+
+    #[test]
+    fn a_late_transition_is_awaited() {
+        assert_eq!(
+            run(Some(OLD), &[(1500, sig(2)), (1700, sig(3))]),
+            (2100, SettleState::Settled, Some(true))
+        );
+    }
+
+    #[test]
+    fn a_dead_tap_ends_after_the_first_change_limit() {
+        assert_eq!(
+            run(Some(OLD), &[(0, OLD)]),
+            (2000, SettleState::Settled, Some(false))
+        );
+    }
+
+    #[test]
+    fn a_loading_page_gets_more_time() {
+        let empty = ScreenSignature {
+            sparse: true,
+            ..sig(2)
+        };
+        assert_eq!(
+            run(Some(OLD), &[(700, empty), (1400, sig(3))]),
+            (1800, SettleState::Settled, Some(true))
+        );
+    }
+
+    #[test]
+    fn a_running_timer_is_quiet_but_changed() {
+        let tick = ScreenSignature { exact: 9, ..OLD };
+        assert_eq!(
+            run(Some(OLD), &[(300, tick)]),
+            (2000, SettleState::Settled, Some(true))
+        );
+    }
+
+    #[test]
+    fn endless_animation_stops_at_the_limit() {
+        let frames: Vec<_> = (0..120).map(|i| (i * 50, sig(i + 2))).collect();
+        assert_eq!(
+            run(Some(OLD), &frames),
+            (5000, SettleState::StillMoving, Some(true))
+        );
+    }
+
+    #[test]
+    fn without_a_before_screen_only_quiet_is_awaited() {
+        assert_eq!(run(None, &[(0, OLD)]), (400, SettleState::Settled, None));
+    }
+
+    #[test]
+    fn digits_are_masked() {
+        assert_eq!(mask_digits("9:59 left"), mask_digits("10:07 left"));
+        assert_ne!(mask_digits("9:59 left"), mask_digits("9:59 over"));
+    }
+}

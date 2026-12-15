@@ -6,7 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **`include_screen` on acting tools:** the result carries the new screen, so an agent needs no separate `android_get_ui_tree` call after each action.
+- **`format: "compact"` on `android_get_ui_tree`:** one text line per element instead of JSON, about 8 times smaller on 14 measured app screens. Text inside a pressable row is joined to the row, and field, switch and focus states are shown.
+- **`append` on `android_type_text`:** keeps the text in the field and adds to its end. The result says whether the old text was replaced, kept, or the text went in at the cursor.
+- **`android_launch_app` with a wrong package:** the `not_found` result lists the packages that can be launched.
+- **`tap_scale` on screenshots:** multiply image coordinates by it to get tap coordinates.
+
 ### Fixed
+- **`state_after` read too early:** actions wait until the screen has reacted and is quiet (5 s at most), so `tree_hash_changed` is no longer `false` for a screen that opens a second later. Results arrive later than before: a tap on a settings row answers in about 1.5 to 2.8 s on the test emulator.
+- **`android_explore_and_click` and row descriptions:** "Display" no longer opens Accessibility because its description starts with that word; the search scrolls on to the Display row.
 - **`android_launch_app` with inner-class activities:** names such as `.Shell$HomeActivity` are quoted for the device shell, so apps like YouTube start.
 - **Stale UI tree after typing or a screen change:** the daemon reads the screen again, without Android's node cache, once it has been quiet for 200 ms. Window changes are read without the cache at once.
 - **`android_type_text` in forms:** the daemon drops the node cache before it looks for the focused field, so text no longer goes to the field that had the focus before.

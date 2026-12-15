@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use droidpath_core::mcp::SettleConfig;
 use droidpath_core::{DroidPathAdbRunner, DroidPathManager, DroidPathMcpServerCore};
 use image::{codecs::jpeg::JpegEncoder, Rgb, RgbImage};
 use serde_json::{json, Map, Value};
@@ -63,6 +64,8 @@ struct DaemonOptions {
     secure: bool,
     /// Snapshots with a null root before the window draws its first frame.
     blank_snapshots: u64,
+    /// The screen shown from this long after a tap.
+    after_tap: Option<(Duration, String)>,
 }
 
 impl DaemonOptions {
@@ -87,6 +90,7 @@ impl Default for DaemonOptions {
             vision_jpeg: None,
             secure: false,
             blank_snapshots: 0,
+            after_tap: None,
         }
     }
 }
@@ -174,6 +178,8 @@ async fn spawn_fake_daemon_on(port: u16, options: DaemonOptions) -> FakeDaemon {
         }
         let _ = write_half.flush().await;
 
+        let mut options = options;
+        let mut tapped_at: Option<std::time::Instant> = None;
         let mut lines = BufReader::new(read_half).lines();
         while let Ok(Some(line)) = lines.next_line().await {
             received_server.lock().unwrap().push(line.clone());
@@ -182,6 +188,14 @@ async fn spawn_fake_daemon_on(port: u16, options: DaemonOptions) -> FakeDaemon {
             };
             let command = value["cmd"].as_str().unwrap_or("");
             let id = value["id"].as_u64().unwrap_or(0);
+            if command == "tap" {
+                tapped_at = Some(std::time::Instant::now());
+            }
+            if let (Some(at), Some((delay, nodes))) = (tapped_at, options.after_tap.clone()) {
+                if at.elapsed() >= delay {
+                    options.nodes = nodes;
+                }
+            }
             let response = match command {
                 "snapshot" if options.respond_to_snapshots => {
                     seq += 1;
@@ -210,6 +224,16 @@ async fn spawn_fake_daemon_on(port: u16, options: DaemonOptions) -> FakeDaemon {
     FakeDaemon { port, received }
 }
 
+/// The fake device answers at once, so there is no transition to wait for.
+fn quick_settle() -> SettleConfig {
+    SettleConfig {
+        first_change: Duration::from_millis(60),
+        quiet: Duration::from_millis(20),
+        quiet_sparse: Duration::from_millis(20),
+        max: Duration::from_millis(400),
+    }
+}
+
 async fn setup(daemon: &FakeDaemon) -> (Arc<DroidPathManager>, DroidPathMcpServerCore) {
     let tmp = std::env::temp_dir().join(format!("droidpath_v26_{}.json", uuid::Uuid::new_v4()));
     let adb = DroidPathAdbRunner::default();
@@ -223,7 +247,9 @@ async fn setup(daemon: &FakeDaemon) -> (Arc<DroidPathManager>, DroidPathMcpServe
             .wait_for_hello(Duration::from_secs(2))
             .await
     );
-    let core = DroidPathMcpServerCore::new(Arc::clone(&manager)).with_relay_mode();
+    let core = DroidPathMcpServerCore::new(Arc::clone(&manager))
+        .with_relay_mode()
+        .with_settle(quick_settle());
     (manager, core)
 }
 
@@ -844,7 +870,9 @@ async fn setup_unstarted(nodes: String) -> (DroidPathMcpServerCore, Arc<Mutex<Ve
     adb.set_disabled(true);
     let manager = DroidPathManager::new(port, tmp, None, adb, None, Some(launcher));
     (
-        DroidPathMcpServerCore::new(manager).with_relay_mode(),
+        DroidPathMcpServerCore::new(manager)
+            .with_relay_mode()
+            .with_settle(quick_settle()),
         launched,
     )
 }
@@ -875,4 +903,67 @@ async fn the_first_call_of_a_session_connects_before_it_waits_or_taps() {
         result.text
     );
     assert!(launched.lock().unwrap()[0].commands_named("tap").is_empty());
+}
+
+#[tokio::test]
+async fn an_action_reports_the_screen_that_follows_a_slow_transition() {
+    let next = nodes_json(&[
+        node_json("Details", "[100,200][300,400]", 200, 300),
+        node_json("Delete", "[100,500][300,700]", 200, 600)
+            .replace("\"node_id\":1", "\"node_id\":2"),
+    ]);
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        after_tap: Some((Duration::from_millis(10), next)),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (manager, core) = setup(&daemon).await;
+    // Without a screen from before the tap the answer would be "unknown".
+    assert!(manager
+        .bridge
+        .dom_state
+        .wait_for_snapshot_after(0, 2.0)
+        .await
+        .is_some());
+    let mut args = base_args();
+    args.insert("x".into(), json!(200));
+    args.insert("y".into(), json!(300));
+    args.insert("include_screen".into(), json!(true));
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    assert!(
+        result.text.contains("\"tree_hash_changed\":true"),
+        "{}",
+        result.text
+    );
+    assert!(
+        result
+            .text
+            .contains("200,600 TextView \"Delete\" #node [tap]"),
+        "{}",
+        result.text
+    );
+
+    // The same tap again changes nothing, and says so.
+    args.remove("include_screen");
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(
+        result.text.contains("\"tree_hash_changed\":false"),
+        "{}",
+        result.text
+    );
+    assert!(!result.text.contains("screen:"), "{}", result.text);
+}
+
+#[tokio::test]
+async fn get_ui_tree_has_a_compact_text_format() {
+    let daemon = spawn_fake_daemon(DaemonOptions::default()).await;
+    let (_manager, core) = setup(&daemon).await;
+    let mut args = base_args();
+    args.insert("format".into(), json!("compact"));
+    let result = core.execute_tool("android_get_ui_tree", &args).await;
+    assert_eq!(
+        result.text,
+        "app: com.android.settings\n200,300 TextView \"OK\" #node [tap]"
+    );
 }

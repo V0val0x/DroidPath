@@ -57,14 +57,15 @@ class Phone:
                 return None
             time.sleep(0.5)
 
-    def tap(self, timeout=6.0, confirmed=False, settle=0.8, **want):
+    # Actions return when the screen is quiet, so there is no fixed pause after them.
+    def tap(self, timeout=6.0, confirmed=False, settle=0.0, **want):
         node = self.find(timeout, **want)
         if node is None:
             raise StepFailed(f"not on screen: { {k: getattr(v, '__name__', v) for k, v in want.items()} }")
         self.tap_xy(node["center_x"], node["center_y"], confirmed, settle)
         return node
 
-    def tap_xy(self, x, y, confirmed=False, settle=0.8):
+    def tap_xy(self, x, y, confirmed=False, settle=0.0):
         args = {"x": x, "y": y, **({"confirmed": True} if confirmed else {})}
         result = self.call("android_tap_element", **args)
         if result.is_error or result.status in ("requires_confirmation", "secure_screen_active"):
@@ -75,17 +76,14 @@ class Phone:
         result = self.call("android_type_text", text=text, **({"press_enter": True} if enter else {}))
         if result.is_error or result.status == "requires_confirmation":
             raise StepFailed(f"type: {result.text[:160]}")
-        time.sleep(0.6)
 
     def key(self, code):
         self.call("android_keyevent", keycode=code)
-        time.sleep(0.6)
 
     def launch(self, package):
-        result = self.call("android_launch_app", package=package)
+        result = self.call("android_launch_app", package=package, include_screen=True)
         if result.is_error:
             raise StepFailed(f"launch {package}: {result.text[:160]}")
-        time.sleep(1.5)
 
     def dismiss(self, *labels, rounds=3):
         """Close first-run dialogs when they are there."""

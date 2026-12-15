@@ -4,7 +4,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-use crate::adb::DroidPathAdbRunner;
+use crate::adb::{DroidPathAdbRunner, TypedText};
 use crate::bridge::{ExploreOutcome, ShadowNavigationOutcome};
 use crate::input::NaturalTiming;
 use crate::manager::DroidPathManager;
@@ -17,6 +17,7 @@ use crate::spatial_graph::{
 };
 
 use super::screen_info::{parse_rotation, parse_wm_density, parse_wm_size, ScreenInfo};
+use super::settle::{ScreenSignature, SettleConfig, SettleState, SettleTracker};
 use super::som;
 use super::url_guard::validate_open_url;
 use super::xml_fallback::DroidPathUITreeFallbackParser;
@@ -172,6 +173,7 @@ pub struct DroidPathMcpServerCore {
     miss_streak: AtomicU32,
     /// When the daemon last failed to start for a direct input or wait call.
     stream_failed_at: tokio::sync::Mutex<Option<std::time::Instant>>,
+    settle: SettleConfig,
 }
 
 impl DroidPathMcpServerCore {
@@ -187,7 +189,14 @@ impl DroidPathMcpServerCore {
             trace: None,
             miss_streak: AtomicU32::new(0),
             stream_failed_at: tokio::sync::Mutex::new(None),
+            settle: SettleConfig::default(),
         }
+    }
+
+    /// Changes how long action tools wait for the screen to react.
+    pub fn with_settle(mut self, settle: SettleConfig) -> Self {
+        self.settle = settle;
+        self
     }
 
     /// Records every `execute_tool` call to a redacted JSONL trace.
@@ -296,6 +305,12 @@ impl DroidPathMcpServerCore {
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device."
         });
 
+        let screen_prop = json!({
+            "type": "boolean",
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false."
+        });
+
         vec![
             McpToolDefinition {
                 name: "android_navigate_to_node",
@@ -335,6 +350,7 @@ impl DroidPathMcpServerCore {
                             "default": false,
                             "description": "When true, automatically falls back to live scrolling discovery and graph recording if no cached route reaches the target. Default: false."
                         },
+                        "include_screen": screen_prop,
                         "device_serial": serial_prop
                     },
                     "required": []
@@ -386,6 +402,7 @@ impl DroidPathMcpServerCore {
                             "default": false,
                             "description": "When true, the second consecutive miss also returns a compressed screenshot with numbered boxes around the clickable elements. Never captures FLAG_SECURE screens. Default: false."
                         },
+                        "include_screen": screen_prop,
                         "device_serial": serial_prop
                     },
                     "required": ["target"]
@@ -404,6 +421,12 @@ impl DroidPathMcpServerCore {
                 input_schema: json!({
                     "type": "object",
                     "properties": {
+                        "format": {
+                            "type": "string",
+                            "enum": ["json", "compact"],
+                            "default": "json",
+                            "description": "'compact' waits until the screen is quiet and returns text, one line per readable or usable element: x,y Class \"label\" #resource_id [flags]. It is several times smaller, joins a row with the text inside it, and leaves out containers, the status bar and the keyboard keys. Default: json."
+                        },
                         "include_vision": {
                             "type": "boolean",
                             "default": false,
@@ -520,6 +543,7 @@ impl DroidPathMcpServerCore {
                             "default": false,
                             "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
                         },
+                        "include_screen": screen_prop,
                         "device_serial": serial_prop
                     },
                     "required": []
@@ -580,6 +604,7 @@ impl DroidPathMcpServerCore {
                             "default": false,
                             "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
                         },
+                        "include_screen": screen_prop,
                         "device_serial": serial_prop
                     },
                     "required": ["x1", "y1", "x2", "y2"]
@@ -594,7 +619,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_type_text",
-                description: "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward, and records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails. With press_enter it stops with requires_confirmation, typing nothing, while a hazardous button (Send, Pay) is on screen, unless confirmed=true. Stops with secure_screen_active on FLAG_SECURE screens.",
+                description: "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward. The text replaces what the field holds; append=true keeps it and adds to its end. The result tells which happened: when the field refuses direct input, adb inserts at the cursor instead. Records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails. With press_enter it stops with requires_confirmation, typing nothing, while a hazardous button (Send, Pay) is on screen, unless confirmed=true. Stops with secure_screen_active on FLAG_SECURE screens.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -607,6 +632,11 @@ impl DroidPathMcpServerCore {
                             "type": "boolean",
                             "default": false,
                             "description": "When true, sends Android ENTER (keycode 66) immediately after typing. Default: false."
+                        },
+                        "append": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "When true, keeps the text already in the field and adds to its end. Default: false, the new text replaces it."
                         },
                         "natural_timing": {
                             "type": "boolean",
@@ -623,6 +653,7 @@ impl DroidPathMcpServerCore {
                             "default": false,
                             "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
                         },
+                        "include_screen": screen_prop,
                         "device_serial": serial_prop
                     },
                     "required": ["text"]
@@ -650,6 +681,7 @@ impl DroidPathMcpServerCore {
                             "default": false,
                             "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
                         },
+                        "include_screen": screen_prop,
                         "device_serial": serial_prop
                     },
                     "required": ["keycode"]
@@ -677,6 +709,7 @@ impl DroidPathMcpServerCore {
                             "default": false,
                             "description": "Set true only after the user explicitly approved launching a hazardous package."
                         },
+                        "include_screen": screen_prop,
                         "device_serial": serial_prop
                     },
                     "required": ["package"]
@@ -716,6 +749,7 @@ impl DroidPathMcpServerCore {
                             "default": 3000,
                             "description": "How long to poll before returning status 'timeout'."
                         },
+                        "include_screen": screen_prop,
                         "device_serial": serial_prop
                     },
                     "required": []
@@ -757,6 +791,7 @@ impl DroidPathMcpServerCore {
                             "default": false,
                             "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
                         },
+                        "include_screen": screen_prop,
                         "device_serial": serial_prop
                     },
                     "required": ["fraction"]
@@ -796,6 +831,7 @@ impl DroidPathMcpServerCore {
                             "default": 600,
                             "description": "Press duration in milliseconds (300 to 5000). Default: 600."
                         },
+                        "include_screen": screen_prop,
                         "device_serial": serial_prop,
                         "confirmed": {
                             "type": "boolean",
@@ -824,6 +860,7 @@ impl DroidPathMcpServerCore {
                             "maxLength": 2048,
                             "description": "URL or deep link to open, e.g. 'https://example.com/a?b=1' or 'market://details?id=org.fdroid.fdroid'."
                         },
+                        "include_screen": screen_prop,
                         "device_serial": serial_prop,
                         "confirmed": {
                             "type": "boolean",
@@ -948,8 +985,12 @@ impl DroidPathMcpServerCore {
                 | "android_keyevent"
                 | "android_long_press"
         );
+        let include_screen = arguments
+            .get("include_screen")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         let before = if tracked {
-            self.state_signature().await
+            self.screen_signature().await
         } else {
             None
         };
@@ -957,25 +998,74 @@ impl DroidPathMcpServerCore {
             Ok(res) => res,
             Err(err) => McpToolResult::text(format!("Tool '{name}' error: {err}"), true),
         };
+        let started = std::time::Instant::now();
         let result = self.track_misses(name, arguments, result).await;
+        let payload = serde_json::from_str::<Value>(&result.text)
+            .ok()
+            .filter(Value::is_object);
         // A blocked call sent nothing: keep its JSON intact, so that clients
         // can read `status` and stop.
-        let blocked = result.text.starts_with('{')
-            && serde_json::from_str::<Value>(&result.text)
-                .is_ok_and(|v| v["status"] == "requires_confirmation");
-        if tracked && !blocked && !result.is_error {
-            if let Some(state_after) = self.state_after(before).await {
-                let mut text = result.text;
-                text.push_str("\nstate_after: ");
-                text.push_str(&state_after.to_string());
-                return McpToolResult {
-                    text,
-                    is_error: false,
-                    extra_content: result.extra_content,
-                };
-            }
+        let stopped = payload.as_ref().is_some_and(|v| {
+            matches!(
+                v["status"].as_str(),
+                Some("requires_confirmation" | "secure_screen_active")
+            )
+        });
+        let wants_screen =
+            include_screen && name != "android_get_ui_tree" && Self::takes_include_screen(name);
+        if stopped || (result.is_error && !wants_screen) || !(tracked || wants_screen) {
+            return result;
         }
-        result
+        let Some((mut state, index)) = self.settled_state(before, started).await else {
+            return result;
+        };
+        let screen = (wants_screen && !state["secure_screen"].as_bool().unwrap_or(false))
+            .then(|| super::screen_text::render(&index));
+        let text = match payload {
+            Some(mut payload) => {
+                if let Some(screen) = screen {
+                    payload["screen"] = json!(screen);
+                }
+                payload.to_string()
+            }
+            None => {
+                let mut text = result.text;
+                if let (Some(_), Some(fields)) = (&screen, state.as_object_mut()) {
+                    // The screen below already shows every label.
+                    fields.remove("top_labels");
+                }
+                text.push_str("\nstate_after: ");
+                text.push_str(&state.to_string());
+                if let Some(screen) = screen {
+                    text.push_str("\nscreen:\n");
+                    text.push_str(&screen);
+                }
+                text
+            }
+        };
+        McpToolResult {
+            text,
+            is_error: result.is_error,
+            extra_content: result.extra_content,
+        }
+    }
+
+    /// Tools whose schema has `include_screen`.
+    fn takes_include_screen(name: &str) -> bool {
+        matches!(
+            name,
+            "android_tap_element"
+                | "android_swipe"
+                | "android_type_text"
+                | "android_keyevent"
+                | "android_long_press"
+                | "android_set_slider"
+                | "android_launch_app"
+                | "android_open_url"
+                | "android_explore_and_click"
+                | "android_navigate_to_node"
+                | "android_wait_for"
+        )
     }
 
     /// Counts consecutive misses of the element-finding tools. With
@@ -1364,22 +1454,95 @@ impl DroidPathMcpServerCore {
         }
     }
 
-    /// Short post-action state: foreground package, whether the tree hash
-    /// changed, and up to five visible labels. Never throws; `None` when no
-    /// tree is available.
-    async fn state_after(&self, before: Option<(u64, u64)>) -> Option<Value> {
+    async fn screen_signature(&self) -> Option<ScreenSignature> {
+        let index = self.manager.bridge.dom_state.current_index().await?;
+        Some(ScreenSignature::of(&index))
+    }
+
+    /// Packages with a launcher icon, so that a wrong guess can be corrected.
+    async fn launchable_packages(&self, serial: &str) -> Vec<String> {
+        let out = self
+            .adb_runner
+            .execute(
+                &[
+                    "-s",
+                    serial,
+                    "shell",
+                    "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER",
+                ],
+                5.0,
+            )
+            .await
+            .unwrap_or_default();
+        parse_launchable_packages(&out)
+    }
+
+    /// Waits until the screen has reacted to an action started at `started` and
+    /// is quiet again, then describes it: foreground package, whether it changed,
+    /// and up to five visible labels. `None` when no tree is available.
+    async fn settled_state(
+        &self,
+        before: Option<ScreenSignature>,
+        started: std::time::Instant,
+    ) -> Option<(Value, Arc<ShadowTreeIndex>)> {
         let dom = &self.manager.bridge.dom_state;
-        let seq0 = before.map(|b| b.0).unwrap_or(0);
-        let _ = self.manager.bridge.client.request_snapshot().await;
-        let _ = dom.wait_for_snapshot_after(seq0, 0.4).await;
-        let index = dom.current_index().await?;
-        let hash = self.manager.bridge.hasher.fingerprint(&index).layout_hash;
-        let labels = Self::labels_of(&index, 5);
-        Some(json!({
+        let client = &self.manager.bridge.client;
+        let mut tracker = SettleTracker::new(self.settle, before);
+        let mut index = dom.current_index().await?;
+        let (settled, live) = loop {
+            if dom.is_secure_screen_active().await {
+                break (true, true);
+            }
+            let state = tracker.observe(ScreenSignature::of(&index), started.elapsed());
+            if state != SettleState::Waiting {
+                // The pushed trees can miss the last change: confirm with a fresh one.
+                let seq = index.seq;
+                let fresh = match client.request_snapshot().await {
+                    Ok(()) => dom.wait_for_snapshot_after(seq, 1.5).await,
+                    Err(_) => None,
+                };
+                let Some(fresh) = fresh else {
+                    break (state == SettleState::Settled, false);
+                };
+                index = fresh;
+                let again = tracker.observe(ScreenSignature::of(&index), started.elapsed());
+                if state == SettleState::StillMoving || again != SettleState::Waiting {
+                    break (again == SettleState::Settled, true);
+                }
+            }
+            if let Some(next) = dom.wait_for_snapshot_after(index.seq, 0.05).await {
+                index = next;
+            }
+        };
+        let mut labels: Vec<&str> = Vec::new();
+        for node in &index.ordered_nodes {
+            // The status bar would fill all five places with the clock and the battery.
+            if node.package_name == "com.android.systemui"
+                && index.active_package != node.package_name
+            {
+                continue;
+            }
+            for label in [node.text.as_str(), node.content_desc.as_str()] {
+                if !label.is_empty() && !labels.contains(&label) && labels.len() < 5 {
+                    labels.push(label);
+                }
+            }
+        }
+        let mut state = json!({
             "foreground_package": index.active_package,
-            "tree_hash_changed": before.map(|b| b.1 != hash),
+            "tree_hash_changed": if live { tracker.changed() } else { None },
             "top_labels": labels,
-        }))
+        });
+        if !settled {
+            state["still_changing"] = json!(true);
+        }
+        if !live {
+            state["stale"] = json!(true);
+        }
+        if dom.is_secure_screen_active().await {
+            state["secure_screen"] = json!(true);
+        }
+        Some((state, index))
     }
 
     async fn execute_tool_inner(
@@ -1503,6 +1666,24 @@ impl DroidPathMcpServerCore {
                     }
                 };
 
+                let compact = if get_str("format") == Some("compact") && from_cache && !secure {
+                    self.settled_state(None, std::time::Instant::now()).await
+                } else {
+                    None
+                };
+                if let (Some((state, index)), false) = (&compact, include_vision) {
+                    let mut text = super::screen_text::render(index);
+                    if state["stale"] == true {
+                        text.insert_str(0, "stale: the device did not send a newer screen\n");
+                    }
+                    return Ok(McpToolResult::text(text, false));
+                }
+                // With a screenshot the compact text takes the place of the nodes.
+                let nodes_value = match &compact {
+                    Some((_, index)) => json!(super::screen_text::render(index)),
+                    None => json!(nodes),
+                };
+
                 if !include_vision && get_bool("auto_vision_fallback").unwrap_or(false) {
                     let misses = self.miss_streak.load(Ordering::Relaxed);
                     if let Some(reason) = som::fallback_reason(&nodes, misses) {
@@ -1548,7 +1729,7 @@ impl DroidPathMcpServerCore {
                     .await
                 {
                     let payload = json!({
-                        "nodes": nodes,
+                        "nodes": nodes_value,
                         "vision": {
                             "included": false,
                             "blocked_reason": "FLAG_SECURE",
@@ -1580,14 +1761,20 @@ impl DroidPathMcpServerCore {
                         if frame.ok
                             && frame.data_base64.as_deref().is_some_and(|s| !s.is_empty()) =>
                     {
+                        let device_width = self
+                            .device_width(&serial, &nodes, frame.width > frame.height)
+                            .await;
+                        let scale = f64::from(device_width) / f64::from(frame.width.max(1));
                         let b64 = frame.data_base64.unwrap_or_default();
                         let payload = json!({
-                            "nodes": nodes,
+                            "nodes": nodes_value,
                             "vision": {
                                 "included": true,
                                 "mime_type": frame.mime_type,
                                 "width": frame.width,
                                 "height": frame.height,
+                                // Multiply image coordinates by this to get tap coordinates.
+                                "tap_scale": (scale * 1000.0).round() / 1000.0,
                                 "quality": frame.quality,
                                 "byte_length": frame.byte_length,
                                 "elapsed_ms": frame.elapsed_ms
@@ -1602,7 +1789,7 @@ impl DroidPathMcpServerCore {
                     }
                     Ok(frame) => {
                         let payload = json!({
-                            "nodes": nodes,
+                            "nodes": nodes_value,
                             "vision": {
                                 "included": false,
                                 "blocked_reason": frame.blocked_reason,
@@ -1613,7 +1800,7 @@ impl DroidPathMcpServerCore {
                     }
                     Err(err) => {
                         let payload = json!({
-                            "nodes": nodes,
+                            "nodes": nodes_value,
                             "vision": {
                                 "included": false,
                                 "error": err.to_string()
@@ -2223,26 +2410,33 @@ impl DroidPathMcpServerCore {
                 self.manager
                     .record_action(AttributedUIAction::type_text(text, press_enter))
                     .await;
+                let append = get_bool("append").unwrap_or(false);
                 let executor = self.manager.action_executor();
-                match natural.as_mut() {
+                let typed = match natural.as_mut() {
                     Some(timing) => {
                         let plan = timing.typing_plan(text);
                         executor
-                            .dispatch_natural_type_text(&serial, &plan, press_enter)
+                            .dispatch_natural_type_text(&serial, &plan, press_enter, append)
                             .await
                     }
                     None => {
                         executor
-                            .dispatch_type_text(&serial, text, press_enter)
+                            .dispatch_type_text(&serial, text, press_enter, append)
                             .await
                     }
                 }
                 .map_err(|e| e.to_string())?;
                 Ok(McpToolResult::text(
                     format!(
-                        "Typed {} characters{}.{timing_note}",
+                        "Typed {} characters{}{}.{timing_note}",
                         text.chars().count(),
-                        if press_enter { " + ENTER" } else { "" }
+                        if press_enter { " + ENTER" } else { "" },
+                        match typed {
+                            TypedText::Replaced => ", replacing the field's text",
+                            TypedText::Appended => ", added to the end of the field's text",
+                            TypedText::AtCursor =>
+                                " at the cursor; text already in the field was kept",
+                        }
                     ),
                     false,
                 ))
@@ -2371,6 +2565,7 @@ impl DroidPathMcpServerCore {
                             "status": "not_found",
                             "package": package,
                             "detail": resolved.trim(),
+                            "launchable_packages": self.launchable_packages(&serial).await,
                         })
                         .to_string(),
                         true,
@@ -3133,6 +3328,19 @@ impl DroidPathMcpServerCore {
 
 /// Android package names are dot-separated Java identifiers; reject anything
 /// that could be read as an adb shell argument or an option.
+/// `package/activity` lines of `cmd package query-activities --brief`.
+fn parse_launchable_packages(out: &str) -> Vec<String> {
+    let mut packages: Vec<String> = out
+        .lines()
+        .filter_map(|line| line.trim().split_once('/'))
+        .map(|(package, _)| package.to_string())
+        .filter(|package| is_valid_android_package(package))
+        .collect();
+    packages.sort();
+    packages.dedup();
+    packages
+}
+
 fn is_valid_android_package(package: &str) -> bool {
     package.len() <= 255
         && package.contains('.')
@@ -3168,6 +3376,15 @@ fn slider_gesture_x(bounds: &str, fraction: f64) -> Option<(i32, i32)> {
 #[cfg(test)]
 mod slider_tests {
     use super::slider_gesture_x;
+
+    #[test]
+    fn launchable_packages_are_read_from_brief_output() {
+        let out = "2 activities found:\n  Activity #0:\n    priority=0 preferredOrder=0\n    net.osmand/.MainActivity\n  Activity #1:\n    com.app.b/com.app.b.Main\n    com.app.b/.Other\n";
+        assert_eq!(
+            super::parse_launchable_packages(out),
+            ["com.app.b", "net.osmand"]
+        );
+    }
 
     #[test]
     fn computes_the_target_x_from_bounds() {

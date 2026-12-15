@@ -64,13 +64,13 @@ class DroidPathMobileWorldAgent(BaseAgent):
 
     def initialize_hook(self, instruction: str) -> None:
         self._release()
-        self.loop.start(instruction)
         self._question, self._step = None, 0
         self._client = self._guard.make_client(
             os.environ.get("DROIDPATH_BINARY") or os.path.join(REPO, "target", "release", "droidpath-mcp"),
             os.environ.get("DROIDPATH_DAEMON_JAR")
             or os.path.join(REPO, "android-daemon", "build", "dist", "android-daemon.jar"),
         )
+        self.loop.start(instruction, self._client.call_tool("android_get_ui_tree", {"format": "compact"}).text)
 
     def predict(self, observation: dict[str, Any]) -> tuple[str, JSONAction]:
         self._step += 1

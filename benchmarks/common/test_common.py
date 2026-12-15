@@ -68,7 +68,7 @@ def test_gate_cannot_be_bypassed_by_the_model():
     seen = []
     agent = loop(LLM([use(1, "android_tap_element", text="Pay", confirmed=True)]))
     agent.turn(lambda name, args: seen.append(args) or Result("{}", "requires_confirmation"))
-    assert seen == [{"text": "Pay"}] and agent.usage["confirmation_stops"] == 1
+    assert seen == [{"text": "Pay", "include_screen": True}] and agent.usage["confirmation_stops"] == 1
 
 
 def test_auto_confirm_covers_every_gated_tool_and_no_other():
@@ -115,6 +115,24 @@ def test_schemas_hide_the_device_and_vision_unless_enabled():
     tools = tl.load_tools(SCHEMA)
     assert all("device_serial" not in t["input_schema"]["properties"] for t in tools)
     assert "android_list_devices" not in {t["name"] for t in tools}
+
+
+def test_actions_return_the_screen_and_reads_are_compact():
+    seen = {}
+    agent = loop(LLM([use(1, "android_tap_element", x=1, y=2), use(2, "android_get_ui_tree"), use(3, "android_get_screen_info")]))
+    agent.turn(lambda name, args: seen.update({name: args}) or Result("ok"))
+    assert seen["android_tap_element"]["include_screen"] is True
+    assert seen["android_get_ui_tree"] == {"format": "compact"} and seen["android_get_screen_info"] == {}
+    for tool in tl.load_tools(SCHEMA):
+        assert not set(tl.LOOP_ARGS) & set(tool["input_schema"]["properties"])
+
+
+def test_the_first_screen_is_part_of_the_goal_message():
+    llm = LLM([use(1, "task_complete", status="complete")])
+    agent = loop(llm)
+    agent.start("Do it", "app: launcher")
+    agent.turn(None)
+    assert llm.requests[0]["messages"][0]["content"][0]["text"] == "Goal: Do it\n\nCurrent screen:\napp: launcher"
 
 
 def test_images_reach_the_model_only_in_vision_mode():

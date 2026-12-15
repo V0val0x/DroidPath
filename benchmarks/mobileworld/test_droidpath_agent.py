@@ -90,7 +90,7 @@ def test_reads_are_free_and_an_action_ends_the_step(module):
 def test_endless_reading_still_uses_up_steps(module):
     agent = start(module, *[("android_get_ui_tree", {})] * 20)
     assert agent.predict(OBS)[1].action_type == "wait"
-    assert len(agent._guard.log) == module.MAX_READS_PER_STEP
+    assert len(agent._guard.log) == 1 + module.MAX_READS_PER_STEP  # the first screen is read by the harness
 
 
 @pytest.mark.parametrize("args,expected", [({"status": "complete"}, ("finished", None)),
@@ -99,7 +99,7 @@ def test_finish_releases_the_daemon_before_grading(module, args, expected):
     agent = start(module, ("task_complete", args))
     action = agent.predict(OBS)[1]
     assert (action.action_type, action.text) == expected
-    assert agent._guard.log == ["close", "stop_daemon"]
+    assert agent._guard.log == ["android_get_ui_tree", "close", "stop_daemon"]
 
 
 def test_last_allowed_step_also_releases_the_daemon(module, monkeypatch):

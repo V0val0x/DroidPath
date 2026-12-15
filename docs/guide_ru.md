@@ -353,12 +353,12 @@ docker compose -f docker-compose.headless.yml up --build -d
 |---|---|
 | `android_navigate_to_node` | Основной многошаговый A\* роутер по графу (`auto_explore: true` переходит на живой поиск, если маршрута нет). |
 | `android_explore_and_click` | Семантический поиск по живому Shadow DOM + ограниченный автоскролл + запись рёбер графа. |
-| `android_get_ui_tree` | Компактное живое дерево UI + опциональный гибридный JPEG (`include_vision: true`, заблокирован на `FLAG_SECURE`). |
+| `android_get_ui_tree` | Компактное живое дерево UI + опциональный гибридный JPEG (`include_vision: true`, заблокирован на `FLAG_SECURE`). `format: "compact"` возвращает по одной текстовой строке на элемент. |
 | `android_graph_stats` | Телеметрия Spatial Graph только для чтения (вершины, рёбра, активный хеш, состояние демона). |
 | `android_list_devices` | Список подключённых USB, Wi-Fi и эмуляторных ADB-целей. |
 | `android_tap_element` | Тап по координатам или селектору; при промахе возвращает структурированный `feedback`. |
 | `android_swipe` | Свайп / перетаскивание через демон без fling с записью в граф. |
-| `android_type_text` | Ввод ASCII и Unicode (безопасное квотирование / вставка через буфер) + опциональный ENTER. |
+| `android_type_text` | Ввод ASCII и Unicode (безопасное квотирование / вставка через буфер) + опциональный ENTER. Заменяет текст в поле; `append: true` дописывает в конец. |
 | `android_keyevent` | Системные и аппаратные кнопки (`HOME`, `BACK`, `ENTER`, `APP_SWITCH` и др.). |
 | `android_launch_app` | Открывает установленное приложение по имени пакета и возвращает окно переднего плана (опасные пакеты требуют подтверждения). |
 | `android_wait_for` | Ждёт появления или исчезновения текста или content-desc, чтобы агент проверял смену экрана, а не предполагал её. |
@@ -366,6 +366,8 @@ docker compose -f docker-compose.headless.yml up --build -d
 | `android_long_press` | Долгое нажатие на узел по метке или по координатам x/y, `duration_ms` (по умолчанию 600): контекстные меню, ручки перетаскивания. |
 | `android_open_url` | Открывает веб-ссылку или deep link (https, market://, geo:, tel:, mailto: или схему приложения) через VIEW intent. URL с `file:`, `content:`, `javascript:`, `intent:` и `data:` отклоняются; ссылки вроде оформления заказа требуют подтверждения. Нужен `adb`. |
 | `android_get_screen_info` | Размер экрана, плотность, поворот и ориентация (только чтение). Нужен `adb`. |
+
+Инструменты-действия ждут, пока экран успокоится. С `include_screen: true` ответ сразу содержит новый экран в компактном формате, и отдельное чтение не нужно.
 
 ---
 

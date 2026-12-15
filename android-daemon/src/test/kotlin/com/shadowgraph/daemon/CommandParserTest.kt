@@ -28,6 +28,24 @@ class CommandParserTest {
     }
 
     @Test
+    fun parsesAppendAndDefaultsToReplacing() {
+        val append = CommandParser.parseLine("""{"cmd":"type_text","id":1,"text":"a","append":true}""")
+        assertTrue(assertIs<InboundCommand.TypeText>(append).append)
+        val replace = CommandParser.parseLine("""{"cmd":"type_text","id":1,"text":"a"}""")
+        assertEquals(false, assertIs<InboundCommand.TypeText>(replace).append)
+        val bad = CommandParser.parseLine("""{"cmd":"type_text","id":1,"text":"a","append":1}""")
+        assertEquals("invalid_append", assertIs<InboundCommand.Unknown>(bad).reason)
+    }
+
+    @Test
+    fun appendingIgnoresTheHintOfAnEmptyField() {
+        val injector = com.shadowgraph.daemon.input.InputInjector
+        assertEquals("", injector.textToAppendTo("Search", showingHint = true))
+        assertEquals("milk", injector.textToAppendTo("milk", showingHint = false))
+        assertEquals("", injector.textToAppendTo(null, showingHint = false))
+    }
+
+    @Test
     fun rejectsEmptyText() {
         val cmd = CommandParser.parseLine("""{"cmd":"type_text","id":1,"text":""}""")
         val unknown = assertIs<InboundCommand.Unknown>(cmd)

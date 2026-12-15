@@ -719,6 +719,7 @@ class DroidPathClient:
         text: str,
         *,
         press_enter: bool = False,
+        append: bool = False,
         natural_timing: bool = False,
         timing_seed: Optional[int] = None,
         device_serial: Optional[str] = None,
@@ -727,6 +728,8 @@ class DroidPathClient:
     ) -> ToolResult:
         """Type ASCII or Unicode text into the focused input field.
 
+        The text replaces what the field holds; ``append`` keeps it and adds to
+        its end.
         ``natural_timing`` inserts the text character by character with pauses,
         so that text watchers run between keystrokes. With ``press_enter`` a
         hazardous button (Send, Pay) on screen stops it with
@@ -735,6 +738,7 @@ class DroidPathClient:
         """
         _require_text("text", text)
         _require_bool("press_enter", press_enter)
+        _require_bool("append", append)
         _require_bool("confirmed", confirmed)
         return self.call_tool(
             "android_type_text",
@@ -742,6 +746,7 @@ class DroidPathClient:
                 {
                     "text": text,
                     "press_enter": press_enter,
+                    "append": True if append else None,
                     **_timing_arguments(natural_timing, timing_seed),
                     "confirmed": True if confirmed else None,
                     "device_serial": device_serial,

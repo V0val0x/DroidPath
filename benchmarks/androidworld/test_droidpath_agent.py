@@ -89,7 +89,7 @@ def test_one_model_turn_per_step_and_the_answer_is_submitted():
     first = agent.step("How many?")
     assert not first.done and first.data["tools"] == ["android_get_ui_tree"] and first.data["input_tokens"] == 100
     assert agent.step("How many?").done
-    assert agent.env.interaction_cache == "42" and log == ["android_get_ui_tree"]
+    assert agent.env.interaction_cache == "42" and log == ["android_get_ui_tree"] * 2  # the first screen is read by the harness
 
 
 def test_infeasible_ends_the_episode_without_an_answer():
@@ -103,7 +103,7 @@ def test_daemon_is_released_after_the_client_closes(tmp_path):
     agent.reset()
     agent.step("g")
     agent.end_episode()
-    assert log == ["close", "release"] and agent.spent_usd > 0
+    assert log == ["android_get_ui_tree", "close", "release"] and agent.spent_usd > 0
     assert json.loads((tmp_path / "episode_001.json").read_text())["goal"] == "g"
 
 

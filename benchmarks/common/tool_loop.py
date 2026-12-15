@@ -11,31 +11,42 @@ from __future__ import annotations
 import copy
 import dataclasses
 import json
+import os
 from typing import Any, Callable, Iterable, Optional
 
-MAX_TOOL_TEXT = 12000
+MAX_TOOL_TEXT = 24000
 MAX_TOKENS = 16000
 
 # Not useful on a pinned emulator. device_serial is removed from every schema for the same reason.
 HIDDEN_TOOLS = frozenset({"android_list_devices", "android_graph_stats"})
 VISION_ARGS = ("include_vision", "vision_max_width", "vision_quality", "auto_vision_fallback")
+# Set by the loop itself, so every action answers with the settled screen and costs one model turn, not two.
+LOOP_ARGS = ("include_screen", "format")
 READ_ONLY_TOOLS = frozenset({"android_get_ui_tree", "android_get_screen_info", "android_wait_for"})
 
 SYSTEM_PROMPT = """You control an Android phone to complete the user's goal, using only the provided tools.
 
+The screen
+- Every action waits until the phone is quiet and returns the new screen, so do not read it again with
+  android_get_ui_tree unless you expect it to change by itself.
+- One line is one element: x,y Class "label" #resource_id [flags]. x,y is the point to tap. Text inside a
+  pressable row is joined with " | ". Flags: tap, edit, focused, scroll, on/off, checked, disabled.
+- Elements outside the visible part are not listed: scroll a [scroll] element to see more.
+
 Finding your way
-- Open an app with android_launch_app and its package name. An app may reopen on the screen it was left on.
-- android_explore_and_click finds an element by label, scrolls to it and taps it. For a destination several
-  screens away use android_navigate_to_node with auto_explore=true.
-- Read the screen with android_get_ui_tree before relying on it. Icon buttons often have no label: use their
-  resource_id, or tap center_x, center_y with android_tap_element.
-- The tree omits `checked` when a switch or checkbox is off, and lists it when it is on.
+- Open an app with android_launch_app and its package name. An app may reopen on the screen it was left on. A
+  wrong name returns the list of installed packages.
+- Tap what you can see with android_tap_element and x, y. To look for a label further down a list use
+  android_explore_and_click, which scrolls.
 
 Acting
-- android_type_text types into the focused field: tap the field first. It does not clear existing text.
+- android_type_text types into the focused field: tap the field first. The text replaces what the
+  field holds; append=true keeps it and adds to its end. The result says which happened.
 - Use android_set_slider for sliders, android_long_press for context menus, android_wait_for for slow screens.
+- You may send several calls in one turn when none depends on the result of another, for example the digits
+  of a timer.
+- tree_hash_changed false means the action had no visible effect: do not repeat it, look for another way.
 - needs_selection means the label was not unique or not found: pick an exact candidate, do not repeat the label.
-- state_after can be read before the screen has changed. If the next step depends on it, read the tree again.
 
 Finishing
 - Check the result on the screen before finishing: the item is saved, the switch has the requested state.
@@ -46,8 +57,9 @@ Finishing
 GATE_ON = "\n- If a tool returns requires_confirmation, the step is blocked. Do not set confirmed=true."
 GATE_OFF = ("\n- The goal is an explicit instruction from the owner of this test phone: pass confirmed=true for steps "
             "the goal requires.")
-VISION_ON = ("\n- When the tree does not describe what you need (images, maps, canvases), call android_get_ui_tree with "
-             "include_vision=true to get a screenshot as well.")
+VISION_ON = ("\n- The list cannot describe pictures, maps, charts, drawings or calendar grids, and some buttons have no "
+             "label. When that matters, call android_get_ui_tree with include_vision=true. Multiply a position in the "
+             "image by tap_scale to get tap coordinates.")
 
 TASK_COMPLETE_TOOL = {
     "name": "task_complete",
@@ -84,10 +96,22 @@ def load_tools(schema_path: str, *, vision: bool = False, extra: Iterable[dict] 
         if item["name"] in HIDDEN_TOOLS:
             continue
         schema = copy.deepcopy(item["input_schema"])
-        for key in ("device_serial",) + (() if vision else VISION_ARGS):
+        for key in ("device_serial",) + LOOP_ARGS + (() if vision else VISION_ARGS):
             schema.get("properties", {}).pop(key, None)
         tools.append({"name": item["name"], "description": item["description"], "input_schema": schema})
     return tools + [dict(t) for t in extra]
+
+
+def screen_tools(schema_path: str) -> frozenset[str]:
+    """Tools that can return the settled screen with their result."""
+    with open(schema_path, "r", encoding="utf-8") as handle:
+        raw = json.load(handle)
+    return frozenset(t["name"] for t in (raw if isinstance(raw, list) else raw["tools"])
+                     if "include_screen" in t["input_schema"].get("properties", {}))
+
+
+SCREEN_TOOLS = screen_tools(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "schemas",
+                                         "anthropic-tools.json"))
 
 
 def confirmable(tools: Iterable[dict]) -> frozenset[str]:
@@ -159,10 +183,11 @@ class ToolLoop:
             self._request["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
         self.start("")
 
-    def start(self, goal: str) -> None:
+    def start(self, goal: str, screen: str = "") -> None:
+        """`screen` is the first screen in the compact format; passing it saves the turn that would read it."""
         self.messages: list[dict] = []
         self.usage = new_usage()
-        self._next_user: list[dict] = [{"type": "text", "text": f"Goal: {goal}"}]
+        self._next_user: list[dict] = [{"type": "text", "text": f"Goal: {goal}" + (f"\n\nCurrent screen:\n{screen}" if screen else "")}]
         self._silent_turns = 0
 
     def add_user_text(self, text: str) -> None:
@@ -215,6 +240,10 @@ class ToolLoop:
                 args["confirmed"] = True
             else:
                 args.pop("confirmed", None)  # the gate is enforced here, not left to the prompt
+        if call.name in SCREEN_TOOLS:
+            args["include_screen"] = True
+        elif call.name == "android_get_ui_tree":
+            args["format"] = "compact"
         try:
             result = call_tool(call.name, args)
             call.status, call.text = getattr(result, "status", None), result.text

@@ -244,6 +244,7 @@ impl WireCodec for NdjsonWireCodec {
                 id,
                 text,
                 press_enter,
+                append,
             } => {
                 if text.is_empty() {
                     return Err(WireCodecError::InvalidInputParameter(
@@ -257,8 +258,9 @@ impl WireCodec for NdjsonWireCodec {
                 }
                 let quoted = serde_json::to_string(&text)
                     .map_err(|e| WireCodecError::InvalidInputParameter(e.to_string()))?;
+                let append = if append { ",\"append\":true" } else { "" };
                 Ok(format!(
-                    "{{\"cmd\":\"type_text\",\"id\":{id},\"text\":{quoted},\"press_enter\":{press_enter}}}\n"
+                    "{{\"cmd\":\"type_text\",\"id\":{id},\"text\":{quoted},\"press_enter\":{press_enter}{append}}}\n"
                 )
                 .into_bytes())
             }

@@ -64,7 +64,7 @@ class DroidPathAgent(base_agent.EnvironmentInteractingAgent):
         started = time.time()
         if goal != self._goal:
             self._goal = goal
-            self.loop.start(goal)
+            self.loop.start(goal, self._client.call_tool("android_get_ui_tree", {"format": "compact"}).text)
         turn = self.loop.turn(self._client.call_tool)
         finish = turn.control("task_complete")
         if finish is not None and finish.args.get("answer"):

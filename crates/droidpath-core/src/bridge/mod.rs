@@ -2953,6 +2953,12 @@ impl ShadowGraphBridge {
             }
         }
 
+        // The grey line under a settings row only describes it: "Display, interaction, audio"
+        // is Accessibility, not Display. Below the tap threshold the search scrolls on.
+        if best < 1000 && node.resource_id.ends_with(":id/summary") {
+            best = best.min(390);
+        }
+
         best
     }
 

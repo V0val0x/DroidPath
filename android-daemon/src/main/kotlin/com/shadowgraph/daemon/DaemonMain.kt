@@ -313,7 +313,7 @@ object DaemonMain {
                         sdkInt = Build.VERSION.SDK_INT,
                         deviceModel = Build.MODEL ?: "Android",
                         daemonPid = Process.myPid().toLong(),
-                        capabilities = listOf("input", "hybrid_vision", "curved_swipe"),
+                        capabilities = listOf("input", "hybrid_vision", "curved_swipe", "append_text"),
                         daemonVersion = DaemonVersion.VERSION
                     )
                     server.sendHello(session, hello)
@@ -355,7 +355,8 @@ object DaemonMain {
                                     targetSession = session,
                                     reasonOverride = "requested",
                                     eventType = null,
-                                    eventPackage = null
+                                    eventPackage = null,
+                                    fresh = true
                                 )
                             }
                         }
@@ -487,7 +488,7 @@ object DaemonMain {
                             submitInput(session, command.id, "type_text") {
                                 val uia = host.uiAutomation
                                 val res = if (uia != null) {
-                                    InputInjector.injectText(uia, command.text, command.pressEnter)
+                                    InputInjector.injectText(uia, command.text, command.pressEnter, command.append)
                                 } else {
                                     com.shadowgraph.daemon.input.InputExecutionResult(
                                         ok = false,

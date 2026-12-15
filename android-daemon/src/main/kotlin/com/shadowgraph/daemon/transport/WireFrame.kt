@@ -94,7 +94,12 @@ sealed class InboundCommand {
         val curvePx: Int = 0
     ) : InboundCommand()
     data class Keyevent(val id: Long, val keycode: Int) : InboundCommand()
-    data class TypeText(val id: Long, val text: String, val pressEnter: Boolean) : InboundCommand()
+    data class TypeText(
+        val id: Long,
+        val text: String,
+        val pressEnter: Boolean,
+        val append: Boolean = false
+    ) : InboundCommand()
     data class CaptureVision(
         val id: Long,
         val maxWidth: Int,
