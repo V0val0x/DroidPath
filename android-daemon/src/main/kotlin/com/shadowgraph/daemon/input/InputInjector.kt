@@ -495,6 +495,8 @@ object InputInjector {
         if (text.isEmpty()) {
             return InputExecutionResult(ok = false, error = "empty_text", elapsedMs = elapsedMs(startNs))
         }
+        // A cached tree can still report the field that had the focus before the last tap.
+        com.shadowgraph.daemon.accessibility.NodeCache.clear(uia)
         val target = try {
             findFocusedEditable(uia.rootInActiveWindow)
         } catch (t: Throwable) {

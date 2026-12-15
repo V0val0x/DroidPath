@@ -248,7 +248,8 @@ impl SpatialGraphEngine {
         }
         let redacted = action.redacted_for_storage();
         let action_sig = redacted.signature();
-        let hazard = HazardousActionClassifier::assess(Some(&redacted), &action_sig, None, None);
+        let hazard =
+            HazardousActionClassifier::assess_route_step(Some(&redacted), &action_sig, None, None);
         let now = Utc::now();
 
         let (result, notify_handler) = {
@@ -665,7 +666,8 @@ impl SpatialGraphEngine {
         let now = Utc::now();
         let redacted = resolved_action.redacted_for_storage();
         let action_sig = redacted.signature();
-        let hazard = HazardousActionClassifier::assess(Some(&redacted), &action_sig, None, None);
+        let hazard =
+            HazardousActionClassifier::assess_route_step(Some(&redacted), &action_sig, None, None);
 
         let (result, notify_handler) = {
             let mut g = self.inner.lock().await;
@@ -1010,7 +1012,7 @@ impl SpatialGraphEngine {
                 .as_ref()
                 .map(|a| a.signature())
                 .unwrap_or_else(|| "implicit".to_string());
-            let hazard = HazardousActionClassifier::assess(
+            let hazard = HazardousActionClassifier::assess_route_step(
                 attributed_action.as_ref(),
                 &action_sig,
                 None,
@@ -1513,7 +1515,7 @@ impl SpatialGraphEngine {
                             existing.consecutive_failures.max(0),
                         )
                     };
-                let hazard = HazardousActionClassifier::assess(
+                let hazard = HazardousActionClassifier::assess_route_step(
                     newer_action.as_ref(),
                     &edge.action_signature,
                     None,
@@ -1549,7 +1551,7 @@ impl SpatialGraphEngine {
                     },
                 );
             } else {
-                let hazard = HazardousActionClassifier::assess(
+                let hazard = HazardousActionClassifier::assess_route_step(
                     edge.action.as_ref(),
                     &edge.action_signature,
                     None,

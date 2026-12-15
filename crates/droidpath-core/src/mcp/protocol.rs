@@ -2380,7 +2380,15 @@ impl DroidPathMcpServerCore {
                     .adb_runner
                     .execute(
                         &[
-                            "-s", &serial, "shell", "am", "start", "-W", "-n", &component,
+                            "-s",
+                            &serial,
+                            "shell",
+                            "am",
+                            "start",
+                            "-W",
+                            "-n",
+                            // Inner classes such as `Shell$HomeActivity` reach the device shell.
+                            &DroidPathAdbRunner::shell_quote(&component),
                         ],
                         10.0,
                     )

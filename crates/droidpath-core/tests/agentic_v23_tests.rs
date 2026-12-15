@@ -969,3 +969,38 @@ async fn test_open_url_and_launch_app_in_relay_mode_return_a_clear_error() {
         );
     }
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn test_launch_app_quotes_inner_class_activities_for_the_device_shell() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("droidpath_adb_{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let adb = dir.join("adb");
+    let log = dir.join("calls.log");
+    // Logs each call; `resolve-activity` answers with an inner-class activity.
+    std::fs::write(
+        &adb,
+        format!(
+            "#!/bin/sh\necho \"$*\" >> '{}'\ncase \"$*\" in\n  *resolve-activity*) echo 'com.video/.app.Shell$HomeActivity';;\n  *devices*) printf 'List of devices attached\\nfake-1\\tdevice\\n';;\nesac\n",
+            log.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&adb, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let runner = DroidPathAdbRunner::new(Some(adb));
+    let manager = DroidPathManager::new(0, dir.join("graph.json"), None, runner, None, None);
+    let core = DroidPathMcpServerCore::new(manager);
+    let mut args = Map::new();
+    args.insert("package".to_string(), json!("com.video"));
+    args.insert("serial".to_string(), json!("fake-1"));
+    core.execute_tool("android_launch_app", &args).await;
+
+    let calls = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        calls.contains("am start -W -n 'com.video/.app.Shell$HomeActivity'"),
+        "{calls}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
