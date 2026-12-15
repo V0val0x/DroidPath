@@ -336,13 +336,13 @@ impl MacroExecutionEngine {
                     n.content_desc.as_str()
                 }
             });
-            let live_assessment = HazardousActionClassifier::assess(
+            let live_assessment = HazardousActionClassifier::assess_route_step(
                 Some(&resolved_action),
                 &resolved_action.signature(),
                 live_label,
                 matched_node.as_ref().map(|n| n.resource_id.as_str()),
             );
-            let edge_assessment = HazardousActionClassifier::assess(
+            let edge_assessment = HazardousActionClassifier::assess_route_step(
                 edge.action.as_ref(),
                 &edge.action_signature,
                 None,

@@ -518,6 +518,14 @@ impl ShadowDomState {
             return None;
         }
 
+        // An icon labelled exactly "Share" beats prose that contains the word.
+        if let Some(best) = index
+            .exact_lowercased_desc_nodes(&lowered)
+            .and_then(|nodes| Self::best_candidate(&nodes, prefer_clickable).cloned())
+        {
+            return Some(best);
+        }
+
         let mut best_node: Option<&ShadowUINode> = None;
         let mut best_score = i32::MIN;
         for node in &index.ordered_nodes {
@@ -532,8 +540,11 @@ impl ShadowDomState {
                 100
             } else if node_lower.starts_with(&lowered) {
                 50
-            } else {
+            } else if Self::is_tappable(&index, node) {
                 20
+            } else {
+                // Plain prose around the query is not the control that was asked for.
+                continue;
             };
             score += Self::common_node_score(node, prefer_clickable);
             if score > best_score {
@@ -731,6 +742,19 @@ impl ShadowDomState {
             .iter()
             .copied()
             .max_by_key(|node| Self::common_node_score(node, prefer_clickable))
+    }
+
+    /// The node or one of its nearest ancestors reacts to a tap.
+    fn is_tappable(index: &ShadowTreeIndex, node: &ShadowUINode) -> bool {
+        let mut current = Some(node);
+        for _ in 0..12 {
+            let Some(n) = current else { return false };
+            if n.clickable {
+                return true;
+            }
+            current = n.parent_id.and_then(|id| index.nodes_by_id.get(&id));
+        }
+        false
     }
 
     fn common_node_score(node: &ShadowUINode, prefer_clickable: bool) -> i32 {

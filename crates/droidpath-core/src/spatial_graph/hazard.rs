@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::protocol::ShadowUINode;
 use crate::shadow_dom::ShadowTreeIndex;
 
-use super::models::AttributedUIAction;
+use super::models::{AttributedUIAction, UIActionKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -69,6 +69,7 @@ struct HazardRegexes {
     payment: Regex,
     destructive: Regex,
     send: Regex,
+    publish: Regex,
 }
 
 fn hazard_regexes() -> &'static HazardRegexes {
@@ -92,6 +93,11 @@ fn hazard_regexes() -> &'static HazardRegexes {
             r"(?i)^(?:send|отправить)(?:\s+(?:(?:end-to-end\s+)?encrypted\s+)?(?:now|message|sms|mms|text|e-?mail|mail|reply|voice\s+message|photo|file|invitation|сейчас|сообщение|смс|письмо|ответ|голосовое(?:\s+сообщение)?|фото|файл|приглашение))?$",
         )
         .expect("send regex"),
+        // Whole label only, like `send`.
+        publish: Regex::new(
+            r"(?i)^(?:post|post\s+(?:now|all|reply)|publish(?:\s+now)?|tweet|share\s+now|опубликовать)$",
+        )
+        .expect("publish regex"),
     })
 }
 
@@ -173,6 +179,43 @@ impl HazardousActionClassifier {
         }
 
         Self::evaluate(&labels, &resource_ids)
+    }
+
+    /// Assess a step that a saved route is about to repeat.
+    ///
+    /// On top of [`Self::assess`], a tap on a publish button counts as an
+    /// external side effect: a route may lead to a composer, but it must never
+    /// publish again on its own. A direct tap is the caller's explicit choice
+    /// and keeps the rules of [`Self::assess`].
+    pub fn assess_route_step(
+        action: Option<&AttributedUIAction>,
+        action_signature: &str,
+        live_label: Option<&str>,
+        live_resource_id: Option<&str>,
+    ) -> HazardousActionAssessment {
+        let base = Self::assess(action, action_signature, live_label, live_resource_id);
+        if base.is_hazardous || action.is_some_and(|a| a.kind != UIActionKind::Tap) {
+            return base;
+        }
+        let re = &hazard_regexes().publish;
+        let labels = [
+            live_label,
+            action.and_then(|a| a.selector_text.as_deref()),
+            action.and_then(|a| a.selector_content_desc.as_deref()),
+            action.map(|a| a.target_description.as_str()),
+            Some(Self::strip_signature_prefix(action_signature)),
+        ];
+        for label in labels.into_iter().flatten().map(str::trim) {
+            if re.is_match(label).unwrap_or(false) {
+                return HazardousActionAssessment {
+                    is_hazardous: true,
+                    category: Some(HazardCategory::ExternalSideEffect),
+                    matched_pattern: Some(label.to_lowercase()),
+                    matched_label: Some(label.to_string()),
+                };
+            }
+        }
+        base
     }
 
     /// Assess a URL that is about to be opened with a VIEW intent.
@@ -352,6 +395,43 @@ fn percent_decode_lossy(input: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn routes_never_repeat_a_publish_tap() {
+        for label in ["Post", "Post now", "Publish", "Опубликовать"] {
+            let tap = AttributedUIAction::tap(label, Some(1), Some(1));
+            let sig = tap.signature();
+            assert!(
+                HazardousActionClassifier::assess_route_step(Some(&tap), &sig, None, None)
+                    .is_hazardous,
+                "{label}"
+            );
+            // A direct tap keeps its rules.
+            assert!(
+                !HazardousActionClassifier::assess(Some(&tap), &sig, None, None).is_hazardous,
+                "{label}"
+            );
+        }
+        for label in ["New post", "Posts", "Post settings", "Share"] {
+            let tap = AttributedUIAction::tap(label, Some(1), Some(1));
+            let sig = tap.signature();
+            assert!(
+                !HazardousActionClassifier::assess_route_step(Some(&tap), &sig, None, None)
+                    .is_hazardous,
+                "{label}"
+            );
+        }
+        let typed = AttributedUIAction::type_text("post", false);
+        assert!(
+            !HazardousActionClassifier::assess_route_step(
+                Some(&typed),
+                &typed.signature(),
+                None,
+                None
+            )
+            .is_hazardous
+        );
+    }
 
     fn label(text: &str) -> HazardousActionAssessment {
         HazardousActionClassifier::assess(None, "", Some(text), None)

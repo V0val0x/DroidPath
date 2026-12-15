@@ -900,3 +900,52 @@ fn test_compact_node_keeps_state_flags_small() {
     assert!(!json.contains("checked"), "{json}");
     assert!(!json.contains("enabled"), "{json}");
 }
+
+#[tokio::test]
+async fn partial_text_match_prefers_labels_over_prose() {
+    let dom = ShadowDomState::default();
+    let prose = "People you share this content with can see the location.";
+    let mut nodes = vec![
+        make_node(1, None, 0, "com.test", "FrameLayout", "", "", "", false),
+        make_node(2, Some(1), 1, "com.test", "TextView", "", prose, "", false),
+        make_node(3, Some(1), 2, "com.test", "Button", "", "", "Share", true),
+        make_node(4, Some(1), 3, "com.test", "Row", "", "", "", true),
+        make_node(
+            5,
+            Some(4),
+            4,
+            "com.test",
+            "TextView",
+            "",
+            "Dark theme",
+            "",
+            false,
+        ),
+    ];
+    let snapshot = |seq, nodes: Vec<ShadowUINode>| {
+        WireMessage::Snapshot(WireSnapshotPayload {
+            seq,
+            timestamp_ms: 1000,
+            reason: "initial".to_string(),
+            active_package: "com.test".to_string(),
+            active_window_id: 1,
+            node_count: nodes.len(),
+            nodes,
+            secure_screen_active: None,
+        })
+    };
+    let find = |query: &'static str| {
+        dom.find_node_by_text(query, ShadowTreeMatchMode::ContainsCaseInsensitive, true)
+    };
+
+    dom.handle_message(snapshot(1, nodes.clone())).await;
+    assert_eq!(find("Share").await.map(|n| n.node_id), Some(3));
+    // Inside a tappable row a partial match still works, and so does a prefix.
+    assert_eq!(find("theme").await.map(|n| n.node_id), Some(5));
+    assert_eq!(find("People you").await.map(|n| n.node_id), Some(2));
+
+    // Without the button, the prose is not an answer.
+    nodes.remove(2);
+    dom.handle_message(snapshot(2, nodes)).await;
+    assert_eq!(find("Share").await.map(|n| n.node_id), None);
+}

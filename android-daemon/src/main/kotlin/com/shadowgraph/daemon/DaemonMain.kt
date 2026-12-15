@@ -4,6 +4,8 @@ import android.os.Build
 import android.os.Looper
 import android.os.Process
 import com.shadowgraph.daemon.accessibility.AccessibilityEventListener
+import com.shadowgraph.daemon.accessibility.NodeCache
+import com.shadowgraph.daemon.accessibility.SettlePass
 import com.shadowgraph.daemon.accessibility.UiAutomationHost
 import com.shadowgraph.daemon.compat.HiddenApiCompat
 import com.shadowgraph.daemon.config.DaemonConfig
@@ -221,10 +223,12 @@ object DaemonMain {
             targetSession: ClientSession?,
             reasonOverride: String?,
             eventType: Int?,
-            eventPackage: String?
+            eventPackage: String?,
+            fresh: Boolean = false
         ) {
             val uia = host.uiAutomation ?: return
             try {
+                if (fresh) NodeCache.clear(uia)
                 val prev = currentSnapshot.get()
                 var next = collector.collect(seqCounter.incrementAndGet(), uia)
                 var recoveryAttempts = 0
@@ -594,6 +598,19 @@ object DaemonMain {
             }
         )
 
+        val settlePass = SettlePass(worker) {
+            if (!shuttingDown.get()) {
+                collectAndBroadcast(
+                    forceSnapshot = false,
+                    targetSession = null,
+                    reasonOverride = null,
+                    eventType = null,
+                    eventPackage = null,
+                    fresh = true
+                )
+            }
+        }
+
         eventListener = AccessibilityEventListener(
             workerExecutor = worker,
             initialDebounceMs = config.debounceMs,
@@ -603,8 +620,10 @@ object DaemonMain {
                     targetSession = null,
                     reasonOverride = if (urgent) "window_event" else null,
                     eventType = eventType,
-                    eventPackage = eventPackage
+                    eventPackage = eventPackage,
+                    fresh = urgent
                 )
+                settlePass.touch()
             }
         )
 

@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **`android_launch_app` with inner-class activities:** names such as `.Shell$HomeActivity` are quoted for the device shell, so apps like YouTube start.
+- **Stale UI tree after typing or a screen change:** the daemon reads the screen again, without Android's node cache, once it has been quiet for 200 ms. Window changes are read without the cache at once.
+- **`android_type_text` in forms:** the daemon drops the node cache before it looks for the focused field, so text no longer goes to the field that had the focus before.
+- **Partial text matches:** an element labelled exactly as asked by its description wins over text that only contains the word, and prose that cannot be tapped is no longer a match for a word inside it.
+
+### Security
+- **Saved routes never repeat a publish tap:** `Post`, `Post now`, `Publish` and similar whole labels stop a route with `requires_confirmation`, including routes saved earlier. Direct taps keep their rules.
+
 ## [2.6.0] - 2026-12-14
 
 ### Added
