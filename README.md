@@ -78,7 +78,7 @@ A screen read took `37.68 ms` on a Pixel 10a, against `704.4 ms` for a PNG scree
 - **Games, maps and drawn content.** If an app does not describe something to Android, the tree does not have it. In the demo above, the café names in the result list are missing from the tree. Pass `include_vision: true` to add a screenshot.
 - **Full trees are not small.** A live screen can be about 2,900 tokens ([log](benchmarks/logs/agentic_live_2026-12-08.json)), more than one screenshot. The saving comes from known routes, where the agent does not need the tree at every step.
 - **iOS.** DroidPath is Android only.
-- **Proof on a public benchmark.** There is no valid AndroidWorld result yet. The first pilot scored 0 of 20 and we [published it](benchmarks/androidworld/RESULTS_2026-12-08.md) while the cause is being fixed.
+- **Proof on a public benchmark.** There is no valid AndroidWorld result yet. The first pilot scored 0 of 20 and we [published it](benchmarks/androidworld/RESULTS_2026-12-08.md), then found faults in our harness that made it invalid. The harness is repaired, the model run is still to come.
 
 ## Pick your way in
 

@@ -1,0 +1,116 @@
+"""Plumbing tests for the MobileWorld agent with stubs. They say nothing about its score on the real benchmark."""
+import dataclasses
+import importlib.util
+import json
+import os
+import sys
+import types
+from types import SimpleNamespace as NS
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+@dataclasses.dataclass
+class JSONAction:
+    action_type: str
+    text: str = None
+
+
+class BaseAgent:
+    def __init__(self, *args, **kwargs):
+        self._total_completion_tokens = self._total_prompt_tokens = self._total_cached_tokens = 0
+
+    def initialize(self, instruction):
+        self.instruction = instruction
+        self.initialize_hook(instruction)
+
+
+@pytest.fixture
+def module(monkeypatch):
+    for name in ("mobile_world", "mobile_world.agents", "mobile_world.agents.base", "mobile_world.runtime",
+                 "mobile_world.runtime.utils", "mobile_world.runtime.utils.models"):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    sys.modules["mobile_world.agents.base"].BaseAgent = BaseAgent
+    sys.modules["mobile_world.runtime.utils.models"].JSONAction = JSONAction
+    # Loaded under its own name: AndroidWorld's adapter is also called droidpath_agent.
+    spec = importlib.util.spec_from_file_location("mw_droidpath_agent", os.path.join(HERE, "droidpath_agent.py"))
+    loaded = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(loaded)
+    return loaded
+
+
+class Guard:
+    def __init__(self):
+        self.log = []
+
+    def make_client(self, *_):
+        return self
+
+    def call_tool(self, name, args):
+        self.log.append(name)
+        return NS(text="{}", status="ok", is_error=False, blocks=())
+
+    def close(self):
+        self.log.append("close")
+
+    def stop_daemon(self):
+        self.log.append("stop_daemon")
+
+
+class LLM:
+    def __init__(self, turns):
+        self.turns, self.requests, self.messages = list(turns), [], self
+
+    def create(self, **kw):
+        self.requests.append(kw)
+        name, args = self.turns.pop(0)
+        block = NS(type="tool_use", id=f"t{len(self.requests)}", name=name, input=args)
+        return NS(content=[block], stop_reason="tool_use", usage=NS(input_tokens=1, output_tokens=1, cache_read_input_tokens=3))
+
+
+def start(module, *turns):
+    agent = module.DroidPathMobileWorldAgent("claude-sonnet-5-5", llm=LLM(turns), guard=Guard())
+    agent.initialize("goal")
+    return agent
+
+
+OBS = {"screenshot": None, "tool_call": None, "ask_user_response": None}
+
+
+def test_reads_are_free_and_an_action_ends_the_step(module):
+    agent = start(module, ("android_get_ui_tree", {}), ("android_launch_app", {"package": "p"}))
+    prediction, action = agent.predict(OBS)
+    assert action.action_type == "wait"
+    assert [c["tool"] for turn in json.loads(prediction) for c in turn["calls"]] == ["android_get_ui_tree", "android_launch_app"]
+    assert agent._total_prompt_tokens == 8 and agent._total_cached_tokens == 6
+
+
+def test_endless_reading_still_uses_up_steps(module):
+    agent = start(module, *[("android_get_ui_tree", {})] * 20)
+    assert agent.predict(OBS)[1].action_type == "wait"
+    assert len(agent._guard.log) == module.MAX_READS_PER_STEP
+
+
+@pytest.mark.parametrize("args,expected", [({"status": "complete"}, ("finished", None)),
+                                           ({"status": "complete", "answer": 7}, ("answer", "7"))])
+def test_finish_releases_the_daemon_before_grading(module, args, expected):
+    agent = start(module, ("task_complete", args))
+    action = agent.predict(OBS)[1]
+    assert (action.action_type, action.text) == expected
+    assert agent._guard.log == ["close", "stop_daemon"]
+
+
+def test_last_allowed_step_also_releases_the_daemon(module, monkeypatch):
+    monkeypatch.setenv("DROIDPATH_MW_MAX_ROUND", "1")
+    agent = start(module, ("android_launch_app", {"package": "p"}))
+    agent.predict(OBS)
+    assert agent._guard.log[-1] == "stop_daemon"
+
+
+def test_user_reply_becomes_the_result_of_ask_user(module):
+    agent = start(module, ("ask_user", {"question": "Which one?"}), ("task_complete", {"status": "complete"}))
+    assert agent.predict(OBS)[1].text == "Which one?"
+    agent.predict({**OBS, "ask_user_response": "The blue one"})
+    assert agent.loop.messages[2]["content"][0]["content"] == "The blue one"
