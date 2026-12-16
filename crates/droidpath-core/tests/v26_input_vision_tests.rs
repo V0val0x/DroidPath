@@ -64,8 +64,8 @@ struct DaemonOptions {
     secure: bool,
     /// Snapshots with a null root before the window draws its first frame.
     blank_snapshots: u64,
-    /// The screen shown from this long after a tap.
-    after_tap: Option<(Duration, String)>,
+    /// The screen shown from this long after a tap or the first swipe.
+    after_touch: Option<(Duration, String)>,
 }
 
 impl DaemonOptions {
@@ -90,7 +90,7 @@ impl Default for DaemonOptions {
             vision_jpeg: None,
             secure: false,
             blank_snapshots: 0,
-            after_tap: None,
+            after_touch: None,
         }
     }
 }
@@ -179,7 +179,7 @@ async fn spawn_fake_daemon_on(port: u16, options: DaemonOptions) -> FakeDaemon {
         let _ = write_half.flush().await;
 
         let mut options = options;
-        let mut tapped_at: Option<std::time::Instant> = None;
+        let mut touched_at: Option<std::time::Instant> = None;
         let mut lines = BufReader::new(read_half).lines();
         while let Ok(Some(line)) = lines.next_line().await {
             received_server.lock().unwrap().push(line.clone());
@@ -188,10 +188,10 @@ async fn spawn_fake_daemon_on(port: u16, options: DaemonOptions) -> FakeDaemon {
             };
             let command = value["cmd"].as_str().unwrap_or("");
             let id = value["id"].as_u64().unwrap_or(0);
-            if command == "tap" {
-                tapped_at = Some(std::time::Instant::now());
+            if command == "tap" || (command == "swipe" && touched_at.is_none()) {
+                touched_at = Some(std::time::Instant::now());
             }
-            if let (Some(at), Some((delay, nodes))) = (tapped_at, options.after_tap.clone()) {
+            if let (Some(at), Some((delay, nodes))) = (touched_at, options.after_touch.clone()) {
                 if at.elapsed() >= delay {
                     options.nodes = nodes;
                 }
@@ -913,7 +913,7 @@ async fn an_action_reports_the_screen_that_follows_a_slow_transition() {
             .replace("\"node_id\":1", "\"node_id\":2"),
     ]);
     let daemon = spawn_fake_daemon(DaemonOptions {
-        after_tap: Some((Duration::from_millis(10), next)),
+        after_touch: Some((Duration::from_millis(10), next)),
         ..DaemonOptions::default()
     })
     .await;
@@ -966,4 +966,40 @@ async fn get_ui_tree_has_a_compact_text_format() {
         result.text,
         "app: com.android.settings\n200,300 TextView \"OK\" #node [tap]"
     );
+}
+
+#[tokio::test]
+async fn the_search_waits_for_a_list_that_scrolls_late() {
+    let screen = |row: &str| {
+        let list = node_json("", "[0,200][1000,2000]", 500, 1100)
+            .replace("\"scrollable\":false", "\"scrollable\":true");
+        let row = node_json(row, "[0,900][1000,1100]", 500, 1000)
+            .replace("\"node_id\":1", "\"node_id\":2")
+            .replace("\"parent_id\":null", "\"parent_id\":1");
+        nodes_json(&[list, row])
+    };
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        nodes: screen("Battery"),
+        after_touch: Some((Duration::from_millis(1900), screen("Display"))),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (manager, core) = setup(&daemon).await;
+    assert!(manager
+        .bridge
+        .dom_state
+        .wait_for_snapshot_after(0, 2.0)
+        .await
+        .is_some());
+    let mut args = base_args();
+    args.insert("target".into(), json!("Display"));
+    args.insert("max_scrolls".into(), json!(1));
+    args.insert("prefer_graph_route".into(), json!(false));
+    let result = core.execute_tool("android_explore_and_click", &args).await;
+    assert!(
+        result.text.contains("explored_and_clicked"),
+        "{}",
+        result.text
+    );
+    assert_eq!(daemon.commands_named("swipe").len(), 1);
 }

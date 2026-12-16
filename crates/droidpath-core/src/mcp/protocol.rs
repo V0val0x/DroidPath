@@ -377,8 +377,8 @@ impl DroidPathMcpServerCore {
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 10,
-                            "default": 3,
-                            "description": "Maximum bounded list scrolls (down then up) during live search before returning candidates (clamped to 0-10). Default: 3."
+                            "default": 8,
+                            "description": "Maximum bounded list scrolls (down, then back up) during live search before returning candidates (clamped to 0-10). The search stops earlier at both ends of the list. Default: 8."
                         },
                         "step_timeout_ms": {
                             "type": "integer",
@@ -1897,7 +1897,7 @@ impl DroidPathMcpServerCore {
                     ));
                 };
                 let serial = self.resolve_serial(get_serial()).await?;
-                let max_scrolls = get_i32("max_scrolls").unwrap_or(3).clamp(0, 10) as usize;
+                let max_scrolls = get_i32("max_scrolls").unwrap_or(8).clamp(0, 10) as usize;
                 let step_timeout_ms = get_i32("step_timeout_ms")
                     .unwrap_or(2000)
                     .clamp(250, 10_000) as u64;

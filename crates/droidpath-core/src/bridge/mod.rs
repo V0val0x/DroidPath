@@ -21,7 +21,7 @@ use crate::shadow_dom::{ShadowDOMUpdate, ShadowDomState, ShadowTreeIndex};
 use crate::spatial_graph::{
     AttributedUIAction, HazardCategory, HazardousActionClassifier, ScreenLayoutHasher,
     ScreenSemanticFingerprint, ScreenStateVertex, ScreenTransitionEdge, SeedGraphCatalog,
-    SpatialGraphEngine, SpatialGraphSnapshot,
+    SpatialGraphEngine, SpatialGraphSnapshot, UIActionKind,
 };
 use crate::transport::{
     BeforeReconnectHook, DaemonConnectionState, DaemonEndpointConfiguration, DaemonTcpClient,
@@ -90,7 +90,7 @@ pub struct ExploreOptions {
 impl Default for ExploreOptions {
     fn default() -> Self {
         Self {
-            max_scrolls: 3,
+            max_scrolls: 8,
             step_timeout_ms: 2000,
             post_settle_quiescence_ms: 40,
             settle_similarity_threshold: 0.80,
@@ -131,6 +131,8 @@ pub enum ShadowNavigationOutcome {
 
 #[derive(Debug, Clone)]
 pub struct RouteExecuteOptions {
+    /// Accept only a route whose last step taps this label.
+    pub must_tap: Option<String>,
     pub target_hint: Option<String>,
     pub target_hash: Option<u64>,
     pub max_steps: usize,
@@ -146,6 +148,7 @@ pub struct RouteExecuteOptions {
 impl Default for RouteExecuteOptions {
     fn default() -> Self {
         Self {
+            must_tap: None,
             target_hint: None,
             target_hash: None,
             max_steps: 12,
@@ -735,6 +738,25 @@ impl ShadowGraphBridge {
                     known_vertex_count: known,
                 });
             };
+
+            // "Find and tap X" is done only by a route whose last step taps X. Screens that merely
+            // show the word, such as a "System" entry under Storage, are not it.
+            if let Some(label) = opts.must_tap.as_deref() {
+                let taps_it = route.edges.last().is_some_and(|edge| {
+                    edge.action
+                        .as_ref()
+                        .is_some_and(|action| Self::taps_label(action, label))
+                });
+                if !route.edges.is_empty() && !taps_it {
+                    return Ok(ShadowNavigationOutcome::NoRoute {
+                        start_hash,
+                        active_package: current_index.active_package.clone(),
+                        candidate_target_hashes: Vec::new(),
+                        reachable_vertex_count: 0,
+                        known_vertex_count: snapshot.vertices.len(),
+                    });
+                }
+            }
 
             if route.edges.is_empty() {
                 if !accumulated_recovery.is_empty() {
@@ -1665,7 +1687,7 @@ impl ShadowGraphBridge {
         opts: &RouteExecuteOptions,
     ) -> Result<ShadowNavigationOutcome, PathDeviationError> {
         let explore_opts = ExploreOptions {
-            max_scrolls: 3,
+            max_scrolls: 8,
             step_timeout_ms: opts.step_timeout_ms,
             post_settle_quiescence_ms: opts.post_settle_quiescence_ms,
             settle_similarity_threshold: opts.settle_similarity_threshold,
@@ -1705,6 +1727,20 @@ impl ShadowGraphBridge {
             },
             other => ShadowNavigationOutcome::Explored(other),
         })
+    }
+
+    fn taps_label(action: &AttributedUIAction, label: &str) -> bool {
+        let label = label.trim().to_lowercase();
+        action.kind == UIActionKind::Tap
+            && [
+                Some(&action.target_description),
+                action.selector_text.as_ref(),
+                action.selector_content_desc.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            .chain(action.selector_aliases.iter())
+            .any(|known| known.trim().to_lowercase() == label)
     }
 
     /// Dynamic live-screen discovery + tap with optional A* graph/prefix routing, bounded scrolling,
@@ -1790,10 +1826,31 @@ impl ShadowGraphBridge {
 
         let mut active_query = trimmed_target.to_string();
 
+        // The pushed tree can be older than the last scroll, and a tap needs exact positions.
+        if let Some(cached) = self.dom_state.current_index().await {
+            if executor.request_fresh_tree(serial).await {
+                let _ = self
+                    .dom_state
+                    .wait_for_snapshot_after(cached.seq, 1.5)
+                    .await;
+            }
+        }
+
+        // A label that is on the screen exactly as asked needs no route.
+        let exact_on_screen = match self.dom_state.current_index().await {
+            Some(index) if !active_query.is_empty() => {
+                Self::score_live_candidates(&index, &active_query, &self.hasher.ignored_packages)
+                    .first()
+                    .is_some_and(|c| c.score >= 1000 && c.clickable)
+            }
+            _ => false,
+        };
+
         // Step 1: When prefer_graph_route == true, try full A* first, then nearest known prefix vertex.
-        if opts.prefer_graph_route && !active_query.is_empty() {
+        if opts.prefer_graph_route && !active_query.is_empty() && !exact_on_screen {
             let graph_opts = RouteExecuteOptions {
                 target_hint: Some(active_query.clone()),
+                must_tap: Some(active_query.clone()),
                 target_hash: None,
                 max_steps: 12,
                 step_timeout_ms: opts.step_timeout_ms,
@@ -1958,6 +2015,7 @@ impl ShadowGraphBridge {
                     }
 
                     let prefix_opts = RouteExecuteOptions {
+                        must_tap: None,
                         target_hint: None,
                         target_hash: Some(best_prefix.vertex.layout_hash),
                         max_steps: 12,
@@ -2183,6 +2241,16 @@ impl ShadowGraphBridge {
                     .await;
                 }
             }
+
+            MacroExecutionEngine::wait_until_scrolled(
+                &self.dom_state,
+                executor.as_ref(),
+                serial,
+                scroll_rect,
+                &self.hasher.ignored_packages,
+                &before_sig,
+            )
+            .await;
 
             // Record scroll transition edge into SpatialGraphEngine
             if let Some(after_idx) = self.dom_state.current_index().await {

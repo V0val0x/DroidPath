@@ -89,8 +89,8 @@
             "type": "boolean"
           },
           "max_scrolls": {
-            "default": 3,
-            "description": "Maximum bounded list scrolls (down then up) during live search before returning candidates (clamped to 0-10). Default: 3.",
+            "default": 8,
+            "description": "Maximum bounded list scrolls (down, then back up) during live search before returning candidates (clamped to 0-10). The search stops earlier at both ends of the list. Default: 8.",
             "maximum": 10,
             "minimum": 0,
             "type": "integer"

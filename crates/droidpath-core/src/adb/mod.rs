@@ -774,6 +774,13 @@ impl DroidPathActionExecutor {
 
 #[async_trait]
 impl MacroActionExecutor for DroidPathActionExecutor {
+    async fn request_fresh_tree(&self, serial: &str) -> bool {
+        match self.daemon_client_for_serial(serial).await {
+            Some(client) => client.request_snapshot().await.is_ok(),
+            None => false,
+        }
+    }
+
     async fn supports_zero_fling_swipes(&self, serial: &str) -> bool {
         self.daemon_client_for_serial(serial).await.is_some()
     }

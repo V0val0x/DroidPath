@@ -578,6 +578,7 @@ impl DroidPathManager {
                 serial,
                 active_executor,
                 RouteExecuteOptions {
+                    must_tap: None,
                     target_hint: target,
                     target_hash,
                     max_steps,

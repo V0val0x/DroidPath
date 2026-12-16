@@ -543,7 +543,7 @@ class DroidPathClient:
         self,
         target: str,
         *,
-        max_scrolls: int = 3,
+        max_scrolls: int = 8,
         step_timeout_ms: int = 2000,
         confirmed: bool = False,
         prefer_graph_route: bool = True,

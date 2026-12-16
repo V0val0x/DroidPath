@@ -200,7 +200,7 @@ class RulePlanner:
             tool="android_explore_and_click",
             arguments={
                 "target": goal.strip(),
-                "max_scrolls": 3,
+                "max_scrolls": 8,
                 "step_timeout_ms": 5000,
             },
         )
