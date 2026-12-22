@@ -58,7 +58,7 @@ Pushing a `v*` tag starts the **Release DroidPath** workflow. Its jobs:
 - Build the single-DEX `android-daemon.jar`.
 - Build `droidpath-mcp` for macOS (arm64, x86_64), Linux (x86_64, arm64) and Windows (x86_64, arm64).
 - Build the Tauri Desktop HUD bundles for macOS, Linux (x86_64, arm64) and Windows.
-- Build the signed Companion APK.
+- Build the Companion APK (signed when the keystore secret is set, otherwise unsigned).
 - Gather the artifacts and the installer scripts, generate `checksums.txt` (SHA-256), verify it with `sha256sum -c`, and create the GitHub Release.
 
 Check the workflow run and the release page after publishing. This page does not cover publishing to package registries; follow the workflow file for what it automates.
