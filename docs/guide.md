@@ -276,6 +276,8 @@ droidpath-mcp trace junit ~/.droidpath/traces/trace-<time>-<id>.jsonl [--out rep
 
 "Replay" here means reading a recorded session; `trace view` does not re-run the calls.
 
+Using the JUnit export in CI: [ci-junit.md](ci-junit.md).
+
 ---
 
 ## DroidPath vs Other Tools
