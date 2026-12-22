@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { fitViewBox, isFitShortcut } from "../src/graph-view.ts";
 import {
   computeVideoRect,
   deviceToStagePoint,
@@ -163,4 +164,42 @@ test("route highlight follows a run from plan to arrival", () => {
   route = reduceRoute(route, { type: "pathComputed", totalSteps: 1 });
   assert.deepEqual(states(route), [null, null, null]);
   assert.deepEqual(states(reduceRoute(route, settled(0, "z"))), [null, null, "done"]);
+});
+
+test("fitViewBox contains every point, keeps the viewport aspect and centres", () => {
+  const fallback = { x: 0, y: 0, width: 420, height: 280 };
+  const pts = [{ x: 48, y: 34 }, { x: 372, y: 246 }, { x: 200, y: 140 }];
+  const box = fitViewBox(pts, { width: 800, height: 400 }, fallback);
+  assert.ok(Math.abs(box.width / box.height - 2) < 1e-9);
+  for (const p of pts) {
+    assert.ok(p.x > box.x && p.x < box.x + box.width);
+    assert.ok(p.y > box.y && p.y < box.y + box.height);
+  }
+  assert.ok(Math.abs(box.x + box.width / 2 - 210) < 1e-9);
+});
+
+test("fitViewBox returns the fallback for an empty graph or zero viewport", () => {
+  const fallback = { x: 0, y: 0, width: 420, height: 280 };
+  assert.deepEqual(fitViewBox([], { width: 800, height: 400 }, fallback), fallback);
+  assert.deepEqual(fitViewBox([{ x: 1, y: 1 }], { width: 0, height: 0 }, fallback), fallback);
+});
+
+test("fitViewBox handles a single node", () => {
+  const fallback = { x: 0, y: 0, width: 420, height: 280 };
+  const box = fitViewBox([{ x: 210, y: 140 }], { width: 420, height: 280 }, fallback);
+  assert.ok(box.width > 0 && box.height > 0);
+  assert.ok(210 > box.x && 210 < box.x + box.width);
+});
+
+test("isFitShortcut accepts bare F and ignores inputs, editables and modifiers", () => {
+  const base = { key: "f", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
+  assert.equal(isFitShortcut({ ...base, target: { tagName: "DIV" } }), true);
+  assert.equal(isFitShortcut({ ...base, key: "F", target: null }), true);
+  assert.equal(isFitShortcut({ ...base, target: { tagName: "INPUT" } }), false);
+  assert.equal(isFitShortcut({ ...base, target: { tagName: "textarea" } }), false);
+  assert.equal(isFitShortcut({ ...base, target: { tagName: "DIV", isContentEditable: true } }), false);
+  assert.equal(isFitShortcut({ ...base, metaKey: true, target: { tagName: "DIV" } }), false);
+  assert.equal(isFitShortcut({ ...base, ctrlKey: true, target: { tagName: "DIV" } }), false);
+  assert.equal(isFitShortcut({ ...base, altKey: true, target: { tagName: "DIV" } }), false);
+  assert.equal(isFitShortcut({ ...base, key: "g", target: { tagName: "DIV" } }), false);
 });
