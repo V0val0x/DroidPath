@@ -31,10 +31,24 @@ pub fn escape_xml(s: &str) -> String {
 }
 
 fn skip_status(e: &TraceEvent) -> Option<&'static str> {
-    SKIP_STATUSES
-        .iter()
-        .copied()
-        .find(|s| e.result_preview.contains(s))
+    let preview = e.result_preview.trim();
+    // Prefer the JSON `status` field; the preview may be cut, so also accept the
+    // compact `"status":"<word>"` form (optional spaces). A bare word only counts
+    // when it is the whole preview, so screen text cannot hide a failure.
+    let json_status = serde_json::from_str::<serde_json::Value>(preview)
+        .ok()
+        .and_then(|v| v.get("status").and_then(|s| s.as_str().map(str::to_string)));
+    SKIP_STATUSES.iter().copied().find(|s| {
+        if let Some(st) = &json_status {
+            return st == s;
+        }
+        preview == *s || has_status_pair(preview, s)
+    })
+}
+
+fn has_status_pair(preview: &str, word: &str) -> bool {
+    let squeezed: String = preview.chars().filter(|c| !c.is_whitespace()).collect();
+    squeezed.contains(&format!("\"status\":\"{word}\""))
 }
 
 fn secs(ms: u64) -> String {
@@ -147,6 +161,21 @@ mod tests {
         assert!(xml.contains("<skipped message=\"requires_confirmation\"/>"));
         assert!(xml.contains("<skipped message=\"secure_screen_active\"/>"));
         assert_eq!(xml.matches("<failure").count(), 1);
+    }
+
+    #[test]
+    fn screen_text_with_status_word_stays_a_failure() {
+        let e = ev(1, "t", true, 1, "label: requires_confirmation settings");
+        let xml = render_junit(&[e], "x");
+        assert!(xml.contains("failures=\"1\"") && xml.contains("skipped=\"0\""));
+        let cut = ev(
+            2,
+            "t",
+            false,
+            1,
+            "{\"a\":1,\"status\": \"secure_screen_active\",\"x\":\"cut",
+        );
+        assert!(render_junit(&[cut], "x").contains("skipped=\"1\""));
     }
 
     #[test]

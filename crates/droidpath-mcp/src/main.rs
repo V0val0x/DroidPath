@@ -853,7 +853,6 @@ mod tests {
         assert!(custom.exists());
     }
 
-    #[cfg(unix)]
     #[test]
     fn usage_mentions_trace_junit() {
         assert!(usage_text().contains("trace junit <file.jsonl> [--out <file.xml>]"));
@@ -886,6 +885,7 @@ mod tests {
         assert!(run_trace_junit(&vec_args(&["junit"])).is_err());
     }
 
+    #[cfg(unix)]
     #[test]
     fn trace_view_report_is_owner_only() {
         use std::os::unix::fs::PermissionsExt;
