@@ -55,23 +55,23 @@ export function resolveAdbPath(env = process.env, platform = process.platform) {
   if (!pathOnly && env.ANDROID_HOME) candidates.push(path.join(env.ANDROID_HOME, "platform-tools", bin));
   if (!pathOnly && env.ANDROID_SDK_ROOT) candidates.push(path.join(env.ANDROID_SDK_ROOT, "platform-tools", bin));
 
-  if (pathOnly) {
-    // PATH entries only (appended below)
-  } else if (isWin) {
-    if (env.LOCALAPPDATA) {
-      candidates.push(path.join(env.LOCALAPPDATA, "Android", "Sdk", "platform-tools", "adb.exe"));
+  if (!pathOnly) {
+    if (isWin) {
+      if (env.LOCALAPPDATA) {
+        candidates.push(path.join(env.LOCALAPPDATA, "Android", "Sdk", "platform-tools", "adb.exe"));
+      }
+      candidates.push(path.join(os.homedir(), "AppData", "Local", "Android", "Sdk", "platform-tools", "adb.exe"));
+      candidates.push(path.join(os.homedir(), "scoop", "shims", "adb.exe"));
+      candidates.push("C:\\platform-tools\\adb.exe");
+    } else if (platform === "darwin") {
+      candidates.push(path.join(os.homedir(), "Library", "Android", "sdk", "platform-tools", "adb"));
+      candidates.push("/opt/homebrew/bin/adb");
+      candidates.push("/usr/local/bin/adb");
+    } else {
+      candidates.push(path.join(os.homedir(), "Android", "Sdk", "platform-tools", "adb"));
+      candidates.push("/usr/bin/adb");
+      candidates.push("/usr/local/bin/adb");
     }
-    candidates.push(path.join(os.homedir(), "AppData", "Local", "Android", "Sdk", "platform-tools", "adb.exe"));
-    candidates.push(path.join(os.homedir(), "scoop", "shims", "adb.exe"));
-    candidates.push("C:\\platform-tools\\adb.exe");
-  } else if (platform === "darwin") {
-    candidates.push(path.join(os.homedir(), "Library", "Android", "sdk", "platform-tools", "adb"));
-    candidates.push("/opt/homebrew/bin/adb");
-    candidates.push("/usr/local/bin/adb");
-  } else {
-    candidates.push(path.join(os.homedir(), "Android", "Sdk", "platform-tools", "adb"));
-    candidates.push("/usr/bin/adb");
-    candidates.push("/usr/local/bin/adb");
   }
 
   if (env.PATH) {

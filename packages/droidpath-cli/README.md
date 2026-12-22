@@ -64,14 +64,16 @@ and prints the install hint on stderr. Every other result is informational and t
 | --- | --- | --- | --- |
 | ADB | `DROIDPATH_ADB_PATH`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, the usual SDK and Homebrew locations, then `PATH` | `ADB:           ✅ <path>` | `ADB:           ❌ Not found`, exit code 1 |
 | Devices | `adb devices -l`, run only when adb was found | `Devices:       ✅ <model> (<serial>), ...` | `Devices:       ⚠️ None attached` (also shown when the adb server is not running) |
-| Daemon JAR | `--jar`, `DROIDPATH_DAEMON_JAR`, `$DROIDPATH_HOME/share`, the bundled `assets/android-daemon.jar`, then `~/.droidpath/share` | `Daemon JAR:    ✅ <path>` | `Daemon JAR:    ❌ Missing` |
+| Daemon JAR | `--jar`, `DROIDPATH_DAEMON_JAR`, `$DROIDPATH_HOME/share`, the bundled `assets/android-daemon.jar`, then `~/.droidpath/share`; in a clone also `android-daemon/build/dist/android-daemon.jar` | `Daemon JAR:    ✅ <path>` | `Daemon JAR:    ❌ Missing` |
 | Daemon port | A ping on `127.0.0.1:<--daemon-port>` (default 27189) that must get a JSON reply | `Daemon :27189:  ✅ Reachable` | ``Daemon :27189:  ⚠️ Offline (run `droidpath start`)`` |
-| MCP Binary | The `droidpath-mcp` binary from the installer (`~/.droidpath/bin` or `PATH`) | `MCP Binary:    ✅ <path>` | `MCP Binary:    ⚠️ Not installed (auto-downloads on first `mcp` run)` |
-| Desktop HUD | The optional Tauri v2 `droidpath-desktop` app | `Desktop HUD:   ✅ <path>` | `Desktop HUD:   ℹ️ Optional (Tauri v2 app)` |
+| MCP Binary | `DROIDPATH_MCP_BIN`, `$DROIDPATH_HOME/bin`, `~/.droidpath/bin`, `target/release` and `target/debug` in a clone, then `PATH` | `MCP Binary:    ✅ <path>` | `MCP Binary:    ⚠️ Not installed (auto-downloads on first `mcp` run)` |
+| Desktop HUD | The optional Tauri v2 app: `/Applications/DroidPath.app` on macOS, `$DROIDPATH_HOME/bin` and `~/.droidpath/bin` on Windows and Linux, and `target/release` in a clone (`PATH` is not searched) | `Desktop HUD:   ✅ <path>` | `Desktop HUD:   ℹ️ Optional (Tauri v2 app)` |
 | Spatial Graph | `--graph-path`, else `$DROIDPATH_HOME/shadow_graph.json`, else `~/.droidpath/shadow_graph.json` | `Spatial Graph: ✅ <path>` | `Spatial Graph: ℹ️ Will be created at <path>` |
 
 `doctor --json` also reports whether the MCP config file exists for Cursor, Claude Desktop, Claude Code,
 Gemini CLI, Antigravity, LM Studio and the local-AI bundle (`mcpConfigs`). The text output does not print these.
+
+`DROIDPATH_ADB_PATH_ONLY=1` makes the ADB check search `PATH` only and skip the fixed locations above. It is meant for tests.
 
 ### `--fix`
 
