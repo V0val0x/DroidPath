@@ -1209,9 +1209,17 @@ fn test_astar_equal_cost_diamond_returns_same_path_every_run() {
 
     // Diamond 1 -> {2, 3} -> 4 with identical costs on both branches.
     let pf = AStarPathfinder::default();
-    let mut seen: Vec<Vec<u64>> = Vec::new();
+    let mut seen: Vec<(Vec<u64>, String)> = Vec::new();
     for run in 0..100 {
-        let mut edges = vec![e(1, 2, "A"), e(1, 3, "B"), e(2, 4, "C"), e(3, 4, "D")];
+        // Signature order ("A" < "B") deliberately disagrees with vertex-hash order (2 < 3),
+        // and 2 -> 4 has two parallel equal-cost edges ("Z" listed before "Y").
+        let mut edges = vec![
+            e(1, 2, "B"),
+            e(1, 3, "A"),
+            e(2, 4, "Z"),
+            e(2, 4, "Y"),
+            e(3, 4, "X"),
+        ];
         if run % 2 == 1 {
             edges.reverse();
         }
@@ -1223,12 +1231,19 @@ fn test_astar_equal_cost_diamond_returns_same_path_every_run() {
             spanning_children: BTreeMap::new(),
         };
         let res = pf.find_shortest_path(1, 4, &snap).unwrap();
-        seen.push(res.edges.iter().map(|e| e.to_hash).collect());
+        seen.push((
+            res.edges.iter().map(|e| e.to_hash).collect(),
+            res.edges.last().unwrap().action_signature.clone(),
+        ));
     }
     assert!(
         seen.iter().all(|p| p == &seen[0]),
         "path changed between runs"
     );
-    // Lowest vertex hash wins the tie.
-    assert_eq!(seen[0], vec![2, 4]);
+    // Lowest vertex hash wins the tie; the lowest action signature wins among parallel edges.
+    assert_eq!(seen[0].0, vec![2, 4]);
+    assert_eq!(
+        seen[0].1,
+        AttributedUIAction::tap("Y", Some(100), Some(100)).signature()
+    );
 }

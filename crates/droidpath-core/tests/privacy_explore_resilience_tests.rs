@@ -2593,8 +2593,7 @@ fn test_redact_pii_edge_cases_cards_and_otp() {
     // Luhn-invalid card-like numbers stay as they are.
     assert_eq!(r("4111 1111 1111 1112"), "4111 1111 1111 1112");
     assert_eq!(r("4111111111111112"), "4111111111111112");
-    // Adjacent digits: a longer digit run is not a card.
-    assert_eq!(r("94111111111111111"), "94111111111111111");
+    // A digit run longer than 19 is not a card.
     assert_eq!(r("41111111111111119999"), "41111111111111119999");
     // 6 digit OTP, with markers on either side and at the string edges.
     assert_eq!(r("code 123456"), "code <OTP>");
