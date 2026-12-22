@@ -123,7 +123,7 @@ Total spend of the pilot by the harness's estimate: $10.45, plus $0.12 of the ea
 
 What the numbers support:
 
-- **DroidPath: 92.6% on these 18 easy templates**, 54 episodes, no episode lost to infrastructure. 15 of the 18 templates passed 3 of 3, and so did the clock, contacts, Markor, calendar, expense, camera and SMS ones. The 4 failures are all brightness: `SystemBrightnessMax` 1 of 3 and `SystemBrightnessMin` 1 of 3 (the other 16 templates scored 48 of 48 together with the two passes).
+- **DroidPath: 92.6% on these 18 easy templates**, 54 episodes, no episode lost to infrastructure. 16 of the 18 templates passed 3 of 3 (48 of 48 episodes), including clock, contacts, Markor, calendar, expense, camera, SMS, Wi-Fi and Bluetooth. The 4 failures are all brightness: `SystemBrightnessMax` 1 of 3 and `SystemBrightnessMin` 1 of 3.
 - **Cost**: about 7 times cheaper per episode than the screenshot agent on the same model (about $0.04 against $0.31), measured over different episode sets (all 54 against the first 27), so read it as an order of magnitude, not an exact ratio. Both numbers are estimates.
 - **Success is not different from the screenshot arm** on the 27 episodes both ran (27 of 27 for both: Camera, Clock x3, Contacts x2, Expense, Markor x2, in alphabetical order, the easier half). The comparison on the harder half does not exist because the screenshot arm was stopped.
 
