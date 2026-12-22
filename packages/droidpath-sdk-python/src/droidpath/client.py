@@ -284,11 +284,15 @@ class DroidPathClient:
                 proc.kill()
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(timeout=2.0)
-        for thread in (self._reader, self._stderr_reader):
+        for thread, stream in (
+            (self._reader, proc.stdout),
+            (self._stderr_reader, proc.stderr),
+        ):
             if thread is not None and thread.is_alive():
                 thread.join(timeout=2.0)
-        for stream in (proc.stdout, proc.stderr):
-            if stream is not None:
+            # A reader still blocked in readline holds the buffer lock, so
+            # closing its stream here could hang. Leave that one to the process exit.
+            if stream is not None and (thread is None or not thread.is_alive()):
                 with contextlib.suppress(OSError, ValueError):
                     stream.close()
 
