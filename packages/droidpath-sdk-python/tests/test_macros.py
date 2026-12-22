@@ -256,3 +256,23 @@ def test_store_ignores_corrupt_files(tmp_path: Path) -> None:
     (root / "broken.json").write_text("{not json", encoding="utf-8")
     store = MacroStore(root)
     assert store.list() == []
+
+
+def test_macro_parameter_accepts_valid_names() -> None:
+    MacroParameter("target").validate()
+    MacroParameter("_private1", required=False, default=3).validate()
+
+
+@pytest.mark.parametrize("name", ["bad name", "", "1leading", "bad-name"])
+def test_macro_parameter_rejects_bad_names(name: str) -> None:
+    with pytest.raises(MacroValidationError) as info:
+        MacroParameter(name).validate()
+    assert str(info.value) == (
+        f"parameter name {name!r} must be an identifier (letters, digits, _)"
+    )
+
+
+def test_macro_parameter_required_with_default_is_rejected() -> None:
+    with pytest.raises(MacroValidationError) as info:
+        MacroParameter("count", required=True, default=5).validate()
+    assert str(info.value) == "parameter 'count' is required and must not declare a default"
