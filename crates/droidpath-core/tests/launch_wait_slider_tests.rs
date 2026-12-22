@@ -163,6 +163,17 @@ async fn set_slider_reaches_both_ends_and_finds_by_every_selector() {
 }
 
 #[tokio::test]
+async fn set_slider_by_content_desc_finds_a_slider_that_exposes_the_label_as_text() {
+    // The compact screen prints one label and not which field it came from.
+    let fake = spawn(vec![slider()]).await;
+    let core = core_for(&fake).await;
+    let call = args(json!({"content_desc": "Brightness", "fraction": 0.5}));
+    let result = core.execute_tool("android_set_slider", &call).await;
+    assert!(!result.is_error, "{}", result.text);
+    assert_eq!(fake.named("swipe").len(), 1);
+}
+
+#[tokio::test]
 async fn set_slider_rejects_bad_arguments_without_touching_the_screen() {
     let fake = spawn(vec![slider()]).await;
     let core = core_for(&fake).await;
@@ -393,4 +404,59 @@ async fn launch_app_hazard_gate_passes_once_confirmed() {
         "{}",
         allowed.text
     );
+}
+
+/// A stand-in adb whose notification shade covers every app until it is collapsed.
+#[cfg(unix)]
+async fn launch_with_focus(covering: &str) -> (Value, String) {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("droidpath_shade_{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (script, log) = (dir.join("adb"), dir.join("calls.log"));
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\necho \"$*\" >> '{log}'\ncase \"$*\" in\n\
+             *resolve-activity*) echo 'com.notes/.Main';;\n\
+             *devices*) printf 'List of devices attached\\nfake-1\\tdevice\\n';;\n\
+             *'dumpsys window'*) if grep -q 'statusbar collapse' '{log}'; \
+             then echo 'mCurrentFocus=Window{{1 u0 com.notes/com.notes.Main}}'; \
+             else echo 'mCurrentFocus=Window{{2 u0 {covering}}}'; fi;;\nesac\n",
+            log = log.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let core = DroidPathMcpServerCore::new(DroidPathManager::new(
+        0,
+        dir.join("graph.json"),
+        None,
+        DroidPathAdbRunner::new(Some(script)),
+        None,
+        None,
+    ));
+    let mut call = Map::new();
+    call.insert("device_serial".into(), json!("fake-1"));
+    call.insert("package".into(), json!("com.notes"));
+    let result = core.execute_tool("android_launch_app", &call).await;
+    assert!(!result.is_error, "{}", result.text);
+    let calls = std::fs::read_to_string(&log).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    (serde_json::from_str(&result.text).unwrap(), calls)
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn launch_app_closes_a_notification_shade_that_covers_the_app() {
+    let (payload, calls) = launch_with_focus("NotificationShade").await;
+    assert_eq!(payload["foreground_confirmed"], json!(true), "{payload}");
+    assert_eq!(calls.matches("statusbar collapse").count(), 1, "{calls}");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn launch_app_leaves_other_windows_alone() {
+    let (payload, calls) = launch_with_focus("com.other/com.other.Dialog").await;
+    assert_eq!(payload["foreground_confirmed"], json!(false), "{payload}");
+    assert!(!calls.contains("statusbar"), "{calls}");
 }

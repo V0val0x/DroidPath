@@ -25,6 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Desktop HUD:** pressing F fits the whole graph in the viewport.
 
 ### Fixed
+- **`android_launch_app` under an open notification shade:** the shade is closed after the start, so the app is in front. Before, the result said `launched` while the shade still covered the app.
+- **`android_set_slider` by `content_desc`:** a slider that exposes its label as text (the brightness slider does) is found too.
 - **`state_after` read too early:** actions wait until the screen has reacted and is quiet (5 s at most), so `tree_hash_changed` is no longer `false` for a screen that opens a second later. Results arrive later than before: a tap on a settings row answers in about 1.5 to 2.8 s on the test emulator.
 - **`android_explore_and_click` and row descriptions:** "Display" no longer opens Accessibility because its description starts with that word; the search scrolls on to the Display row.
 - **`android_launch_app` with inner-class activities:** names such as `.Shell$HomeActivity` are quoted for the device shell, so apps like YouTube start.

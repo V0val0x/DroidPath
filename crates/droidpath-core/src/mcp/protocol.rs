@@ -2605,6 +2605,7 @@ impl DroidPathMcpServerCore {
                 }
                 // Wait for the window to change instead of returning blindly.
                 let mut foreground = String::new();
+                let mut shade_closed = false;
                 for _ in 0..10 {
                     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
                     let dump = self
@@ -2616,6 +2617,17 @@ impl DroidPathMcpServerCore {
                         foreground = line.trim().to_string();
                         if foreground.contains(package) {
                             break;
+                        }
+                        // `am start` leaves an open notification shade on top of the app.
+                        if !shade_closed && foreground.contains("NotificationShade") {
+                            shade_closed = true;
+                            let _ = self
+                                .adb_runner
+                                .execute(
+                                    &["-s", &serial, "shell", "cmd", "statusbar", "collapse"],
+                                    5.0,
+                                )
+                                .await;
                         }
                     }
                 }
@@ -2765,9 +2777,13 @@ impl DroidPathMcpServerCore {
                 } else if let Some(rid) = id_q {
                     self.manager.find_node_by_resource_id(rid).await
                 } else {
-                    self.manager
-                        .find_node_by_content_desc(desc_q.unwrap_or_default())
-                        .await
+                    // Screen output shows one label per element without saying whether it
+                    // is the text or the description, so fall back to the text.
+                    let desc = desc_q.unwrap_or_default();
+                    match self.manager.find_node_by_content_desc(desc).await {
+                        Some(node) => Some(node),
+                        None => self.manager.find_node_by_text(desc, true).await,
+                    }
                 };
                 let Some(node) = node else {
                     return Ok(McpToolResult::text(
