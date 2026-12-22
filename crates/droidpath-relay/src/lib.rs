@@ -416,7 +416,9 @@ fn check_token(
             }
         }
         "client" => {
-            if constant_time_eq(presented.as_bytes(), config.client_token.as_bytes()) {
+            if !config.client_token.is_empty()
+                && constant_time_eq(presented.as_bytes(), config.client_token.as_bytes())
+            {
                 Ok(())
             } else {
                 Err(Rejection {
@@ -594,6 +596,13 @@ mod tests {
         assert!(!err.message.contains(&config.client_token));
         assert!(!err.message.contains(&config.device_token));
         assert!(check_token("client", &config.device_token, "pixel", &config).is_err());
+    }
+
+    #[test]
+    fn empty_configured_client_token_never_matches() {
+        let mut config = test_config();
+        config.client_token = String::new();
+        assert!(check_token("client", "", "pixel", &config).is_err());
     }
 
     #[test]
