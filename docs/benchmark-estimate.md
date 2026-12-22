@@ -1,0 +1,84 @@
+# AndroidWorld pilot: expected result before spending money
+
+Written 2026-12-22. **This is a judgment, not a measurement.** No model has run through the repaired harness, so there is no valid agent score yet (see [benchmarks/androidworld/README.md](../benchmarks/androidworld/README.md)). Nothing here may be quoted as a DroidPath result.
+
+## What the pilot is
+
+The 18 task templates that the scripted runs cover (Wi-Fi, Bluetooth, brightness, stopwatch, timer, contacts, SMS, Markor note and folder, calendar event, expense, camera photo, open app), 3 parameter sets each, seed 30, so 54 episodes. They are among the simpler templates, chosen because they can be scripted. A pilot score on them says nothing about the other 98 templates.
+
+## What we know without a model (free, already measured)
+
+- Scripted policies pass 54 of 54 episodes through DroidPath's tools and are graded by AndroidWorld's own checkers ([RESULTS_scripted.md](../benchmarks/androidworld/RESULTS_scripted.md)). So for these 18 templates the tools, the UI tree and the grader are sufficient. A failure in a paid run will mostly be the model or the prompt, not a missing tool.
+- Not an agent score. The scripts know each task in advance.
+- The only agent numbers we have (0 of 20 for DroidPath, 17 of 20 for the screenshot baseline, 2026-12-08) come from a broken harness and are invalid.
+
+## What others report (sources, read 2026-12-22)
+
+Numbers are as the sources state them. The sources mix self-reported and imported results, and scaffolds differ, so none of this is like for like.
+
+| Agent | AndroidWorld success | Source |
+|---|---|---|
+| M3A, original paper (GPT-4 Turbo variant) | 30.6% of 116 tasks; humans 80.0% | [AndroidWorld paper](https://arxiv.org/html/2405.14573v3) |
+| UI-TARS (aggregator listing) | 46.6% | [benchmarklist.com](https://benchmarklist.com/benchmarks/androidworld/) |
+| Agent S2 (aggregator) | 54.3% | same |
+| V-Droid, Llama 8B (aggregator) | 59.5% | same |
+| UI-Venus-Navi-72B | 65.9% | [community leaderboard sheet](https://docs.google.com/spreadsheets/d/1cchzP9dlTZ3WXQTfYNhh3avxoLipqHN75v1Tb86uhHo/edit) |
+| Claude Code (Opus 4.7), CLI approach | 71.8% | [arXiv 2606.19388](https://www.alphaxiv.org/abs/2606.19388.md) |
+| MAI-UI-235B | 76.7% | leaderboard sheet |
+| Gemini-2.5-Pro + UI-TARS-1.5 (AgentProg) | 78.0% | leaderboard sheet |
+| askui AndroidVisionAgent (Claude Sonnet 4.5 + 4.0), unverified import | 94.8% | [llm-stats / listing via search](https://llm-stats.com/benchmarks/androidworld-sr) |
+
+I did not find numbers for SeeAct or AppAgent that I could verify, so they are left out. Several 2026 papers claim 90 to 100%, so the benchmark is saturated for the best systems. Our own README already says the official leaderboard is archived.
+
+## Expected pilot result (18 templates, 54 episodes, one strong current model)
+
+| Case | Success | Why |
+|---|---|---|
+| Pessimistic | 20 to 35% | The harness has never run with a valid agent. Prompt and loop faults (declares done without checking, wrong state read, stopwatch and timer fields) repeat what the first pilot showed. |
+| Realistic | 50 to 70% | Tools proved sufficient by the scripted runs, tasks are the easy ones, modern models score 70% and more on the full suite with weaker scaffolds. Lost episodes go to timing, text entry, date and time pickers and long forms (calendar, expense). |
+| Optimistic | 80 to 90% | Needs a clean first run with the model following the verify-before-complete prompt. |
+
+My single best guess is about 60%. Treat that as a guess with a wide band (the 54 episodes alone give about ±13 points of statistical noise at 60%).
+
+## Main risks of a bad result
+
+1. **Screen parsing.** The tree must show `content_description` and state labels the way the checkers expect. The stopwatch checker wanted "Pause" while the tree showed text "Stop". There is a free tree diff script, but it has not been run against every pilot screen.
+2. **Timing.** Actions now wait for a quiet screen (tap 1250 ms median). Slow screens can hit adb timeouts under load.
+3. **Text entry.** The `append_text` path in the daemon was built outside the repo; the jars in `dist/` are not rebuilt (memory note of 2026-12-16). A pilot must use a freshly built daemon.
+4. **State-checked tasks.** Wi-Fi, Bluetooth and brightness are graded from adb settings. An agent that trusts the status bar fails them.
+5. **Safety gate.** With the gate on, a legitimate step such as sending an SMS stops at `requires_confirmation`, and the harness removes the model's own `confirmed=true`. Report gate-on and `--auto_confirm` arms separately, as the protocol says.
+6. **Model and price.** Results depend on the model and effort. Prices in `common/tool_loop.py` were set as of 2026-11 and must be checked before a run.
+
+## Not checked without a real run
+
+- Any agent behavior: prompt quality, loop stalls, wrong-screen recovery, refusal and truncation handling in practice.
+- Real token use per step, hence real cost.
+- Whether the repaired grading path (`release_for_grading`) holds across 54 consecutive episodes.
+- Vision-only templates (about 6 of 116) are outside the pilot and outside a tree-only agent.
+
+## Cheap smoke checks on the emulator (no model, no money)
+
+1. `python oracle_run.py --repeats 3` on a freshly built daemon. Expect 54 of 54 again. It catches regressions in tools and grading.
+2. `benchmarks/free/tree_diff.py` on the pilot screens: DroidPath tree against `uiautomator dump`, looking for missing `content_desc` and state labels (risk 1).
+3. A stubbed-model dry run of `run_eval.py` with a fake client that returns a fixed tool call sequence. It exercises the loop, the budget guard (`--max_usd`) and `release_for_grading` for all 54 episodes without an API call. If it does not exist yet, it is the first thing to write.
+
+## Cost of the pilot (estimate, not measured)
+
+Assumptions: 54 episodes, 15 to 30 model turns each, tool results of about 1 to 2k tokens per turn, prompt cache on, 300 to 800 output tokens per turn. Prices from `common/tool_loop.py` (USD per million tokens: input, output, cache read).
+
+| Model | Price (in / out / cache read) | Per episode | 54 episodes |
+|---|---|---|---|
+| claude-sonnet-5-5 | 2 / 10 / 0.10 | about $0.15 to $0.60 | about $8 to $32 |
+| claude-opus-5-5 | 4 / 20 / 0.20 | about $0.30 to $1.20 | about $16 to $65 |
+
+A figure of $10 per task, mentioned earlier, is far above this arithmetic unless a high thinking effort or screenshots are used. I cannot rule that out without a real run. The harness has a hard cap: `--max_usd` stops new episodes once the estimated spend reaches it, so a first run with `--max_usd 5` on 3 to 5 templates bounds the loss.
+
+## Verdict
+
+Do not spend on the full 54-episode pilot yet. The expected result is not "certain failure": the tools are proven, and a realistic outcome is around 50 to 70% on easy templates. But the harness has never produced a valid agent run, so the first paid run is mostly a test of our own loop. Cheaper order:
+
+1. Run the three free smoke checks above and fix what they show.
+2. Then one capped run (`--max_usd 5`, Sonnet, 3 to 5 templates, gate on) to see the real cost per episode and the first real failure modes.
+3. Only after that decide on the 54-episode pilot and its budget.
+
+Whatever the result, it is a result on 18 easy templates and must be labelled so. It will not be comparable to full-suite leaderboard entries.
