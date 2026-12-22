@@ -83,6 +83,18 @@ Setup: current `main` (a0d93ac) built outside the repo, daemon jar of 2026-12-16
 
 What this changes in the estimate: nothing in the range above. It supports the claim that tools and grading hold on this build, and it leaves the agent loop, cost per episode and the stopwatch/timer label question untested. The verdict stands: one capped run before any 54-episode pilot.
 
+## Dry run with a scripted fake model (2026-12-22, later)
+
+`benchmarks/androidworld/dry_run.py` runs the real `run_eval.py` pipeline (suite, DroidPathAgent, tool loop, device guard, grading release, budget guard, checkpointer, `summarize.py`) with a fake model client, on the local emulator, at zero cost. Facts from the run:
+
+- Mixed scenario, 5 episodes: three oracle-style scripts passed (Wi-Fi on, Bluetooth off, add contact), a do-nothing script and a wrong-tap script failed. AndroidWorld's own grading agreed with all five, so a wrong run is graded as wrong.
+- Budget guard: with `--max_usd 0.1` and fake usage the run stopped after the first episode. The stop happens before the next episode, so the spend can overshoot the cap by one episode (fake $0.45 against $0.10). With real prices, set the cap with one episode of margin.
+- API outage: three failed episodes in a row stopped the run as designed.
+- Grading after the daemon release worked in every episode. No harness bug found.
+- Seen on the way, not harness bugs: `android_launch_app` and `android_get_ui_tree` sometimes return a status-bar-only tree for a few seconds after launch (a real model needs `android_wait_for` or a retry), and the compact tree sometimes falls back to JSON.
+
+This removes risk 1 of the earlier list for the plumbing only. It says nothing about model behavior, and a passing fake run is not an agent score. The first capped paid run is still needed and needs Kirill's separate go-ahead and a key.
+
 ## Verdict
 
 Do not spend on the full 54-episode pilot yet. The expected result is not "certain failure": the tools are proven, and a realistic outcome is around 50 to 70% on easy templates. But the harness has never produced a valid agent run, so the first paid run is mostly a test of our own loop. Cheaper order:
