@@ -29,16 +29,35 @@ export function validateSerial(serial) {
   return /^[A-Za-z0-9.:_-]+$/.test(trimmed);
 }
 
+export const ADB_INSTALL_HINTS = [
+  ["macOS", "brew install --cask android-platform-tools"],
+  ["Linux (Debian/Ubuntu)", "sudo apt install adb"],
+  ["Windows", "winget install Google.PlatformTools"],
+];
+
+export function adbMissingMessage() {
+  const lines = [
+    "ADB executable not found. Install android-platform-tools, or set ANDROID_HOME / DROIDPATH_ADB_PATH.",
+    "Install adb:",
+    ...ADB_INSTALL_HINTS.map(([platform, cmd]) => `  ${platform}: ${cmd}`),
+  ];
+  return lines.join("\n");
+}
+
 export function resolveAdbPath(env = process.env, platform = process.platform) {
   const isWin = platform === "win32";
   const bin = isWin ? "adb.exe" : "adb";
   const candidates = [];
+  // DROIDPATH_ADB_PATH_ONLY=1 skips the fixed SDK/Homebrew locations and searches PATH only.
+  const pathOnly = env.DROIDPATH_ADB_PATH_ONLY === "1";
 
-  if (env.DROIDPATH_ADB_PATH) candidates.push(env.DROIDPATH_ADB_PATH);
-  if (env.ANDROID_HOME) candidates.push(path.join(env.ANDROID_HOME, "platform-tools", bin));
-  if (env.ANDROID_SDK_ROOT) candidates.push(path.join(env.ANDROID_SDK_ROOT, "platform-tools", bin));
+  if (!pathOnly && env.DROIDPATH_ADB_PATH) candidates.push(env.DROIDPATH_ADB_PATH);
+  if (!pathOnly && env.ANDROID_HOME) candidates.push(path.join(env.ANDROID_HOME, "platform-tools", bin));
+  if (!pathOnly && env.ANDROID_SDK_ROOT) candidates.push(path.join(env.ANDROID_SDK_ROOT, "platform-tools", bin));
 
-  if (isWin) {
+  if (pathOnly) {
+    // PATH entries only (appended below)
+  } else if (isWin) {
     if (env.LOCALAPPDATA) {
       candidates.push(path.join(env.LOCALAPPDATA, "Android", "Sdk", "platform-tools", "adb.exe"));
     }
@@ -88,9 +107,7 @@ export function allocateEphemeralPort() {
 
 export function runAdb(args, { adbPath = resolveAdbPath(), timeoutMs = 8000, env = process.env } = {}) {
   if (!adbPath) {
-    throw new Error(
-      "ADB executable not found. Install android-platform-tools or set ANDROID_HOME / DROIDPATH_ADB_PATH."
-    );
+    throw new Error(adbMissingMessage());
   }
   const childEnv = { ...env };
   if (!childEnv.ADB_SERVER_SOCKET && childEnv.DROIDPATH_ADB_SERVER_SOCKET) {

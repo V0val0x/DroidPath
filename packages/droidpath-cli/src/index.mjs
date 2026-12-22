@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 import {
+  adbMissingMessage,
   bundledDaemonJarPath,
   checkTcpPort,
   deployDaemon,
@@ -823,7 +824,8 @@ export async function runCli(argv, io = { out: console.log, err: console.error }
           for (const line of formatFixLines(fixes)) io.out(line);
         }
       }
-      return 0;
+      if (!adbPath) io.err(adbMissingMessage());
+      return adbPath ? 0 : 1;
     }
 
     io.err(`Unknown command '${command}'. Run 'droidpath --help' for usage.`);
