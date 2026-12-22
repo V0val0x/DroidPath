@@ -3,22 +3,16 @@
 Last run: 2026-12-22, `cargo audit` 0.23.0.
 Advisory database: RustSec, 1683 advisories, fetched on the run date.
 Lockfile: `Cargo.lock`, SHA-256
-`6dbcc3c50e948757cf5aeec7b8ff2c200646afe5f2dcfb7aa0a7dcd532811aee`
+`87d202ff982a021793997244da633af5c32caff8946ad1199fb647429f6ea85a`
 (480 crate dependencies).
 
-Result: 4 vulnerabilities and 7 warnings. Exit status was an error.
-Nothing was fixed or ignored in this change. `Cargo.lock` is untouched.
+Result: 0 vulnerabilities and 7 warnings.
 
-## Vulnerabilities
-
-| Advisory | Crate | Version | Title | Fix |
-| --- | --- | --- | --- | --- |
-| RUSTSEC-2026-0650 | serde_json | 1.0.154 | Parsing `Value` from untrusted input can overflow stack | >=1.0.157 |
-| RUSTSEC-2026-0649 | serde_json | 1.0.154 | Deserializing `RawValue` from Map skips JSON validation | >=1.0.157 |
-| RUSTSEC-2026-0659 | serde_json | 1.0.154 | Deserialization of `bool` in a map key can produce non-UTF-8 error message | >=1.0.156 |
-| RUSTSEC-2026-0592 | url | 2.5.8 | Stack overflow in `Url::origin()` on nested `blob:` URLs | >=2.5.9 |
-
-Next step: `cargo update -p serde_json -p url`, then rerun tests and this audit.
+The first run (lockfile SHA-256 `6dbcc3c5...1aee`) found 4 vulnerabilities:
+`serde_json` 1.0.154 (RUSTSEC-2026-0650, -0649, -0659) and `url` 2.5.8
+(RUSTSEC-2026-0592). `cargo update -p serde_json -p url` moved them to
+`serde_json` 1.0.157, `url` 2.5.9 and `form_urlencoded` 1.2.3. After that,
+`cargo audit` reports no vulnerabilities, and `cargo test --workspace` passes.
 
 ## Warnings
 
