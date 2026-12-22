@@ -73,6 +73,16 @@ Assumptions: 54 episodes, 15 to 30 model turns each, tool results of about 1 to 
 
 A figure of $10 per task, mentioned earlier, is far above this arithmetic unless a high thinking effort or screenshots are used. I cannot rule that out without a real run. The harness has a hard cap: `--max_usd` stops new episodes once the estimated spend reaches it, so a first run with `--max_usd 5` on 3 to 5 templates bounds the loss.
 
+## Free checks run on 2026-12-22 (results)
+
+Setup: current `main` (a0d93ac) built outside the repo, daemon jar of 2026-12-16 (it contains the `append_text` change), Android 13 arm64 emulator `AndroidWorldAvd`, AndroidWorld 55ddaf5. A physical phone was attached to the machine and was not touched; the harness pins adb to the emulator.
+
+- **Plumbing tests with a scripted fake model** (`common`, `androidworld/test_droidpath_agent.py`): 25 of 25 passed. This covers the tool loop, the gate, history handling and daemon release. It is not a run through AndroidWorld with a fake model.
+- **Scripted oracle on the emulator** (`oracle_run.py --repeats 3`, seed 30): **53 of 54 passed**, 0 infrastructure faults ([results/scripted_2026-12-22.json](../benchmarks/androidworld/results/scripted_2026-12-22.json)). The one failure is the first `CameraTakePhoto` episode on a fresh emulator; the next two passed. I have not diagnosed it, a first-run camera dialog is a guess. Still not an agent score.
+- **Tree against `uiautomator dump`** (`tree_diff.py`, three Settings screens): recall 0.938 (Wi-Fi, 1 of 16 labels missing: "Searching for networks…"), 0.947 (Display, "Colors" missing), 1.0 (Bluetooth). Only three screens, so this says little about other apps. The stopwatch screen, where a mismatch was seen before, was not checked here.
+
+What this changes in the estimate: nothing in the range above. It supports the claim that tools and grading hold on this build, and it leaves the agent loop, cost per episode and the stopwatch/timer label question untested. The verdict stands: one capped run before any 54-episode pilot.
+
 ## Verdict
 
 Do not spend on the full 54-episode pilot yet. The expected result is not "certain failure": the tools are proven, and a realistic outcome is around 50 to 70% on easy templates. But the harness has never produced a valid agent run, so the first paid run is mostly a test of our own loop. Cheaper order:
