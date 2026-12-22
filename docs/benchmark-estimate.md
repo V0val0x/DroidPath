@@ -157,6 +157,35 @@ Next steps, all cheap: (1) reproduce and fix brightness without a model; (2) fin
 
 Caveats that stay: 18 easy templates of 116, one seed, one model, one emulator image, no leaderboard comparison.
 
+## Probe on harder templates (2026-12-23, after Kirill approved a $5 cap)
+
+Setup: DroidPath arm only, claude-sonnet-5-5, safety gate on, no vision, default effort, code at 8a24e39 (includes the brightness fix dc912de), seed 30, one episode per template, `--max_usd 5`, local emulator. Eight templates outside the earlier 18, chosen from different categories, with no template that needs an image as input.
+
+| Template (category) | Result | Steps (model turns) | Cause when it failed |
+|---|---|---:|---|
+| NotesTodoItemCount (information retrieval, Joplin) | pass | 7 | |
+| RecipeAddMultipleRecipes (data entry, Broccoli) | pass | 18 | |
+| SimpleCalendarAddRepeatingEvent (calendar) | pass | 14 | |
+| SportsTrackerTotalDistanceForCategoryOverInterval (retrieval, OpenTracks) | pass | 20 | |
+| ExpenseDeleteMultiple (deletion) | fail | 5 | **Safety gate.** The destructive tap on the delete button returned `requires_confirmation`; the model, which cannot confirm with the gate on, ended with "infeasible". The task itself asks for the deletion. Expected with the gate on; the arm with `--auto_confirm` was not run. |
+| FilesMoveFile (file manager) | fail | 20 | **Agent, probably the step limit.** The episode ran 20 model turns and ended while still tapping through the documents UI. Not confirmed. |
+| MarkorMergeNotes (Markor) | fail | 14 | **Agent.** The model declared "complete", the checker did not accept the result. Content not inspected. |
+| VlcCreatePlaylist (VLC) | not counted | | **Infrastructure.** VLC's database folder `/data/data/org.videolan.vlc/app_db` does not exist on this emulator image, so the task could not be initialised (AndroidWorld logged the exception and skipped it). Excluded. |
+
+Result: **4 of 7 valid episodes passed**; with one episode per template this is a probe, not a rate (95% interval roughly 25 to 84%). Estimated spend: **$0.62** for the whole probe, about $0.09 per valid episode, more than the easy templates ($0.04) as expected from the longer episodes. No episode was rerun.
+
+What this suggests, with low confidence:
+
+- The 92.6% on the easy 18 does not carry over. On harder templates, expect roughly half passing, with losses from the confirmation gate (deletions), the step limit and wrong final states.
+- The gate costs successes on tasks that ask for destructive steps. Report gate-on and `--auto_confirm` numbers separately, as the harness protocol says.
+- Nothing here points at the tools or the screen tree as the first cause of failure; two of three failures are the gate and an unfinished long episode.
+
+Estimate for the full 116-template suite (3 parameter sets each, 348 episodes), as a judgment from 54 easy and 7 harder episodes plus the published context:
+
+- Cost: DroidPath arm on Sonnet roughly $0.04 to $0.10 per episode, so about $15 to $35 for 348 episodes; one episode per template (116) is about $5 to $12. A screenshot arm at about $0.34 per episode would cost about $120 for 348 episodes, so a full comparison is expensive. These are extrapolations from small samples.
+- Success: if easy templates (about a fifth of the suite) keep about 90% and the rest behave like this probe (about 55%), the full-suite figure lands around 55 to 70%, lower if the roughly 13 vision-dependent templates stay unsolved and the gate is on. The band is wide because the probe is 7 episodes.
+- Leaderboard: the official table is archived and saturated (see the section on published numbers above), so a result in that range would not place near the top and cannot be entered; it could still be published as our own measurement with the setup stated.
+
 ## Verdict
 
 Do not spend on the full 54-episode pilot yet. The expected result is not "certain failure": the tools are proven, and a realistic outcome is around 50 to 70% on easy templates. But the harness has never produced a valid agent run, so the first paid run is mostly a test of our own loop. Cheaper order:
