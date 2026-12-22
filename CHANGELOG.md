@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Supply-chain checks:** `deny.toml` and a `cargo-deny` job in CI, with notes in `docs/security-audit.md`. The first CI run is still pending.
 - **Project docs:** `GOVERNANCE.md` and `docs/release-process.md` added; `SECURITY.md` refreshed.
 - **Tests:** validation, timeout and hazard-gate tests for `android_launch_app`, `android_wait_for` and `android_set_slider`.
+- **`droidpath start` and `droidpath doctor` without adb:** both exit 1 and print an install hint for each platform. Before, `doctor` exited 0.
 
 ### Fixed
 - **`state_after` read too early:** actions wait until the screen has reacted and is quiet (5 s at most), so `tree_hash_changed` is no longer `false` for a screen that opens a second later. Results arrive later than before: a tap on a settings row answers in about 1.5 to 2.8 s on the test emulator.
