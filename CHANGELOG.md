@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`android_type_text` in forms:** the daemon drops the node cache before it looks for the focused field, so text no longer goes to the field that had the focus before.
 - **Partial text matches:** an element labelled exactly as asked by its description wins over text that only contains the word, and prose that cannot be tapped is no longer a match for a word inside it.
 - **Python SDK sockets and pipes:** the websocket client closes its socket when the handshake fails, and `DroidPathClient.close()` closes the process pipes once their reader threads have stopped.
+- **Blocked `android_type_text` in traces:** the trace keeps the `requires_confirmation` status, so it is no longer exported as a passed test.
 - **Explore auto-scroll:** swipe coordinates are computed in 64-bit and clamped, so extreme bounds from the daemon cannot overflow `i32`.
 
 ### Security
