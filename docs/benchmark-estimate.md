@@ -110,6 +110,35 @@ How to read it: this is **3 easy episodes, one parameter set each**. It shows th
 
 Updated estimate for the 54-episode pilot: the first run moves the pessimistic end up (the loop is not broken) and the cost estimate down by an order of magnitude on these task types (cents per episode; the earlier table of $0.15 to $0.60 per episode looks too high for easy templates, 54 episodes would then be a few dollars on Sonnet, to be confirmed). Success: I now put the realistic band at 60 to 85% on these 18 templates, with the harder ones (calendar, expense, timer, camera) still the likely losses. Still a judgment. A reasonable next step is the 54-episode pilot at `--max_usd 15` with the baseline arm on the same tasks, which is a decision for Kirill.
 
+## Pilot results (2026-12-22, ran after Kirill approved a $15 cap)
+
+Setup: claude-sonnet-5-5 for both arms, seed 30, 18 task templates (the ones with scripted policies) x 3 parameter sets, local Android 13 emulator, DroidPath a0d472d, AndroidWorld 55ddaf5, default effort, safety gate on for DroidPath, no vision. DroidPath arm: `--max_usd 5`. Screenshot arm: AndroidWorld's M3A agent with the same model, `--max_usd 8`. Run directories are outside the repository; the summary numbers below come from `summarize.py --strict` and a read of the episode result files.
+
+| Arm | Episodes | Success | 95% interval (Wilson) | Median steps | Median time | Estimated spend |
+|---|---:|---:|---|---:|---:|---:|
+| DroidPath | 54 of 54 | 50 of 54 = 92.6% | about 82 to 97% | 6 | 39 s | $2.16 (about $0.04 per episode) |
+| M3A screenshots | 27 of 54 (stopped by its cap) | 27 of 27 | about 87 to 100% | not extracted | not extracted | $8.29 (about $0.31 per episode) |
+
+Total spend of the pilot by the harness's estimate: $10.45, plus $0.12 of the earlier 3-episode trial. The M3A arm crossed its $8 cap by $0.29 (the cap is checked between episodes) and stopped as designed; I did not rerun it. The spend figures are token-count estimates with the prices in `common/tool_loop.py`, not a bill.
+
+What the numbers support:
+
+- **DroidPath: 92.6% on these 18 easy templates**, 54 episodes, no episode lost to infrastructure. 15 of the 18 templates passed 3 of 3, and so did the clock, contacts, Markor, calendar, expense, camera and SMS ones. The 4 failures are all brightness: `SystemBrightnessMax` 1 of 3 and `SystemBrightnessMin` 1 of 3 (the other 16 templates scored 48 of 48 together with the two passes).
+- **Cost**: about 7 times cheaper per episode than the screenshot agent on the same model (about $0.04 against $0.31), measured over different episode sets (all 54 against the first 27), so read it as an order of magnitude, not an exact ratio. Both numbers are estimates.
+- **Success is not different from the screenshot arm** on the 27 episodes both ran (27 of 27 for both: Camera, Clock x3, Contacts x2, Expense, Markor x2, in alphabetical order, the easier half). The comparison on the harder half does not exist because the screenshot arm was stopped.
+
+What it does not support:
+
+- It is not an AndroidWorld score. It covers 18 of 116 templates, chosen because they can be scripted, which are among the simpler ones. Do not compare it with the leaderboard rows quoted above.
+- The screenshot arm is incomplete. No statement about DroidPath being better or worse on success is justified.
+- One seed, one model, one effort level, one emulator image.
+
+Brightness failures, cause not confirmed: in the traces I read, the model set the quick-settings slider to fraction 1.0 and then declared completion or went back, and the checker (which reads the system setting) did not accept it. The same templates passed in the scripted runs. The likely area is the slider tool or the choice of the quick-settings slider instead of the Settings screen; I have not reproduced it. This is the first thing to fix, with a free replay on the emulator.
+
+Revised view of the earlier estimate: the realistic band of 60 to 85% in the section above was too low for these 18 templates; the measured 92.6% sits above it (the measured value is inside the optimistic range). For the full 116-template suite no estimate is justified from this run.
+
+Next steps, all cheap: (1) reproduce and fix brightness without a model; (2) finish the screenshot arm on the remaining 27 episodes at about $8 to get a like-for-like comparison, which needs a new decision from Kirill; (3) extend the template set beyond the 18 scriptable ones, where failures will be more informative.
+
 ## Verdict
 
 Do not spend on the full 54-episode pilot yet. The expected result is not "certain failure": the tools are proven, and a realistic outcome is around 50 to 70% on easy templates. But the harness has never produced a valid agent run, so the first paid run is mostly a test of our own loop. Cheaper order:
