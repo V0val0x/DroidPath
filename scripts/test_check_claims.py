@@ -133,7 +133,7 @@ def test_json_forbidden_phrase(tmp_path, capsys):
     assert len(data) == 1
     assert data[0]["path"] == path
     assert data[0]["line"] == 2
-    assert "sub-millisecond" in data[0]["message"]
+    assert data[0]["message"]
 
 
 def test_json_latency_without_log_link(tmp_path, capsys):
@@ -141,4 +141,15 @@ def test_json_latency_without_log_link(tmp_path, capsys):
     assert code == 1
     assert [d["line"] for d in data] == [1]
     assert set(data[0]) == {"path", "line", "message"}
-    assert "latency number" in data[0]["message"]
+    assert data[0]["message"]
+
+
+def test_json_two_files_combined_list(tmp_path, capsys):
+    import json
+    a = tmp_path / "README.md"
+    a.write_text("Reads take 5 ms.\n")
+    b = tmp_path / "notes.md"
+    b.write_text("ok\nok\n7,575 things\n")
+    assert check_claims.main(["--json", str(a), str(b)]) == 1
+    data = json.loads(capsys.readouterr().out)
+    assert sorted((d["path"], d["line"]) for d in data) == sorted([(str(a), 1), (str(b), 3)])

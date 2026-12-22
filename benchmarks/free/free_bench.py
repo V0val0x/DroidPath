@@ -12,26 +12,31 @@ def adb(*a, timeout=30):
     return r.stdout.strip()
 
 
+def default_run(*a):
+    """Run adb with args; return stripped stdout, or None on non-zero exit or empty output."""
+    r = subprocess.run([ADB, *a], capture_output=True, text=True, timeout=15, check=False)
+    if r.returncode != 0:
+        return None
+    return r.stdout.strip() or None
+
+
 def device_metadata(run=None):
     """device_model, android_version, adb_version; any value is None when adb cannot supply it."""
-    def default_run(*a):
-        r = subprocess.run([ADB, *a], capture_output=True, text=True, timeout=15)
-        return r.stdout.strip()
-
     run = run or default_run
 
     def safe(*a):
         try:
             return run(*a) or None
-        except Exception:
+        except (OSError, subprocess.SubprocessError):
             return None
 
     version = safe("version")
-    first = next((ln.strip() for ln in (version or "").splitlines() if "version" in ln.lower()), None)
+    lines = [ln.strip() for ln in (version or "").splitlines()]
+    parts = [ln for ln in lines if ln.lower().startswith(("android debug bridge version", "version "))]
     return {
         "device_model": safe("-s", SERIAL, "shell", "getprop", "ro.product.model"),
         "android_version": safe("-s", SERIAL, "shell", "getprop", "ro.build.version.release"),
-        "adb_version": first,
+        "adb_version": " ".join(parts) or None,
     }
 
 

@@ -12,6 +12,7 @@ Rules:
 
 Usage: python scripts/check_claims.py README.md README_RU.md docs/*.md docs/index.html
 Add --json to print a JSON list of {path, line, message} objects instead of text.
+With several files the output is one combined list; entries are told apart by `path`.
 Exit code 1 if any violation is found. Standard library only.
 """
 import html
