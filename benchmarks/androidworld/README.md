@@ -14,6 +14,19 @@ The official leaderboard is archived since November 2026: it is saturated (sever
 | `run_eval.py --agent droidpath` | A Claude model with DroidPath tools | yes |
 | `run_eval.py --agent m3a_claude` | AndroidWorld's M3A agent (screenshots plus elements) with the same model | yes |
 
+## Dry run of the whole pipeline (free)
+
+`dry_run.py` runs the real `run_eval.py` (suite, DroidPathAgent, ToolLoop, DeviceGuard, `release_for_grading`, `--max_usd`, the three-failures stop, traces, `meta.json`, checkpointer) with a scripted fake model instead of `anthropic.Anthropic`. It reads no API key and bills nothing. **A pass is not an agent score**: the fake model is a few scripts of ours, picked by the goal text, and `meta.json` says `"dry_run": true`.
+
+```bash
+export GRPC_ENABLE_FORK_SUPPORT=false
+python dry_run.py --scenario mixed    # 2 passes and 3 scripts that fail on purpose; grading must agree
+python dry_run.py --scenario budget   # fake usage is $0.045 a turn; --max_usd 0.1 must stop the run
+python dry_run.py --scenario outage   # every "API" call fails; the run must stop after 3 episodes
+```
+
+Emulator mode needs the setup below (emulator on `emulator-5554`, built `droidpath-mcp`, daemon jar); pass `--droidpath_binary` / `--daemon_jar` when they are not in the default places. The exit code is non-zero when the pipeline does not behave as the scenario promises. Without an emulator, `pytest test_dry_run.py` covers the same scenarios against a stubbed AndroidWorld and a simulated Settings app.
+
 ## Setup
 
 1. Follow the AndroidWorld README: AVD `AndroidWorldAvd` (Pixel 6, API 33), started with `-no-snapshot -grpc 8554`.

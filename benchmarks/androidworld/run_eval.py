@@ -33,7 +33,9 @@ def git_sha(path: str) -> str:
         return "unknown"
 
 
-def main() -> int:
+def main(argv=None, client_factory=None, meta_extra=None) -> int:
+    """`client_factory` replaces anthropic.Anthropic for the droidpath arm (dry_run.py passes a scripted fake);
+    `meta_extra` is merged into meta.json so that such a run can never be mistaken for a real one."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--agent", choices=["droidpath", "m3a_claude"], required=True)
     parser.add_argument("--model", required=True, help="Anthropic model id, identical for both arms")
@@ -55,9 +57,8 @@ def main() -> int:
     parser.add_argument("--daemon_jar", default=os.path.join(REPO, "android-daemon", "build", "dist", "android-daemon.jar"),
                         help="dex jar pushed to the device; the copy next to the binary can be stale")
     parser.add_argument("--schema", default=os.path.join(REPO, "schemas", "anthropic-tools.json"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    import anthropic
     from android_world import checkpointer as checkpointer_lib
     from android_world import episode_runner, registry, suite_utils
     from android_world.agents import m3a
@@ -87,8 +88,12 @@ def main() -> int:
     suite.suite_family = args.suite_family
 
     if args.agent == "droidpath":
+        if client_factory is None:
+            import anthropic
+
+            client_factory = anthropic.Anthropic
         loop = ToolLoop(
-            anthropic.Anthropic(), args.model, load_tools(args.schema, vision=args.vision),
+            client_factory(), args.model, load_tools(args.schema, vision=args.vision),
             auto_confirm=args.auto_confirm, vision=args.vision, effort=args.effort,
         )
         agent = DroidPathAgent(
@@ -115,6 +120,7 @@ def main() -> int:
         "effort": args.effort or "model default",
         "droidpath_commit": git_sha(REPO),
         "android_world_commit": git_sha(os.path.dirname(os.path.dirname(suite_utils.__file__))),
+        **(meta_extra or {}),
         "started": datetime.datetime.now().isoformat(timespec="seconds"),
     }
     with open(os.path.join(run_dir, "meta.json"), "w", encoding="utf-8") as handle:
