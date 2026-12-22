@@ -95,6 +95,21 @@ What this changes in the estimate: nothing in the range above. It supports the c
 
 This removes risk 1 of the earlier list for the plumbing only. It says nothing about model behavior, and a passing fake run is not an agent score. The first capped paid run is still needed and needs Kirill's separate go-ahead and a key.
 
+## First capped model run (2026-12-22, ran after Kirill approved a $5 cap)
+
+Setup: `run_eval.py --agent droidpath --model claude-sonnet-5-5 --tasks SystemWifiTurnOn,SystemBluetoothTurnOff,ContactsAddContact --n_task_combinations 1 --task_random_seed 30 --max_usd 5`, safety gate on, no vision, default effort, DroidPath a0d472d, AndroidWorld 55ddaf5, local Android 13 emulator. One episode per task. The API key came from the project's git-ignored `.env`; it is in no log or result file.
+
+| Result | Value |
+|---|---|
+| Success | 3 of 3 (Wi-Fi on, Bluetooth off, add contact), graded by AndroidWorld's checkers |
+| Median steps | 6 |
+| Median time per episode | 39 s |
+| Total estimated spend | $0.12 (about $0.04 per episode), against the $5 cap |
+
+How to read it: this is **3 easy episodes, one parameter set each**. It shows that the repaired loop, the tools and the grading work end to end with a real model, and that the cost per easy episode is cents, not dollars. It does not show a success rate: with 3 episodes the 95% interval for "3 of 3" is roughly 29 to 100%. The spend is the harness's own estimate from token counts and the prices in `common/tool_loop.py`, not a bill; per-episode cost was not stored in the summary ("n/a"), and only 2 of 3 episode trace files were written (not investigated). The baseline arm (screenshot agent with the same model) was not run, so there is no comparison.
+
+Updated estimate for the 54-episode pilot: the first run moves the pessimistic end up (the loop is not broken) and the cost estimate down by an order of magnitude on these task types (cents per episode; the earlier table of $0.15 to $0.60 per episode looks too high for easy templates, 54 episodes would then be a few dollars on Sonnet, to be confirmed). Success: I now put the realistic band at 60 to 85% on these 18 templates, with the harder ones (calendar, expense, timer, camera) still the likely losses. Still a judgment. A reasonable next step is the 54-episode pilot at `--max_usd 15` with the baseline arm on the same tasks, which is a decision for Kirill.
+
 ## Verdict
 
 Do not spend on the full 54-episode pilot yet. The expected result is not "certain failure": the tools are proven, and a realistic outcome is around 50 to 70% on easy templates. But the harness has never produced a valid agent run, so the first paid run is mostly a test of our own loop. Cheaper order:
