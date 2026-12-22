@@ -133,11 +133,29 @@ What it does not support:
 - The screenshot arm is incomplete. No statement about DroidPath being better or worse on success is justified.
 - One seed, one model, one effort level, one emulator image.
 
-Brightness failures, cause not confirmed: in the traces I read, the model set the quick-settings slider to fraction 1.0 and then declared completion or went back, and the checker (which reads the system setting) did not accept it. The same templates passed in the scripted runs. The likely area is the slider tool or the choice of the quick-settings slider instead of the Settings screen; I have not reproduced it. This is the first thing to fix, with a free replay on the emulator.
+Brightness failures, cause found afterwards (see the addendum below): not the slider. The 4 DroidPath episodes ended at the 10-step limit without calling `task_complete`, which AndroidWorld scores as 0.
 
 Revised view of the earlier estimate: the realistic band of 60 to 85% in the section above was too low for these 18 templates; the measured 92.6% sits above it (the measured value is inside the optimistic range). For the full 116-template suite no estimate is justified from this run.
 
 Next steps, all cheap: (1) reproduce and fix brightness without a model; (2) finish the screenshot arm on the remaining 27 episodes at about $8 to get a like-for-like comparison, which needs a new decision from Kirill; (3) extend the template set beyond the 18 scriptable ones, where failures will be more informative.
+
+### Addendum: brightness fix and the finished screenshot arm (2026-12-23)
+
+**Brightness root cause and fix** (commit dc912de on `main`; reproduced on the emulator without a model). The slider tool reached the target in 16 of 16 calls from 8 different starting values, so the slider was not the problem. All 4 failed DroidPath episodes ended at the 10-step limit without `task_complete`. In those episodes the notification shade stayed open after `android_launch_app` returned "launched", which cost about 2 steps (reproduced in 6 of 6 launches over an open shade), and one more step was lost because the slider lookup by `content_desc` found nothing when the label is stored as text. The fix closes a covering shade on launch and lets `android_set_slider` fall back from `content_desc` to text. Not yet re-run with a model, so the effect on the success rate is unmeasured; by the subagent's count two of the four episodes would have finished within 9 steps. The pilot episodes above ran on a0d472d, before this fix. Still open: the daemon does not expose a slider's real value, so the tool cannot report it to the model (needs a Kotlin change).
+
+**Screenshot arm (M3A, same model), resumed from its checkpoint with `--max_usd 9`:** it stopped by that cap after 52 of the 54 episodes (the two missing are `SystemWifiTurnOn` episodes). Estimated spend $8.29 + $9.16 = $17.45, about $0.34 per episode.
+
+| Arm | Episodes | Success | 95% interval (Wilson) | Median steps | Median time | Est. spend per episode |
+|---|---:|---:|---|---:|---:|---:|
+| DroidPath | 54 | 50 of 54 = 92.6% | about 82 to 97% | 6 | 39 s | about $0.04 |
+| M3A screenshots | 52 | 46 of 52 = 88.5% | about 77 to 95% | 7 | 60 s | about $0.34 |
+
+- Both arms passed every episode of 16 templates (the M3A run missing two of the Wi-Fi-on ones) and both failed brightness: DroidPath 2 of 6, M3A 0 of 6. Without the two brightness templates: DroidPath 48 of 48, M3A 46 of 46.
+- **Success difference is not distinguishable**: 92.6% against 88.5% on 54 against 52 episodes, with overlapping intervals and the same two failing templates.
+- **Cost difference is large**: about 8 times per episode in these estimates (token-count estimates, not bills), and DroidPath was faster (median 39 s against 60 s) with one step fewer in the median.
+- Spend over the whole pilot by the harness's estimate: $2.16 (DroidPath) + $17.45 (M3A) + $0.12 (earlier trial) = about $19.7. That is above the $15 cap of the first approval; the extra $9 for finishing the screenshot arm was approved separately by Kirill after topping up the API balance.
+
+Caveats that stay: 18 easy templates of 116, one seed, one model, one emulator image, no leaderboard comparison.
 
 ## Verdict
 
