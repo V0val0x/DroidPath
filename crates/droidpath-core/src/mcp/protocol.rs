@@ -942,6 +942,9 @@ impl DroidPathMcpServerCore {
                     "error: {}",
                     super::trace::preview(&trace.scrub(&result.text))
                 )
+            } else if is_stop_result(&result.text) {
+                // A blocked call typed nothing; keep its stop status visible.
+                super::trace::preview(&trace.scrub(&result.text))
             } else {
                 format!("ok: Typed {typed_chars} characters")
             }
@@ -3329,6 +3332,15 @@ impl DroidPathMcpServerCore {
 /// Android package names are dot-separated Java identifiers; reject anything
 /// that could be read as an adb shell argument or an option.
 /// `package/activity` lines of `cmd package query-activities --brief`.
+/// True for a stop result (`requires_confirmation`, `secure_screen_active`)
+/// that was returned without `is_error`.
+fn is_stop_result(text: &str) -> bool {
+    serde_json::from_str::<Value>(text)
+        .ok()
+        .and_then(|v| v.get("status").and_then(Value::as_str).map(str::to_string))
+        .is_some_and(|s| s == "requires_confirmation" || s == "secure_screen_active")
+}
+
 fn parse_launchable_packages(out: &str) -> Vec<String> {
     let mut packages: Vec<String> = out
         .lines()
