@@ -1484,3 +1484,102 @@ test("pythonCandidates and --help know about export-test", () => {
   assert.deepEqual(pythonCandidates("darwin").map((item) => item.command), ["python3"]);
   assert.match(usageText(), /export-test/);
 });
+
+// ---- doctor --fix ----
+
+function doctorFixHarness(over = {}) {
+  const calls = [];
+  const out = [];
+  const state = { serverUp: true, forwardOk: false, daemonOnDevice: true, ...over.state };
+  const doctor = {
+    resolveAdbPath: () => (over.noAdb ? null : "/fake/adb"),
+    listDevices: () => {
+      if (!state.serverUp) throw new Error("adb server is not running");
+      return over.devices ?? [{ serial: "FAKE123", model: "Fake", isWireless: false }];
+    },
+    checkTcpPort: async () => state.forwardOk,
+    execAdb: (args) => {
+      calls.push(args);
+      const joined = args.join(" ");
+      if (joined === "start-server") {
+        state.serverUp = true;
+        return "";
+      }
+      if (args.includes("forward")) {
+        state.forwardOk = true;
+        return "";
+      }
+      if (joined.includes("pgrep")) return state.daemonOnDevice ? "RUNNING\n" : "";
+      return "";
+    },
+    platform: over.platform || "darwin",
+  };
+  const io = { out: (s) => out.push(s), err: () => {}, doctor };
+  return { io, calls, out, state };
+}
+
+test("doctor without --fix never calls adb mutations and prints no Fix section", async () => {
+  const { io, calls, out } = doctorFixHarness({ state: { serverUp: false } });
+  assert.equal(await runCli(["doctor"], io), 0);
+  assert.deepEqual(calls, []);
+  assert.ok(!out.join("\n").includes("Fix"));
+});
+
+test("doctor --fix starts the adb server when it is not running", async () => {
+  const { io, calls, out, state } = doctorFixHarness({ state: { serverUp: false, forwardOk: true } });
+  assert.equal(await runCli(["doctor", "--fix"], io), 0);
+  assert.deepEqual(calls[0], ["start-server"]);
+  assert.equal(state.serverUp, true);
+  assert.match(out.join("\n"), /adb start-server/);
+});
+
+test("doctor --fix sets adb forward when daemon runs on device but not locally", async () => {
+  const { io, calls, out } = doctorFixHarness();
+  assert.equal(await runCli(["doctor", "--fix", "--daemon-port", "27189"], io), 0);
+  assert.ok(calls.some((c) => c.join(" ") === "-s FAKE123 forward tcp:27189 tcp:27189"));
+  assert.match(out.join("\n"), /forward tcp:27189/);
+});
+
+test("doctor --fix is a no-op when the daemon is already reachable", async () => {
+  const { io, calls, out } = doctorFixHarness({ state: { forwardOk: true } });
+  assert.equal(await runCli(["doctor", "--fix"], io), 0);
+  assert.deepEqual(calls, []);
+  assert.match(out.join("\n"), /Nothing to fix/);
+});
+
+test("doctor --fix prints install guidance and runs nothing when adb is missing", async () => {
+  const { io, calls, out } = doctorFixHarness({ noAdb: true, platform: "darwin" });
+  assert.equal(await runCli(["doctor", "--fix"], io), 0);
+  assert.deepEqual(calls, []);
+  assert.match(out.join("\n"), /brew install --cask android-platform-tools/);
+});
+
+test("doctor --fix prints USB debugging and Companion guidance when no device is attached", async () => {
+  const { io, calls, out } = doctorFixHarness({ devices: [], state: { forwardOk: false } });
+  assert.equal(await runCli(["doctor", "--fix"], io), 0);
+  assert.deepEqual(calls, []);
+  const text = out.join("\n");
+  assert.match(text, /USB debugging/);
+  assert.match(text, /docs\/companion\/README\.md/);
+});
+
+test("doctor --fix prints the start command when the daemon is not on the device", async () => {
+  const { io, calls, out } = doctorFixHarness({ state: { daemonOnDevice: false } });
+  assert.equal(await runCli(["doctor", "--fix"], io), 0);
+  assert.ok(!calls.some((c) => c.includes("forward")));
+  assert.match(out.join("\n"), /droidpath start/);
+});
+
+test("doctor --fix --json adds a fixes array and never passes confirmed", async () => {
+  const { io, out } = doctorFixHarness();
+  assert.equal(await runCli(["doctor", "--fix", "--json"], io), 0);
+  const report = JSON.parse(out.join("\n"));
+  assert.ok(Array.isArray(report.fixes));
+  assert.ok(report.fixes.some((f) => f.id === "adb-forward" && f.status === "applied"));
+  assert.ok(!JSON.stringify(report).includes("confirmed"));
+});
+
+test("parseCliArgs recognises --fix", () => {
+  assert.equal(parseCliArgs(["doctor", "--fix"]).flags.fix, true);
+  assert.equal(parseCliArgs(["doctor"]).flags.fix, false);
+});

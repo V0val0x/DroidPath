@@ -12,8 +12,10 @@ import {
   deployDaemon,
   listDevices,
   resolveAdbPath,
+  runAdb,
   stopDaemon,
 } from "./adb.mjs";
+import { formatFixLines, runDoctorFixes } from "./doctor-fix.mjs";
 import {
   downloadNativeBinary,
   resolveDesktopHudBinaryPath,
@@ -54,7 +56,8 @@ COMMANDS:
   daemon <action>       Manage Android Shadow DOM daemon: deploy | start | stop | status
   mcp                   Launch native Rust droidpath-mcp server (--stdio or --http) with auto-daemon inject
   hud                   Launch cross-platform Tauri Desktop HUD
-  doctor                Run full diagnostic check (ADB, devices, daemon JAR, :27189, MCP binary, configs)
+  doctor [--fix]        Run full diagnostic check (ADB, devices, daemon JAR, :27189, MCP binary, configs);
+                        --fix starts the adb server / sets adb forward, and prints commands for the rest
   export-test           Forward all arguments to \`python3 -m droidpath export-test\`
                         (macro to pytest; needs the Python SDK: pip install droidpath)
 
@@ -168,6 +171,7 @@ export function parseCliArgs(argv) {
     noAutoDeploy: false,
     allowUnverified: false,
     dryRun: false,
+    fix: false,
     json: false,
     help: false,
     version: false,
@@ -271,6 +275,9 @@ export function parseCliArgs(argv) {
         break;
       case "--dry-run":
         flags.dryRun = true;
+        break;
+      case "--fix":
+        flags.fix = true;
         break;
       case "--json":
         flags.json = true;
@@ -735,16 +742,21 @@ export async function runCli(argv, io = { out: console.log, err: console.error }
     }
 
     if (command === "doctor") {
-      const adbPath = resolveAdbPath();
+      const dep = io.doctor || {};
+      const adbPath = (dep.resolveAdbPath || resolveAdbPath)();
+      const listFn = dep.listDevices || (() => listDevices({ adbPath }));
+      const tcpFn = dep.checkTcpPort || checkTcpPort;
       let devices = [];
+      let serverError = false;
       if (adbPath) {
         try {
-          devices = listDevices({ adbPath });
+          devices = listFn();
         } catch {
           devices = [];
+          serverError = true;
         }
       }
-      const tcpReachable = await checkTcpPort("127.0.0.1", flags.daemonPort, 350);
+      const tcpReachable = await tcpFn("127.0.0.1", flags.daemonPort, 350);
       const mcpBin = resolveMcpBinaryPath();
       const hudBin = resolveDesktopHudBinaryPath();
       const droidpathHome = process.env.DROIDPATH_HOME || path.join(homeDir, ".droidpath");
@@ -779,8 +791,25 @@ export async function runCli(argv, io = { out: console.log, err: console.error }
         },
       };
 
+      let fixes = null;
+      if (flags.fix) {
+        const execAdb = dep.execAdb || ((args) => runAdb(args, { adbPath }));
+        fixes = await runDoctorFixes({
+          adbPath,
+          devices,
+          serverError,
+          port: flags.daemonPort,
+          tcpReachable,
+          serial: flags.serial || null,
+          execAdb,
+          listDevices: listFn,
+          checkTcpPort: tcpFn,
+          platform: dep.platform || process.platform,
+        });
+      }
+
       if (flags.json) {
-        io.out(JSON.stringify(report, null, 2));
+        io.out(JSON.stringify(fixes ? { ...report, fixes } : report, null, 2));
       } else {
         io.out(`DroidPath Doctor v${CLI_VERSION} (${report.platform})`);
         io.out(`  ADB:           ${report.adb.found ? `✅ ${report.adb.path}` : "❌ Not found"}`);
@@ -790,6 +819,9 @@ export async function runCli(argv, io = { out: console.log, err: console.error }
         io.out(`  MCP Binary:    ${report.mcpBinary.found ? `✅ ${report.mcpBinary.path}` : "⚠️ Not installed (auto-downloads on first `mcp` run)"}`);
         io.out(`  Desktop HUD:   ${report.desktopHud.found ? `✅ ${report.desktopHud.path}` : "ℹ️ Optional (Tauri v2 app)"}`);
         io.out(`  Spatial Graph: ${report.spatialGraph.exists ? `✅ ${graphPath}` : `ℹ️ Will be created at ${graphPath}`}`);
+        if (fixes) {
+          for (const line of formatFixLines(fixes)) io.out(line);
+        }
       }
       return 0;
     }
