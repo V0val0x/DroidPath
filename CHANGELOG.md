@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`append` on `android_type_text`:** keeps the text in the field and adds to its end. The result says whether the old text was replaced, kept, or the text went in at the cursor.
 - **`android_launch_app` with a wrong package:** the `not_found` result lists the packages that can be launched.
 - **`tap_scale` on screenshots:** multiply image coordinates by it to get tap coordinates.
+- **`droidpath doctor --fix`:** runs the safe repairs (adb server start, adb forward) and prints the commands for everything else. It does not install packages or change device settings.
+- **`droidpath-mcp trace junit <file.jsonl> [--out file.xml]`:** exports a recorded trace as JUnit XML.
+- **Supply-chain checks:** `deny.toml` and a `cargo-deny` job in CI, with notes in `docs/security-audit.md`. The first CI run is still pending.
+- **Project docs:** `GOVERNANCE.md` and `docs/release-process.md` added; `SECURITY.md` refreshed.
+- **Tests:** validation, timeout and hazard-gate tests for `android_launch_app`, `android_wait_for` and `android_set_slider`.
 
 ### Fixed
 - **`state_after` read too early:** actions wait until the screen has reacted and is quiet (5 s at most), so `tree_hash_changed` is no longer `false` for a screen that opens a second later. Results arrive later than before: a tap on a settings row answers in about 1.5 to 2.8 s on the test emulator.

@@ -61,7 +61,7 @@ Then ask your agent:
 
 > Open Settings on my phone, go to Battery and tell me the charge level.
 
-If something does not connect, `npx -y droidpath doctor` checks adb, the phone, the helper and the client configs.
+If something does not connect, `npx -y droidpath doctor` checks adb, the phone, the helper and the client configs. `npx -y droidpath doctor --fix` also runs the safe repairs (adb server start, adb forward) and prints the commands for the rest.
 
 ## How it works
 
