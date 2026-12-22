@@ -287,6 +287,10 @@ class DroidPathClient:
         for thread in (self._reader, self._stderr_reader):
             if thread is not None and thread.is_alive():
                 thread.join(timeout=2.0)
+        for stream in (proc.stdout, proc.stderr):
+            if stream is not None:
+                with contextlib.suppress(OSError, ValueError):
+                    stream.close()
 
     def __enter__(self) -> DroidPathClient:
         if not self.started:
