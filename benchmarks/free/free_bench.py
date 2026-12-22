@@ -12,6 +12,29 @@ def adb(*a, timeout=30):
     return r.stdout.strip()
 
 
+def device_metadata(run=None):
+    """device_model, android_version, adb_version; any value is None when adb cannot supply it."""
+    def default_run(*a):
+        r = subprocess.run([ADB, *a], capture_output=True, text=True, timeout=15)
+        return r.stdout.strip()
+
+    run = run or default_run
+
+    def safe(*a):
+        try:
+            return run(*a) or None
+        except Exception:
+            return None
+
+    version = safe("version")
+    first = next((ln.strip() for ln in (version or "").splitlines() if "version" in ln.lower()), None)
+    return {
+        "device_model": safe("-s", SERIAL, "shell", "getprop", "ro.product.model"),
+        "android_version": safe("-s", SERIAL, "shell", "getprop", "ro.build.version.release"),
+        "adb_version": first,
+    }
+
+
 def uia_labels(xml=None):
     if xml is None:
         adb("shell", "uiautomator", "dump", "/sdcard/uia.xml")
@@ -71,6 +94,7 @@ def main():
         "calendar": ["shell", "am", "start", "-n", "com.google.android.calendar/com.android.calendar.AllInOneActivity"],
     }
     c = None
+    OUT.update(device_metadata())
     try:
         OUT["tools"] = []
 
