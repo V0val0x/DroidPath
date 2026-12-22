@@ -231,6 +231,13 @@ impl DaemonTcpClient {
         )
     }
 
+    pub async fn supports_append_text(&self) -> bool {
+        matches!(
+            &*self.state_watch.read().await,
+            DaemonConnectionState::Connected { hello: Some(h) } if h.supports_append_text()
+        )
+    }
+
     pub async fn supports_curved_swipe(&self) -> bool {
         matches!(
             &*self.state_watch.read().await,
@@ -388,6 +395,7 @@ impl DaemonTcpClient {
         &self,
         text: &str,
         press_enter: bool,
+        append: bool,
     ) -> Result<WireInputResultPayload, DaemonClientError> {
         let id = self.next_input_id.fetch_add(1, Ordering::Relaxed);
         self.send_input_and_await(
@@ -396,6 +404,7 @@ impl DaemonTcpClient {
                 id,
                 text: text.to_string(),
                 press_enter,
+                append,
             },
             Duration::from_millis(3000),
         )

@@ -2551,3 +2551,32 @@ async fn test_clipped_scroll_child_skipped_until_scrolled_and_compacted_noop_tap
         other => panic!("Expected ExploredAndClicked, got {other:?}"),
     }
 }
+
+#[test]
+fn a_row_description_is_no_match_for_the_row_it_mentions() {
+    let row = |label: &str| {
+        let idx = ShadowTreeIndex::new(
+            1,
+            1000,
+            "com.android.settings",
+            1,
+            vec![mk_node(
+                1,
+                None,
+                0,
+                "com.android.settings",
+                "TextView",
+                "android:id/summary",
+                label,
+                "",
+                "[0,100][300,200]",
+                true,
+                false,
+                false,
+            )],
+        );
+        ShadowGraphBridge::score_live_candidates(&idx, "Display", &HashSet::new())[0].score
+    };
+    assert!(row("Display, interaction, audio") < 500);
+    assert!(row("Display") >= 1000);
+}

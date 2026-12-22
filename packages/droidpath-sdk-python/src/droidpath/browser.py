@@ -129,22 +129,24 @@ class _WebSocket:
             "Sec-WebSocket-Version: 13\r\n"
             "\r\n"
         )
-        sock.sendall(request.encode("ascii"))
-        headers = cls._read_headers(sock)
-        status = headers.split("\r\n", 1)[0]
-        if " 101 " not in status:
+        try:
+            sock.sendall(request.encode("ascii"))
+            headers = cls._read_headers(sock)
+            status = headers.split("\r\n", 1)[0]
+            if " 101 " not in status:
+                raise BrowserError(f"DevTools websocket upgrade failed: {status}")
+            expected = base64.b64encode(
+                hashlib.sha1((key + _WEBSOCKET_GUID).encode("ascii")).digest()
+            ).decode("ascii")
+            accept = ""
+            for line in headers.split("\r\n")[1:]:
+                if line.lower().startswith("sec-websocket-accept:"):
+                    accept = line.split(":", 1)[1].strip()
+            if accept != expected:
+                raise BrowserError("DevTools websocket accept key mismatch")
+        except BaseException:
             sock.close()
-            raise BrowserError(f"DevTools websocket upgrade failed: {status}")
-        expected = base64.b64encode(
-            hashlib.sha1((key + _WEBSOCKET_GUID).encode("ascii")).digest()
-        ).decode("ascii")
-        accept = ""
-        for line in headers.split("\r\n")[1:]:
-            if line.lower().startswith("sec-websocket-accept:"):
-                accept = line.split(":", 1)[1].strip()
-        if accept != expected:
-            sock.close()
-            raise BrowserError("DevTools websocket accept key mismatch")
+            raise
         return cls(sock)
 
     @staticmethod

@@ -25,6 +25,11 @@
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
           },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
+          },
           "max_steps": {
             "default": 12,
             "description": "Maximum navigation hops allowed across the graph before aborting (clamped to 1-30). Default: 12.",
@@ -78,9 +83,14 @@
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
           },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
+          },
           "max_scrolls": {
-            "default": 3,
-            "description": "Maximum bounded list scrolls (down then up) during live search before returning candidates (clamped to 0-10). Default: 3.",
+            "default": 8,
+            "description": "Maximum bounded list scrolls (down, then back up) during live search before returning candidates (clamped to 0-10). The search stops earlier at both ends of the list. Default: 8.",
             "maximum": 10,
             "minimum": 0,
             "type": "integer"
@@ -127,6 +137,15 @@
           },
           "device_serial": {
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
+            "type": "string"
+          },
+          "format": {
+            "default": "json",
+            "description": "'compact' waits until the screen is quiet and returns text, one line per readable or usable element: x,y Class \"label\" #resource_id [flags]. It is several times smaller, joins a row with the text inside it, and leaves out containers, the status bar and the keyboard keys. Default: json.",
+            "enum": [
+              "json",
+              "compact"
+            ],
             "type": "string"
           },
           "include_vision": {
@@ -215,6 +234,11 @@
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
           },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
+          },
           "natural_timing": {
             "default": false,
             "description": "QA input variation, off by default: taps 4-10 px away from the centre but always inside the element's bounds, and holds the touch for 60-140 ms. Slower than a plain tap.",
@@ -276,6 +300,11 @@
             "minimum": 50,
             "type": "integer"
           },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
+          },
           "natural_timing": {
             "default": false,
             "description": "QA input variation, off by default: varies the duration by up to 15% and draws a slightly curved path between the same end points (a straight one when the daemon is older than 2.6.0 or input goes through adb).",
@@ -325,9 +354,14 @@
         "readOnlyHint": false,
         "title": "Type Text into Focused Android Field"
       },
-      "description": "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward, and records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails. With press_enter it stops with requires_confirmation, typing nothing, while a hazardous button (Send, Pay) is on screen, unless confirmed=true. Stops with secure_screen_active on FLAG_SECURE screens.",
+      "description": "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward. The text replaces what the field holds; append=true keeps it and adds to its end. The result tells which happened: when the field refuses direct input, adb inserts at the cursor instead. Records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails. With press_enter it stops with requires_confirmation, typing nothing, while a hazardous button (Send, Pay) is on screen, unless confirmed=true. Stops with secure_screen_active on FLAG_SECURE screens.",
       "inputSchema": {
         "properties": {
+          "append": {
+            "default": false,
+            "description": "When true, keeps the text already in the field and adds to its end. Default: false, the new text replaces it.",
+            "type": "boolean"
+          },
           "confirmed": {
             "default": false,
             "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false.",
@@ -336,6 +370,11 @@
           "device_serial": {
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
+          },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
           },
           "natural_timing": {
             "default": false,
@@ -385,6 +424,11 @@
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
           },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
+          },
           "keycode": {
             "description": "Case-insensitive Android key name (optional 'KEYCODE_' prefix: HOME, BACK, RECENTS, APP_SWITCH, ENTER, DELETE, VOLUME_UP, VOLUME_DOWN, POWER, WAKEUP, NOTIFICATION, PASTE) or unsigned integer Android KeyEvent code (e.g. '3', '4', '26').",
             "type": "string"
@@ -417,6 +461,11 @@
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
           },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
+          },
           "package": {
             "description": "Android package name to launch, e.g. 'com.android.settings' or 'com.google.android.deskclock'.",
             "type": "string"
@@ -447,6 +496,11 @@
           "device_serial": {
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
+          },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
           },
           "state": {
             "default": "appeared",
@@ -504,6 +558,11 @@
             "minimum": 0,
             "type": "number"
           },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
+          },
           "resource_id": {
             "description": "Substring/suffix match against the slider view resource-id.",
             "type": "string"
@@ -547,6 +606,11 @@
             "minimum": 300,
             "type": "integer"
           },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
+          },
           "label": {
             "description": "Visible text or content description of the node to long-press (case-insensitive substring). Takes precedence over x/y.",
             "type": "string"
@@ -586,6 +650,11 @@
           "device_serial": {
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
+          },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
           },
           "url": {
             "description": "URL or deep link to open, e.g. 'https://example.com/a?b=1' or 'market://details?id=org.fdroid.fdroid'.",

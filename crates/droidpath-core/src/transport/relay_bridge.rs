@@ -71,7 +71,9 @@ pub async fn start(config: RelayBridgeConfig) -> Result<RelayBridgeHandle, Strin
                     let config = Arc::clone(&config);
                     tokio::spawn(async move {
                         if let Err(err) = handle_local_connection(stream, config).await {
-                            eprintln!("relay bridge connection ended: {err}");
+                            crate::manager::DroidPathManager::log_stderr(&format!(
+                                "relay bridge connection ended: {err}"
+                            ));
                         }
                     });
                 }

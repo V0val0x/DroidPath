@@ -97,6 +97,7 @@ fn codec_encodes_input_commands_and_decodes_capabilities_and_input_result() {
             id: 4,
             text: "he said \"hi\"\n".to_string(),
             press_enter: true,
+            append: false,
         })
         .expect("encode type_text");
     assert_eq!(
@@ -108,6 +109,7 @@ fn codec_encodes_input_commands_and_decodes_capabilities_and_input_result() {
             id: 5,
             text: String::new(),
             press_enter: false,
+            append: false,
         })
         .is_err());
     assert!(codec
@@ -115,6 +117,7 @@ fn codec_encodes_input_commands_and_decodes_capabilities_and_input_result() {
             id: 6,
             text: "x".repeat(1_001),
             press_enter: false,
+            append: false,
         })
         .is_err());
 

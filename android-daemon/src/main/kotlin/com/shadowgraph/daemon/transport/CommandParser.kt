@@ -172,7 +172,12 @@ object CommandParser {
             is Boolean -> raw
             else -> return InboundCommand.Unknown(line, "invalid_press_enter", id = replyId, cmd = "type_text")
         }
-        return InboundCommand.TypeText(id = id, text = text, pressEnter = pressEnter)
+        val append = when (val raw = fields["append"]) {
+            null -> false
+            is Boolean -> raw
+            else -> return InboundCommand.Unknown(line, "invalid_append", id = replyId, cmd = "type_text")
+        }
+        return InboundCommand.TypeText(id = id, text = text, pressEnter = pressEnter, append = append)
     }
 
     private fun parseCaptureVision(line: String, fields: Map<String, Any?>): InboundCommand {

@@ -42,6 +42,10 @@ impl WireHelloPayload {
         self.capabilities.iter().any(|c| c == "input")
     }
 
+    pub fn supports_append_text(&self) -> bool {
+        self.capabilities.iter().any(|c| c == "append_text")
+    }
+
     pub fn supports_curved_swipe(&self) -> bool {
         self.capabilities.iter().any(|c| c == "curved_swipe")
     }
@@ -293,6 +297,8 @@ pub enum DaemonCommand {
         id: u64,
         text: String,
         press_enter: bool,
+        /// Keep the field's text and add to its end. Needs `append_text`.
+        append: bool,
     },
     CaptureVision {
         id: u64,

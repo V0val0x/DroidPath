@@ -74,6 +74,11 @@ pub trait MacroActionExecutor: Send + Sync {
         serial: &str,
     ) -> Result<(), PathDeviationError>;
 
+    /// Asks the device for a fresh tree. `false` when no live connection can deliver one.
+    async fn request_fresh_tree(&self, _serial: &str) -> bool {
+        false
+    }
+
     /// Returns `true` when this executor currently injects touch gestures via native zero-fling
     /// daemon `UiAutomation.injectInputEvent` (with ease-out + terminal hold), allowing wider
     /// scroll strokes, ~145ms drags, and tight post-swipe quiescence.

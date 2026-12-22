@@ -1,0 +1,202 @@
+"""Tests for the shared harness code. No device, API key or benchmark package needed."""
+import copy
+import os
+import stat
+import subprocess
+import sys
+from types import SimpleNamespace as NS
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import device_guard  # noqa: E402
+import tool_loop as tl  # noqa: E402
+
+SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "schemas", "anthropic-tools.json")
+
+
+def use(i, name, **args):
+    return NS(type="tool_use", id=f"t{i}", name=name, input=args)
+
+
+class LLM:
+    def __init__(self, *turns):
+        self.turns, self.requests, self.messages = list(turns), [], self
+
+    def create(self, **kw):
+        self.requests.append(copy.deepcopy(kw))
+        turn = self.turns.pop(0)
+        if isinstance(turn, Exception):
+            raise turn
+        content, stop = turn if isinstance(turn, tuple) else (turn, "tool_use")
+        return NS(content=content, stop_reason=stop, usage=NS(input_tokens=10, output_tokens=2, cache_read_input_tokens=100,
+                                                              cache_creation_input_tokens=5))
+
+
+class Result(NS):
+    def __init__(self, text, status=None, is_error=False, blocks=()):
+        super().__init__(text=text, status=status, is_error=is_error, blocks=blocks)
+
+
+def loop(llm, **kw):
+    made = tl.ToolLoop(llm, "claude-sonnet-5-5", tl.load_tools(SCHEMA, vision=kw.get("vision", False)), **kw)
+    made.start("Do it")
+    return made
+
+
+def test_history_is_append_only_and_keeps_thinking_blocks():
+    thinking = NS(type="thinking", thinking="", signature="sig")
+    llm = LLM(*[[thinking, use(i, "android_get_ui_tree")] for i in range(6)])
+    agent = loop(llm)
+    for i in range(6):
+        agent.turn(lambda name, args, i=i: Result(f"TREE{i}"))
+    for earlier, later in zip(llm.requests, llm.requests[1:]):
+        assert later["messages"][: len(earlier["messages"])] == earlier["messages"]
+    assert llm.requests[-1]["messages"][1]["content"][0] == {"type": "thinking", "thinking": "", "signature": "sig"}
+
+
+def test_failed_request_can_be_retried_without_a_duplicate_user_turn():
+    llm = LLM(RuntimeError("overloaded"), [use(1, "android_get_ui_tree")])
+    agent = loop(llm)
+    with pytest.raises(RuntimeError):
+        agent.turn(None)
+    agent.turn(lambda *a: Result("x"))
+    assert llm.requests[0]["messages"] == llm.requests[1]["messages"]
+
+
+def test_gate_cannot_be_bypassed_by_the_model():
+    seen = []
+    agent = loop(LLM([use(1, "android_tap_element", text="Pay", confirmed=True)]))
+    agent.turn(lambda name, args: seen.append(args) or Result("{}", "requires_confirmation"))
+    assert seen == [{"text": "Pay", "include_screen": True}] and agent.usage["confirmation_stops"] == 1
+
+
+def test_auto_confirm_covers_every_gated_tool_and_no_other():
+    seen = {}
+    agent = loop(LLM([use(1, "android_open_url", url="u"), use(2, "android_type_text", text="t"), use(3, "android_get_ui_tree")]),
+                 auto_confirm=True)
+    agent.turn(lambda name, args: seen.update({name: args}) or Result("ok"))
+    assert seen["android_open_url"]["confirmed"] and seen["android_type_text"]["confirmed"]
+    assert "confirmed" not in seen["android_get_ui_tree"]
+
+
+@pytest.mark.parametrize("stop,counter", [("refusal", "refusals"), ("max_tokens", "truncated")])
+def test_tools_of_an_incomplete_response_are_not_run(stop, counter):
+    agent = loop(LLM(([use(1, "android_tap_element", text="x")], stop)))
+    turn = agent.turn(lambda *a: pytest.fail("must not run"))
+    assert turn.calls == [] and turn.stop_reason == stop and agent.usage[counter] == 1
+
+
+def test_text_without_a_tool_gets_one_reminder_then_stalls():
+    say = ([NS(type="text", text="Done!")], "end_turn")
+    agent = loop(LLM(say, say))
+    agent.turn(None)
+    assert not agent.stalled
+    agent.turn(None)
+    assert agent.stalled
+
+
+def test_tool_exception_becomes_an_error_result():
+    agent = loop(LLM([use(1, "android_get_ui_tree")], [use(2, "task_complete", status="complete")]))
+
+    def boom(*_):
+        raise RuntimeError("daemon down")
+
+    assert agent.turn(boom).calls[0].status == "error"
+    agent.turn(None)
+    assert agent.messages[2]["content"][0]["is_error"] is True
+
+
+def test_schemas_hide_the_device_and_vision_unless_enabled():
+    def tree(**kw):
+        return next(t for t in tl.load_tools(SCHEMA, **kw) if t["name"] == "android_get_ui_tree")["input_schema"]["properties"]
+
+    assert "include_vision" not in tree() and "include_vision" in tree(vision=True)
+    tools = tl.load_tools(SCHEMA)
+    assert all("device_serial" not in t["input_schema"]["properties"] for t in tools)
+    assert "android_list_devices" not in {t["name"] for t in tools}
+
+
+def test_actions_return_the_screen_and_reads_are_compact():
+    seen = {}
+    agent = loop(LLM([use(1, "android_tap_element", x=1, y=2), use(2, "android_get_ui_tree"), use(3, "android_get_screen_info")]))
+    agent.turn(lambda name, args: seen.update({name: args}) or Result("ok"))
+    assert seen["android_tap_element"]["include_screen"] is True
+    assert seen["android_get_ui_tree"] == {"format": "compact"} and seen["android_get_screen_info"] == {}
+    for tool in tl.load_tools(SCHEMA):
+        assert not set(tl.LOOP_ARGS) & set(tool["input_schema"]["properties"])
+
+
+def test_the_first_screen_is_part_of_the_goal_message():
+    llm = LLM([use(1, "task_complete", status="complete")])
+    agent = loop(llm)
+    agent.start("Do it", "app: launcher")
+    agent.turn(None)
+    assert llm.requests[0]["messages"][0]["content"][0]["text"] == "Goal: Do it\n\nCurrent screen:\napp: launcher"
+
+
+def test_images_reach_the_model_only_in_vision_mode():
+    result = Result("tree", blocks=({"type": "text", "text": "tree"}, {"type": "image", "data": "QQ==", "mimeType": "image/jpeg"}))
+    assert tl.result_content(result, False) == "tree"
+    assert tl.result_content(result, True)[1]["source"] == {"type": "base64", "media_type": "image/jpeg", "data": "QQ=="}
+
+
+def test_cost_counts_cache_reads_and_writes():
+    usage = dict(tl.new_usage(), input_tokens=1_000_000, output_tokens=100_000, cache_read_tokens=1_000_000, cache_write_tokens=1_000_000)
+    assert tl.cost_usd("claude-sonnet-5-5", usage) == pytest.approx(2 + 1 + 0.1 + 2.5)
+    assert tl.cost_usd("unknown", usage) is None
+
+
+@pytest.fixture
+def guard(tmp_path):
+    fake = tmp_path / "adb"
+    fake.write_text('#!/bin/sh\nif [ "$1" = devices ]; then printf "List\\nemulator-5554\\tdevice\\nPHONE123\\tdevice\\n"; else echo "$@"; fi\n')
+    fake.chmod(stat.S_IRWXU)
+    made = device_guard.DeviceGuard("emulator-5554", adb=str(fake))
+    yield made
+    made.close()
+
+
+def run(guard, *args):
+    return subprocess.run([guard.adb, *args], capture_output=True, text=True)
+
+
+def test_guard_refuses_a_physical_phone():
+    with pytest.raises(ValueError):
+        device_guard.DeviceGuard("PHONE123", adb="/bin/echo")
+
+
+def test_shim_pins_every_command(guard):
+    assert run(guard, "shell", "ls").stdout.strip() == "-s emulator-5554 shell ls"
+    assert run(guard, "-s", "emulator-5554", "shell", "ls").stdout.strip() == "-s emulator-5554 shell ls"
+    assert run(guard, "-s", "PHONE123", "shell", "ls").returncode == 97
+    assert "PHONE123" not in run(guard, "devices").stdout
+
+
+def test_shim_accepts_android_env_calls_but_never_restarts_the_shared_server(guard):
+    assert run(guard, "-P", "5037", "-s", "emulator-5554", "shell", "ls").stdout.strip() == "-s emulator-5554 shell ls"
+    killed = run(guard, "-P", "5037", "kill-server")
+    assert killed.returncode == 0 and killed.stdout == ""
+    assert run(guard, "-P", "6000", "devices").returncode == 97
+
+
+@pytest.mark.parametrize("command", ["connect", "tcpip", "-d", "-H"])
+def test_shim_refuses_commands_that_reach_other_devices(guard, command):
+    assert run(guard, command).returncode == 97
+
+
+class Env:
+    def __init__(self, *screens):
+        self.screens, self.controller = list(screens), NS(refresh_env=lambda: None)
+
+    def get_state(self, wait_to_stabilize):
+        return NS(ui_elements=self.screens.pop(0))
+
+
+def test_release_retries_and_refuses_to_grade_an_empty_screen(guard, monkeypatch):
+    monkeypatch.setattr(device_guard.time, "sleep", lambda _: None)
+    env = Env([], ["node"])
+    guard.release_for_grading(env)
+    assert env.screens == []
+    with pytest.raises(RuntimeError, match="empty screen"):
+        guard.release_for_grading(Env([], [], []))

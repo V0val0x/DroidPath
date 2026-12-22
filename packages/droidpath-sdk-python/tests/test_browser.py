@@ -267,3 +267,24 @@ def test_evaluate_and_accessibility_tree_restore_domain() -> None:
         "Accessibility.getFullAXTree",
         "Accessibility.disable",
     ]
+
+
+def test_websocket_connect_closes_socket_on_failed_handshake(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from droidpath.browser import _WebSocket
+
+    class FakeSock:
+        closed = False
+
+        def sendall(self, data: bytes) -> None:
+            raise OSError("boom")
+
+        def close(self) -> None:
+            self.closed = True
+
+    fake = FakeSock()
+    monkeypatch.setattr(socket, "create_connection", lambda *a, **k: fake)
+    with pytest.raises(OSError):
+        _WebSocket.connect("ws://127.0.0.1:1/devtools/page/x")
+    assert fake.closed

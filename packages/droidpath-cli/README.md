@@ -44,7 +44,15 @@ droidpath mcp --http --port 8766
 
 # 4. Run diagnostics
 droidpath doctor
+
+# 5. Apply safe fixes (adb start-server, adb forward) and print commands for the rest
+droidpath doctor --fix
 ```
+
+`doctor --fix` only runs reversible steps. It never installs packages,
+changes device settings, or confirms hazardous actions. If adb is missing,
+no device is attached, or the daemon is not on the device, it prints the
+exact command or steps for you to run.
 
 ## Exporting a recorded macro as a test
 

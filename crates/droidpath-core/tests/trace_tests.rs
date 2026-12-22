@@ -694,3 +694,40 @@ fn test_redact_url_keeps_scheme_host_and_path_only() {
     }
     assert!(out.contains("https://example.com/p?***"));
 }
+
+#[tokio::test]
+async fn test_trace_blocked_type_text_keeps_stop_status_and_junit_skips_it() {
+    let (core, writer, manager) = traced_core();
+    let core = core.with_relay_mode();
+    let mut send = node(2, "Send", false);
+    send.clickable = true;
+    let nodes = vec![node(1, "Message", true), send];
+    manager
+        .bridge
+        .dom_state
+        .handle_message(WireMessage::Snapshot(WireSnapshotPayload {
+            seq: 1,
+            timestamp_ms: 1000,
+            reason: "test".to_string(),
+            active_package: "com.example.app".to_string(),
+            active_window_id: 1,
+            node_count: nodes.len(),
+            nodes,
+            secure_screen_active: None,
+        }))
+        .await;
+    let mut args = type_args("zq9typedsecret");
+    args.insert("press_enter".into(), json!(true));
+    let result = core.execute_tool("android_type_text", &args).await;
+    assert!(
+        result.text.contains("requires_confirmation"),
+        "{}",
+        result.text
+    );
+    let events = read_events(&writer);
+    assert_eq!(events.len(), 1);
+    assert_absent(&events[0], "zq9typedsecret");
+    let xml = droidpath_core::mcp::trace_junit::render_junit(&events, "t.jsonl");
+    assert!(xml.contains("skipped=\"1\""), "{xml}");
+    assert!(xml.contains("<skipped"), "{xml}");
+}

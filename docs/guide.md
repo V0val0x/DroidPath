@@ -238,12 +238,12 @@ The 15 tools in release 2.6.0 are exposed consistently across MCP (`tools/list`)
 |---|---|
 | `android_navigate_to_node` | Primary multi-hop A\* graph router (`auto_explore: true` falls back to live discovery). |
 | `android_explore_and_click` | Live Shadow DOM semantic search + bounded auto-scroll + graph edge recording. |
-| `android_get_ui_tree` | Live compact UI tree inspection + opt-in hybrid JPEG vision (`include_vision: true`, blocked on `FLAG_SECURE`). |
+| `android_get_ui_tree` | Live compact UI tree inspection + opt-in hybrid JPEG vision (`include_vision: true`, blocked on `FLAG_SECURE`). `format: "compact"` returns one text line per element. |
 | `android_graph_stats` | Read-only Spatial Graph telemetry (vertices, edges, active hash, daemon status). |
 | `android_list_devices` | Enumerates connected USB, Wi-Fi, and emulator ADB targets. |
 | `android_tap_element` | Direct pixel or selector tap with structured `feedback` telemetry on miss. |
 | `android_swipe` | Zero-fling daemon touch swipe / drag with graph recording. |
-| `android_type_text` | ASCII & Unicode text entry (safe shell quoting / clipboard paste) + optional ENTER. |
+| `android_type_text` | ASCII & Unicode text entry (safe shell quoting / clipboard paste) + optional ENTER. Replaces the field's text; `append: true` adds to its end. |
 | `android_keyevent` | System & hardware keyevents (`HOME`, `BACK`, `ENTER`, `APP_SWITCH`, etc.). |
 | `android_launch_app` | Opens an installed app by package name and returns the foreground window (hazardous packages need confirmation). |
 | `android_wait_for` | Waits until a text or content-desc label appears or disappears, so an agent verifies the screen changed instead of assuming it. |
@@ -251,6 +251,8 @@ The 15 tools in release 2.6.0 are exposed consistently across MCP (`tools/list`)
 | `android_long_press` | Long-presses a node by label, or raw x/y, for `duration_ms` (default 600): context menus, drag handles. |
 | `android_open_url` | Opens a web link or deep link (https, market://, geo:, tel:, mailto: or an app scheme) through a VIEW intent. `file:`, `content:`, `javascript:`, `intent:` and `data:` URLs are rejected; checkout-like URLs need confirmation. Needs `adb`. |
 | `android_get_screen_info` | Read-only screen size, density, rotation and orientation. Needs `adb`. |
+
+Acting tools wait until the screen is quiet. With `include_screen: true` the result also carries the new screen in the compact format, which saves a separate read.
 
 ---
 
@@ -261,6 +263,7 @@ Record every tool call of a session and read it back as an HTML report:
 ```bash
 droidpath-mcp --trace ~/.droidpath/traces          # or set DROIDPATH_TRACE_DIR
 droidpath-mcp trace view ~/.droidpath/traces/trace-<time>-<id>.jsonl [--out report.html]
+droidpath-mcp trace junit ~/.droidpath/traces/trace-<time>-<id>.jsonl [--out report.xml]
 ```
 
 - `--trace <dir>` writes one `trace-<UTC time>-<id>.jsonl` file per server run and prints its path to stderr. `DROIDPATH_TRACE_DIR` is only a default: `--trace` wins and a blank value is ignored. The file is created with mode `0600` on Unix.
@@ -269,6 +272,7 @@ droidpath-mcp trace view ~/.droidpath/traces/trace-<time>-<id>.jsonl [--out repo
 - Other on-screen labels and tool results (app names, messages, addresses) are saved as they are after that redaction. Review a trace before attaching it to a public issue.
 - A trace failure never fails a tool call; it only logs to stderr.
 - `trace view` writes one self-contained HTML file (inline CSS, no JavaScript, no external resources) with the call count, errors, total tool time, screen changes and a table of every call. Without `--out` the report sits next to the trace with an `.html` extension. It refuses to overwrite the trace file, and the report is also created with mode `0600` on Unix. Malformed lines are skipped and counted in the report.
+- `trace junit` writes JUnit XML for CI: one `testsuite` per trace, one `testcase` per tool call, time in seconds. Error results become `failure`; `requires_confirmation` and `secure_screen_active` become `skipped`. Only the tool name, a status word and a fixed message are written. Same output rules as `trace view` (default `.xml` next to the trace, mode `0600`, no overwrite of the trace).
 
 "Replay" here means reading a recorded session; `trace view` does not re-run the calls.
 

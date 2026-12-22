@@ -6,14 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **`include_screen` on acting tools:** the result carries the new screen, so an agent needs no separate `android_get_ui_tree` call after each action.
+- **`format: "compact"` on `android_get_ui_tree`:** one text line per element instead of JSON, about 8 times smaller on 14 measured app screens. Text inside a pressable row is joined to the row, and field, switch and focus states are shown.
+- **`append` on `android_type_text`:** keeps the text in the field and adds to its end. The result says whether the old text was replaced, kept, or the text went in at the cursor.
+- **`android_launch_app` with a wrong package:** the `not_found` result lists the packages that can be launched.
+- **`tap_scale` on screenshots:** multiply image coordinates by it to get tap coordinates.
+- **`droidpath doctor --fix`:** runs the safe repairs (adb server start, adb forward) and prints the commands for everything else. It does not install packages or change device settings.
+- **`droidpath-mcp trace junit <file.jsonl> [--out file.xml]`:** exports a recorded trace as JUnit XML.
+- **Supply-chain checks:** `deny.toml` and a `cargo-deny` job in CI, with notes in `docs/security-audit.md`. The first CI run is still pending.
+- **Project docs:** `GOVERNANCE.md` and `docs/release-process.md` added; `SECURITY.md` refreshed.
+- **Tests:** validation, timeout and hazard-gate tests for `android_launch_app`, `android_wait_for` and `android_set_slider`.
+
 ### Fixed
+- **`state_after` read too early:** actions wait until the screen has reacted and is quiet (5 s at most), so `tree_hash_changed` is no longer `false` for a screen that opens a second later. Results arrive later than before: a tap on a settings row answers in about 1.5 to 2.8 s on the test emulator.
+- **`android_explore_and_click` and row descriptions:** "Display" no longer opens Accessibility because its description starts with that word; the search scrolls on to the Display row.
 - **`android_launch_app` with inner-class activities:** names such as `.Shell$HomeActivity` are quoted for the device shell, so apps like YouTube start.
 - **Stale UI tree after typing or a screen change:** the daemon reads the screen again, without Android's node cache, once it has been quiet for 200 ms. Window changes are read without the cache at once.
 - **`android_type_text` in forms:** the daemon drops the node cache before it looks for the focused field, so text no longer goes to the field that had the focus before.
 - **Partial text matches:** an element labelled exactly as asked by its description wins over text that only contains the word, and prose that cannot be tapped is no longer a match for a word inside it.
+- **Python SDK sockets and pipes:** the websocket client closes its socket when the handshake fails, and `DroidPathClient.close()` closes the process pipes once their reader threads have stopped.
+- **Blocked `android_type_text` in traces:** the trace keeps the `requires_confirmation` status, so it is no longer exported as a passed test.
+- **Explore auto-scroll:** swipe coordinates are computed in 64-bit and clamped, so extreme bounds from the daemon cannot overflow `i32`.
 
 ### Security
 - **Saved routes never repeat a publish tap:** `Post`, `Post now`, `Publish` and similar whole labels stop a route with `requires_confirmation`, including routes saved earlier. Direct taps keep their rules.
+- **Dependencies:** `serde_json` 1.0.157 and `url` 2.5.9 fix four RustSec advisories (RUSTSEC-2026-0650, -0649, -0659, -0592). Seven `cargo audit` warnings remain; see `docs/security-audit.md`.
 
 ## [2.6.0] - 2026-12-14
 

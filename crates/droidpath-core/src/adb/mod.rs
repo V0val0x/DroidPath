@@ -22,6 +22,14 @@ pub struct DroidPathDevice {
     pub is_wireless: bool,
 }
 
+/// What typing did to the text that was already in the field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TypedText {
+    Replaced,
+    Appended,
+    AtCursor,
+}
+
 #[derive(Debug, Error)]
 pub enum DroidPathAdbError {
     #[error("ADB executable not found. Install android-platform-tools or set ANDROID_HOME / DROIDPATH_ADB_PATH.")]
@@ -616,22 +624,35 @@ impl DroidPathActionExecutor {
     ///
     /// Prefers the on-device daemon (`ACTION_SET_TEXT`, needs no shell and
     /// survives relay mode); falls back to adb on a USB-connected host.
+    /// Types into the focused field. The daemon replaces the field's text, or adds to
+    /// its end with `append`; adb can only insert at the cursor, which the result tells.
     pub async fn dispatch_type_text(
         &self,
         serial: &str,
         text: &str,
         press_enter: bool,
-    ) -> Result<(), DroidPathAdbError> {
+        append: bool,
+    ) -> Result<TypedText, DroidPathAdbError> {
         if let Some(client) = self.daemon_client_for_serial(serial).await {
-            if client.inject_type_text(text, press_enter).await.is_ok() {
-                return Ok(());
+            // An older daemon ignores `append` and would replace the text.
+            if (!append || client.supports_append_text().await)
+                && client
+                    .inject_type_text(text, press_enter, append)
+                    .await
+                    .is_ok()
+            {
+                return Ok(if append {
+                    TypedText::Appended
+                } else {
+                    TypedText::Replaced
+                });
             }
         }
         self.adb_type_text(serial, text).await?;
         if press_enter {
             self.dispatch_keyevent_code(serial, "66").await?;
         }
-        Ok(())
+        Ok(TypedText::AtCursor)
     }
 
     /// Appends `text` at the cursor through adb, without the daemon.
@@ -713,14 +734,19 @@ impl DroidPathActionExecutor {
         serial: &str,
         plan: &[(String, u64)],
         press_enter: bool,
-    ) -> Result<(), DroidPathAdbError> {
+        append: bool,
+    ) -> Result<TypedText, DroidPathAdbError> {
         let client = self.daemon_client_for_serial(serial).await;
-        let mut use_daemon = client.is_some();
+        let mut use_daemon = match client {
+            Some(client) => !append || client.supports_append_text().await,
+            None => false,
+        };
         let mut prefix = String::new();
         for (i, (piece, delay_ms)) in plan.iter().enumerate() {
             prefix.push_str(piece);
             if let Some(client) = client.filter(|_| use_daemon) {
-                if let Err(e) = client.inject_type_text(&prefix, false).await {
+                let typed = if append { piece } else { &prefix };
+                if let Err(e) = client.inject_type_text(typed, false, append).await {
                     if i > 0 {
                         return Err(DroidPathAdbError::CommandFailed {
                             exit_code: 1,
@@ -738,12 +764,23 @@ impl DroidPathActionExecutor {
         if press_enter {
             self.dispatch_keyevent_code(serial, "66").await?;
         }
-        Ok(())
+        Ok(match (use_daemon, append) {
+            (false, _) => TypedText::AtCursor,
+            (true, true) => TypedText::Appended,
+            (true, false) => TypedText::Replaced,
+        })
     }
 }
 
 #[async_trait]
 impl MacroActionExecutor for DroidPathActionExecutor {
+    async fn request_fresh_tree(&self, serial: &str) -> bool {
+        match self.daemon_client_for_serial(serial).await {
+            Some(client) => client.request_snapshot().await.is_ok(),
+            None => false,
+        }
+    }
+
     async fn supports_zero_fling_swipes(&self, serial: &str) -> bool {
         self.daemon_client_for_serial(serial).await.is_some()
     }
@@ -838,7 +875,7 @@ impl MacroActionExecutor for DroidPathActionExecutor {
                         underlying_message: "Missing textInput payload.".to_string(),
                     });
                 }
-                self.dispatch_type_text(serial, text, action.press_enter == Some(true))
+                self.dispatch_type_text(serial, text, action.press_enter == Some(true), false)
                     .await
                     .map_err(map_err)?;
             }

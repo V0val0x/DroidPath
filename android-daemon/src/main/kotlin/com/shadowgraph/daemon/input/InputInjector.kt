@@ -485,12 +485,18 @@ object InputInjector {
     }
 
     /**
-     * Types [text] into the focused editable node with `ACTION_SET_TEXT`.
+     * Types [text] into the focused editable node with `ACTION_SET_TEXT`, which replaces
+     * what the field holds. With [append] the old text is kept in front of the new one.
      *
      * This needs no shell and no adb: the daemon already holds a
      * [UiAutomation] connection. The text is never echoed in errors or logs.
      */
-    fun injectText(uia: UiAutomation, text: String, pressEnter: Boolean): InputExecutionResult {
+    fun injectText(
+        uia: UiAutomation,
+        text: String,
+        pressEnter: Boolean,
+        append: Boolean = false
+    ): InputExecutionResult {
         val startNs = System.nanoTime()
         if (text.isEmpty()) {
             return InputExecutionResult(ok = false, error = "empty_text", elapsedMs = elapsedMs(startNs))
@@ -506,10 +512,19 @@ object InputInjector {
             error = "no_focused_text_field",
             elapsedMs = elapsedMs(startNs)
         )
+        // The text of a password field reads back as dots, so it cannot be kept.
+        if (append && target.isPassword) {
+            return InputExecutionResult(
+                ok = false,
+                error = "append_unsupported_password",
+                elapsedMs = elapsedMs(startNs)
+            )
+        }
+        val newText = if (append) textToAppendTo(target.text, target.isShowingHintText) + text else text
         val args = android.os.Bundle().apply {
             putCharSequence(
                 android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                text
+                newText
             )
         }
         val set = try {
@@ -530,6 +545,10 @@ object InputInjector {
         }
         return InputExecutionResult(ok = true, error = null, elapsedMs = elapsedMs(startNs))
     }
+
+    /** An empty field reports its hint as text; the hint is not content. */
+    internal fun textToAppendTo(current: CharSequence?, showingHint: Boolean): String =
+        if (showingHint) "" else current?.toString().orEmpty()
 
     /** Breadth-first search for the focused editable node, bounded to avoid cycles. */
     private fun findFocusedEditable(

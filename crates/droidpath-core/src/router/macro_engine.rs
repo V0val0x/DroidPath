@@ -1162,6 +1162,44 @@ impl MacroExecutionEngine {
         items
     }
 
+    /// Waits until two fresh trees in a row place the list's items at the same spots.
+    ///
+    /// On a slow device the pushed tree can lag behind the scroll by more than the quiet
+    /// time. Its positions then miss the row that is tapped, and an unmoved list looks like
+    /// the end of the list, so that claim has to hold for `UNMOVED_AFTER`.
+    pub(crate) async fn wait_until_scrolled(
+        dom_state: &ShadowDomState,
+        executor: &dyn MacroActionExecutor,
+        serial: &str,
+        container: BoundsRect,
+        ignored_packages: &HashSet<String>,
+        before: &[(String, i32)],
+    ) {
+        const UNMOVED_AFTER: Duration = Duration::from_millis(600);
+        const GIVE_UP_AFTER: Duration = Duration::from_secs(3);
+        let started = std::time::Instant::now();
+        let mut previous: Option<Vec<(String, i32)>> = None;
+        while started.elapsed() < GIVE_UP_AFTER {
+            let Some(current) = dom_state.current_index().await else {
+                return;
+            };
+            if !executor.request_fresh_tree(serial).await {
+                return;
+            }
+            let Some(fresh) = dom_state.wait_for_snapshot_after(current.seq, 1.5).await else {
+                return;
+            };
+            let signature = Self::scroll_viewport_signature(&fresh, container, ignored_packages);
+            if previous.as_ref() == Some(&signature)
+                && (signature != before || started.elapsed() >= UNMOVED_AFTER)
+            {
+                return;
+            }
+            previous = Some(signature);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
     /// Performs controlled search scrolls (up to 2 downward; if not found, reverses upward to cover
     /// items positioned above a mid-scroll or bottom-positioned viewport) when a tap selector is absent
     /// from the currently visible viewport of a scrollable list.
@@ -1367,6 +1405,16 @@ impl MacroExecutionEngine {
             }
         }
 
+        Self::wait_until_scrolled(
+            &self.dom_state,
+            self.executor.as_ref(),
+            serial,
+            scroll_rect,
+            &self.hasher.ignored_packages,
+            &before_sig,
+        )
+        .await;
+
         let (updated_act, matched) = self.resolve_live_action_with_node(raw_action).await;
         if let Some(node) = matched {
             return Ok(SmartScrollStepOutcome::Found(Box::new((updated_act, node))));
@@ -1386,6 +1434,14 @@ impl MacroExecutionEngine {
         }
 
         Ok(SmartScrollStepOutcome::BoundaryOrUnavailable)
+    }
+
+    /// Whether a node's text fits a saved label. The grey line under a settings row only
+    /// describes the row: "On - 7 apps have access" is Location, not Apps.
+    fn text_selects(node: &ShadowUINode, label_lower: &str) -> bool {
+        let text = node.text.to_lowercase();
+        text.trim() == label_lower
+            || (!node.resource_id.ends_with(":id/summary") && text.contains(label_lower))
     }
 
     async fn resolve_live_action_with_node(
@@ -1459,7 +1515,7 @@ impl MacroExecutionEngine {
                         }
                     }
                     if let Some(ref tl) = text_lower {
-                        if !node.text.to_lowercase().contains(tl) {
+                        if !Self::text_selects(node, tl) {
                             return false;
                         }
                     }
@@ -1482,7 +1538,7 @@ impl MacroExecutionEngine {
                     let text_cands: Vec<&ShadowUINode> = visible_nodes
                         .iter()
                         .copied()
-                        .filter(|n| n.text.to_lowercase().contains(tl))
+                        .filter(|n| Self::text_selects(n, tl))
                         .collect();
                     matched_node = Self::best_live_candidate(
                         &text_cands,
@@ -1542,7 +1598,7 @@ impl MacroExecutionEngine {
                             .iter()
                             .copied()
                             .filter(|n| {
-                                n.text.to_lowercase().contains(alias)
+                                Self::text_selects(n, alias)
                                     || n.content_desc.to_lowercase().contains(alias)
                             })
                             .collect();
