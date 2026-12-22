@@ -4,9 +4,9 @@
 
 | Version | Supported |
 | :--- | :---: |
-| `2.5.x` | ✅ Active |
-| `2.4.x` | ⚠️ Upgrade to `2.5.x` |
-| `< 2.4.0` | ❌ Unsupported |
+| `2.6.x` | ✅ Active |
+| `2.5.x` | ⚠️ Upgrade to `2.6.x` |
+| `< 2.5.0` | ❌ Unsupported |
 
 ## Built-In Security & Privacy Guarantees
 
@@ -37,4 +37,11 @@ Please **do not** report security vulnerabilities in public GitHub issues.
 1. Use **GitHub Private Vulnerability Reporting** via the repository's **Security → Advisories → Report a vulnerability** page:
    https://github.com/V0val0x/DroidPath/security/advisories/new
 2. Include reproduction steps, affected version/platform, and potential impact.
-3. We aim to acknowledge reports within **72 hours** and coordinate disclosure once a fix and verified release are ready.
+3. Coordinate disclosure with the maintainer until a fix and a verified release are ready.
+
+## Response Times
+
+- We acknowledge a report within **3 business days**.
+- We send a status update within **14 days** of the report. It says whether we confirmed the issue and what happens next.
+- Fixes go into the latest supported version (see the table above).
+- The maintainer is a single person today (see [GOVERNANCE.md](./GOVERNANCE.md)). Times can slip during absences. We say so in the report thread if that happens.
