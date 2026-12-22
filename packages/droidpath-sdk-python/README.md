@@ -189,6 +189,26 @@ with DroidPathClient() as client:
     print(run.success, run.stopped_reason)
 ```
 
+## Verified recipes (prototype)
+
+`droidpath.recipes` compiles a successful JSONL trace (`droidpath-mcp --trace <dir>`) into a recipe: the state-changing calls as a macro, plus postconditions checked on the final screen. Replay needs no model; a `fallback(goal, screen)` callable runs once if a step or check fails.
+
+```python
+from droidpath import recipe_from_trace, run_recipe
+from droidpath.recipes import label_present
+
+recipe = recipe_from_trace(
+    "trace-20261222.jsonl", "battery", "Open Battery",
+    parameters={"query": "***"},          # "***" is how traces redact typed text
+    postconditions=[label_present("Battery")],
+)
+recipe.save("battery.recipe.json")
+result = run_recipe(client, recipe, {"query": "..."}, fallback=my_agent)
+print(result.success, result.used_fallback, result.audit)
+```
+
+Compilation refuses traces with a `requires_confirmation` or `secure_screen_active` stop, or any `confirmed` argument. Replay stops at once on those statuses, never sends `confirmed`, and skips the fallback. A recipe with no postcondition is `unverified` and runs only with `allow_unverified=True`. Placeholders use the macro syntax `${name}`. It is untested on a real device and does not raise first-run success.
+
 ## Agent memory and macro-aware agent
 
 `AgentMemory` stores episodes and facts in local SQLite, and `DroidPathAgent`

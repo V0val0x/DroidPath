@@ -61,7 +61,8 @@ What is missing, in order of effort:
 3. A replay mode that runs the recipe, runs the check, and on failure hands the goal and current screen to a model. Medium.
 4. A benchmark number for it: cost of run 2 to N of the same task against run 1. Free for the replay part, because replays need no model.
 
-Honest limits: recipes fit repeated tasks on a stable app version, not novel goals. AndroidWorld parameters change per episode, so replay needs parameterised steps, and some tasks (answering questions from screen content) are not replayable at all. A recipe approach would not raise the first-run success rate; it lowers the cost and variance of repeats. No prototype is included in this change. The first concrete step is item 1 plus a replay of the 18 scripted templates as recipes, which is a day of work and would show the zero-model repeat cost on the same tasks the scripts already pass.
+Honest limits: recipes fit repeated tasks on a stable app version, not novel goals. AndroidWorld parameters change per episode, so replay needs parameterised steps, and some tasks (answering questions from screen content) are not replayable at all. A recipe approach would not raise the first-run success rate; it lowers the cost and variance of repeats. 
+**Status (prototype):** `packages/droidpath-sdk-python/src/droidpath/recipes.py` now covers items 1 to 3: trace compilation (reads, errors and drift steps dropped; traces with a confirmation or secure-screen stop are refused), declarative postconditions (label present or absent, text contains), and a model-free replay with a one-shot fallback and an audit list. It is tested only against fake clients and hand-written traces. What remains: no real-device validation, no measured repeat cost (item 4), no replay of the 18 scripted templates as recipes, and first-run success is not improved. Postcondition quality decides whether replay catches drift, and that is unmeasured.
 
 ## 4. What this document does not claim
 

@@ -72,12 +72,22 @@ from .memory import (
     MemoryStep,
 )
 from .models import ImageContent, ServerInfo, ToolInfo, ToolResult
+from .recipes import (
+    RECIPE_SCHEMA_VERSION,
+    Postcondition,
+    Recipe,
+    RecipeError,
+    RecipeResult,
+    recipe_from_trace,
+    run_recipe,
+)
 
 __version__ = "2.6.0"
 __all__ = [
     "DEFAULT_MEMORY_PATH",
     "MACRO_SCHEMA_VERSION",
     "MEMORY_SCHEMA_VERSION",
+    "RECIPE_SCHEMA_VERSION",
     "AgentContext",
     "AgentDecision",
     "AgentMemory",
@@ -114,7 +124,11 @@ __all__ = [
     "MediaError",
     "MemoryStep",
     "Planner",
+    "Postcondition",
     "PushedMedia",
+    "Recipe",
+    "RecipeError",
+    "RecipeResult",
     "RulePlanner",
     "ScriptedPlanner",
     "ServerInfo",
@@ -129,5 +143,7 @@ __all__ = [
     "parse_tabs",
     "pick_tab",
     "push_media",
+    "recipe_from_trace",
     "run_macro",
+    "run_recipe",
 ]
