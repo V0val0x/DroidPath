@@ -826,6 +826,27 @@ fn test_trace_audit_json_validates_against_schema() {
         ]
     );
     // The checker must reject a broken document.
-    let bad = serde_json::json!({"trace":"t","calls":[{"seq":1}]});
-    assert!(std::panic::catch_unwind(|| check_schema(&schema, &bad, "$")).is_err());
+    let call = |k: &str, val: serde_json::Value| {
+        let mut c = v["calls"][0].clone();
+        if k == "extra" {
+            c["extra"] = val;
+        } else {
+            c[k] = val;
+        }
+        serde_json::json!({"trace":"t","calls":[c]})
+    };
+    let bad_docs = [
+        serde_json::json!({"trace":"t","calls":[{"seq":1}]}), // required
+        call("extra", serde_json::json!(1)),                  // additionalProperties
+        call("status", serde_json::json!("bogus")),           // enum
+        call("seq", serde_json::json!(-1)),                   // minimum
+        call("duration_ms", serde_json::json!("12")),         // type
+        call("is_error", serde_json::json!("no")),            // type
+    ];
+    for bad in &bad_docs {
+        assert!(
+            std::panic::catch_unwind(|| check_schema(&schema, bad, "$")).is_err(),
+            "validator accepted {bad}"
+        );
+    }
 }
