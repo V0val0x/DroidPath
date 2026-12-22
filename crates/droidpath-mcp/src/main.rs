@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use droidpath_core::mcp::trace_junit::render_junit;
 use droidpath_core::mcp::trace_report::{load_trace_with_stats, render_html_with, ReportMeta};
 use droidpath_core::{
     DroidPathAdbRunner, DroidPathHttpServer, DroidPathManager, DroidPathMcpServerCore,
@@ -76,6 +77,8 @@ SUBCOMMANDS:
   schemas                 Export standardized JSON tool schemas (OpenAI, Anthropic, MCP, or all)
   trace view <file.jsonl> [--out <file.html>]
                           Render a recorded trace as a self-contained HTML report (default: next to the trace, .html)
+  trace junit <file.jsonl> [--out <file.xml>]
+                          Export a recorded trace as JUnit XML (default: next to the trace, .xml)
 
 OPTIONS:
   --stdio                 Run JSON-RPC 2.0 MCP server over stdin/stdout (default)
@@ -396,9 +399,31 @@ async fn wait_for_shutdown_signal() {
 /// Handles `droidpath-mcp trace view <file.jsonl> [--out <file.html>]`.
 /// Returns the written path. Never derives the output path from trace content.
 fn run_trace_view(args: &[String]) -> Result<PathBuf, String> {
-    const USAGE: &str = "Usage: droidpath-mcp trace view <file.jsonl> [--out <file.html>]";
-    if args.first().map(String::as_str) != Some("view") {
-        return Err(USAGE.to_string());
+    run_trace_export(args, false)
+}
+
+/// Handles `droidpath-mcp trace junit <file.jsonl> [--out <file.xml>]`.
+fn run_trace_junit(args: &[String]) -> Result<PathBuf, String> {
+    run_trace_export(args, true)
+}
+
+fn run_trace_export(args: &[String], junit: bool) -> Result<PathBuf, String> {
+    let (verb, ext, usage) = if junit {
+        (
+            "junit",
+            "xml",
+            "Usage: droidpath-mcp trace junit <file.jsonl> [--out <file.xml>]",
+        )
+    } else {
+        (
+            "view",
+            "html",
+            "Usage: droidpath-mcp trace view <file.jsonl> [--out <file.html>]",
+        )
+    };
+    let usage_all = "Usage: droidpath-mcp trace view|junit <file.jsonl> [--out <file>]";
+    if args.first().map(String::as_str) != Some(verb) {
+        return Err(usage_all.to_string());
     }
     let mut input: Option<PathBuf> = None;
     let mut out: Option<PathBuf> = None;
@@ -416,19 +441,19 @@ fn run_trace_view(args: &[String]) -> Result<PathBuf, String> {
                 i += 1;
             }
             other if other.starts_with("--") => {
-                return Err(format!("Unknown argument: '{other}'\n{USAGE}"));
+                return Err(format!("Unknown argument: '{other}'\n{usage}"));
             }
             other => {
                 if input.is_some() {
-                    return Err(format!("Unexpected extra argument: '{other}'\n{USAGE}"));
+                    return Err(format!("Unexpected extra argument: '{other}'\n{usage}"));
                 }
                 input = Some(PathBuf::from(other));
             }
         }
         i += 1;
     }
-    let input = input.ok_or_else(|| format!("Missing trace file\n{USAGE}"))?;
-    let out = out.unwrap_or_else(|| input.with_extension("html"));
+    let input = input.ok_or_else(|| format!("Missing trace file\n{usage}"))?;
+    let out = out.unwrap_or_else(|| input.with_extension(ext));
     let same_file = out == input
         || matches!(
             (std::fs::canonicalize(&input), std::fs::canonicalize(&out)),
@@ -445,13 +470,17 @@ fn run_trace_view(args: &[String]) -> Result<PathBuf, String> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let html = render_html_with(
-        &loaded.events,
-        &ReportMeta {
-            title,
-            skipped: loaded.skipped,
-        },
-    );
+    let html = if junit {
+        render_junit(&loaded.events, &title)
+    } else {
+        render_html_with(
+            &loaded.events,
+            &ReportMeta {
+                title,
+                skipped: loaded.skipped,
+            },
+        )
+    };
     write_report(&out, html.as_bytes())
         .map_err(|e| format!("Cannot write report '{}': {e}", out.display()))?;
     Ok(out)
@@ -491,7 +520,11 @@ fn write_report(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("trace") {
-        return match run_trace_view(&args[2..]) {
+        let res = match args.get(2).map(String::as_str) {
+            Some("junit") => run_trace_junit(&args[2..]),
+            _ => run_trace_view(&args[2..]),
+        };
+        return match res {
             Ok(path) => {
                 println!("{}", path.display());
                 ExitCode::SUCCESS
@@ -821,6 +854,38 @@ mod tests {
     }
 
     #[cfg(unix)]
+    #[test]
+    fn usage_mentions_trace_junit() {
+        assert!(usage_text().contains("trace junit <file.jsonl> [--out <file.xml>]"));
+    }
+
+    #[test]
+    fn trace_junit_writes_owner_only_xml_and_guards_input() {
+        let d = trace_dir();
+        let t = d.join("t.jsonl");
+        std::fs::write(&t, "{\"seq\":1,\"ts\":\"2026-01-01T00:00:00Z\",\"tool\":\"a<b\",\"arguments\":{},\"is_error\":true,\"duration_ms\":1500,\"result_preview\":\"x\",\"state_before\":null,\"state_after\":null}\nnot json\n").unwrap();
+        let ts = t.to_str().unwrap();
+        let out = run_trace_junit(&vec_args(&["junit", ts])).unwrap();
+        assert_eq!(out, d.join("t.xml"));
+        let xml = std::fs::read_to_string(&out).unwrap();
+        assert!(
+            xml.contains("failures=\"1\"")
+                && xml.contains("a&lt;b")
+                && xml.contains("time=\"1.500\"")
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                std::fs::metadata(&out).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+        }
+        assert!(run_trace_junit(&vec_args(&["junit", ts, "--out", ts])).is_err());
+        assert!(run_trace_junit(&vec_args(&["view", ts])).is_err());
+        assert!(run_trace_junit(&vec_args(&["junit"])).is_err());
+    }
+
     #[test]
     fn trace_view_report_is_owner_only() {
         use std::os::unix::fs::PermissionsExt;

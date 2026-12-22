@@ -5,6 +5,7 @@ pub mod screen_text;
 pub mod settle;
 pub mod som;
 pub mod trace;
+pub mod trace_junit;
 pub mod trace_report;
 pub mod transport;
 pub mod url_guard;
