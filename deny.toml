@@ -9,7 +9,7 @@ all-features = false
 [advisories]
 version = 2
 yanked = "warn"
-unmaintained = "workspace"
+unmaintained = "all"
 ignore = []
 
 [licenses]

@@ -1,6 +1,6 @@
 # Dependency audit
 
-Last run: 2026-12-22, `cargo audit` 0.23.0 (cargo-audit-audit).
+Last run: 2026-12-22, `cargo audit` 0.23.0.
 Advisory database: RustSec, 1683 advisories, fetched on the run date.
 Lockfile: `Cargo.lock`, SHA-256
 `6dbcc3c50e948757cf5aeec7b8ff2c200646afe5f2dcfb7aa0a7dcd532811aee`
