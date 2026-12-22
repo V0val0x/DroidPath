@@ -1648,3 +1648,40 @@ test("runDoctorFixes rejects a serial starting with a dash", async () => {
   assert.equal(fixes[0].id, "serial");
   assert.equal(fixes[0].status, "failed");
 });
+
+test("doctor --fix names the chosen serial when several devices are attached", async () => {
+  const { io, calls, out } = doctorFixHarness({
+    devices: [
+      { serial: "AAA111", model: "A", isWireless: false },
+      { serial: "BBB222", model: "B", isWireless: false },
+    ],
+  });
+  assert.equal(await runCli(["doctor", "--fix"], io), 0);
+  const text = out.join("\n");
+  assert.match(text, /Using AAA111/);
+  assert.match(text, /--serial/);
+  assert.ok(calls.some((a) => a.join(" ") === "-s AAA111 forward tcp:27189 tcp:27189" || a.includes("AAA111")));
+});
+
+test("doctor --fix reports a device listing failure after a successful server start", async () => {
+  const { runDoctorFixes } = await import("../src/doctor-fix.mjs");
+  const fixes = await runDoctorFixes({
+    adbPath: "/fake/adb",
+    devices: [],
+    serverError: true,
+    port: 27189,
+    tcpReachable: false,
+    serial: null,
+    execAdb: () => "",
+    listDevices: () => {
+      throw new Error("boom");
+    },
+    checkTcpPort: async () => false,
+    platform: "darwin",
+  });
+  const text = fixes.map((f) => f.message).join("\n");
+  assert.equal(fixes[0].id, "adb-server");
+  assert.equal(fixes[0].status, "applied");
+  assert.doesNotMatch(text, /Could not start/);
+  assert.match(text, /listing devices failed: boom/);
+});

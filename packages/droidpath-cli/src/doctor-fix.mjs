@@ -1,7 +1,7 @@
-// Safe, reversible fixes for `droidpath doctor --fix`.
-//
 import { validateSerial } from "./adb.mjs";
 
+// Safe, reversible fixes for `droidpath doctor --fix`.
+//
 // Allowed actions: start the adb server, set an adb forward for the daemon
 // port. Everything else is printed as a command for the user to run.
 // Nothing here installs packages, changes device settings, or confirms
@@ -58,19 +58,29 @@ export async function runDoctorFixes({
   if (serverError) {
     try {
       execAdb(["start-server"]);
-      currentDevices = listDevices();
-      fixes.push({
-        id: "adb-server",
-        status: "applied",
-        message: "Started the adb server.",
-        command: "adb start-server",
-      });
     } catch (error) {
       fixes.push({
         id: "adb-server",
         status: "failed",
         message: `Could not start the adb server: ${error.message}`,
         command: "adb start-server",
+      });
+      return fixes;
+    }
+    fixes.push({
+      id: "adb-server",
+      status: "applied",
+      message: "Started the adb server.",
+      command: "adb start-server",
+    });
+    try {
+      currentDevices = listDevices();
+    } catch (error) {
+      fixes.push({
+        id: "device-list",
+        status: "failed",
+        message: `Started the adb server, but listing devices failed: ${error.message}`,
+        command: "adb devices -l",
       });
       return fixes;
     }
@@ -102,6 +112,14 @@ export async function runDoctorFixes({
   }
 
   const target = serial || currentDevices[0].serial;
+  if (!serial && currentDevices.length > 1) {
+    fixes.push({
+      id: "device-choice",
+      status: "manual",
+      message: `Several devices are attached and no --serial was given. Using ${target}. Pass --serial <serial> to pick another, so the adb forward does not replace another phone's.`,
+      command: "adb devices -l",
+    });
+  }
   if (!validateSerial(target)) {
     fixes.push({
       id: "serial",

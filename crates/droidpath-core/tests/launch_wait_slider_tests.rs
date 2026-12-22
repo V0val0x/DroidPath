@@ -380,9 +380,16 @@ async fn launch_app_hazard_gate_passes_once_confirmed() {
 
     call.insert("confirmed".into(), json!(true));
     let allowed = core.execute_tool("android_launch_app", &call).await;
-    assert_ne!(
-        status(&allowed.text),
-        json!("requires_confirmation"),
+    // Past the gate the launch reaches adb, which is disabled in this mock
+    // setup, so the real result is the adb-disabled error, not a confirmation prompt.
+    assert!(allowed.is_error, "{}", allowed.text);
+    assert!(
+        allowed.text.contains("local adb dispatch is disabled"),
+        "{}",
+        allowed.text
+    );
+    assert!(
+        !allowed.text.contains("requires_confirmation"),
         "{}",
         allowed.text
     );
