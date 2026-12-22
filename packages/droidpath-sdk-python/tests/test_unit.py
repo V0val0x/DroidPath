@@ -22,6 +22,7 @@ from droidpath import (
 )
 
 FAKE_SERVER = Path(__file__).parent / "fake_mcp_server.py"
+EXAMPLES_DIR = Path(__file__).resolve().parents[1] / "examples"
 
 
 @pytest.fixture()
@@ -339,3 +340,20 @@ def test_screen_info_call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     assert [c["name"] for c in calls] == ["android_get_screen_info"] * 2
     assert calls[0]["arguments"] == {}
     assert calls[1]["arguments"] == {"device_serial": "emu-1"}
+
+
+def test_basic_example_wait_for_label_cycle(fake_client: DroidPathClient) -> None:
+    sys.path.insert(0, str(EXAMPLES_DIR))
+    try:
+        from basic import wait_for_label_cycle  # type: ignore[import-not-found]
+    finally:
+        sys.path.remove(str(EXAMPLES_DIR))
+
+    result = wait_for_label_cycle(fake_client, "Night Light")
+    assert result.tool_name == "android_wait_for"
+    assert isinstance(result.data, dict)
+    assert result.data["echo"] == {
+        "text": "Night Light",
+        "state": "disappeared",
+        "timeout_ms": 3000,
+    }

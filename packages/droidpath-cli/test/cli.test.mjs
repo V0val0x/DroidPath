@@ -307,6 +307,11 @@ test("runCli --version, --help, and doctor --json succeed cleanly", async () => 
   assert.equal(lines[0], `droidpath ${pkgVersion}`);
 
   lines.length = 0;
+  io.doctor = {
+    resolveAdbPath: () => "/fake/adb",
+    listDevices: () => [],
+    checkTcpPort: async () => false,
+  };
   assert.equal(await runCli(["doctor", "--json"], io), 0);
   const report = JSON.parse(lines.join("\n"));
   assert.equal(report.cliVersion, pkgVersion);
@@ -1550,7 +1555,7 @@ test("doctor --fix is a no-op when the daemon is already reachable", async () =>
 
 test("doctor --fix prints install guidance and runs nothing when adb is missing", async () => {
   const { io, calls, out } = doctorFixHarness({ noAdb: true, platform: "darwin" });
-  assert.equal(await runCli(["doctor", "--fix"], io), 0);
+  assert.equal(await runCli(["doctor", "--fix"], io), 1);
   assert.deepEqual(calls, []);
   assert.match(out.join("\n"), /brew install --cask android-platform-tools/);
 });
@@ -1684,4 +1689,57 @@ test("doctor --fix reports a device listing failure after a successful server st
   assert.equal(fixes[0].status, "applied");
   assert.doesNotMatch(text, /Could not start/);
   assert.match(text, /listing devices failed: boom/);
+});
+
+// ---- adb missing from PATH ----
+
+function runCliProcess(args) {
+  const emptyBin = mkdtempSync(path.join(os.tmpdir(), "droidpath-nopath-"));
+  const home = mkdtempSync(path.join(os.tmpdir(), "droidpath-nohome-"));
+  const cli = path.join(__testDir, "..", "bin", "droidpath.mjs");
+  const env = {
+    PATH: emptyBin,
+    HOME: home,
+    USERPROFILE: home,
+    DROIDPATH_ADB_PATH_ONLY: "1",
+    DROIDPATH_HOME: home,
+  };
+  return execFileAsync(process.execPath, [cli, ...args], { env, timeout: 20000 })
+    .then((r) => ({ code: 0, ...r }))
+    .catch((e) => ({ code: e.code, stdout: e.stdout || "", stderr: e.stderr || "" }))
+    .finally(() => {
+      rmSync(emptyBin, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    });
+}
+
+const ADB_HINT_RE = /adb[\s\S]*brew install --cask android-platform-tools[\s\S]*apt install[\s\S]*winget install Google\.PlatformTools/;
+
+test("droidpath start exits 1 with an adb install hint per platform when adb is not on PATH", async () => {
+  const r = await runCliProcess(["start"]);
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, ADB_HINT_RE);
+});
+
+test("droidpath doctor exits 1 with an adb install hint per platform when adb is not on PATH", async () => {
+  const r = await runCliProcess(["doctor"]);
+  assert.equal(r.code, 1);
+  assert.match(r.stdout, /ADB:\s+❌ Not found/);
+  assert.match(r.stderr, ADB_HINT_RE);
+});
+
+test("droidpath doctor --fix still prints fix guidance and exits 1 when adb is missing", async () => {
+  const r = await runCliProcess(["doctor", "--fix"]);
+  assert.equal(r.code, 1);
+  assert.match(r.stdout, /Fix:/);
+});
+
+test("resolveAdbPath with DROIDPATH_ADB_PATH_ONLY ignores fixed platform locations", async () => {
+  const { resolveAdbPath } = await import("../src/adb.mjs");
+  const empty = mkdtempSync(path.join(os.tmpdir(), "droidpath-empty-"));
+  try {
+    assert.equal(resolveAdbPath({ PATH: empty, DROIDPATH_ADB_PATH_ONLY: "1" }, "darwin"), null);
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
 });

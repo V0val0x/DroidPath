@@ -55,6 +55,14 @@ client.open_url("https://example.com")
 client.screen_info()
 ```
 
+Wait for a label to appear and then disappear, instead of sleeping
+(`examples/basic.py`):
+
+```python
+client.wait_for("Night Light", state="appeared", timeout_ms=3000).require_ok()
+client.wait_for("Night Light", state="disappeared", timeout_ms=3000).require_ok()
+```
+
 Every method returns a `ToolResult`:
 
 ```python

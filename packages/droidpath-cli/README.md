@@ -54,6 +54,33 @@ changes device settings, or confirms hazardous actions. If adb is missing,
 no device is attached, or the daemon is not on the device, it prints the
 exact command or steps for you to run.
 
+## What `droidpath doctor` checks
+
+`droidpath doctor` is read-only. It runs the seven checks below and prints one line per check
+(`--json` prints the same data as a report). Only a missing adb changes the exit code: it exits `1`
+and prints the install hint on stderr. Every other result is informational and the exit code stays `0`.
+
+| Check | Input | Pass | Fail |
+| --- | --- | --- | --- |
+| ADB | `DROIDPATH_ADB_PATH`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, the usual SDK and Homebrew locations, then `PATH` | `ADB:           ✅ <path>` | `ADB:           ❌ Not found`, exit code 1 |
+| Devices | `adb devices -l`, run only when adb was found | `Devices:       ✅ <model> (<serial>), ...` | `Devices:       ⚠️ None attached` (also shown when the adb server is not running) |
+| Daemon JAR | `--jar`, `DROIDPATH_DAEMON_JAR`, `$DROIDPATH_HOME/share`, the bundled `assets/android-daemon.jar`, then `~/.droidpath/share`; in a clone also `android-daemon/build/dist/android-daemon.jar` | `Daemon JAR:    ✅ <path>` | `Daemon JAR:    ❌ Missing` |
+| Daemon port | A ping on `127.0.0.1:<--daemon-port>` (default 27189) that must get a JSON reply | `Daemon :27189:  ✅ Reachable` | ``Daemon :27189:  ⚠️ Offline (run `droidpath start`)`` |
+| MCP Binary | `DROIDPATH_MCP_BIN`, `$DROIDPATH_HOME/bin`, `~/.droidpath/bin`, `target/release` and `target/debug` in a clone, then `PATH` | `MCP Binary:    ✅ <path>` | `MCP Binary:    ⚠️ Not installed (auto-downloads on first `mcp` run)` |
+| Desktop HUD | The optional Tauri v2 app: `/Applications/DroidPath.app` on macOS, `$DROIDPATH_HOME/bin` and `~/.droidpath/bin` on Windows and Linux, and `target/release` in a clone (`PATH` is not searched) | `Desktop HUD:   ✅ <path>` | `Desktop HUD:   ℹ️ Optional (Tauri v2 app)` |
+| Spatial Graph | `--graph-path`, else `$DROIDPATH_HOME/shadow_graph.json`, else `~/.droidpath/shadow_graph.json` | `Spatial Graph: ✅ <path>` | `Spatial Graph: ℹ️ Will be created at <path>` |
+
+`doctor --json` also reports whether the MCP config file exists for Cursor, Claude Desktop, Claude Code,
+Gemini CLI, Antigravity, LM Studio and the local-AI bundle (`mcpConfigs`). The text output does not print these.
+
+`DROIDPATH_ADB_PATH_ONLY=1` makes the ADB check search `PATH` only and skip the fixed locations above. It is meant for tests.
+
+### `--fix`
+
+`droidpath doctor --fix` runs the checks above and then adds a `Fix:` section. It only starts the adb
+server and sets the `adb forward` for the daemon port, and prints the command for everything else.
+With no adb it prints the install command for your platform and runs nothing. It still exits `1`.
+
 ## Exporting a recorded macro as a test
 
 `droidpath export-test` forwards its arguments unchanged to the Python SDK

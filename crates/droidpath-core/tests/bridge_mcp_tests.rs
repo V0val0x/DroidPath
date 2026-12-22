@@ -612,3 +612,43 @@ async fn test_live_http_sse_server_auth_ipv6_host_negative_cl_and_sse_roundtrip(
     http.stop().await;
     let _ = tokio::fs::remove_dir_all(&tmp_dir).await;
 }
+
+fn schema_tool_names(file: &str) -> std::collections::BTreeSet<String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../schemas")
+        .join(file);
+    let raw = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {file}: {e}"));
+    let json: serde_json::Value = serde_json::from_str(&raw).expect("valid json");
+    let list = json
+        .as_array()
+        .or_else(|| json.get("tools").and_then(|t| t.as_array()))
+        .unwrap_or_else(|| panic!("{file}: no tool array"));
+    list.iter()
+        .map(|t| {
+            t.get("name")
+                .or_else(|| t.get("function").and_then(|f| f.get("name")))
+                .and_then(|n| n.as_str())
+                .unwrap_or_else(|| panic!("{file}: tool without name"))
+                .to_string()
+        })
+        .collect()
+}
+
+#[test]
+fn test_schema_files_expose_identical_tool_names() {
+    let openai = schema_tool_names("openai-tools.json");
+    let anthropic = schema_tool_names("anthropic-tools.json");
+    let mcp = schema_tool_names("mcp-tools.json");
+    assert_eq!(mcp.len(), 15, "mcp-tools.json should expose 15 tools");
+    for (name, set) in [
+        ("openai-tools.json", &openai),
+        ("anthropic-tools.json", &anthropic),
+    ] {
+        let missing: Vec<_> = mcp.difference(set).collect();
+        let extra: Vec<_> = set.difference(&mcp).collect();
+        assert!(
+            missing.is_empty() && extra.is_empty(),
+            "{name} differs from mcp-tools.json: missing {missing:?}, extra {extra:?}"
+        );
+    }
+}

@@ -117,6 +117,16 @@ One command, no API key, no LLM. Method: per screen the daemon is stopped, the a
 launched with `am start -S`, `uiautomator dump` is read, the daemon is started and the
 compact tree is read **without relaunching the app**, so both describe the same screen.
 
+The JSON result also records where it ran, read through adb at the start of the run. These fields sit beside the existing `serial` field:
+
+| Field | Source | If adb cannot supply it |
+|---|---|---|
+| `device_model` | `adb shell getprop ro.product.model` | `null` |
+| `android_version` | `adb shell getprop ro.build.version.release` | `null` |
+| `adb_version` | `adb version`: protocol line and build `Version X` line (when present), joined with a space | `null` |
+
+Example: `ANDROID_SERIAL=emulator-5554 python3 benchmarks/free/free_bench.py`
+
 | Metric | Last run (2026-12-08, emulator-5554) |
 |---|---|
 | Tree fidelity (Settings / Wi-Fi / Contacts / Calendar) | 1.0 / 0.938 / 0.933 / 1.0 |

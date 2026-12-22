@@ -1,7 +1,7 @@
 import "./styles.css";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { renderSpatialGraphSvg } from "./graph-view";
+import { fitGraphToViewport, isFitShortcut, renderSpatialGraphSvg } from "./graph-view";
 import { applyRoute, IDLE_ROUTE, reduceRoute } from "./route-highlight";
 import { version } from "../package.json";
 import {
@@ -487,6 +487,13 @@ mirrorStage.addEventListener("keydown", (e) => {
   } else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
     void invoke("inject_text", { text: e.key, pressEnter: false });
   }
+});
+
+// F fits the whole graph in the viewport (ignored while typing or with a modifier held).
+document.addEventListener("keydown", (e) => {
+  if (mirrorStage.contains(e.target as Node) || !isFitShortcut(e)) return;
+  e.preventDefault();
+  fitGraphToViewport(graphSvg);
 });
 
 // UI Button Bindings

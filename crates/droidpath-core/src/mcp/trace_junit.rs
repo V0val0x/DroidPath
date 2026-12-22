@@ -30,7 +30,7 @@ pub fn escape_xml(s: &str) -> String {
     out
 }
 
-fn skip_status(e: &TraceEvent) -> Option<&'static str> {
+pub(crate) fn skip_status(e: &TraceEvent) -> Option<&'static str> {
     let preview = e.result_preview.trim();
     // Prefer the JSON `status` field; the preview may be cut, so also accept the
     // compact `"status":"<word>"` form (optional spaces). A bare word only counts

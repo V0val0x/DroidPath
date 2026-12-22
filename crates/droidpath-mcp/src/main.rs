@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use droidpath_core::mcp::trace_audit::{render_audit_csv, render_audit_json};
 use droidpath_core::mcp::trace_junit::render_junit;
 use droidpath_core::mcp::trace_report::{load_trace_with_stats, render_html_with, ReportMeta};
 use droidpath_core::{
@@ -79,6 +80,8 @@ SUBCOMMANDS:
                           Render a recorded trace as a self-contained HTML report (default: next to the trace, .html)
   trace junit <file.jsonl> [--out <file.xml>]
                           Export a recorded trace as JUnit XML (default: next to the trace, .xml)
+  trace export <file.jsonl> [--format json|csv] [--out <file>]
+                          Export a recorded trace as a flat audit table: seq, timestamp, tool, duration, status (default: json, next to the trace, .audit.json)
 
 OPTIONS:
   --stdio                 Run JSON-RPC 2.0 MCP server over stdin/stdout (default)
@@ -399,32 +402,49 @@ async fn wait_for_shutdown_signal() {
 /// Handles `droidpath-mcp trace view <file.jsonl> [--out <file.html>]`.
 /// Returns the written path. Never derives the output path from trace content.
 fn run_trace_view(args: &[String]) -> Result<PathBuf, String> {
-    run_trace_export(args, false)
+    run_trace_export(args, TraceKind::View)
 }
 
 /// Handles `droidpath-mcp trace junit <file.jsonl> [--out <file.xml>]`.
 fn run_trace_junit(args: &[String]) -> Result<PathBuf, String> {
-    run_trace_export(args, true)
+    run_trace_export(args, TraceKind::Junit)
 }
 
-fn run_trace_export(args: &[String], junit: bool) -> Result<PathBuf, String> {
-    let (verb, ext, usage) = if junit {
-        (
+/// Handles `droidpath-mcp trace export <file.jsonl> [--format json|csv] [--out <file>]`.
+fn run_trace_audit(args: &[String]) -> Result<PathBuf, String> {
+    run_trace_export(args, TraceKind::Audit)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum TraceKind {
+    View,
+    Junit,
+    Audit,
+}
+
+fn run_trace_export(args: &[String], kind: TraceKind) -> Result<PathBuf, String> {
+    let (verb, mut ext, usage) = match kind {
+        TraceKind::Junit => (
             "junit",
             "xml",
             "Usage: droidpath-mcp trace junit <file.jsonl> [--out <file.xml>]",
-        )
-    } else {
-        (
+        ),
+        TraceKind::View => (
             "view",
             "html",
             "Usage: droidpath-mcp trace view <file.jsonl> [--out <file.html>]",
-        )
+        ),
+        TraceKind::Audit => (
+            "export",
+            "audit.json",
+            "Usage: droidpath-mcp trace export <file.jsonl> [--format json|csv] [--out <file>]",
+        ),
     };
-    let usage_all = "Usage: droidpath-mcp trace view|junit <file.jsonl> [--out <file>]";
+    let usage_all = "Usage: droidpath-mcp trace view|junit|export <file.jsonl> [--out <file>]";
     if args.first().map(String::as_str) != Some(verb) {
         return Err(usage_all.to_string());
     }
+    let mut csv = false;
     let mut input: Option<PathBuf> = None;
     let mut out: Option<PathBuf> = None;
     let mut i = 1;
@@ -440,6 +460,14 @@ fn run_trace_export(args: &[String], junit: bool) -> Result<PathBuf, String> {
                 out = Some(PathBuf::from(raw));
                 i += 1;
             }
+            "--format" if kind == TraceKind::Audit => {
+                match args.get(i + 1).map(String::as_str) {
+                    Some("json") => csv = false,
+                    Some("csv") => csv = true,
+                    _ => return Err(format!("--format must be json or csv\n{usage}")),
+                }
+                i += 1;
+            }
             other if other.starts_with("--") => {
                 return Err(format!("Unknown argument: '{other}'\n{usage}"));
             }
@@ -453,6 +481,9 @@ fn run_trace_export(args: &[String], junit: bool) -> Result<PathBuf, String> {
         i += 1;
     }
     let input = input.ok_or_else(|| format!("Missing trace file\n{usage}"))?;
+    if csv {
+        ext = "audit.csv";
+    }
     let out = out.unwrap_or_else(|| input.with_extension(ext));
     let same_file = out == input
         || matches!(
@@ -470,16 +501,17 @@ fn run_trace_export(args: &[String], junit: bool) -> Result<PathBuf, String> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let html = if junit {
-        render_junit(&loaded.events, &title)
-    } else {
-        render_html_with(
+    let html = match kind {
+        TraceKind::Junit => render_junit(&loaded.events, &title),
+        TraceKind::Audit if csv => render_audit_csv(&loaded.events),
+        TraceKind::Audit => render_audit_json(&loaded.events, &title),
+        TraceKind::View => render_html_with(
             &loaded.events,
             &ReportMeta {
                 title,
                 skipped: loaded.skipped,
             },
-        )
+        ),
     };
     write_report(&out, html.as_bytes())
         .map_err(|e| format!("Cannot write report '{}': {e}", out.display()))?;
@@ -522,6 +554,7 @@ async fn main() -> ExitCode {
     if args.get(1).map(String::as_str) == Some("trace") {
         let res = match args.get(2).map(String::as_str) {
             Some("junit") => run_trace_junit(&args[2..]),
+            Some("export") => run_trace_audit(&args[2..]),
             _ => run_trace_view(&args[2..]),
         };
         return match res {
@@ -856,6 +889,47 @@ mod tests {
     #[test]
     fn usage_mentions_trace_junit() {
         assert!(usage_text().contains("trace junit <file.jsonl> [--out <file.xml>]"));
+    }
+
+    #[test]
+    fn usage_mentions_trace_export() {
+        assert!(
+            usage_text().contains("trace export <file.jsonl> [--format json|csv] [--out <file>]")
+        );
+    }
+
+    #[test]
+    fn trace_export_writes_json_and_csv_owner_only_and_guards_input() {
+        let d = trace_dir();
+        let t = d.join("t.jsonl");
+        std::fs::write(&t, "{\"seq\":1,\"ts\":\"2026-01-01T00:00:00Z\",\"tool\":\"=a,b\",\"arguments\":{\"k\":\"ARGS\"},\"is_error\":true,\"duration_ms\":15,\"result_preview\":\"PREVIEW\",\"state_before\":null,\"state_after\":null}\nnot json\n").unwrap();
+        let ts = t.to_str().unwrap();
+        let j = run_trace_audit(&vec_args(&["export", ts])).unwrap();
+        assert_eq!(j, d.join("t.audit.json"));
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&j).unwrap()).unwrap();
+        assert_eq!(v["calls"][0]["status"], "error");
+        assert_eq!(v["calls"][0]["duration_ms"], 15);
+        let c = run_trace_audit(&vec_args(&["export", ts, "--format", "csv"])).unwrap();
+        assert_eq!(c, d.join("t.audit.csv"));
+        let csv = std::fs::read_to_string(&c).unwrap();
+        assert!(csv.contains("\"'=a,b\""), "{csv}");
+        assert!(!csv.contains("ARGS") && !csv.contains("PREVIEW"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            for p in [&j, &c] {
+                assert_eq!(
+                    std::fs::metadata(p).unwrap().permissions().mode() & 0o777,
+                    0o600
+                );
+            }
+        }
+        assert!(run_trace_audit(&vec_args(&["export", ts, "--out", ts])).is_err());
+        assert!(run_trace_audit(&vec_args(&["export", ts, "--format", "xml"])).is_err());
+        assert!(run_trace_audit(&vec_args(&["export", ts, "--format"])).is_err());
+        assert!(run_trace_audit(&vec_args(&["junit", ts])).is_err());
+        assert!(run_trace_junit(&vec_args(&["junit", ts, "--format", "csv"])).is_err());
     }
 
     #[test]

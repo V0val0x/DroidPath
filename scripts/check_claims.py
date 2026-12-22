@@ -11,9 +11,12 @@ Rules:
    ``docs/benchmarks.md``.
 
 Usage: python scripts/check_claims.py README.md README_RU.md docs/*.md docs/index.html
+Add --json to print a JSON list of {path, line, message} objects instead of text.
+With several files the output is one combined list; entries are told apart by `path`.
 Exit code 1 if any violation is found. Standard library only.
 """
 import html
+import json
 import re
 import sys
 from typing import List, NamedTuple
@@ -112,18 +115,22 @@ def find_violations(text: str, path: str) -> List[Violation]:
 
 
 def main(argv: List[str]) -> int:
-    paths = argv if argv else []
+    as_json = "--json" in argv
+    paths = [a for a in argv if a != "--json"]
     if not paths:
-        print("usage: check_claims.py FILE...", file=sys.stderr)
+        print("usage: check_claims.py [--json] FILE...", file=sys.stderr)
         return 2
-    total = 0
+    found: List[Violation] = []
     for p in paths:
         with open(p, encoding="utf-8") as fh:
             text = fh.read()
-        for v in find_violations(text, p):
+        found.extend(find_violations(text, p))
+    if as_json:
+        print(json.dumps([v._asdict() for v in found], ensure_ascii=False, indent=2))
+    else:
+        for v in found:
             print(f"{v.path}:{v.line}: {v.message}")
-            total += 1
-    return 1 if total else 0
+    return 1 if found else 0
 
 
 if __name__ == "__main__":

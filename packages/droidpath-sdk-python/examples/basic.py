@@ -9,7 +9,13 @@ from __future__ import annotations
 
 import json
 
-from droidpath import DroidPathClient
+from droidpath import DroidPathClient, ToolResult
+
+
+def wait_for_label_cycle(client: DroidPathClient, label: str) -> ToolResult:
+    """Wait for ``label`` to appear, then to disappear, instead of sleeping."""
+    client.wait_for(label, state="appeared", timeout_ms=3000).require_ok()
+    return client.wait_for(label, state="disappeared", timeout_ms=3000).require_ok()
 
 
 def main() -> None:
@@ -31,6 +37,8 @@ def main() -> None:
         print("navigation:", result.status or result.text)
         if result.is_error:
             result.require_ok()
+
+        wait_for_label_cycle(client, "Night Light")
 
 
 if __name__ == "__main__":

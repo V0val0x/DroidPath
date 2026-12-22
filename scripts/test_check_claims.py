@@ -111,3 +111,45 @@ def test_scans_html_assets_for_forbidden_phrases():
     html_text = "<div>Sub-millisecond accessibility streaming</div>\n<b>0.32&nbsp;ms</b>\n"
     found = check_claims.find_violations(html_text, "assets/social-card.html")
     assert [v.line for v in found] == [1, 2]
+
+
+def _json_run(tmp_path, capsys, name, text):
+    import json
+    f = tmp_path / name
+    f.write_text(text)
+    code = check_claims.main(["--json", str(f)])
+    return code, json.loads(capsys.readouterr().out), str(f)
+
+
+def test_json_clean_input(tmp_path, capsys):
+    code, data, _ = _json_run(tmp_path, capsys, "README.md", "Fast and small.\n")
+    assert code == 0
+    assert data == []
+
+
+def test_json_forbidden_phrase(tmp_path, capsys):
+    code, data, path = _json_run(tmp_path, capsys, "notes.md", "ok\nSub-millisecond reads\n")
+    assert code == 1
+    assert len(data) == 1
+    assert data[0]["path"] == path
+    assert data[0]["line"] == 2
+    assert data[0]["message"]
+
+
+def test_json_latency_without_log_link(tmp_path, capsys):
+    code, data, _ = _json_run(tmp_path, capsys, "README.md", "Reads take 37 ms.\n")
+    assert code == 1
+    assert [d["line"] for d in data] == [1]
+    assert set(data[0]) == {"path", "line", "message"}
+    assert data[0]["message"]
+
+
+def test_json_two_files_combined_list(tmp_path, capsys):
+    import json
+    a = tmp_path / "README.md"
+    a.write_text("Reads take 5 ms.\n")
+    b = tmp_path / "notes.md"
+    b.write_text("ok\nok\n7,575 things\n")
+    assert check_claims.main(["--json", str(a), str(b)]) == 1
+    data = json.loads(capsys.readouterr().out)
+    assert sorted((d["path"], d["line"]) for d in data) == sorted([(str(a), 1), (str(b), 3)])

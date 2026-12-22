@@ -1,11 +1,11 @@
 # Good first issues
 
-Twelve small, self-contained tasks. Comment on the issue before you start so
+Twelve small, self-contained tasks (those marked done are already merged). Comment on the issue before you start so
 two people do not take the same one. Read CONTRIBUTING.md first.
 
 Sizes: S is about 2 to 4 hours, M is about a day, L is two days or more.
 
-## 1. CLI: clear error when adb is missing
+## 1. CLI: clear error when adb is missing (done 2026-12-22)
 
 **Goal:** When `adb` is not on PATH, `droidpath start` and `droidpath doctor`
 should print an install hint and exit 1 instead of failing inside a subprocess.
@@ -21,7 +21,7 @@ should print an install hint and exit 1 instead of failing inside a subprocess.
 
 **Size:** S
 
-## 2. CLI: document every doctor check
+## 2. CLI: document every doctor check (done 2026-12-22)
 
 **Goal:** `droidpath doctor` checks several things. The README should list each
 check, what it inspects and what a failure looks like.
@@ -37,7 +37,7 @@ check, what it inspects and what a failure looks like.
 
 **Size:** S
 
-## 3. SDK: add an android_wait_for example
+## 3. SDK: add an android_wait_for example (done 2026-12-22)
 
 **Goal:** Show how to wait for a label to appear and then disappear, instead of
 sleeping or assuming the screen changed.
@@ -54,7 +54,7 @@ sleeping or assuming the screen changed.
 
 **Size:** S
 
-## 4. SDK: test macro parameter validation
+## 4. SDK: test macro parameter validation (done 2026-12-22)
 
 **Goal:** `MacroParameter` already rejects bad names. Add tests so the rules do
 not regress.
@@ -71,7 +71,7 @@ not regress.
 
 **Size:** S
 
-## 5. Core: deterministic A* tie-breaking
+## 5. Core: deterministic A* tie-breaking (done 2026-12-22)
 
 **Goal:** Two routes with the same cost should always return the same path.
 
@@ -86,7 +86,7 @@ not regress.
 
 **Size:** M
 
-## 6. Core: PII regression tests for redact_pii
+## 6. Core: PII regression tests for redact_pii (done 2026-12-22)
 
 **Goal:** Lock down card numbers and OTP codes at string edges, including
 adjacent digits, separators and Unicode spaces.
@@ -103,7 +103,7 @@ adjacent digits, separators and Unicode spaces.
 
 **Size:** S
 
-## 7. Benchmarks: record device metadata in the free benchmark
+## 7. Benchmarks: record device metadata in the free benchmark (done 2026-12-22)
 
 **Goal:** A free benchmark run should say what it ran on: device model, Android
 version and adb version.
@@ -119,7 +119,7 @@ version and adb version.
 
 **Size:** S
 
-## 8. Claims check: add JSON output
+## 8. Claims check: add JSON output (done 2026-12-22)
 
 **Goal:** CI and editors should be able to consume `check_claims.py` output as
 JSON without parsing text.
@@ -135,7 +135,7 @@ JSON without parsing text.
 
 **Size:** S
 
-## 9. Schemas: test tool-name parity across the three files
+## 9. Schemas: test tool-name parity across the three files (done 2026-12-22)
 
 **Goal:** The checked-in OpenAI, Anthropic and MCP schema files should expose
 the same 15 tool names.
@@ -170,7 +170,7 @@ not hardcoded English.
 
 **Size:** S
 
-## 11. Desktop HUD: keyboard shortcut to fit the graph
+## 11. Desktop HUD: keyboard shortcut to fit the graph (done 2026-12-22)
 
 **Goal:** Pressing F should fit the whole graph in the viewport.
 
@@ -186,7 +186,7 @@ not hardcoded English.
 
 **Size:** M
 
-## 12. Relay: reject a wrong device token with a clear error
+## 12. Relay: reject a wrong device token with a clear error (done 2026-12-22)
 
 **Goal:** A device that connects with the wrong token should get one clear
 error, not a retry loop with no reason.

@@ -2580,3 +2580,32 @@ fn a_row_description_is_no_match_for_the_row_it_mentions() {
     assert!(row("Display, interaction, audio") < 500);
     assert!(row("Display") >= 1000);
 }
+
+#[test]
+fn test_redact_pii_edge_cases_cards_and_otp() {
+    let r = ScreenLayoutHasher::redact_pii;
+    // Luhn-valid test PANs (published test numbers) at string edges and with separators.
+    assert_eq!(r("4111111111111111"), "<CARD>");
+    assert_eq!(r("4111 1111 1111 1111"), "<CARD>");
+    assert_eq!(r("4111-1111-1111-1111"), "<CARD>");
+    assert_eq!(r("4111\u{00A0}1111\u{00A0}1111\u{00A0}1111"), "<CARD>");
+    assert_eq!(r("(4111 1111 1111 1111)"), "(<CARD>)");
+    // Luhn-invalid card-like numbers stay as they are.
+    assert_eq!(r("4111 1111 1111 1112"), "4111 1111 1111 1112");
+    assert_eq!(r("4111111111111112"), "4111111111111112");
+    // A digit run longer than 19 is not a card.
+    assert_eq!(r("41111111111111119999"), "41111111111111119999");
+    // 6 digit OTP, with markers on either side and at the string edges.
+    assert_eq!(r("code 123456"), "code <OTP>");
+    assert_eq!(r("123456 is your code"), "<OTP> is your code");
+    assert_eq!(r("OTP: 123456"), "OTP: <OTP>");
+    // OTP with spaces or a dash.
+    assert_eq!(r("code 123 456"), "code <OTP>");
+    assert_eq!(r("code 123-456"), "code <OTP>");
+    // A 6 digit number with no marker is left alone.
+    assert_eq!(r("123456"), "123456");
+    assert_eq!(r("Total 123456"), "Total 123456");
+    // Empty and digit-free input.
+    assert_eq!(r(""), "");
+    assert_eq!(r("no digits"), "no digits");
+}

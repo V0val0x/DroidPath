@@ -168,3 +168,101 @@ export function renderSpatialGraphSvg(
     svg.appendChild(g);
   }
 }
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface ViewBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Radius of a node plus room for its label below it. */
+const FIT_NODE_RADIUS = 15;
+const FIT_LABEL_EXTRA = 14;
+
+/**
+ * Pure fit transform: the viewBox that shows every point, with `margin` of room on all sides
+ * (plus node/label extent), centred, keeping the viewport aspect ratio. Returns `fallback` when
+ * there is nothing to fit.
+ */
+export function fitViewBox(
+  points: Point[],
+  viewport: { width: number; height: number },
+  fallback: ViewBox,
+  margin = 16
+): ViewBox {
+  if (!Number.isFinite(viewport.width) || !Number.isFinite(viewport.height)) return fallback;
+  if (viewport.width <= 0 || viewport.height <= 0) return fallback;
+  points = points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  if (points.length === 0) return fallback;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of points) {
+    minX = Math.min(minX, p.x);
+    minY = Math.min(minY, p.y);
+    maxX = Math.max(maxX, p.x);
+    maxY = Math.max(maxY, p.y);
+  }
+  minX -= FIT_NODE_RADIUS + margin;
+  minY -= FIT_NODE_RADIUS + margin;
+  maxX += FIT_NODE_RADIUS + margin;
+  maxY += FIT_NODE_RADIUS + FIT_LABEL_EXTRA + margin;
+  const aspect = viewport.width / viewport.height;
+  let width = maxX - minX;
+  let height = maxY - minY;
+  if (width / height < aspect) width = height * aspect;
+  else height = width / aspect;
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  return { x: cx - width / 2, y: cy - height / 2, width, height };
+}
+
+/** Node centres of the rendered graph, read from the `translate(x, y)` of each `.graph-node`. */
+export function graphNodePoints(svg: SVGSVGElement): Point[] {
+  const points: Point[] = [];
+  svg.querySelectorAll<SVGGElement>("g.graph-node").forEach((g) => {
+    const m = /translate\(\s*(-?[\d.]+)[ ,]+\s*(-?[\d.]+)\s*\)/.exec(
+      g.getAttribute("transform") ?? ""
+    );
+    if (m) points.push({ x: Number(m[1]), y: Number(m[2]) });
+  });
+  return points;
+}
+
+/** Fit the whole rendered graph into the SVG viewport. */
+export function fitGraphToViewport(svg: SVGSVGElement): void {
+  const rect = svg.getBoundingClientRect();
+  const box = fitViewBox(
+    graphNodePoints(svg),
+    { width: rect.width, height: rect.height },
+    { x: 0, y: 0, width: 420, height: 280 }
+  );
+  svg.setAttribute("viewBox", `${box.x.toFixed(1)} ${box.y.toFixed(1)} ${box.width.toFixed(1)} ${box.height.toFixed(1)}`);
+}
+
+export interface ShortcutKeyEvent {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  target: EventTarget | { tagName?: string; isContentEditable?: boolean } | null;
+}
+
+/** True for a bare F press that is not aimed at a text input, textarea, select or editable element. */
+export function isFitShortcut(e: ShortcutKeyEvent): boolean {
+  if (e.key !== "f" && e.key !== "F") return false;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+  const t = e.target as { tagName?: string; isContentEditable?: boolean } | null;
+  const tag = (t?.tagName ?? "").toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return false;
+  if (t?.isContentEditable) return false;
+  return true;
+}
