@@ -294,6 +294,10 @@ impl AStarPathfinder {
             h
         };
 
+        // Tie-break rule (keeps equal-cost routes reproducible): the heap pops the lowest
+        // f_score, then lowest h_score, then fewest hops, then the lowest vertex hash. Outgoing
+        // edges are pre-sorted by (action_signature, to_hash, id), and a later arrival with an
+        // equal-or-worse (g, hops) pair is dropped, so the first equal-cost route found wins.
         let mut open_queue = BinaryHeap::with_capacity(vertices_by_hash.len().min(128));
         let start_key = AStarStateKey {
             vertex_hash: start_hash,

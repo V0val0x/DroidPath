@@ -1171,3 +1171,64 @@ fn test_shadow_tree_index_passive_learning_click_resolves_descendant_title() {
         Some("android:id/title")
     );
 }
+
+#[test]
+fn test_astar_equal_cost_diamond_returns_same_path_every_run() {
+    let now = Utc::now();
+    let v = |hash: u64| ScreenStateVertex {
+        layout_hash: hash,
+        active_package: "com.app".into(),
+        sample_interactive_labels: vec![],
+        semantic_tokens: ["same".to_string()].into_iter().collect(),
+        first_seen_at: now,
+        last_seen_at: now,
+        visit_count: 1,
+        discovery_parent_hash: None,
+        discovery_depth: 0,
+        is_seed: false,
+        semantic_aliases: Vec::new(),
+    };
+    let e = |from: u64, to: u64, label: &str| {
+        let action = AttributedUIAction::tap(label, Some(100), Some(100));
+        ScreenTransitionEdge {
+            id: Uuid::new_v4(),
+            from_hash: from,
+            to_hash: to,
+            action_signature: action.signature(),
+            action: Some(action),
+            traversal_count: 3,
+            average_transition_ms: 50.0,
+            is_spanning_tree_edge: false,
+            last_traversed_at: now,
+            is_hazardous: false,
+            hazard_reason: None,
+            consecutive_failures: 0,
+            is_seed: false,
+        }
+    };
+
+    // Diamond 1 -> {2, 3} -> 4 with identical costs on both branches.
+    let pf = AStarPathfinder::default();
+    let mut seen: Vec<Vec<u64>> = Vec::new();
+    for run in 0..100 {
+        let mut edges = vec![e(1, 2, "A"), e(1, 3, "B"), e(2, 4, "C"), e(3, 4, "D")];
+        if run % 2 == 1 {
+            edges.reverse();
+        }
+        let snap = SpatialGraphSnapshot {
+            root_state_hash: Some(1),
+            current_state_hash: Some(1),
+            vertices: vec![v(1), v(2), v(3), v(4)],
+            edges,
+            spanning_children: BTreeMap::new(),
+        };
+        let res = pf.find_shortest_path(1, 4, &snap).unwrap();
+        seen.push(res.edges.iter().map(|e| e.to_hash).collect());
+    }
+    assert!(
+        seen.iter().all(|p| p == &seen[0]),
+        "path changed between runs"
+    );
+    // Lowest vertex hash wins the tie.
+    assert_eq!(seen[0], vec![2, 4]);
+}
