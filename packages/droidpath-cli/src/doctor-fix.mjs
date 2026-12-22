@@ -1,5 +1,7 @@
 // Safe, reversible fixes for `droidpath doctor --fix`.
 //
+import { validateSerial } from "./adb.mjs";
+
 // Allowed actions: start the adb server, set an adb forward for the daemon
 // port. Everything else is printed as a command for the user to run.
 // Nothing here installs packages, changes device settings, or confirms
@@ -100,6 +102,14 @@ export async function runDoctorFixes({
   }
 
   const target = serial || currentDevices[0].serial;
+  if (!validateSerial(target)) {
+    fixes.push({
+      id: "serial",
+      status: "failed",
+      message: "Invalid device serial. Skipped the fix. Use a serial from `adb devices -l`.",
+    });
+    return fixes;
+  }
   let onDevice = false;
   try {
     onDevice = execAdb(["-s", target, "shell", DAEMON_PGREP]).includes("RUNNING");
@@ -143,9 +153,11 @@ export async function runDoctorFixes({
 export function formatFixLines(fixes) {
   const icon = { applied: "✅", not_needed: "✓", manual: "👉", failed: "❌" };
   const lines = ["Fix:"];
+  const applied = fixes.some((f) => f.status === "applied");
   for (const f of fixes) {
     lines.push(`  ${icon[f.status] || "-"} ${f.message}`);
     if (f.command && f.status !== "not_needed") lines.push(`      ${f.command}`);
   }
+  if (applied) lines.push("  Run `droidpath doctor` again to confirm.");
   return lines;
 }
