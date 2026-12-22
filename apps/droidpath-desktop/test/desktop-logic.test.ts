@@ -203,3 +203,34 @@ test("isFitShortcut accepts bare F and ignores inputs, editables and modifiers",
   assert.equal(isFitShortcut({ ...base, altKey: true, target: { tagName: "DIV" } }), false);
   assert.equal(isFitShortcut({ ...base, key: "g", target: { tagName: "DIV" } }), false);
 });
+
+test("fitViewBox ignores non-finite points and falls back for non-finite input", () => {
+  const fallback = { x: 0, y: 0, width: 420, height: 280 };
+  const vp = { width: 400, height: 400 };
+  assert.deepEqual(fitViewBox([{ x: NaN, y: 1 }, { x: 1, y: Infinity }], vp, fallback), fallback);
+  assert.deepEqual(fitViewBox([{ x: 1, y: 1 }], { width: NaN, height: 100 }, fallback), fallback);
+  assert.deepEqual(fitViewBox([{ x: 1, y: 1 }], { width: 100, height: Infinity }, fallback), fallback);
+  const mixed = fitViewBox([{ x: NaN, y: 0 }, { x: 100, y: 100 }], vp, fallback);
+  assert.deepEqual(mixed, fitViewBox([{ x: 100, y: 100 }], vp, fallback));
+  assert.ok(Number.isFinite(mixed.x) && Number.isFinite(mixed.width));
+});
+
+test("fitViewBox widens a tall viewport and applies margin and node extent", () => {
+  const fallback = { x: 0, y: 0, width: 420, height: 280 };
+  // Content 100x100 -> extent 15+16 each side, +14 label below: 162 wide, 176 tall.
+  const pts = [{ x: 0, y: 0 }, { x: 100, y: 100 }];
+  const square = fitViewBox(pts, { width: 100, height: 100 }, fallback);
+  assert.equal(square.width, 176);
+  assert.equal(square.height, 176);
+  assert.equal(square.x, -38);
+  // Tall viewport (aspect 0.5): the content is wider than that, so the height grows to match.
+  const tall = fitViewBox(pts, { width: 100, height: 200 }, fallback);
+  assert.equal(tall.width, 162);
+  assert.equal(tall.height, 324);
+  assert.equal(tall.x, -31);
+  assert.equal(tall.y + tall.height / 2, (-31 + 145) / 2);
+  const noMargin = fitViewBox(pts, { width: 130, height: 144 }, fallback, 0);
+  assert.equal(noMargin.width, 130);
+  assert.equal(noMargin.height, 144);
+  assert.equal(noMargin.x, -15);
+});

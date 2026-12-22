@@ -491,7 +491,7 @@ mirrorStage.addEventListener("keydown", (e) => {
 
 // F fits the whole graph in the viewport (ignored while typing or with a modifier held).
 document.addEventListener("keydown", (e) => {
-  if (e.target === mirrorStage || !isFitShortcut(e)) return;
+  if (mirrorStage.contains(e.target as Node) || !isFitShortcut(e)) return;
   e.preventDefault();
   fitGraphToViewport(graphSvg);
 });

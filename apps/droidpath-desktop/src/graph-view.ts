@@ -196,7 +196,10 @@ export function fitViewBox(
   fallback: ViewBox,
   margin = 16
 ): ViewBox {
-  if (points.length === 0 || viewport.width <= 0 || viewport.height <= 0) return fallback;
+  if (!Number.isFinite(viewport.width) || !Number.isFinite(viewport.height)) return fallback;
+  if (viewport.width <= 0 || viewport.height <= 0) return fallback;
+  points = points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  if (points.length === 0) return fallback;
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
