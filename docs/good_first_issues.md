@@ -103,7 +103,7 @@ adjacent digits, separators and Unicode spaces.
 
 **Size:** S
 
-## 7. Benchmarks: record device metadata in the free benchmark
+## 7. Benchmarks: record device metadata in the free benchmark (done 2026-12-22)
 
 **Goal:** A free benchmark run should say what it ran on: device model, Android
 version and adb version.
@@ -119,7 +119,7 @@ version and adb version.
 
 **Size:** S
 
-## 8. Claims check: add JSON output
+## 8. Claims check: add JSON output (done 2026-12-22)
 
 **Goal:** CI and editors should be able to consume `check_claims.py` output as
 JSON without parsing text.
@@ -170,7 +170,7 @@ not hardcoded English.
 
 **Size:** S
 
-## 11. Desktop HUD: keyboard shortcut to fit the graph
+## 11. Desktop HUD: keyboard shortcut to fit the graph (done 2026-12-22)
 
 **Goal:** Pressing F should fit the whole graph in the viewport.
 
@@ -186,7 +186,7 @@ not hardcoded English.
 
 **Size:** M
 
-## 12. Relay: reject a wrong device token with a clear error
+## 12. Relay: reject a wrong device token with a clear error (done 2026-12-22)
 
 **Goal:** A device that connects with the wrong token should get one clear
 error, not a retry loop with no reason.

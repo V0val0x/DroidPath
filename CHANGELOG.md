@@ -19,6 +19,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Project docs:** `GOVERNANCE.md` and `docs/release-process.md` added; `SECURITY.md` refreshed.
 - **Tests:** validation, timeout and hazard-gate tests for `android_launch_app`, `android_wait_for` and `android_set_slider`.
 - **`droidpath start` and `droidpath doctor` without adb:** both exit 1 and print an install hint for each platform. Before, `doctor` exited 0.
+- **Free benchmark metadata:** the result JSON carries `device_model`, `android_version` and `adb_version` (null when adb cannot supply them).
+- **`check_claims.py --json`:** prints a list of `{path, line, message}` objects.
+- **Desktop HUD:** pressing F fits the whole graph in the viewport.
 
 ### Fixed
 - **`state_after` read too early:** actions wait until the screen has reacted and is quiet (5 s at most), so `tree_hash_changed` is no longer `false` for a screen that opens a second later. Results arrive later than before: a tap on a settings row answers in about 1.5 to 2.8 s on the test emulator.
@@ -34,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Security
 - **Saved routes never repeat a publish tap:** `Post`, `Post now`, `Publish` and similar whole labels stop a route with `requires_confirmation`, including routes saved earlier. Direct taps keep their rules.
 - **Dependencies:** `serde_json` 1.0.157 and `url` 2.5.9 fix four RustSec advisories (RUSTSEC-2026-0650, -0649, -0659, -0592). Seven `cargo audit` warnings remain; see `docs/security-audit.md`.
+- **Relay token errors:** a rejected device or client token closes with a message that names the token kind and the fix, and the comparison no longer returns early on a length mismatch. The close code is unchanged.
 
 ## [2.6.0] - 2026-12-14
 
