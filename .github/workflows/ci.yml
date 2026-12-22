@@ -32,6 +32,26 @@ jobs:
       - name: Enforce clippy with warnings as errors
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+  cargo-deny:
+    name: cargo-deny (${{ matrix.checks }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - checks: licenses bans sources
+            advisory-only: false
+          - checks: advisories
+            advisory-only: true
+    # Advisories report but do not block. Licenses, bans and sources block.
+    continue-on-error: ${{ matrix.advisory-only }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2.1.5
+        with:
+          command: check ${{ matrix.checks }}
+
   test-rust-core-and-mcp:
     strategy:
       fail-fast: false
