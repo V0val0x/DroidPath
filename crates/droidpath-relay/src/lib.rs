@@ -174,13 +174,8 @@ async fn handle_connection(
     if device_id.is_empty() {
         return reject(ws, CLOSE_BAD_REQUEST, "missing device_id").await;
     }
-    let authorized = match role {
-        "device" => authorize_device_token(token, device_id, &state.config.device_token),
-        "client" => constant_time_eq(token.as_bytes(), state.config.client_token.as_bytes()),
-        _ => return reject(ws, CLOSE_BAD_REQUEST, "role must be device or client").await,
-    };
-    if !authorized {
-        return reject(ws, CLOSE_UNAUTHORIZED, "invalid token").await;
+    if let Err(reason) = check_token(role, token, device_id, &state.config) {
+        return reject(ws, reason.code, reason.message).await;
     }
 
     match role {
@@ -381,15 +376,60 @@ fn control_message(action: &str) -> Message {
     )
 }
 
+/// Compares two byte strings without stopping at the first differing byte.
+/// The length difference is folded into the result instead of returning early;
+/// only the length of the longer input influences the running time.
 fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
-    if left.len() != right.len() {
-        return false;
-    }
-    let mut diff = 0u8;
-    for (a, b) in left.iter().zip(right.iter()) {
-        diff |= a ^ b;
+    let mut diff = (left.len() ^ right.len()) as u64;
+    let longest = left.len().max(right.len());
+    for index in 0..longest {
+        let a = left.get(index).copied().unwrap_or(0);
+        let b = right.get(index).copied().unwrap_or(0);
+        diff |= u64::from(a ^ b);
     }
     diff == 0
+}
+
+/// Why a connection was refused. `message` names the token kind only, never
+/// the expected value.
+#[derive(Debug, PartialEq, Eq)]
+struct Rejection {
+    code: u16,
+    message: &'static str,
+}
+
+fn check_token(
+    role: &str,
+    presented: &str,
+    device_id: &str,
+    config: &RelayConfig,
+) -> Result<(), Rejection> {
+    match role {
+        "device" => {
+            if authorize_device_token(presented, device_id, &config.device_token) {
+                Ok(())
+            } else {
+                Err(Rejection {
+                    code: CLOSE_UNAUTHORIZED,
+                    message: "invalid device token: check DROIDPATH_RELAY_DEVICE_TOKEN (--relay-token on the device)",
+                })
+            }
+        }
+        "client" => {
+            if constant_time_eq(presented.as_bytes(), config.client_token.as_bytes()) {
+                Ok(())
+            } else {
+                Err(Rejection {
+                    code: CLOSE_UNAUTHORIZED,
+                    message: "invalid client token: check DROIDPATH_RELAY_CLIENT_TOKEN (--relay-token on the client)",
+                })
+            }
+        }
+        _ => Err(Rejection {
+            code: CLOSE_BAD_REQUEST,
+            message: "role must be device or client",
+        }),
+    }
 }
 
 fn authorize_device_token(presented: &str, device_id: &str, expected: &str) -> bool {
@@ -512,6 +552,54 @@ mod tests {
         assert!(constant_time_eq(b"secret", b"secret"));
         assert!(!constant_time_eq(b"secret", b"secreT"));
         assert!(!constant_time_eq(b"secret", b"secret "));
+    }
+
+    #[test]
+    fn constant_time_compare_handles_length_differences() {
+        assert!(constant_time_eq(b"", b""));
+        assert!(!constant_time_eq(b"", b"a"));
+        assert!(!constant_time_eq(b"abc", b"abcd"));
+        assert!(!constant_time_eq(b"abcd", b"abc"));
+        assert!(!constant_time_eq(b"abc\0", b"abc"));
+    }
+
+    fn test_config() -> RelayConfig {
+        RelayConfig {
+            bind: "127.0.0.1:0".into(),
+            device_token: "device-token-0123456789".into(),
+            client_token: "client-token-9876543210".into(),
+        }
+    }
+
+    #[test]
+    fn wrong_device_token_names_device_kind_not_expected_value() {
+        let config = test_config();
+        assert!(check_token("device", "device-token-0123456789", "pixel", &config).is_ok());
+        let err = check_token("device", "wrong-device-token", "pixel", &config).unwrap_err();
+        assert_eq!(err.code, CLOSE_UNAUTHORIZED);
+        assert!(err.message.contains("device token"));
+        assert!(!err.message.contains(&config.device_token));
+        assert!(!err.message.contains(&config.client_token));
+        // The client token must not open a device connection.
+        assert!(check_token("device", &config.client_token, "pixel", &config).is_err());
+    }
+
+    #[test]
+    fn wrong_client_token_names_client_kind_not_expected_value() {
+        let config = test_config();
+        assert!(check_token("client", "client-token-9876543210", "pixel", &config).is_ok());
+        let err = check_token("client", "wrong-client-token", "pixel", &config).unwrap_err();
+        assert_eq!(err.code, CLOSE_UNAUTHORIZED);
+        assert!(err.message.contains("client token"));
+        assert!(!err.message.contains(&config.client_token));
+        assert!(!err.message.contains(&config.device_token));
+        assert!(check_token("client", &config.device_token, "pixel", &config).is_err());
+    }
+
+    #[test]
+    fn unknown_role_is_a_bad_request() {
+        let err = check_token("admin", "x", "pixel", &test_config()).unwrap_err();
+        assert_eq!(err.code, CLOSE_BAD_REQUEST);
     }
 
     #[test]

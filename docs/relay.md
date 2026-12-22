@@ -163,6 +163,23 @@ The included Rust bridge (`droidpath-mcp --relay`) opens one local loopback TCP
 connection per consumer session; the included Kotlin `RelayBridge` does the same
 on-device.
 
+## Rejected token
+
+A wrong token closes the WebSocket with code `4401` (unchanged). The close
+reason names the token kind and never the expected value:
+
+```
+4401 invalid device token: check DROIDPATH_RELAY_DEVICE_TOKEN (--relay-token on the device)
+4401 invalid client token: check DROIDPATH_RELAY_CLIENT_TOKEN (--relay-token on the client)
+```
+
+Fix: use the device token for `role=device` (the bridge on the phone side) and
+the client token for `role=client` (SDK/CLI); the two are not interchangeable.
+For an Ed25519 relay, the device token must be a signature over that exact
+`device_id`. Do not retry in a loop: `4401` is permanent until the token is
+corrected. The relay compares tokens in constant time (no early exit on the
+first differing byte).
+
 ## Security notes
 
 - Shared-secret tokens need at least 16 characters; use `openssl rand -hex 32`.
