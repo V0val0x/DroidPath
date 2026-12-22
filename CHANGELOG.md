@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`tap_scale` on screenshots:** multiply image coordinates by it to get tap coordinates.
 - **`droidpath doctor --fix`:** runs the safe repairs (adb server start, adb forward) and prints the commands for everything else. It does not install packages or change device settings.
 - **`droidpath-mcp trace junit <file.jsonl> [--out file.xml]`:** exports a recorded trace as JUnit XML.
+- **`droidpath-mcp trace export <file.jsonl> [--format json|csv] [--out file]`:** exports a recorded trace as a flat audit table (seq, timestamp, tool, duration, error flag, status) with a JSON Schema in `schemas/trace-audit.schema.json`. No arguments, labels or result previews; CSV cells are made safe against spreadsheet formulas.
 - **Supply-chain checks:** `deny.toml` and a `cargo-deny` job in CI, with notes in `docs/security-audit.md`. The first CI run is still pending.
 - **Project docs:** `GOVERNANCE.md` and `docs/release-process.md` added; `SECURITY.md` refreshed.
 - **Tests:** validation, timeout and hazard-gate tests for `android_launch_app`, `android_wait_for` and `android_set_slider`.

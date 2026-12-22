@@ -264,6 +264,7 @@ Record every tool call of a session and read it back as an HTML report:
 droidpath-mcp --trace ~/.droidpath/traces          # or set DROIDPATH_TRACE_DIR
 droidpath-mcp trace view ~/.droidpath/traces/trace-<time>-<id>.jsonl [--out report.html]
 droidpath-mcp trace junit ~/.droidpath/traces/trace-<time>-<id>.jsonl [--out report.xml]
+droidpath-mcp trace export ~/.droidpath/traces/trace-<time>-<id>.jsonl [--format json|csv] [--out audit.json]
 ```
 
 - `--trace <dir>` writes one `trace-<UTC time>-<id>.jsonl` file per server run and prints its path to stderr. `DROIDPATH_TRACE_DIR` is only a default: `--trace` wins and a blank value is ignored. The file is created with mode `0600` on Unix.
@@ -273,6 +274,7 @@ droidpath-mcp trace junit ~/.droidpath/traces/trace-<time>-<id>.jsonl [--out rep
 - A trace failure never fails a tool call; it only logs to stderr.
 - `trace view` writes one self-contained HTML file (inline CSS, no JavaScript, no external resources) with the call count, errors, total tool time, screen changes and a table of every call. Without `--out` the report sits next to the trace with an `.html` extension. It refuses to overwrite the trace file, and the report is also created with mode `0600` on Unix. Malformed lines are skipped and counted in the report.
 - `trace junit` writes JUnit XML for CI: one `testsuite` per trace, one `testcase` per tool call, time in seconds. Error results become `failure`; `requires_confirmation` and `secure_screen_active` become `skipped`. Only the tool name, a status word and a fixed message are written. Same output rules as `trace view` (default `.xml` next to the trace, mode `0600`, no overwrite of the trace).
+- `trace export` writes a flat audit table, one row per tool call: `seq`, `timestamp`, `tool`, `duration_ms`, `is_error` and `status` (`ok`, `error`, `requires_confirmation` or `secure_screen_active`, the same rules as `trace junit`). Default is JSON (`.audit.json`, described by [`schemas/trace-audit.schema.json`](../schemas/trace-audit.schema.json)); `--format csv` writes `.audit.csv` with quoted fields and a leading `'` on cells that start with `=`, `+`, `-` or `@`. Arguments, labels and result previews are never written. Same output rules as `trace view`.
 
 "Replay" here means reading a recorded session; `trace view` does not re-run the calls.
 

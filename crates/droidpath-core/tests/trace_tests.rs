@@ -731,3 +731,101 @@ async fn test_trace_blocked_type_text_keeps_stop_status_and_junit_skips_it() {
     assert!(xml.contains("skipped=\"1\""), "{xml}");
     assert!(xml.contains("<skipped"), "{xml}");
 }
+
+/// Minimal JSON Schema check for the subset used by `schemas/trace-audit.schema.json`
+/// (type, required, properties, additionalProperties, items, enum, minimum); no validator crate is in the tree.
+fn check_schema(schema: &serde_json::Value, v: &serde_json::Value, path: &str) {
+    use serde_json::Value;
+    if let Some(t) = schema.get("type").and_then(Value::as_str) {
+        let ok = match t {
+            "object" => v.is_object(),
+            "array" => v.is_array(),
+            "string" => v.is_string(),
+            "boolean" => v.is_boolean(),
+            "integer" => v.is_u64() || v.is_i64(),
+            other => panic!("unsupported type {other}"),
+        };
+        assert!(ok, "{path}: expected {t}, got {v}");
+    }
+    if let Some(e) = schema.get("enum").and_then(Value::as_array) {
+        assert!(e.contains(v), "{path}: {v} not in enum");
+    }
+    if let (Some(min), Some(n)) = (schema.get("minimum").and_then(Value::as_i64), v.as_i64()) {
+        assert!(n >= min, "{path}: below minimum");
+    }
+    if let Some(obj) = v.as_object() {
+        let props = schema.get("properties").and_then(Value::as_object);
+        for r in schema
+            .get("required")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let k = r.as_str().unwrap();
+            assert!(obj.contains_key(k), "{path}: missing required {k}");
+        }
+        for (k, val) in obj {
+            match props.and_then(|p| p.get(k)) {
+                Some(s) => check_schema(s, val, &format!("{path}.{k}")),
+                None => assert!(
+                    schema.get("additionalProperties") != Some(&Value::Bool(false)),
+                    "{path}: unexpected key {k}"
+                ),
+            }
+        }
+    }
+    if let (Some(items), Some(arr)) = (schema.get("items"), v.as_array()) {
+        for (i, x) in arr.iter().enumerate() {
+            check_schema(items, x, &format!("{path}[{i}]"));
+        }
+    }
+}
+
+#[test]
+fn test_trace_audit_json_validates_against_schema() {
+    use droidpath_core::mcp::trace::TraceEvent;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let schema: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root.join("schemas/trace-audit.schema.json")).unwrap(),
+    )
+    .unwrap();
+    let mk = |seq, is_error, preview: &str| TraceEvent {
+        seq,
+        ts: chrono::Utc::now(),
+        tool: "android_tap".into(),
+        arguments: serde_json::json!({"x": 1}),
+        is_error,
+        duration_ms: 12,
+        result_preview: preview.into(),
+        state_before: None,
+        state_after: None,
+        top_labels: vec![],
+    };
+    let events = [
+        mk(1, false, "ok"),
+        mk(2, true, "boom"),
+        mk(3, false, "{\"status\":\"requires_confirmation\"}"),
+        mk(4, false, "secure_screen_active"),
+    ];
+    let out = droidpath_core::mcp::trace_audit::render_audit_json(&events, "t.jsonl");
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    check_schema(&schema, &v, "$");
+    let statuses: Vec<_> = v["calls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["status"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        statuses,
+        [
+            "ok",
+            "error",
+            "requires_confirmation",
+            "secure_screen_active"
+        ]
+    );
+    // The checker must reject a broken document.
+    let bad = serde_json::json!({"trace":"t","calls":[{"seq":1}]});
+    assert!(std::panic::catch_unwind(|| check_schema(&schema, &bad, "$")).is_err());
+}

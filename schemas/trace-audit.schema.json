@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/V0val0x/DroidPath/schemas/trace-audit.schema.json",
+  "title": "DroidPath trace audit table",
+  "description": "Output of `droidpath-mcp trace export --format json`. One row per tool call; no arguments, labels or result previews.",
+  "type": "object",
+  "required": ["trace", "calls"],
+  "additionalProperties": false,
+  "properties": {
+    "trace": { "type": "string", "description": "Trace file name." },
+    "calls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["seq", "timestamp", "tool", "duration_ms", "is_error", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "seq": { "type": "integer", "minimum": 0 },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "tool": { "type": "string" },
+          "duration_ms": { "type": "integer", "minimum": 0 },
+          "is_error": { "type": "boolean" },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "error", "requires_confirmation", "secure_screen_active"]
+          }
+        }
+      }
+    }
+  }
+}
