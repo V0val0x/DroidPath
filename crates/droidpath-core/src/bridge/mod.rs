@@ -2127,14 +2127,13 @@ impl ShadowGraphBridge {
 
             let zero_fling = executor.supports_zero_fling_swipes(serial).await;
             let cx = ((scroll_rect.min_x + scroll_rect.max_x) / 2).max(1);
-            let span_y = scroll_rect.max_y - scroll_rect.min_y;
             let (high_pct, low_pct, swipe_dur_ms) = if zero_fling {
                 (80, 18, 145)
             } else {
                 (72, 28, 500)
             };
-            let y_high = scroll_rect.min_y + (span_y * high_pct) / 100;
-            let y_low = scroll_rect.min_y + (span_y * low_pct) / 100;
+            let y_high = scroll_y_at_pct(scroll_rect.min_y, scroll_rect.max_y, high_pct);
+            let y_low = scroll_y_at_pct(scroll_rect.min_y, scroll_rect.max_y, low_pct);
             let (start_y, end_y, dir_label) = if scrolling_down {
                 (y_high, y_low, "down")
             } else {
@@ -3134,4 +3133,24 @@ enum BackToRootResult {
     ArrivedAtGoal { backs_used: usize, final_hash: u64 },
     FoundRoute { backs_used: usize },
     NotRecovered,
+}
+
+/// Y coordinate `pct` percent down a scrollable rect. Bounds come from the
+/// daemon, so the arithmetic is done in i64 and clamped instead of overflowing.
+fn scroll_y_at_pct(min_y: i32, max_y: i32, pct: i64) -> i32 {
+    let span = i64::from(max_y) - i64::from(min_y);
+    let y = i64::from(min_y) + span * pct / 100;
+    y.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+}
+
+#[cfg(test)]
+mod scroll_math_tests {
+    use super::scroll_y_at_pct;
+
+    #[test]
+    fn scroll_y_survives_extreme_daemon_bounds() {
+        assert_eq!(scroll_y_at_pct(0, 1000, 72), 720);
+        assert_eq!(scroll_y_at_pct(i32::MIN, i32::MAX, 80), 1_288_490_188);
+        assert_eq!(scroll_y_at_pct(0, i32::MAX, 80), 1_717_986_917);
+    }
 }
