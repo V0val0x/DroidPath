@@ -25,9 +25,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Stale UI tree after typing or a screen change:** the daemon reads the screen again, without Android's node cache, once it has been quiet for 200 ms. Window changes are read without the cache at once.
 - **`android_type_text` in forms:** the daemon drops the node cache before it looks for the focused field, so text no longer goes to the field that had the focus before.
 - **Partial text matches:** an element labelled exactly as asked by its description wins over text that only contains the word, and prose that cannot be tapped is no longer a match for a word inside it.
+- **Python SDK sockets and pipes:** the websocket client closes its socket when the handshake fails, and `DroidPathClient.close()` closes the process pipes once their reader threads have stopped.
+- **Explore auto-scroll:** swipe coordinates are computed in 64-bit and clamped, so extreme bounds from the daemon cannot overflow `i32`.
 
 ### Security
 - **Saved routes never repeat a publish tap:** `Post`, `Post now`, `Publish` and similar whole labels stop a route with `requires_confirmation`, including routes saved earlier. Direct taps keep their rules.
+- **Dependencies:** `serde_json` 1.0.157 and `url` 2.5.9 fix four RustSec advisories (RUSTSEC-2026-0650, -0649, -0659, -0592). Seven `cargo audit` warnings remain; see `docs/security-audit.md`.
 
 ## [2.6.0] - 2026-12-14
 

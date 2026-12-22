@@ -4,7 +4,7 @@ Branch: `feat/hardening-2.6.x`. Goal: reliability, tests, supply-chain hygiene a
 
 ## Global Constraints
 
-- No mention of Claude or Anthropic as an author anywhere (no Co-Authored-By, no "Generated with", no session links). Commit with explicit paths: `git commit -m "..." -- <paths>`. Only commit your own files; the tree holds unrelated uncommitted work (`.gitignore`, `_design-shots/`, `benchmarks/androidworld/runs/`, `examples/`, `repomix-output.xml`, `benchmarks/local_llm_eval/`).
+- No tool or assistant attribution anywhere (no Co-Authored-By, no "Generated with", no session links). Commit with explicit paths: `git commit -m "..." -- <paths>`. Only commit your own files; the tree holds unrelated uncommitted work (`.gitignore`, `_design-shots/`, `benchmarks/androidworld/runs/`, `examples/`, `repomix-output.xml`, `benchmarks/local_llm_eval/`).
 - Do not push, do not touch versions (use no manual version edits), do not run benchmarks or any command that calls a paid LLM API, do not touch a real phone.
 - Check before commit: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` for Rust changes; `node --test` in `packages/droidpath-cli` for CLI changes; `python3 scripts/check_claims.py` for docs. English text, short sentences, no marketing claims without a source.
 - Never print or commit secrets or real device serials.
