@@ -1,0 +1,86 @@
+{
+  "anchors": [
+    {
+      "class_name": "LinearLayout",
+      "label": "Brightness level",
+      "resource_id": "",
+      "row": "",
+      "state": null,
+      "step": 2
+    }
+  ],
+  "goal": "Set the brightness to the minimum",
+  "macro": {
+    "created_at": "2026-12-23T00:00:00+00:00",
+    "description": "Set the brightness to the minimum",
+    "id": "recipe-verified-brightness_min",
+    "metadata": {
+      "source": "trace",
+      "trace_events": 5
+    },
+    "name": "brightness_min",
+    "parameters": [],
+    "schema_version": 1,
+    "steps": [
+      {
+        "arguments": {
+          "package": "com.android.settings"
+        },
+        "note": "",
+        "tool": "android_launch_app"
+      },
+      {
+        "arguments": {
+          "target": "Display"
+        },
+        "note": "",
+        "tool": "android_explore_and_click"
+      },
+      {
+        "arguments": {
+          "x": 540,
+          "y": 836
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "fraction": 0,
+          "resource_id": "slider"
+        },
+        "note": "",
+        "tool": "android_set_slider"
+      },
+      {
+        "arguments": {
+          "keycode": "BACK"
+        },
+        "note": "",
+        "tool": "android_keyevent"
+      }
+    ],
+    "tags": [
+      "recipe"
+    ]
+  },
+  "metadata": {
+    "dropped_by_hand": [],
+    "kept_steps": 5,
+    "source_trace": "brightness_min.jsonl",
+    "trace_origin": "model run, see docs/recipes-benchmark.md"
+  },
+  "name": "brightness_min",
+  "postconditions": [
+    {
+      "kind": "text_contains",
+      "value": "Brightness level | 0%"
+    },
+    {
+      "kind": "package",
+      "value": "com.android.settings"
+    }
+  ],
+  "recipe_schema_version": 1,
+  "verified": true
+}

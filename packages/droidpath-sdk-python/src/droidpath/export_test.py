@@ -11,6 +11,7 @@ import re
 from typing import Any, Dict, Mapping, Optional
 
 from .macros import Macro, MacroStep, MacroValidationError
+from .recipes import Recipe
 
 FORMATS = ("pytest",)
 
@@ -29,16 +30,16 @@ import os
 
 import pytest
 
-from droidpath import DroidPathClient, Macro
+from droidpath import DroidPathClient, {imports}
 
-MACRO = {macro}
+{constant} = {macro}
 
 PARAMETERS = {parameters}
 
 
 def _parameters():
     values = dict(PARAMETERS)
-    for parameter in MACRO["parameters"]:
+    for parameter in {declared}["parameters"]:
         name = parameter["name"]
         override = os.environ.get("DROIDPATH_PARAM_" + name.upper())
         if override is not None:
@@ -55,9 +56,22 @@ def client():
 
 
 def test_{slug}(client):
-    run = client.run_macro(Macro.from_dict(MACRO), _parameters())
+    run = {call}
     assert run.success, run.stopped_reason
 '''
+
+_MACRO_PARTS = {
+    "imports": "Macro",
+    "constant": "MACRO",
+    "declared": "MACRO",
+    "call": "client.run_macro(Macro.from_dict(MACRO), _parameters())",
+}
+_RECIPE_PARTS = {
+    "imports": "Recipe, run_recipe",
+    "constant": "RECIPE",
+    "declared": 'RECIPE["macro"]',
+    "call": "run_recipe(client, Recipe.from_dict(RECIPE), _parameters())",
+}
 
 
 def export_test(
@@ -66,11 +80,13 @@ def export_test(
     format: str = "pytest",
     parameters: Optional[Mapping[str, Any]] = None,
     expect_text: Optional[str] = None,
+    recipe: Optional[Recipe] = None,
 ) -> str:
     """Return the source of a test that replays *macro*.
 
     ``expect_text`` adds a final ``android_wait_for`` step, so the test checks
-    the result and not only that every step ran.
+    the result and not only that every step ran. With *recipe* the test replays
+    that recipe, including its postconditions, instead of the bare macro.
     """
     if format not in FORMATS:
         raise ValueError(f"format must be one of {', '.join(FORMATS)}")
@@ -87,6 +103,10 @@ def export_test(
     if unknown:
         raise MacroValidationError(f"unknown macro parameters: {', '.join(unknown)}")
 
+    if recipe is not None:
+        if expect_text is not None:
+            raise ValueError("a recipe has its own checks; leave out expect_text")
+        return _render(macro.name, recipe.to_dict(), values, _RECIPE_PARTS)
     payload = macro.to_dict()
     if expect_text is not None:
         if not expect_text.strip():
@@ -100,14 +120,21 @@ def export_test(
         payload["steps"] = [*payload["steps"], check.to_dict()]
         Macro.from_dict(payload).validate()
 
-    slug = macro_slug(macro.name)
+    return _render(macro.name, payload, values, _MACRO_PARTS)
+
+
+def _render(
+    name: str, payload: Dict[str, Any], values: Dict[str, Any], parts: Mapping[str, str]
+) -> str:
+    slug = macro_slug(name)
     # pprint and repr only emit Python literals, so macro text cannot become code.
     return _TEMPLATE.format(
-        name=json.dumps(macro.name, ensure_ascii=True).replace("\\", "/"),
+        name=json.dumps(name, ensure_ascii=True).replace("\\", "/"),
         filename=f"test_{slug}.py",
         macro=pprint.pformat(payload, sort_dicts=False, width=96),
         parameters=pprint.pformat(values, sort_dicts=False, width=96),
         slug=slug,
+        **parts,
     )
 
 

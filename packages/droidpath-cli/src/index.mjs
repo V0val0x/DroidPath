@@ -61,6 +61,8 @@ COMMANDS:
                         --fix starts the adb server / sets adb forward, and prints commands for the rest
   export-test           Forward all arguments to \`python3 -m droidpath export-test\`
                         (macro to pytest; needs the Python SDK: pip install droidpath)
+  compile-recipe        Forward to the Python SDK: a recorded trace to a checked recipe
+  run-recipe            Forward to the Python SDK: replay a recipe with no model and check the result
 
 OPTIONS:
   --serial <id>         Target ADB device serial (auto-selects first authorized device)
@@ -103,8 +105,11 @@ export function pythonCandidates(platform = process.platform) {
 
 const PYTHON_MODULE_MISSING = /No module named ['"]?droidpath/;
 
+// Commands that live in the Python SDK.
+export const PYTHON_COMMANDS = ["export-test", "compile-recipe", "run-recipe"];
+
 /**
- * Run `droidpath export-test` through the Python SDK.
+ * Run `droidpath export-test` (or another Python command) through the Python SDK.
  *
  * The arguments are forwarded unchanged. The child is spawned without a shell.
  * On Windows the first attempt is `py -3`, then `python`. When the SDK is not
@@ -112,7 +117,7 @@ const PYTHON_MODULE_MISSING = /No module named ['"]?droidpath/;
  */
 export function runExportTest(
   args,
-  { spawnFn = spawn, platform = process.platform, err = (text) => process.stderr.write(text) } = {}
+  { command = "export-test", spawnFn = spawn, platform = process.platform, err = (text) => process.stderr.write(text) } = {}
 ) {
   const candidates = pythonCandidates(platform);
   return new Promise((resolve) => {
@@ -120,7 +125,7 @@ export function runExportTest(
       const candidate = candidates[index];
       const child = spawnFn(
         candidate.command,
-        [...candidate.args, "-m", "droidpath", "export-test", ...args],
+        [...candidate.args, "-m", "droidpath", command, ...args],
         { shell: false, stdio: ["inherit", "inherit", "pipe"] }
       );
       let stderrText = "";
@@ -395,10 +400,10 @@ function installRulesForClients(clients, { projectDir, homeDir, globalInstall, p
 }
 
 export async function runCli(argv, io = { out: console.log, err: console.error }) {
-  // export-test forwards everything after it unchanged, so it skips the flag
+  // These forward everything after them unchanged, so they skip the flag
   // parser: --out, --format and -p belong to the Python command, not to us.
-  if (argv[0] === "export-test") {
-    return await runExportTest(argv.slice(1), { err: io.err, spawnFn: io.spawnFn });
+  if (PYTHON_COMMANDS.includes(argv[0])) {
+    return await runExportTest(argv.slice(1), { command: argv[0], err: io.err, spawnFn: io.spawnFn });
   }
 
   let positional;

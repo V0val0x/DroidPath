@@ -16,15 +16,20 @@ Safety rules, none of which can be switched off:
 * a recipe with no postcondition is ``unverified`` and only runs with
   ``allow_unverified=True``.
 
-This is a prototype: it has not been validated on a real device, and it lowers
-the cost of repeats, not the first-run success rate.
+Coordinate taps are not replayed blindly. The compiler looks up which element
+the trace tapped and stores it as an :class:`Anchor`; the replay finds that
+element on the live screen and taps where it is now, or stops when it is gone.
+
+A recipe lowers the cost of repeats, not the first-run success rate. Measured on
+a stock emulator only: see ``docs/recipes-benchmark.md``.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+import time
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -70,7 +75,19 @@ HAZARD_STATUSES = frozenset({"requires_confirmation", "secure_screen_active"})
 #: Non-hazard statuses that mean a step did not reach its goal (drift).
 FAILURE_STATUSES = STOP_STATUSES - HAZARD_STATUSES
 
-CHECK_KINDS = ("label_present", "label_absent", "text_contains")
+CHECK_KINDS = ("label_present", "label_absent", "text_contains", "package", "element_state")
+#: What to press after a failed replay: nothing, one BACK, or HOME.
+CLEANUP_ACTIONS = ("none", "back", "home")
+RERECORD_HINT = (
+    "the app, its language or its layout may have changed since the recording; "
+    "do the task again and compile a new recipe"
+)
+#: Tools that take x and y and act on the element at that point.
+_POINT_TOOLS = frozenset({"android_tap_element", "android_long_press"})
+#: How often a replay looks again before it calls an element or a check missing.
+_ATTEMPTS = 6
+_RETRY_SECONDS = 0.5
+_CENTER_TOLERANCE = 2
 _STATUS_RE = re.compile(r'"status"\s*:\s*"([a-z_]+)"')
 _LABEL_KEYS = ("text", "label", "content_desc", "contentDescription", "desc", "name")
 _REDACTED = "***"
@@ -95,6 +112,8 @@ class Postcondition:
             raise RecipeError(f"unknown postcondition kind {self.kind!r}; use one of {CHECK_KINDS}")
         if not isinstance(self.value, str) or not self.value.strip():
             raise RecipeError("postcondition value must be a non-empty string")
+        if self.kind == "element_state" and not re.search(r".=(on|off)$", self.value):
+            raise RecipeError("element_state value must look like 'Wi-Fi=on' or 'Wi-Fi=off'")
 
     def to_dict(self) -> Dict[str, str]:
         return {"kind": self.kind, "value": self.value}
@@ -119,6 +138,175 @@ def label_absent(label: str) -> Postcondition:
 
 def text_contains(text: str) -> Postcondition:
     return Postcondition("text_contains", text)
+
+
+def package_is(package: str) -> Postcondition:
+    """The app in front."""
+    return Postcondition("package", package)
+
+
+def element_state(label: str, on: bool) -> Postcondition:
+    """The switch called *label*, or the one in the row called *label*, is on or off."""
+    return Postcondition("element_state", f"{label}={'on' if on else 'off'}")
+
+
+# ------------------------------------------------------------------ compact screens
+
+_ELEMENT_LINE = re.compile(
+    r'^(-?\d+),(-?\d+) ([^\s"]+)(?: "([^"]*)")?(?: #(\S+))?(?: \[([a-z,]+)\])?'
+    r"(?: \[-?\d+,-?\d+\]\[-?\d+,-?\d+\])?$"
+)
+
+
+@dataclass(frozen=True)
+class _Element:
+    """One line of ``android_get_ui_tree(format="compact")``."""
+
+    x: int
+    y: int
+    class_name: str
+    label: str
+    resource_id: str
+    flags: Tuple[str, ...]
+
+    @property
+    def title(self) -> str:
+        """The label without the summary texts of its row, which change more often."""
+        return self.label.split(" | ")[0]
+
+    @property
+    def state(self) -> Optional[str]:
+        return next((flag for flag in self.flags if flag in ("on", "off")), None)
+
+
+def _elements(screen: str) -> List[_Element]:
+    found = []
+    for line in screen.splitlines():
+        match = _ELEMENT_LINE.match(line.strip())
+        if match:
+            x, y, class_name, label, resource_id, flags = match.groups()
+            found.append(
+                _Element(
+                    int(x),
+                    int(y),
+                    class_name,
+                    label or "",
+                    resource_id or "",
+                    tuple((flags or "").split(",")),
+                )
+            )
+    return found
+
+
+def _package(screen: str) -> Optional[str]:
+    match = re.match(r"\s*app: (\S+)", screen)
+    return match.group(1) if match else None
+
+
+def _screen_in_result(text: Any) -> Optional[str]:
+    """The compact screen inside a tool result, also when a trace cut the result short."""
+    if not isinstance(text, str):
+        return None
+    if text.startswith("app: "):
+        return text
+    if "\nscreen:\napp: " in text:
+        return text.split("\nscreen:\n", 1)[1]
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        match = re.search(r'"screen"\s*:\s*"', text)
+        if match is None:
+            return None
+        start = match.end() - 1
+        for cut in range(min(8, len(text) - start)):
+            try:  # the cut may fall inside an escape such as \\u00e9
+                closed = text[start:] if cut == 0 else text[start : len(text) - cut + 1] + '"'
+                return str(json.JSONDecoder().raw_decode(closed)[0])
+            except ValueError:
+                continue
+        return None
+    screen = payload.get("screen") if isinstance(payload, dict) else None
+    return screen if isinstance(screen, str) and screen.startswith("app: ") else None
+
+
+def _row_title(element: _Element, elements: Sequence[_Element]) -> str:
+    """Name an unlabelled control by the labelled element on the same line."""
+    beside = [
+        other
+        for other in elements
+        if other.label and other != element and abs(other.y - element.y) <= _CENTER_TOLERANCE
+    ]
+    return min(beside, key=lambda other: abs(other.x - element.x)).title if beside else ""
+
+
+@dataclass(frozen=True)
+class Anchor:
+    """The element a coordinate step acted on, as the trace showed it."""
+
+    class_name: str
+    label: str = ""
+    resource_id: str = ""
+    row: str = ""
+    state: Optional[str] = None
+
+    def describe(self) -> str:
+        name = f"{self.class_name} {self.label or self.row or '#' + self.resource_id!r}"
+        return f"{name} (row)" if self.row and not self.label else name
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "class_name": self.class_name,
+            "label": self.label,
+            "resource_id": self.resource_id,
+            "row": self.row,
+            "state": self.state,
+        }
+
+    @classmethod
+    def from_dict(cls, payload: Mapping[str, Any]) -> Anchor:
+        state = payload.get("state")
+        texts = {k: payload.get(k, "") for k in ("class_name", "label", "resource_id", "row")}
+        if not all(isinstance(value, str) for value in texts.values()):
+            raise RecipeError("anchor fields must be strings")
+        if state not in (None, "on", "off"):
+            raise RecipeError("anchor state must be 'on', 'off' or null")
+        anchor = cls(state=state, **texts)
+        anchor.validate()
+        return anchor
+
+    def validate(self) -> None:
+        if not self.class_name or not (self.label or self.resource_id or self.row):
+            raise RecipeError("anchor needs a class_name and a label, resource_id or row")
+
+    def matches(self, elements: Sequence[_Element], values: Mapping[str, Any]) -> List[_Element]:
+        label, row = _fill(self.label, values), _fill(self.row, values)
+        return [
+            element
+            for element in elements
+            if element.class_name == self.class_name
+            and element.title == label
+            and element.resource_id == self.resource_id
+            and (not row or _row_title(element, elements) == row)
+        ]
+
+
+def _anchor_at(x: Any, y: Any, elements: Sequence[_Element]) -> Optional[Anchor]:
+    hits = [
+        element
+        for element in elements
+        if isinstance(x, int)
+        and isinstance(y, int)
+        and abs(element.x - x) <= _CENTER_TOLERANCE
+        and abs(element.y - y) <= _CENTER_TOLERANCE
+        and {"tap", "edit", "on", "off"} & set(element.flags)
+    ]
+    if len(hits) != 1:
+        return None
+    hit = hits[0]
+    row = "" if hit.label else _row_title(hit, elements)
+    if not (hit.label or hit.resource_id or row):
+        return None
+    return Anchor(hit.class_name, hit.title, hit.resource_id, row, hit.state)
 
 
 def _screen_labels(screen: str) -> List[str]:
@@ -149,6 +337,21 @@ def evaluate_check(check: Postcondition, screen: str, values: Mapping[str, Any])
     wanted = _fill(check.value, values).casefold()
     if check.kind == "text_contains":
         return wanted in screen.casefold()
+    if check.kind == "package":
+        return (_package(screen) or "").casefold() == wanted
+    elements = _elements(screen)
+    if check.kind == "element_state":
+        name, _, state = wanted.rpartition("=")
+        states = {
+            element.state
+            for element in elements
+            if element.state and (element.title or _row_title(element, elements)).casefold() == name
+        }
+        return states == {state}
+    if elements:
+        shown = {element.label.casefold() for element in elements}
+        shown |= {part for label in shown for part in label.split(" | ")}
+        return (wanted in shown) == (check.kind == "label_present")
     labels = [label.casefold() for label in _screen_labels(screen)]
     # Compact text lines carry state suffixes, so a line may merely contain the label.
     try:
@@ -157,6 +360,10 @@ def evaluate_check(check: Postcondition, screen: str, values: Mapping[str, Any])
     except ValueError:
         hit = any(wanted == label or wanted in label for label in labels)
     return hit if check.kind == "label_present" else not hit
+
+
+def _names(text: str) -> List[str]:
+    return re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", text)
 
 
 def _fill(text: str, values: Mapping[str, Any]) -> str:
@@ -179,6 +386,8 @@ class Recipe:
     postconditions: Tuple[Postcondition, ...] = ()
     schema_version: int = RECIPE_SCHEMA_VERSION
     metadata: Dict[str, Any] = field(default_factory=dict)
+    #: Step index to the element that step acts on.
+    anchors: Dict[int, Anchor] = field(default_factory=dict)
 
     @property
     def verified(self) -> bool:
@@ -204,24 +413,26 @@ class Recipe:
         for step in self.macro.steps:
             if "confirmed" in step.arguments:
                 raise RecipeError(f"step {step.tool!r} stores 'confirmed'; recipes never do")
-            if step.tool not in STATE_CHANGING_TOOLS:
-                raise RecipeError(f"step {step.tool!r} is not a state-changing tool")
+            if step.tool not in STATE_CHANGING_TOOLS | READ_TOOLS:
+                raise RecipeError(f"step uses unknown tool {step.tool!r}")
+        for index, anchor in self.anchors.items():
+            if not 0 <= index < len(self.macro.steps):
+                raise RecipeError(f"anchor for step {index}, which does not exist")
+            if self.macro.steps[index].tool not in _POINT_TOOLS:
+                raise RecipeError(f"step {index} does not act on a point; it takes no anchor")
+            anchor.validate()
+            for name in _names(anchor.label) + _names(anchor.row):
+                if name not in declared:
+                    raise RecipeError(f"anchor uses undeclared parameter {name!r}")
         for check in self.postconditions:
             check.validate()
-            for name in re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", check.value):
+            for name in _names(check.value):
                 if name not in declared:
                     raise RecipeError(f"postcondition uses undeclared parameter {name!r}")
         return self
 
     def with_postconditions(self, checks: Sequence[Postcondition]) -> Recipe:
-        return Recipe(
-            name=self.name,
-            goal=self.goal,
-            macro=self.macro,
-            postconditions=tuple(checks),
-            schema_version=self.schema_version,
-            metadata=dict(self.metadata),
-        ).validate()
+        return replace(self, postconditions=tuple(checks)).validate()
 
     def to_dict(self) -> Dict[str, Any]:
         self.validate()
@@ -231,6 +442,10 @@ class Recipe:
             "goal": self.goal,
             "verified": self.verified,
             "postconditions": [check.to_dict() for check in self.postconditions],
+            "anchors": [
+                {"step": index, **anchor.to_dict()}
+                for index, anchor in sorted(self.anchors.items())
+            ],
             "macro": self.macro.to_dict(),
             "metadata": dict(self.metadata),
         }
@@ -256,6 +471,12 @@ class Recipe:
         except MacroValidationError as error:
             raise RecipeError(f"recipe macro is invalid: {error}") from error
         metadata = payload.get("metadata", {})
+        anchors: Dict[int, Anchor] = {}
+        for item in payload.get("anchors") or []:
+            step = item.get("step") if isinstance(item, Mapping) else None
+            if not isinstance(step, int) or isinstance(step, bool):
+                raise RecipeError("each anchor needs an integer 'step'")
+            anchors[step] = Anchor.from_dict(item)
         return cls(
             name=str(payload.get("name", "")),
             goal=str(payload.get("goal", "")),
@@ -263,7 +484,13 @@ class Recipe:
             postconditions=tuple(Postcondition.from_dict(item) for item in checks),
             schema_version=version,
             metadata=dict(metadata) if isinstance(metadata, dict) else {},
+            anchors=anchors,
         ).validate()
+
+    @classmethod
+    def from_macro(cls, macro: Macro) -> Recipe:
+        """Wrap a plain macro. It has no postconditions, so it is unverified."""
+        return cls(name=macro.name, goal=macro.description or macro.name, macro=macro).validate()
 
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), indent=2, sort_keys=True) + "\n"
@@ -274,6 +501,12 @@ class Recipe:
             payload = json.loads(raw)
         except ValueError as error:
             raise RecipeError(f"recipe document is not valid JSON: {error}") from error
+        is_recipe = not isinstance(payload, dict) or "recipe_schema_version" in payload
+        if not is_recipe and isinstance(payload.get("steps"), list):  # a plain macro file
+            try:
+                return cls.from_macro(Macro.from_dict(payload))
+            except MacroValidationError as error:
+                raise RecipeError(f"macro is invalid: {error}") from error
         return cls.from_dict(payload)
 
     def save(self, path: Path) -> Path:
@@ -365,8 +598,21 @@ def recipe_from_trace(
     goal: str,
     parameters: Optional[Mapping[str, Any]] = None,
     postconditions: Sequence[Postcondition] = (),
+    *,
+    derive: bool = False,
+    drop: Sequence[int] = (),
+    allow_raw_coordinates: bool = False,
 ) -> Recipe:
     """Compile a successful JSONL trace into a :class:`Recipe`.
+
+    ``derive=True`` adds postconditions read from the last recorded screen (see
+    :func:`derive_postconditions`). ``drop`` lists ``seq`` numbers to leave out,
+    for a slip and its repair that a repeat does not need.
+
+    A tap or long press by coordinates needs the screen before it in the trace
+    (``include_screen=True`` or ``android_get_ui_tree(format="compact")``), so
+    that the element can be recognised on replay. Otherwise compilation fails
+    unless ``allow_raw_coordinates=True``.
 
     ``parameters`` maps a parameter name to the literal value seen in the trace;
     every occurrence of that literal in step arguments becomes ``${name}``.
@@ -375,11 +621,19 @@ def recipe_from_trace(
 
     Raises :class:`RecipeError` if the trace contains an unconfirmed stop
     (``requires_confirmation`` / ``secure_screen_active``), a ``confirmed``
-    argument, an unknown tool, or a redacted value no parameter covers.
+    argument, an unknown tool, a redacted value no parameter covers, a tap on
+    nothing recognisable, or a postcondition that the recorded end does not meet.
     """
     events = _read_trace(path)
     literals = dict(parameters or {})
     steps: List[MacroStep] = []
+    anchors: Dict[int, Anchor] = {}
+    dropped = set(drop)
+    missing = dropped - {event.get("seq") for event in events}
+    if missing:
+        raise RecipeError(f"no trace step with seq {sorted(missing)} to drop")
+    screen: Optional[str] = None  # what the device showed before the current event
+    before_last: Optional[str] = None
     for event in events:
         tool = str(event["tool"])
         raw_arguments = event.get("arguments")
@@ -396,11 +650,16 @@ def recipe_from_trace(
                 f"trace step {seq} ({tool}) was sent with 'confirmed'; "
                 "approved steps are never replayed silently"
             )
+        before = screen
+        seen = _screen_in_result(event.get("result_preview"))
         if tool in READ_TOOLS:
+            screen = seen or screen
             continue
+        # After an action without a recorded screen the old one is no longer true.
+        screen = seen
         if tool not in STATE_CHANGING_TOOLS:
             raise RecipeError(f"trace step {seq} uses unknown tool {tool!r}; refusing to guess")
-        if event.get("is_error") is True or status in FAILURE_STATUSES:
+        if event.get("is_error") is True or status in FAILURE_STATUSES or seq in dropped:
             continue
         cleaned = {
             key: value for key, value in arguments.items() if key not in ("device_serial", "serial")
@@ -411,9 +670,47 @@ def recipe_from_trace(
                 f"trace step {seq} ({tool}) has a redacted value; "
                 'pass parameters={"name": "***"} to make it a parameter'
             )
+        if tool in _POINT_TOOLS and "x" in arguments:
+            anchor = _anchor_at(arguments["x"], arguments.get("y"), _elements(before or ""))
+            if anchor is not None:
+                anchors[len(steps)] = replace(
+                    anchor,
+                    label=_parameterize(anchor.label, literals),
+                    row=_parameterize(anchor.row, literals),
+                )
+            elif not allow_raw_coordinates:
+                raise RecipeError(
+                    f"trace step {seq} ({tool}) acted on ({arguments['x']}, {arguments.get('y')}), "
+                    + (
+                        "where the screen before it shows no element"
+                        if before
+                        else "and the trace has no screen before it"
+                    )
+                    + "; drop the step if it was a slip, record with include_screen=True, "
+                    "or pass allow_raw_coordinates=True to replay it blindly"
+                )
+        before_last = before
         steps.append(MacroStep(tool=tool, arguments=cleaned))
     if not steps:
         raise RecipeError("trace has no successful state-changing steps")
+    checks = list(postconditions)
+    if screen is not None:
+        for check in checks:
+            check.validate()
+            unknown = any(
+                literals.get(name, _REDACTED) == _REDACTED for name in _names(check.value)
+            )
+            if not unknown and not evaluate_check(check, screen, literals):
+                raise RecipeError(
+                    f"postcondition {check.kind} {check.value!r} does not hold on the last "
+                    "screen of the trace"
+                )
+        if derive:
+            last = anchors.get(len(steps) - 1)
+            derived = derive_postconditions(
+                screen, before_last, literals, last, guess_labels=not checks
+            )
+            checks += [check for check in derived if check not in checks]
     declared = tuple(
         MacroParameter(
             name=param,
@@ -434,9 +731,60 @@ def recipe_from_trace(
         name=name,
         goal=goal,
         macro=macro,
-        postconditions=tuple(postconditions),
-        metadata={"source_trace": Path(path).name, "kept_steps": len(steps)},
+        postconditions=tuple(checks),
+        metadata={
+            "source_trace": Path(path).name,
+            "kept_steps": len(steps),
+            "dropped_by_hand": sorted(dropped),
+        },
+        anchors=anchors,
     ).validate()
+
+
+def derive_postconditions(
+    screen: str,
+    before: Optional[str],
+    literals: Mapping[str, Any],
+    last_anchor: Optional[Anchor] = None,
+    *,
+    guess_labels: bool = True,
+) -> Tuple[Postcondition, ...]:
+    """Propose checks from the last recorded screen.
+
+    In order: the state of the switch the last step flipped, a label that holds
+    parameter values, and otherwise up to two short labels without digits that
+    the last step brought up. The app in front is added to these. When only the
+    app is known the result is empty, because that says nothing about the goal.
+    ``guess_labels=False`` skips the short labels, for a caller with own checks.
+    The proposals need a human look: a label can appear without the goal being met.
+    """
+    elements = _elements(screen)
+    checks: List[Postcondition] = []
+    if last_anchor is not None and last_anchor.state is not None:
+        after = last_anchor.matches(elements, literals)
+        name = last_anchor.label or last_anchor.row
+        if name and len(after) == 1 and after[0].state is not None:
+            checks.append(element_state(name, after[0].state == "on"))
+    if not checks:
+        titles = [(element.title, _parameterize(element.title, literals)) for element in elements]
+        best = max(titles, key=lambda pair: len(set(_names(pair[1]))), default=("", ""))
+        if _names(best[1]):
+            checks.append(label_present(best[1]))
+    if not checks and guess_labels and before is not None:
+        old = {element.title for element in _elements(before)}
+        fresh = [
+            element.title
+            for element in elements
+            if element.title
+            and element.title not in old
+            and len(element.title) <= 40
+            and not re.search(r"\d|\$\{", element.title)
+        ]
+        checks.extend(label_present(title) for title in list(dict.fromkeys(fresh))[:2])
+    package = _package(screen)
+    if package and (checks or not guess_labels):
+        checks.append(package_is(package))
+    return tuple(checks)
 
 
 # ----------------------------------------------------------------------------- run
@@ -460,6 +808,10 @@ class RecipeResult:
     audit: Tuple[Dict[str, Any], ...]
     stopped_reason: Optional[str] = None
     halted: bool = False  # True when a hazard / secure-screen status stopped the replay
+    failed_step: Optional[int] = None  # index of the step that failed, None for a failed check
+    hint: Optional[str] = None
+    cleanup: Optional[str] = None  # "back" or "home" when that key was pressed after a failure
+    tool_calls: int = 0
 
 
 def _audit_arguments(tool: str, arguments: Mapping[str, Any]) -> Dict[str, Any]:
@@ -469,9 +821,133 @@ def _audit_arguments(tool: str, arguments: Mapping[str, Any]) -> Dict[str, Any]:
     return shown
 
 
-def _default_read_screen(client: Any) -> str:
-    result = client.call_tool("android_get_ui_tree", {})
-    return str(result.text)
+class _Halt(Exception):
+    """A gated action or a protected screen: a person has to decide."""
+
+
+class _StepFailed(Exception):
+    def __init__(self, reason: str, hint: Optional[str] = None) -> None:
+        super().__init__(reason)
+        self.hint = hint
+
+
+class _Replay:
+    """State of one :func:`run_recipe` call."""
+
+    def __init__(
+        self,
+        client: Any,
+        recipe: Recipe,
+        values: Mapping[str, Any],
+        read_screen: Optional[Callable[[Any], str]],
+    ) -> None:
+        self.client, self.recipe, self.values = client, recipe, values
+        self.read_screen = read_screen
+        self.audit: List[Dict[str, Any]] = []
+        self.steps_run = 0
+        self.tool_calls = 0
+        self.screen: Optional[str] = None  # from the last result, if it carried one
+
+    def look(self) -> str:
+        entry: Dict[str, Any] = {
+            "phase": "read_screen",
+            "tool": "android_get_ui_tree",
+            "arguments": {},
+        }
+        self.audit.append(entry)
+        self.tool_calls += 1
+        try:
+            if self.read_screen is not None:
+                return self.read_screen(self.client)
+            result = self.client.call_tool("android_get_ui_tree", {"format": "compact"})
+        except DroidPathError as error:
+            entry["error"] = str(error)
+            return ""
+        if result.status in HAZARD_STATUSES:
+            entry["status"] = result.status
+            raise _Halt(f"reading the screen returned {result.status}")
+        return "" if result.is_error else str(result.text)
+
+    def locate(self, index: int, anchor: Anchor) -> _Element:
+        """Find the recorded element on the live screen, waiting a little for it."""
+        found: List[_Element] = []
+        for attempt in range(_ATTEMPTS):
+            if attempt:
+                time.sleep(_RETRY_SECONDS)
+            screen = self.screen if attempt == 0 and self.screen else self.look()
+            found = anchor.matches(_elements(screen), self.values)
+            if len(found) == 1:
+                return found[0]
+        what = "is not on screen" if not found else f"is on screen {len(found)} times"
+        raise _StepFailed(f"step {index}: {anchor.describe()} {what}", RERECORD_HINT)
+
+    def step(self, index: int, step: MacroStep, want_screen: bool) -> None:
+        arguments = {key: value for key, value in step.arguments.items() if key != "confirmed"}
+        anchor = self.recipe.anchors.get(index)
+        entry: Dict[str, Any] = {"phase": "step", "index": index, "tool": step.tool}
+        if anchor is not None:
+            element = self.locate(index, anchor)
+            arguments["x"], arguments["y"] = element.x, element.y
+            entry["element"] = anchor.describe()
+            # Tapping a switch that is already flipped would undo what the recording did.
+            flipped = None not in (anchor.state, element.state) and anchor.state != element.state
+            if flipped and step.tool == "android_tap_element":
+                entry.update(arguments=arguments, skipped=f"already {element.state}")
+                self.audit.append(entry)
+                return
+        if want_screen and step.tool in STATE_CHANGING_TOOLS:
+            arguments["include_screen"] = True
+        entry["arguments"] = _audit_arguments(step.tool, arguments)
+        self.audit.append(entry)
+        self.screen = None
+        self.tool_calls += 1
+        try:
+            result = self.client.call_tool(step.tool, arguments)
+        except DroidPathError as error:
+            entry["error"] = str(error)
+            raise _StepFailed(f"step {index} {step.tool} raised: {error}") from error
+        self.steps_run += 1
+        entry["is_error"] = result.is_error
+        entry["status"] = result.status
+        if result.status in HAZARD_STATUSES:
+            raise _Halt(f"step {index} {step.tool} returned {result.status}")
+        if result.is_error:
+            raise _StepFailed(f"step {index} {step.tool} returned isError", RERECORD_HINT)
+        if result.status in FAILURE_STATUSES:
+            raise _StepFailed(
+                f"step {index} {step.tool} returned status {result.status}", RERECORD_HINT
+            )
+        self.screen = _screen_in_result(result.text)
+
+    def checks(self) -> Tuple[CheckOutcome, ...]:
+        """Evaluate the postconditions, giving a slow screen time to catch up."""
+        outcomes: Tuple[CheckOutcome, ...] = ()
+        for attempt in range(_ATTEMPTS if self.recipe.postconditions else 0):
+            if attempt:
+                time.sleep(_RETRY_SECONDS)
+            screen = self.screen if attempt == 0 and self.screen else self.look()
+            outcomes = tuple(
+                CheckOutcome(check, evaluate_check(check, screen, self.values))
+                for check in self.recipe.postconditions
+            )
+            if all(outcome.passed for outcome in outcomes):
+                break
+        return outcomes
+
+    def clean_up(self, action: str) -> Optional[str]:
+        """Press one key after a failure. The original failure stays the result."""
+        if action == "none":
+            return None
+        arguments = {"keycode": action.upper()}
+        entry = {"phase": "cleanup", "tool": "android_keyevent", "arguments": arguments}
+        self.audit.append(entry)
+        self.tool_calls += 1
+        try:
+            result = self.client.call_tool("android_keyevent", arguments)
+        except DroidPathError as error:
+            entry["error"] = str(error)
+            return None
+        return None if result.is_error or result.status in STOP_STATUSES else action
 
 
 def run_recipe(
@@ -482,15 +958,24 @@ def run_recipe(
     *,
     allow_unverified: bool = False,
     read_screen: Optional[Callable[[Any], str]] = None,
+    on_failure: str = "none",
 ) -> RecipeResult:
     """Replay *recipe* through ``client.call_tool`` with no model.
 
+    The replay stops at the first step that fails; no later step is sent.
     ``fallback(goal, screen)`` is called at most once, only after a step error,
     a drift status or a failed postcondition, never after a hazard stop. Its
     return value is ignored: success is decided by re-running the postconditions
     (or, for an unverified recipe, is False after a failed step).
+
+    ``on_failure`` is ``"none"``, ``"back"`` or ``"home"``: the key to press once
+    when the run has failed. It leaves the screen, it does not undo finished
+    steps. After a hazard or secure-screen stop nothing is pressed, because the
+    screen is waiting for a person.
     """
     recipe.validate()
+    if on_failure not in CLEANUP_ACTIONS:
+        raise RecipeError(f"on_failure must be one of {', '.join(CLEANUP_ACTIONS)}")
     if recipe.unverified and not allow_unverified:
         raise RecipeError(
             f"recipe {recipe.name!r} has no postcondition and is unverified; "
@@ -501,92 +986,59 @@ def run_recipe(
         planned = recipe.macro.plan(resolved)
     except MacroValidationError as error:
         raise RecipeError(str(error)) from error
-    reader = read_screen or _default_read_screen
-    audit: List[Dict[str, Any]] = []
-    steps_run = 0
-    failure: Optional[str] = None
+    replay = _Replay(client, recipe, resolved, read_screen)
+    checks: Tuple[CheckOutcome, ...] = ()
+    failed_step: Optional[int] = None
+    hint: Optional[str] = None
+    used_fallback = False
 
-    def screen_text() -> str:
-        audit.append({"phase": "read_screen", "tool": "android_get_ui_tree", "arguments": {}})
-        try:
-            return reader(client)
-        except DroidPathError as error:
-            audit[-1]["error"] = str(error)
-            return ""
-
-    def finish(
-        success: bool, used: bool, checks: Tuple[CheckOutcome, ...], reason: Optional[str]
-    ) -> RecipeResult:
+    def result(reason: Optional[str], halted: bool = False) -> RecipeResult:
+        success = reason is None
+        cleanup = None if success or halted else replay.clean_up(on_failure)
         return RecipeResult(
             success=success,
-            verified=recipe.verified and success and all(c.passed for c in checks),
-            steps_run=steps_run,
-            used_fallback=used,
+            verified=success and recipe.verified,
+            steps_run=replay.steps_run,
+            used_fallback=used_fallback,
             checks=checks,
-            audit=tuple(audit),
+            audit=tuple(replay.audit),
             stopped_reason=reason,
+            halted=halted,
+            failed_step=failed_step,
+            hint=None if success or halted else hint,
+            cleanup=cleanup,
+            tool_calls=replay.tool_calls,
         )
 
-    for index, step in enumerate(planned):
-        arguments = {key: value for key, value in step.arguments.items() if key != "confirmed"}
-        entry: Dict[str, Any] = {
-            "phase": "step",
-            "index": index,
-            "tool": step.tool,
-            "arguments": _audit_arguments(step.tool, arguments),
-        }
-        audit.append(entry)
+    index = 0
+    try:
         try:
-            result = client.call_tool(step.tool, arguments)
-        except DroidPathError as error:
-            entry["error"] = str(error)
-            failure = f"step {index} {step.tool} raised: {error}"
-            break
-        steps_run += 1
-        entry["is_error"] = result.is_error
-        entry["status"] = result.status
-        if result.status in HAZARD_STATUSES:
-            halted = RecipeResult(
-                success=False,
-                verified=False,
-                steps_run=steps_run,
-                used_fallback=False,
-                checks=(),
-                audit=tuple(audit),
-                stopped_reason=f"step {index} {step.tool} returned {result.status}",
-                halted=True,
+            for index, step in enumerate(planned):
+                # The next step looks for its element, or the checks read the end.
+                want_screen = index + 1 in recipe.anchors or (
+                    index + 1 == len(planned) and recipe.verified and read_screen is None
+                )
+                replay.step(index, step, want_screen)
+            index = -1
+            checks = replay.checks()
+            if all(outcome.passed for outcome in checks):
+                return result(None)
+            failure = "postcondition failed: " + ", ".join(
+                f"{o.check.kind} {o.check.value!r}" for o in checks if not o.passed
             )
-            return halted
-        if result.is_error:
-            failure = f"step {index} {step.tool} returned isError"
-            break
-        if result.status in FAILURE_STATUSES:
-            failure = f"step {index} {step.tool} returned status {result.status}"
-            break
-
-    def run_checks() -> Tuple[CheckOutcome, ...]:
-        if not recipe.postconditions:
-            return ()
-        screen = screen_text()
-        return tuple(
-            CheckOutcome(check, evaluate_check(check, screen, resolved))
-            for check in recipe.postconditions
-        )
-
-    checks: Tuple[CheckOutcome, ...] = ()
-    if failure is None:
-        checks = run_checks()
-        if all(outcome.passed for outcome in checks):
-            return finish(True, False, checks, None)
-        failure = "postcondition failed: " + ", ".join(
-            f"{o.check.kind} {o.check.value!r}" for o in checks if not o.passed
-        )
-    if fallback is None:
-        return finish(False, False, checks, failure)
-
-    screen = screen_text()
-    audit.append({"phase": "fallback", "goal": recipe.goal, "reason": failure})
-    fallback(recipe.goal, screen)
-    after = run_checks()
-    ok = bool(after) and all(outcome.passed for outcome in after)
-    return finish(ok, True, after, None if ok else f"fallback did not satisfy checks ({failure})")
+            hint = RERECORD_HINT
+        except _StepFailed as error:
+            failure, hint, failed_step = str(error), error.hint, index
+        if fallback is None:
+            return result(failure)
+        replay.screen = None
+        screen = replay.look()
+        replay.audit.append({"phase": "fallback", "goal": recipe.goal, "reason": failure})
+        used_fallback = True
+        fallback(recipe.goal, screen)
+        checks = replay.checks()
+        ok = bool(checks) and all(outcome.passed for outcome in checks)
+        return result(None if ok else f"fallback did not satisfy checks ({failure})")
+    except _Halt as error:
+        failed_step = index if index >= 0 else None
+        return result(str(error), halted=True)

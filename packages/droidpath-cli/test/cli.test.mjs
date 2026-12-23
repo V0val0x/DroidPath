@@ -1442,6 +1442,17 @@ test("export-test forwards its arguments unchanged to the Python SDK", async () 
   assert.deepEqual(forwarded, ["-m", "droidpath", "export-test", "macro.json", "--out", "-"]);
 });
 
+test("run-recipe and compile-recipe forward their own name", async () => {
+  for (const command of ["run-recipe", "compile-recipe"]) {
+    const { spawnFn, calls } = fakeSpawn({ code: 3 });
+    const io = { out: () => {}, err: () => {}, spawnFn };
+    assert.equal(await runCli([command, "a.json", "--dry-run"], io), 3);
+    const forwarded = calls[0].args.filter((arg) => arg !== "-3");
+    assert.deepEqual(forwarded, ["-m", "droidpath", command, "a.json", "--dry-run"]);
+    assert.ok(usageText().includes(command));
+  }
+});
+
 test("export-test returns the child exit code and explains a missing SDK", async () => {
   const errors = [];
   const { spawnFn } = fakeSpawn({

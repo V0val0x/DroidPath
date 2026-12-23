@@ -12,6 +12,7 @@ from droidpath import (
     Recipe,
     RecipeError,
     ToolResult,
+    cli,
     recipe_from_trace,
     run_recipe,
 )
@@ -278,3 +279,225 @@ def test_save_load_round_trip(tmp_path: Path) -> None:
     assert loaded.postconditions == recipe.postconditions
     assert loaded.macro.steps == recipe.macro.steps
     assert json.loads(target.read_text())["recipe_schema_version"] == 1
+
+
+# ------------------------------------------------ anchors, derived checks, safe failure
+
+HOME = (
+    'app: com.set\n540,200 TextView "Settings"\n540,885 LinearLayout "Network | Wi-Fi, SIM" [tap]'
+)
+
+
+def wifi_page(state: str, y: int = 889, row: str = "Wi-Fi") -> str:
+    return (
+        "app: com.set\n540,1168 ScrollView #content [scroll] [0,0][1080,2337]\n"
+        f'540,{y} LinearLayout "{row}" [tap]\n965,{y} Switch #switch_widget [{state}]\n'
+        '540,1293 LinearLayout "Airplane mode" [tap]\n965,1293 Switch #switch_widget [off]'
+    )
+
+
+def tapped(screen: str) -> str:
+    return f"Tapped at (1, 2).\nstate_after: {{}}\nscreen:\n{screen}"
+
+
+def wifi_events() -> List[Dict[str, Any]]:
+    launched = json.dumps({"status": "launched", "screen": HOME})
+    return [
+        event(1, "android_launch_app", {"package": "com.set"}, launched),
+        event(2, "android_tap_element", {"x": 540, "y": 885}, tapped(wifi_page("on"))),
+        event(3, "android_tap_element", {"x": 965, "y": 889}, tapped(wifi_page("off"))),
+    ]
+
+
+def wifi_recipe(tmp_path: Path) -> Recipe:
+    return recipe_from_trace(
+        write_trace(tmp_path, wifi_events()), "wifi", "Turn Wi-Fi off", derive=True
+    )
+
+
+class ScreenClient:
+    """Answers each action with the next screen; a dict answer is sent as JSON."""
+
+    def __init__(self, *answers: Any) -> None:
+        self.answers = list(answers)
+        self.calls: List[tuple[str, Dict[str, Any]]] = []
+        self.screen = "app: launcher"
+
+    def call_tool(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> ToolResult:
+        self.calls.append((name, dict(arguments or {})))
+        text = self.screen
+        if name != "android_get_ui_tree" and self.answers:
+            answer = self.answers.pop(0)
+            if isinstance(answer, dict):
+                text = json.dumps(answer)
+            else:
+                self.screen, text = answer, tapped(answer)
+        return ToolResult(name, text, ({"type": "text", "text": text},), False, 0.0)
+
+    def actions(self) -> List[tuple[str, Dict[str, Any]]]:
+        return [call for call in self.calls if call[0] != "android_get_ui_tree"]
+
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("droidpath.recipes.time.sleep", lambda seconds: None)
+
+
+def test_compile_anchors_taps_and_derives_checks(tmp_path: Path) -> None:
+    recipe = wifi_recipe(tmp_path)
+    assert recipe.anchors[1].label == "Network"
+    assert (recipe.anchors[2].row, recipe.anchors[2].state) == ("Wi-Fi", "on")
+    assert [(c.kind, c.value) for c in recipe.postconditions] == [
+        ("element_state", "Wi-Fi=off"),
+        ("package", "com.set"),
+    ]
+    assert Recipe.from_json(recipe.to_json()) == recipe
+
+
+def test_replay_taps_where_the_element_is_now(tmp_path: Path) -> None:
+    moved = HOME.replace("540,885", "540,1000")
+    client = ScreenClient(moved, wifi_page("on", y=700), wifi_page("off", y=700))
+    result = run_recipe(client, wifi_recipe(tmp_path))
+    assert result.success and result.verified
+    points = [(args.get("x"), args.get("y")) for _, args in client.actions()]
+    assert points == [(None, None), (540, 1000), (965, 700)]
+    assert result.tool_calls == len(client.calls) == 3
+
+
+def test_missing_element_stops_with_step_hint_and_cleanup(tmp_path: Path) -> None:
+    client = ScreenClient(HOME.replace("Network", "Netzwerk"))
+    result = run_recipe(client, wifi_recipe(tmp_path), on_failure="home")
+    assert not result.success and not result.halted
+    assert result.failed_step == 1 and "not on screen" in (result.stopped_reason or "")
+    assert "compile a new recipe" in (result.hint or "")
+    assert result.cleanup == "home"
+    assert [name for name, _ in client.actions()] == ["android_launch_app", "android_keyevent"]
+
+
+def test_ambiguous_element_is_not_guessed(tmp_path: Path) -> None:
+    twice = HOME + '\n540,1200 LinearLayout "Network | other" [tap]'
+    client = ScreenClient(twice)
+    result = run_recipe(client, wifi_recipe(tmp_path))
+    assert "2 times" in (result.stopped_reason or "") and len(client.actions()) == 1
+
+
+def test_switch_already_flipped_is_left_alone(tmp_path: Path) -> None:
+    client = ScreenClient(HOME, wifi_page("off"))
+    result = run_recipe(client, wifi_recipe(tmp_path))
+    assert result.success and len(client.actions()) == 2
+    assert result.audit[-1]["skipped"] == "already off"
+
+
+@pytest.mark.parametrize("status", ["requires_confirmation", "secure_screen_active"])
+def test_gated_step_stops_without_cleanup_or_confirmation(tmp_path: Path, status: str) -> None:
+    client = ScreenClient(HOME, {"status": status}, wifi_page("off"))
+    fallbacks: List[str] = []
+    result = run_recipe(
+        client, wifi_recipe(tmp_path), fallback=lambda g, s: fallbacks.append(g), on_failure="home"
+    )
+    assert result.halted and result.failed_step == 1 and result.cleanup is None
+    assert fallbacks == [] and len(client.actions()) == 2
+    assert all("confirmed" not in args for _, args in client.calls)
+
+
+def test_protected_screen_found_while_reading_halts(tmp_path: Path) -> None:
+    client = ScreenClient({"status": "launched"})
+    client.screen = '{"status":"secure_screen_active"}'
+    result = run_recipe(client, wifi_recipe(tmp_path), on_failure="home")
+    assert result.halted and len(client.actions()) == 1
+
+
+def test_failed_check_reports_and_cleans_up(tmp_path: Path) -> None:
+    client = ScreenClient(HOME, wifi_page("on"), wifi_page("on"))
+    result = run_recipe(client, wifi_recipe(tmp_path), on_failure="back")
+    assert result.failed_step is None and result.cleanup == "back"
+    assert "Wi-Fi=off" in (result.stopped_reason or "")
+    assert client.actions()[-1] == ("android_keyevent", {"keycode": "BACK"})
+    with pytest.raises(RecipeError, match="on_failure"):
+        run_recipe(client, wifi_recipe(tmp_path), on_failure="reboot")
+
+
+def test_blind_coordinates_and_false_checks_are_refused(tmp_path: Path) -> None:
+    slip = event(4, "android_tap_element", {"x": 3, "y": 3}, tapped(wifi_page("off")))
+    path = write_trace(tmp_path, [*wifi_events(), slip])
+    with pytest.raises(RecipeError, match="shows no element"):
+        recipe_from_trace(path, "w", "g")
+    assert len(recipe_from_trace(path, "w", "g", drop=[4]).macro.steps) == 3
+    assert 3 not in recipe_from_trace(path, "w", "g", allow_raw_coordinates=True).anchors
+    with pytest.raises(RecipeError, match="seq"):
+        recipe_from_trace(path, "w", "g", drop=[9])
+    with pytest.raises(RecipeError, match="does not hold"):
+        recipe_from_trace(path, "w", "g", postconditions=[label_present("Nope")], drop=[4])
+    unseen = [event(1, "android_tap_element", {"x": 540, "y": 885})]
+    with pytest.raises(RecipeError, match="no screen before it"):
+        recipe_from_trace(write_trace(tmp_path, unseen), "w", "g")
+
+
+def test_only_a_package_is_not_a_derived_check(tmp_path: Path) -> None:
+    launched = json.dumps({"status": "launched", "screen": HOME})
+    events = [event(1, "android_launch_app", {"package": "com.set"}, launched)]
+    recipe = recipe_from_trace(write_trace(tmp_path, events), "w", "g", derive=True)
+    assert recipe.unverified
+
+
+@pytest.mark.parametrize("cut", [1, 2])  # 3 would cut the last line of the screen
+def test_truncated_result_still_gives_the_screen(tmp_path: Path, cut: int) -> None:
+    events = wifi_events()
+    events[0]["result_preview"] = events[0]["result_preview"][:-cut]
+    recipe = recipe_from_trace(write_trace(tmp_path, events), "w", "g")
+    assert recipe.anchors[1].label == "Network"
+
+
+SHIPPED = sorted((Path(__file__).resolve().parents[3] / "recipes" / "verified").glob("*.json"))
+
+
+@pytest.mark.parametrize("path", SHIPPED, ids=lambda path: path.stem)
+def test_shipped_recipes_are_verified_and_never_confirm(path: Path) -> None:
+    recipe = Recipe.load(path)
+    assert recipe.verified and "confirmed" not in path.read_text(encoding="utf-8")
+    for index, step in enumerate(recipe.macro.steps):
+        assert "x" not in step.arguments or index in recipe.anchors
+
+
+def test_cli_compiles_runs_and_exports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    trace, out = write_trace(tmp_path, wifi_events()), tmp_path / "wifi.json"
+    compile_args = ["compile-recipe", str(trace), "-o", str(out), "--name", "w", "--goal", "g"]
+    assert cli.main(compile_args) == 0
+    assert "Wi-Fi=off" in capsys.readouterr().out
+    assert cli.main(compile_args) == 1  # never overwrites without --force
+
+    clients: List[ScreenClient] = []
+
+    class Session(ScreenClient):
+        def __init__(self, serial: Optional[str] = None) -> None:
+            super().__init__(*script)
+            clients.append(self)
+
+        def __enter__(self) -> Session:
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+    monkeypatch.setattr(cli, "DroidPathClient", Session)
+    script: List[Any] = [HOME, wifi_page("on"), wifi_page("off")]
+    assert cli.main(["run-recipe", str(out), "--dry-run"]) == 0 and clients == []
+    assert cli.main(["run-recipe", str(out)]) == 0
+    capsys.readouterr()
+    script = ["app: com.set"]
+    assert cli.main(["run-recipe", str(out), "--json", "--on-failure", "back"]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["failed_step"] == 1 and payload["cleanup"] == "back"
+    script = [HOME, {"status": "requires_confirmation"}]
+    assert cli.main(["run-recipe", str(out)]) == cli.EXIT_NEEDS_PERSON
+
+    macro = tmp_path / "macro.json"
+    Recipe.load(out).macro.save(macro)
+    assert cli.main(["run-recipe", str(macro)]) == 1  # a plain macro has no check
+    assert "unverified" in capsys.readouterr().err
+    assert cli.main(["export-test", str(out), "-o", "-"]) == 0
+    source = capsys.readouterr().out
+    assert "run_recipe(client, Recipe.from_dict(RECIPE)" in source
+    compile(source, "exported", "exec")

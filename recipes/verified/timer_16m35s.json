@@ -1,0 +1,128 @@
+{
+  "anchors": [
+    {
+      "class_name": "FrameLayout",
+      "label": "Timer",
+      "resource_id": "tab_menu_timer",
+      "row": "",
+      "state": null,
+      "step": 1
+    },
+    {
+      "class_name": "Button",
+      "label": "1",
+      "resource_id": "timer_setup_digit_1",
+      "row": "",
+      "state": null,
+      "step": 2
+    },
+    {
+      "class_name": "Button",
+      "label": "6",
+      "resource_id": "timer_setup_digit_6",
+      "row": "",
+      "state": null,
+      "step": 3
+    },
+    {
+      "class_name": "Button",
+      "label": "3",
+      "resource_id": "timer_setup_digit_3",
+      "row": "",
+      "state": null,
+      "step": 4
+    },
+    {
+      "class_name": "Button",
+      "label": "5",
+      "resource_id": "timer_setup_digit_5",
+      "row": "",
+      "state": null,
+      "step": 5
+    }
+  ],
+  "goal": "Enter a timer of 16 minutes 35 seconds without starting it",
+  "macro": {
+    "created_at": "2026-12-23T00:00:00+00:00",
+    "description": "Enter a timer of 16 minutes 35 seconds without starting it",
+    "id": "recipe-verified-timer_16m35s",
+    "metadata": {
+      "source": "trace",
+      "trace_events": 6
+    },
+    "name": "timer_16m35s",
+    "parameters": [],
+    "schema_version": 1,
+    "steps": [
+      {
+        "arguments": {
+          "package": "com.google.android.deskclock"
+        },
+        "note": "",
+        "tool": "android_launch_app"
+      },
+      {
+        "arguments": {
+          "x": 540,
+          "y": 2232
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "x": 265,
+          "y": 817
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "x": 816,
+          "y": 1093
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "x": 816,
+          "y": 817
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "x": 540,
+          "y": 1093
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      }
+    ],
+    "tags": [
+      "recipe"
+    ]
+  },
+  "metadata": {
+    "dropped_by_hand": [],
+    "kept_steps": 6,
+    "source_trace": "timer_16m35s.jsonl",
+    "trace_origin": "model run, see docs/recipes-benchmark.md"
+  },
+  "name": "timer_16m35s",
+  "postconditions": [
+    {
+      "kind": "text_contains",
+      "value": "00h 16m 35s"
+    },
+    {
+      "kind": "package",
+      "value": "com.google.android.deskclock"
+    }
+  ],
+  "recipe_schema_version": 1,
+  "verified": true
+}

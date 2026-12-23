@@ -1,0 +1,112 @@
+{
+  "anchors": [
+    {
+      "class_name": "LinearLayout",
+      "label": "Connected devices",
+      "resource_id": "",
+      "row": "",
+      "state": null,
+      "step": 1
+    },
+    {
+      "class_name": "LinearLayout",
+      "label": "Connection preferences",
+      "resource_id": "",
+      "row": "",
+      "state": null,
+      "step": 2
+    },
+    {
+      "class_name": "LinearLayout",
+      "label": "Bluetooth",
+      "resource_id": "",
+      "row": "",
+      "state": null,
+      "step": 3
+    },
+    {
+      "class_name": "Switch",
+      "label": "",
+      "resource_id": "switch_widget",
+      "row": "Use Bluetooth",
+      "state": "on",
+      "step": 4
+    }
+  ],
+  "goal": "Turn Bluetooth off",
+  "macro": {
+    "created_at": "2026-12-23T00:00:00+00:00",
+    "description": "Turn Bluetooth off",
+    "id": "recipe-verified-bluetooth_off",
+    "metadata": {
+      "source": "trace",
+      "trace_events": 5
+    },
+    "name": "bluetooth_off",
+    "parameters": [],
+    "schema_version": 1,
+    "steps": [
+      {
+        "arguments": {
+          "package": "com.android.settings"
+        },
+        "note": "",
+        "tool": "android_launch_app"
+      },
+      {
+        "arguments": {
+          "x": 540,
+          "y": 1116
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "x": 540,
+          "y": 1146
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "x": 540,
+          "y": 786
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "x": 912,
+          "y": 738
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      }
+    ],
+    "tags": [
+      "recipe"
+    ]
+  },
+  "metadata": {
+    "dropped_by_hand": [],
+    "kept_steps": 5,
+    "source_trace": "bluetooth_off.jsonl",
+    "trace_origin": "model run, see docs/recipes-benchmark.md"
+  },
+  "name": "bluetooth_off",
+  "postconditions": [
+    {
+      "kind": "element_state",
+      "value": "Use Bluetooth=off"
+    },
+    {
+      "kind": "package",
+      "value": "com.android.settings"
+    }
+  ],
+  "recipe_schema_version": 1,
+  "verified": true
+}

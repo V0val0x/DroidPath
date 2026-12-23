@@ -1,0 +1,96 @@
+{
+  "anchors": [
+    {
+      "class_name": "LinearLayout",
+      "label": "Network & internet",
+      "resource_id": "",
+      "row": "",
+      "state": null,
+      "step": 1
+    },
+    {
+      "class_name": "LinearLayout",
+      "label": "Internet",
+      "resource_id": "",
+      "row": "",
+      "state": null,
+      "step": 2
+    },
+    {
+      "class_name": "Switch",
+      "label": "",
+      "resource_id": "switch_widget",
+      "row": "Wi-Fi",
+      "state": "on",
+      "step": 3
+    }
+  ],
+  "goal": "Turn Wi-Fi off",
+  "macro": {
+    "created_at": "2026-12-23T00:00:00+00:00",
+    "description": "Turn Wi-Fi off",
+    "id": "recipe-verified-wifi_off",
+    "metadata": {
+      "source": "trace",
+      "trace_events": 4
+    },
+    "name": "wifi_off",
+    "parameters": [],
+    "schema_version": 1,
+    "steps": [
+      {
+        "arguments": {
+          "package": "com.android.settings"
+        },
+        "note": "",
+        "tool": "android_launch_app"
+      },
+      {
+        "arguments": {
+          "x": 540,
+          "y": 885
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "x": 540,
+          "y": 701
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "x": 965,
+          "y": 889
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      }
+    ],
+    "tags": [
+      "recipe"
+    ]
+  },
+  "metadata": {
+    "dropped_by_hand": [],
+    "kept_steps": 4,
+    "source_trace": "wifi_off.jsonl",
+    "trace_origin": "model run, see docs/recipes-benchmark.md"
+  },
+  "name": "wifi_off",
+  "postconditions": [
+    {
+      "kind": "element_state",
+      "value": "Wi-Fi=off"
+    },
+    {
+      "kind": "package",
+      "value": "com.android.settings"
+    }
+  ],
+  "recipe_schema_version": 1,
+  "verified": true
+}
