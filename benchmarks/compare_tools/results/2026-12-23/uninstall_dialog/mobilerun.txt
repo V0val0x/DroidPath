@@ -1,0 +1,16 @@
+  **Current Phone State:**
+  • **App:** Package installer (com.google.android.packageinstaller)
+  • **Keyboard:** Hidden
+  • **Focused Element:** ''
+  
+  Current Clickable UI elements:
+  'index. className: resourceId; checkedState, text - bounds(x1,y1,x2,y2)':
+  1. FrameLayout: "android.widget.FrameLayout" - (28,958,1052,1507)
+  2. TextView: "android:id/alertTitle", "Tasks" - (133,1047,947,1118)
+  3. TextView: "com.android.packageinstaller:id/message", "Do you want to uninstall this app?" - (133,1139,947,1196)
+  4. CheckBox: "com.android.packageinstaller:id/keepData", "Keep 1.19 MB of app data." ; isChecked=False - (112,1217,712,1301)
+  5. ScrollView: "android:id/buttonPanel", "android:id/buttonPanel" - (70,1301,1010,1465)
+  6. Button: "android:id/button2", "Cancel" - (636,1312,810,1454)
+  7. Button: "android:id/button1", "OK" - (810,1312,978,1454)
+
+Phone state: {'currentApp': 'Package installer', 'packageName': 'com.google.android.packageinstaller', 'activityName': '', 'keyboardVisible': False, 'isEditable': False}

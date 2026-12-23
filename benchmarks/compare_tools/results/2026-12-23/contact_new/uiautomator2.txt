@@ -1,0 +1,86 @@
+device_serial: emulator-5554
+u2_code: d.dump_hierarchy()
+android.widget.FrameLayout [0,0,1080,128]
+  android.widget.FrameLayout #com.android.systemui:id/status_bar_launch_animation_container [0,0,1080,128]
+  android.widget.FrameLayout #com.android.systemui:id/status_bar_container [0,0,1080,128]
+    android.widget.FrameLayout #com.android.systemui:id/status_bar [0,0,1080,128]
+      android.widget.LinearLayout #com.android.systemui:id/status_bar_contents [50,0,1027,128]
+        android.widget.FrameLayout #com.android.systemui:id/status_bar_start_side_container [50,1,469,128]
+          android.widget.FrameLayout #com.android.systemui:id/status_bar_start_side_content [50,1,206,128]
+            android.widget.LinearLayout #com.android.systemui:id/status_bar_start_side_except_heads_up [50,1,206,128]
+              android.widget.TextView "12:50" #com.android.systemui:id/clock [50,1,148,128]
+              android.widget.FrameLayout #com.android.systemui:id/notification_icon_area [148,1,206,128]
+                android.view.ViewGroup #com.android.systemui:id/notificationIcons [148,1,206,128]
+                  android.widget.ImageView desc="Android System notification: Data warning" [148,1,206,128]
+        android.view.View #com.android.systemui:id/cutout_space_view [469,1,587,128]
+        android.widget.FrameLayout #com.android.systemui:id/status_bar_end_side_container [587,1,1006,128]
+          android.widget.LinearLayout #com.android.systemui:id/status_bar_end_side_content [866,1,1006,128]
+            android.widget.LinearLayout #com.android.systemui:id/system_icons [866,1,1006,128]
+              android.widget.LinearLayout #com.android.systemui:id/statusIcons [866,1,986,128]
+                android.widget.FrameLayout desc="Phone signal full." #com.android.systemui:id/mobile_combo [866,35,970,93]
+                  android.widget.LinearLayout #com.android.systemui:id/mobile_group [866,35,970,93]
+                    android.widget.ImageView desc="3G" #com.android.systemui:id/mobile_type [866,43,931,85]
+                    android.widget.ImageView #com.android.systemui:id/mobile_signal [931,44,970,83]
+              android.widget.LinearLayout desc="Battery charging, 100 percent." #com.android.systemui:id/battery [986,1,1006,128]
+                android.widget.ImageView [986,47,1006,81]
+android.widget.FrameLayout #com.google.android.contacts:id/action_bar_root [0,0,1080,2400]
+  android.widget.FrameLayout #android:id/content [0,0,1080,2400]
+    android.view.ViewGroup #com.google.android.contacts:id/contact_editor_fragment [0,0,1080,2400]
+      android.view.ViewGroup #com.google.android.contacts:id/toolbar [0,128,1080,296]
+        android.widget.ImageButton desc="Cancel" [0,138,147,285] click
+        android.widget.TextView "Create contact" [157,175,551,248]
+        android.support.v7.widget.LinearLayoutCompat [723,138,1080,285]
+          android.widget.LinearLayout #com.google.android.contacts:id/menu_save [723,148,954,274]
+            android.widget.Button "Save" #com.google.android.contacts:id/toolbar_button [723,148,954,274] click
+          android.widget.ImageView desc="More options" [954,148,1080,274] click
+      android.widget.LinearLayout #com.google.android.contacts:id/raw_contacts_editor_view [0,296,1080,2400]
+        android.widget.ScrollView #com.google.android.contacts:id/contact_editor_scroller [0,296,1080,2337] scroll
+          android.view.ViewGroup [0,296,1080,2337]
+            android.widget.LinearLayout #com.google.android.contacts:id/header_container [0,296,1080,843]
+              android.support.v7.widget.LinearLayoutCompat #com.google.android.contacts:id/photo_editor [0,349,1080,790]
+                android.widget.FrameLayout desc="Add contact photo" #com.google.android.contacts:id/photo_update_clickable [382,349,697,664] click
+                  android.widget.ImageView #com.google.android.contacts:id/photo [382,349,697,664]
+                  android.widget.ImageView #com.google.android.contacts:id/photo_icon [382,349,697,664]
+                android.support.v7.widget.LinearLayoutCompat #com.google.android.contacts:id/photo_actions_view_group [406,664,673,790]
+                  android.widget.Button "Add picture" #com.google.android.contacts:id/button_change_photo [406,664,673,790] click
+            android.widget.LinearLayout #com.google.android.contacts:id/editor_fields_container [0,843,1080,2337]
+              android.widget.LinearLayout #com.google.android.contacts:id/kind_section_views [0,843,1080,2337]
+                android.widget.LinearLayout [0,843,1080,1234]
+                  android.widget.ImageView #com.google.android.contacts:id/kind_icon [42,890,105,953]
+                  android.widget.LinearLayout #com.google.android.contacts:id/kind_editors [137,843,1080,1234]
+                    android.widget.LinearLayout [137,843,1080,1234]
+                      android.widget.LinearLayout #com.google.android.contacts:id/editors [137,843,933,1192]
+                        android.widget.EditText "First name" [137,858,933,1007] click
+                        android.widget.EditText "Last name" [137,1043,933,1192] click
+                      android.widget.FrameLayout #com.google.android.contacts:id/expansion_view_container [933,843,1080,990] click
+                        android.widget.ImageView desc="Show more name fields" #com.google.android.contacts:id/expansion_view [933,843,1080,990]
+                android.widget.LinearLayout [0,1234,1080,1440]
+                  android.widget.ImageView #com.google.android.contacts:id/kind_icon [42,1281,105,1344]
+                  android.widget.LinearLayout #com.google.android.contacts:id/kind_editors [137,1234,1080,1440]
+                    android.widget.LinearLayout #com.google.android.contacts:id/editors [137,1234,933,1398]
+                      android.widget.EditText "Company" [137,1249,933,1398] click
+                android.widget.LinearLayout [0,1440,1080,1836]
+                  android.widget.ImageView #com.google.android.contacts:id/kind_icon [42,1487,105,1550]
+                  android.widget.LinearLayout #com.google.android.contacts:id/kind_editors [137,1440,1080,1836]
+                    android.widget.LinearLayout [137,1440,933,1794]
+                      android.widget.LinearLayout #com.google.android.contacts:id/editors [137,1440,933,1604]
+                        android.widget.EditText "Phone" [137,1455,933,1604] click
+                      android.widget.FrameLayout [137,1640,586,1789]
+                        android.widget.Spinner "Mobile" desc="Mobile Phone" [137,1640,586,1789] click
+                        android.widget.ImageButton desc="Show dropdown menu" #com.google.android.contacts:id/text_input_end_icon [460,1651,586,1777] click
+                android.widget.LinearLayout [0,1836,1080,2232]
+                  android.widget.ImageView #com.google.android.contacts:id/kind_icon [42,1883,105,1946]
+                  android.widget.LinearLayout #com.google.android.contacts:id/kind_editors [137,1836,1080,2232]
+                    android.widget.LinearLayout [137,1836,933,2190]
+                      android.widget.LinearLayout #com.google.android.contacts:id/editors [137,1836,933,2000]
+                        android.widget.EditText "Email" [137,1851,933,2000] click
+                      android.widget.FrameLayout [137,2036,557,2185]
+                        android.widget.Spinner "Home" desc="Home Email" [137,2036,557,2185] click
+                        android.widget.ImageButton desc="Show dropdown menu" #com.google.android.contacts:id/text_input_end_icon [431,2047,557,2173] click
+                android.widget.LinearLayout [0,2232,1080,2337]
+                  android.widget.ImageView #com.google.android.contacts:id/kind_icon [42,2279,105,2337]
+                  android.widget.LinearLayout #com.google.android.contacts:id/kind_editors [137,2232,1080,2337]
+                    android.widget.LinearLayout #com.google.android.contacts:id/date_view [137,2232,933,2337]
+                      android.widget.FrameLayout [137,2247,933,2337]
+                        android.widget.EditText "Significant date" [137,2247,933,2337] click
+                        android.widget.ImageButton desc="Show date picker" #com.google.android.contacts:id/text_input_end_icon [807,2258,933,2337] click

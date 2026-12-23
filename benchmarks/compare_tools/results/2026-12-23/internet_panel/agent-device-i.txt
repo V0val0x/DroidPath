@@ -1,0 +1,11 @@
+Snapshot: 7 visible nodes (12 total)
+Collapsed 5 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [scroll-area] "Wi‑Fi" [scrollable]
+@e2 [group] "T-Mobile, Connected / 3G"
+@e5 [switch] "Mobile data" [checked]
+@e7 [switch] "Wi‑Fi" [checked]
+@e8 [list]
+@e9 [group] "AndroidWifi, Saved / Won’t automatically connect"
+@e12 [button] "Done"
+
+Warning: A system surface (notification shade, quick settings, or another system overlay) covers the app, so this snapshot shows that surface. Interact with it or dismiss it (press back or swipe up) to reach app content.

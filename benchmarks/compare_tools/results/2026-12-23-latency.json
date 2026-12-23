@@ -1,0 +1,66 @@
+{
+ "run_1": {
+  "android-mcp": {
+   "reads": 20,
+   "median_ms": 2222.0,
+   "min_ms": 2116.3,
+   "max_ms": 2367.2
+  },
+  "mobile-mcp": {
+   "reads": 20,
+   "median_ms": 87.2,
+   "min_ms": 59.9,
+   "max_ms": 186.4
+  },
+  "agent-device-i": {
+   "reads": 20,
+   "median_ms": 657.4,
+   "min_ms": 568.6,
+   "max_ms": 821.6
+  },
+  "droidpath-tree": {
+   "reads": 20,
+   "median_ms": 45.3,
+   "min_ms": 20.8,
+   "max_ms": 114.4
+  },
+  "droidpath-screen": {
+   "reads": 20,
+   "median_ms": 455.7,
+   "min_ms": 430.6,
+   "max_ms": 518.7
+  }
+ },
+ "run_2": {
+  "android-mcp": {
+   "reads": 20,
+   "median_ms": 2020.3,
+   "min_ms": 1961.7,
+   "max_ms": 2301.3
+  },
+  "mobile-mcp": {
+   "reads": 20,
+   "median_ms": 42.6,
+   "min_ms": 40.1,
+   "max_ms": 521.5
+  },
+  "agent-device-i": {
+   "reads": 20,
+   "median_ms": 403.8,
+   "min_ms": 389.0,
+   "max_ms": 437.9
+  },
+  "droidpath-tree": {
+   "reads": 20,
+   "median_ms": 15.9,
+   "min_ms": 9.4,
+   "max_ms": 21.4
+  },
+  "droidpath-screen": {
+   "reads": 20,
+   "median_ms": 430.6,
+   "min_ms": 421.6,
+   "max_ms": 439.5
+  }
+ }
+}

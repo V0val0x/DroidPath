@@ -1,0 +1,33 @@
+  **Current Phone State:**
+  • **App:** Files (com.google.android.documentsui)
+  • **Keyboard:** Hidden
+  • **Focused Element:** ''
+  
+  Current Clickable UI elements:
+  'index. className: resourceId; checkedState, text - bounds(x1,y1,x2,y2)':
+  1. FrameLayout: "android.widget.FrameLayout" - (0,0,1080,2400)
+  2. ViewGroup: "com.google.android.documentsui:id/coordinator_layout", "com.google.android.documentsui:id/coordinator_layout" - (0,0,1080,2400)
+  3. DrawerLayout: "com.google.android.documentsui:id/drawer_layout", "com.google.android.documentsui:id/drawer_layout" - (0,128,1080,2400)
+  4. ScrollView: "android.widget.ScrollView" - (0,128,1080,2400)
+  5. ScrollView: "android.widget.ScrollView" - (0,128,1080,667)
+  6. RecyclerView: "com.google.android.documentsui:id/horizontal_breadcrumb", "com.google.android.documentsui:id/horizontal_breadcrumb" - (0,257,1080,383)
+  7. LinearLayout: "android.widget.LinearLayout" - (0,257,288,383)
+  8. TextView: "com.google.android.documentsui:id/breadcrumb_text", "Downloads" - (0,257,288,383)
+  9. HorizontalScrollView: "android.widget.HorizontalScrollView" - (0,383,1080,509)
+  10. CompoundButton: "Images" ; isChecked=False - (64,383,319,509)
+  11. CompoundButton: "Audio" ; isChecked=False - (341,383,571,509)
+  12. CompoundButton: "Videos" ; isChecked=False - (593,383,840,509)
+  13. CompoundButton: "Documents" ; isChecked=False - (862,383,1080,509)
+  14. TextView: "com.google.android.documentsui:id/header_title", "Files in Downloads" - (63,509,890,667)
+  15. TextView: "com.google.android.documentsui:id/sub_menu_list", "List view" - (890,525,1017,651)
+  16. ImageButton: "Show roots" - (0,128,147,254)
+  17. TextView: "Downloads" - (189,155,453,226)
+  18. TextView: "com.google.android.documentsui:id/option_menu_search", "Search" - (827,128,954,254)
+  19. ImageView: "More options" - (954,128,1080,254)
+  20. RecyclerView: "com.google.android.documentsui:id/dir_list", "com.google.android.documentsui:id/dir_list" - (0,128,1080,2400)
+  21. FrameLayout: "android:id/empty", "android:id/empty" - (53,667,1027,1578)
+  22. TextView: "com.google.android.documentsui:id/message", "No items" - (53,1455,1027,1512)
+  23. View: "com.google.android.documentsui:id/drawer_edge", "com.google.android.documentsui:id/drawer_edge" - (0,128,32,2400)
+  24. ViewGroup: "com.google.android.documentsui:id/container_save", "com.google.android.documentsui:id/container_save" - (0,2337,1080,2400)
+
+Phone state: {'currentApp': 'Files', 'packageName': 'com.google.android.documentsui', 'activityName': '', 'keyboardVisible': False, 'isEditable': False}

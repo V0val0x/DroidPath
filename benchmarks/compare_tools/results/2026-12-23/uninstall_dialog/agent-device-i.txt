@@ -1,0 +1,9 @@
+Page: com.google.android.packageinstaller
+App: com.google.android.packageinstaller
+Snapshot: 6 nodes
+@e1 [text] "Tasks"
+@e2 [text] "Do you want to uninstall this app?"
+@e3 [checkbox] "Keep 1.19 MB of app data." [unchecked]
+@e4 [scroll-area] "android:id/buttonPanel" [scrollable]
+@e5 [button] "Cancel"
+@e6 [button] "OK"

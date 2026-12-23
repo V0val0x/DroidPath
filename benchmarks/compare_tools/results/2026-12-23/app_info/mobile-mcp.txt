@@ -1,0 +1,38 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 FrameLayout id="android:id/content" at=0,0 size=1080x2337
+@e2 ScrollView id="com.android.settings:id/content_parent" at=0,0 size=1080x2337
+@e3 LinearLayout id="com.android.settings:id/app_bar" at=0,0 size=1080x598
+@e4 FrameLayout label="App info" id="com.android.settings:id/collapsing_toolbar" at=0,0 size=1080x598
+@e5 ViewGroup id="com.android.settings:id/action_bar" at=0,128 size=1080x147
+@e6 ImageButton label="Navigate up" at=0,128 size=147x147
+@e7 FrameLayout id="com.android.settings:id/content_frame" at=0,598 size=1080x1739
+@e8 FrameLayout id="com.android.settings:id/main_content" at=0,598 size=1080x1739
+@e9 LinearLayout id="com.android.settings:id/container_material" at=0,598 size=1080x1739
+@e10 FrameLayout id="android:id/list_container" at=0,598 size=1080x1739
+@e11 RecyclerView id="com.android.settings:id/recycler_view" at=0,598 size=1080x1739
+@e12 RelativeLayout id="com.android.settings:id/entity_header" at=0,598 size=1080x323
+@e13 LinearLayout id="com.android.settings:id/entity_header_content" at=470,661 size=140x218
+@e14 ImageView id="com.android.settings:id/entity_header_icon" at=477,661 size=126x126
+@e15 TextView text="Tasks" id="com.android.settings:id/entity_header_title" at=470,808 size=140x71
+@e16 Button text="Open" id="com.android.settings:id/button1" at=42,942 size=330x231
+@e17 View id="com.android.settings:id/divider1" at=372,942 size=3x231
+@e18 Button text="Uninstall" id="com.android.settings:id/button2" at=375,942 size=330x231
+@e19 View id="com.android.settings:id/divider2" at=705,942 size=3x231
+@e20 Button text="Force stop" id="com.android.settings:id/button3" at=708,942 size=330x231
+@e21 LinearLayout at=0,1194 size=1080x206
+@e22 TextView text="Notifications" id="android:id/title" at=63,1236 size=300x71
+@e23 TextView text="Off" id="android:id/summary" at=63,1307 size=51x51
+@e24 LinearLayout at=0,1400 size=1080x206
+@e25 TextView text="Permissions" id="android:id/title" at=63,1442 size=291x71
+@e26 TextView text="No permissions granted" id="android:id/summary" at=63,1513 size=394x51
+@e27 LinearLayout at=0,1606 size=1080x206
+@e28 TextView text="Storage & cache" id="android:id/title" at=63,1648 size=383x71
+@e29 TextView text="48.82 MB used in internal storage" id="android:id/summary" at=63,1719 size=551x51
+@e30 LinearLayout at=0,1812 size=1080x206
+@e31 TextView text="Mobile data & Wi‑Fi" id="android:id/title" at=63,1854 size=454x71
+@e32 TextView text="No data used" id="android:id/summary" at=63,1925 size=218x51
+@e33 LinearLayout at=0,2018 size=1080x206
+@e34 TextView text="Screen time" id="android:id/title" at=63,2060 size=279x71
+@e35 TextView text="0 minutes today" id="android:id/summary" at=63,2131 size=263x51
+@e36 LinearLayout at=0,2224 size=1080x113
+@e37 TextView text="App battery usage" id="android:id/title" at=63,2266 size=429x71

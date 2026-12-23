@@ -1,0 +1,35 @@
+Page: com.google.android.dialer
+App: com.google.android.dialer
+Snapshot: 31 visible nodes (39 total)
+Collapsed 8 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [group]
+@e2 [text-field] "com.google.android.dialer:id/digits" [selected] [editable]
+@e3 [button] "backspace" [disabled]
+@e4 [group] "1,"
+@e5 [text] "1"
+@e6 [group] "2,ABC"
+@e7 [text] "2"
+@e9 [group] "3,DEF"
+@e10 [text] "3"
+@e12 [group] "4,GHI"
+@e13 [text] "4"
+@e15 [group] "5,JKL"
+@e16 [text] "5"
+@e18 [group] "6,MNO"
+@e19 [text] "6"
+@e21 [group] "7,PQRS"
+@e22 [text] "7"
+@e24 [group] "8,TUV"
+@e25 [text] "8"
+@e27 [group] "9,WXYZ"
+@e28 [text] "9"
+@e30 [group] "*"
+@e31 [text] "*"
+@e32 [group] "0"
+@e33 [text] "0"
+@e34 [text] "+"
+@e35 [group] "#"
+@e36 [text] "#"
+@e37 [button] "Call"
+@e38 [scroll-area] "com.google.android.dialer:id/result_container" [scrollable]
+@e39 [list]

@@ -1,0 +1,69 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 FrameLayout id="com.simplemobiletools.calendar.pro:id/action_bar_root" at=0,128 size=1080x2209
+@e2 FrameLayout id="android:id/content" at=0,128 size=1080x2209
+@e3 ViewGroup id="com.simplemobiletools.calendar.pro:id/main_coordinator" at=0,128 size=1080x2209
+@e4 LinearLayout id="com.simplemobiletools.calendar.pro:id/main_menu" at=0,128 size=1080x168
+@e5 LinearLayout id="com.simplemobiletools.calendar.pro:id/top_app_bar_layout" at=42,128 size=996x168
+@e6 RelativeLayout id="com.simplemobiletools.calendar.pro:id/top_toolbar_holder" at=42,149 size=996x126
+@e7 ImageView id="com.simplemobiletools.calendar.pro:id/top_toolbar_search_icon" at=42,149 size=105x126
+@e8 EditText id="com.simplemobiletools.calendar.pro:id/top_toolbar_search" at=147,149 size=479x126
+@e9 ViewGroup id="com.simplemobiletools.calendar.pro:id/top_toolbar" at=626,149 size=401x126
+@e10 Button label="Change view" id="com.simplemobiletools.calendar.pro:id/change_view" at=668,149 size=127x126
+@e11 Button label="Settings" id="com.simplemobiletools.calendar.pro:id/settings" at=795,149 size=127x126
+@e12 ImageView label="More options" at=922,149 size=105x126
+@e13 ViewGroup id="com.simplemobiletools.calendar.pro:id/calendar_coordinator" at=0,296 size=1080x2041
+@e14 ViewGroup id="com.simplemobiletools.calendar.pro:id/main_holder" at=0,296 size=1080x2041
+@e15 ViewGroup id="com.simplemobiletools.calendar.pro:id/swipe_refresh_layout" at=0,296 size=1080x2041 disabled
+@e16 FrameLayout id="com.simplemobiletools.calendar.pro:id/fragments_holder" at=0,296 size=1080x2041
+@e17 b at=0,296 size=1080x2041
+@e18 RelativeLayout id="com.simplemobiletools.calendar.pro:id/month_calendar_holder" at=0,296 size=1080x2041
+@e19 ImageView id="com.simplemobiletools.calendar.pro:id/top_left_arrow" at=0,296 size=147x142
+@e20 TextView text="December" label="December" id="com.simplemobiletools.calendar.pro:id/top_value" at=147,296 size=786x142
+@e21 ImageView id="com.simplemobiletools.calendar.pro:id/top_right_arrow" at=933,296 size=147x142
+@e22 FrameLayout id="com.simplemobiletools.calendar.pro:id/month_view_wrapper" at=0,438 size=1080x1899
+@e23 View id="com.simplemobiletools.calendar.pro:id/month_view" at=0,438 size=1080x1899
+@e24 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=0,512 size=154x304
+@e25 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=154,512 size=154x304
+@e26 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=309,512 size=154x304
+@e27 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=463,512 size=154x304
+@e28 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=617,512 size=154x304
+@e29 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=771,512 size=154x304
+@e30 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=926,512 size=154x304
+@e31 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=0,816 size=154x304
+@e32 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=154,816 size=154x304
+@e33 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=309,816 size=154x304
+@e34 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=463,816 size=154x304
+@e35 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=617,816 size=154x304
+@e36 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=771,816 size=154x304
+@e37 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=926,816 size=154x304
+@e38 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=0,1120 size=154x304
+@e39 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=154,1120 size=154x304
+@e40 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=309,1120 size=154x304
+@e41 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=463,1120 size=154x304
+@e42 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=617,1120 size=154x304
+@e43 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=771,1120 size=154x304
+@e44 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=926,1120 size=154x304
+@e45 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=0,1425 size=154x304
+@e46 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=154,1425 size=154x304
+@e47 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=309,1425 size=154x304
+@e48 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=463,1425 size=154x304
+@e49 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=617,1425 size=154x304
+@e50 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=771,1425 size=154x304
+@e51 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=926,1425 size=154x304
+@e52 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=0,1729 size=154x304
+@e53 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=154,1729 size=154x304
+@e54 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=309,1729 size=154x304
+@e55 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=463,1729 size=154x304
+@e56 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=617,1729 size=154x304
+@e57 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=771,1729 size=154x304
+@e58 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=926,1729 size=154x304
+@e59 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=0,2033 size=154x304
+@e60 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=154,2033 size=154x304
+@e61 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=309,2033 size=154x304
+@e62 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=463,2033 size=154x304
+@e63 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=617,2033 size=154x304
+@e64 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=771,2033 size=154x304
+@e65 View id="com.simplemobiletools.calendar.pro:id/month_view_background" at=926,2033 size=154x304
+@e66 ImageButton label="New Event" id="com.simplemobiletools.calendar.pro:id/calendar_fab" at=891,2148 size=147x147
+@e67 View id="android:id/statusBarBackground" at=0,0 size=1080x128
+@e68 View id="android:id/navigationBarBackground" at=0,2337 size=1080x63

@@ -1,0 +1,17 @@
+Label  Name                                       ResourceId                            Class                                Coordinates  Tap
+0      Search contacts                            open_search_bar                       android.widget.EditText              (540,212)    yes
+1      Open navigation drawer                                                           android.widget.ImageButton           (116,212)    yes
+2      More options                                                                     android.widget.ImageView             (841,212)    yes
+3      Signed in as Device Account and settings.  selected_account_disc                 android.widget.FrameLayout           (971,212)    yes
+4      Phone contacts Email contacts Company      chips_container                       android.widget.HorizontalScrollView  (540,371)    yes
+5      Phone contacts                                                                   android.widget.Button                (241,371)    yes
+6      Email contacts                                                                   android.widget.Button                (651,371)    yes
+7      Company                                                                          android.widget.Button                (971,371)    yes
+8      Device • 1 contact                         list                                  android.widget.ListView              (540,1280)   yes
+9      H Hugo Pereira                                                                   android.view.ViewGroup               (540,647)    yes
+10     Create contact                             floating_action_button                android.widget.ImageButton           (943,2011)   yes
+11     Contacts                                   contacts                              android.widget.FrameLayout           (180,2232)   no
+12     Contacts                                   navigation_bar_item_labels_group      android.view.ViewGroup               (180,2298)   no
+13     Contacts                                   navigation_bar_item_large_label_view  android.widget.TextView              (180,2282)   no
+14     Highlights                                 highlights                            android.widget.FrameLayout           (540,2232)   yes
+15     Fix & manage                               nav_manage                            android.widget.FrameLayout           (900,2232)   yes

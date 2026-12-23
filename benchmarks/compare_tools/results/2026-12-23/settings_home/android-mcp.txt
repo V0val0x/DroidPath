@@ -1,0 +1,11 @@
+Label  Name                                                ResourceId                   Class                        Coordinates  Tap
+0      Settings                                            settings_homepage_container  android.widget.ScrollView    (540,1232)   yes
+1      Profile picture, double tap to open Google Account  account_avatar               android.widget.ImageView     (954,338)    yes
+2      Search settings                                     search_action_bar            android.view.ViewGroup       (540,659)    yes
+3      Network & internet Mobile, Wi‑Fi, hotspot                                        android.widget.LinearLayout  (540,885)    yes
+4      Connected devices Bluetooth, pairing                                             android.widget.LinearLayout  (540,1116)   yes
+5      Apps Assistant, recent apps, default apps                                        android.widget.LinearLayout  (540,1347)   yes
+6      Notifications Notification history, conversations                                android.widget.LinearLayout  (540,1578)   yes
+7      Battery 100%                                                                     android.widget.LinearLayout  (540,1809)   yes
+8      Storage 38% used - 4.96 GB free                                                  android.widget.LinearLayout  (540,2040)   yes
+9      Sound & vibration Volume, haptics, Do Not Disturb                                android.widget.LinearLayout  (540,2246)   yes

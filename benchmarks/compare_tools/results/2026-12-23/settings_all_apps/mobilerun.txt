@@ -1,0 +1,42 @@
+  **Current Phone State:**
+  • **App:** Settings (com.android.settings)
+  • **Keyboard:** Hidden
+  • **Focused Element:** ''
+  
+  Current Clickable UI elements:
+  'index. className: resourceId; checkedState, text - bounds(x1,y1,x2,y2)':
+  1. FrameLayout: "android.widget.FrameLayout" - (0,0,1080,2400)
+  2. ScrollView: "com.android.settings:id/content_parent", "com.android.settings:id/content_parent" - (0,0,1080,2337)
+  3. FrameLayout: "com.android.settings:id/collapsing_toolbar", "All apps" - (0,0,1080,598)
+  4. ImageButton: "Navigate up" - (0,128,147,275)
+  5. TextView: "com.android.settings:id/search_app_list_menu", "Search" - (849,138,975,264)
+  6. ImageButton: "More options" - (975,138,1080,264)
+  7. RecyclerView: "com.android.settings:id/apps_list", "com.android.settings:id/apps_list" - (0,598,1080,2337)
+  8. LinearLayout: "android.widget.LinearLayout" - (0,598,1080,804)
+  9. TextView: "android:id/title", "Agent Device Snapshot Helper" - (189,640,902,711)
+  10. TextView: "android:id/summary", "238 kB" - (189,711,1038,762)
+  11. LinearLayout: "android.widget.LinearLayout" - (0,804,1080,1010)
+  12. TextView: "android:id/title", "Android Auto" - (189,846,497,917)
+  13. TextView: "android:id/summary", "81.92 kB" - (189,917,1038,968)
+  14. LinearLayout: "android.widget.LinearLayout" - (0,1010,1080,1216)
+  15. TextView: "android:id/title", "Android System WebView" - (189,1052,793,1123)
+  16. TextView: "android:id/summary", "76.83 MB" - (189,1123,1038,1174)
+  17. LinearLayout: "android.widget.LinearLayout" - (0,1216,1080,1422)
+  18. TextView: "android:id/title", "AndroidWorld" - (189,1258,511,1329)
+  19. TextView: "android:id/summary", "20.84 MB" - (189,1329,1038,1380)
+  20. LinearLayout: "android.widget.LinearLayout" - (0,1422,1080,1628)
+  21. TextView: "android:id/title", "Calendar" - (189,1464,400,1535)
+  22. TextView: "android:id/summary", "1.17 MB" - (189,1535,1038,1586)
+  23. LinearLayout: "android.widget.LinearLayout" - (0,1628,1080,1834)
+  24. TextView: "android:id/title", "Calendar" - (189,1670,400,1741)
+  25. TextView: "android:id/summary", "14.84 MB" - (189,1741,1038,1792)
+  26. LinearLayout: "android.widget.LinearLayout" - (0,1834,1080,2040)
+  27. TextView: "android:id/title", "Camera" - (189,1876,373,1947)
+  28. TextView: "android:id/summary", "65.54 kB" - (189,1947,1038,1998)
+  29. LinearLayout: "android.widget.LinearLayout" - (0,2040,1080,2246)
+  30. TextView: "android:id/title", "Chrome" - (189,2082,375,2153)
+  31. TextView: "android:id/summary", "64.70 MB" - (189,2153,1038,2204)
+  32. LinearLayout: "android.widget.LinearLayout" - (0,2246,1080,2337)
+  33. TextView: "android:id/title", "Clipper" - (189,2288,356,2337)
+
+Phone state: {'currentApp': 'Settings', 'packageName': 'com.android.settings', 'activityName': '', 'keyboardVisible': False, 'isEditable': False}

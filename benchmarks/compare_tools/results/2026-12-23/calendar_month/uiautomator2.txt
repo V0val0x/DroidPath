@@ -1,0 +1,94 @@
+device_serial: emulator-5554
+u2_code: d.dump_hierarchy()
+android.widget.FrameLayout [0,0,1080,128]
+  android.widget.FrameLayout #com.android.systemui:id/status_bar_launch_animation_container [0,0,1080,128]
+  android.widget.FrameLayout #com.android.systemui:id/status_bar_container [0,0,1080,128]
+    android.widget.FrameLayout #com.android.systemui:id/status_bar [0,0,1080,128]
+      android.widget.LinearLayout #com.android.systemui:id/status_bar_contents [50,0,1027,128]
+        android.widget.FrameLayout #com.android.systemui:id/status_bar_start_side_container [50,1,469,128]
+          android.widget.FrameLayout #com.android.systemui:id/status_bar_start_side_content [50,1,206,128]
+            android.widget.LinearLayout #com.android.systemui:id/status_bar_start_side_except_heads_up [50,1,206,128]
+              android.widget.TextView "12:51" #com.android.systemui:id/clock [50,1,148,128]
+              android.widget.FrameLayout #com.android.systemui:id/notification_icon_area [148,1,206,128]
+                android.view.ViewGroup #com.android.systemui:id/notificationIcons [148,1,206,128]
+                  android.widget.ImageView desc="Android System notification: Data warning" [148,1,206,128]
+        android.view.View #com.android.systemui:id/cutout_space_view [469,1,587,128]
+        android.widget.FrameLayout #com.android.systemui:id/status_bar_end_side_container [587,1,1006,128]
+          android.widget.LinearLayout #com.android.systemui:id/status_bar_end_side_content [866,1,1006,128]
+            android.widget.LinearLayout #com.android.systemui:id/system_icons [866,1,1006,128]
+              android.widget.LinearLayout #com.android.systemui:id/statusIcons [866,1,986,128]
+                android.widget.FrameLayout desc="Phone signal full." #com.android.systemui:id/mobile_combo [866,35,970,93]
+                  android.widget.LinearLayout #com.android.systemui:id/mobile_group [866,35,970,93]
+                    android.widget.ImageView desc="3G" #com.android.systemui:id/mobile_type [866,43,931,85]
+                    android.widget.ImageView #com.android.systemui:id/mobile_signal [931,44,970,83]
+              android.widget.LinearLayout desc="Battery charging, 100 percent." #com.android.systemui:id/battery [986,1,1006,128]
+                android.widget.ImageView [986,47,1006,81]
+android.widget.FrameLayout [0,0,1080,2400]
+  android.widget.FrameLayout #com.simplemobiletools.calendar.pro:id/action_bar_root [0,128,1080,2337]
+    android.widget.FrameLayout #android:id/content [0,128,1080,2337]
+      android.view.ViewGroup #com.simplemobiletools.calendar.pro:id/main_coordinator [0,128,1080,2337]
+        android.widget.LinearLayout #com.simplemobiletools.calendar.pro:id/main_menu [0,128,1080,296]
+          android.widget.LinearLayout #com.simplemobiletools.calendar.pro:id/top_app_bar_layout [42,128,1038,296]
+            android.widget.RelativeLayout #com.simplemobiletools.calendar.pro:id/top_toolbar_holder [42,149,1038,275]
+              android.widget.ImageView #com.simplemobiletools.calendar.pro:id/top_toolbar_search_icon [42,149,147,275] click
+              android.widget.EditText "Search" #com.simplemobiletools.calendar.pro:id/top_toolbar_search [147,149,626,275] click
+              android.view.ViewGroup #com.simplemobiletools.calendar.pro:id/top_toolbar [626,149,1027,275]
+                androidx.appcompat.widget.LinearLayoutCompat [668,149,1027,275]
+                  android.widget.Button desc="Change view" #com.simplemobiletools.calendar.pro:id/change_view [668,149,795,275] click
+                  android.widget.Button desc="Settings" #com.simplemobiletools.calendar.pro:id/settings [795,149,922,275] click
+                  android.widget.ImageView desc="More options" [922,149,1027,275] click
+        android.view.ViewGroup #com.simplemobiletools.calendar.pro:id/calendar_coordinator [0,296,1080,2337]
+          android.view.ViewGroup #com.simplemobiletools.calendar.pro:id/main_holder [0,296,1080,2337]
+            android.view.ViewGroup #com.simplemobiletools.calendar.pro:id/swipe_refresh_layout [0,296,1080,2337] disabled
+              android.widget.FrameLayout #com.simplemobiletools.calendar.pro:id/fragments_holder [0,296,1080,2337]
+                androidx.viewpager.widget.b [0,296,1080,2337] click scroll
+                  android.widget.RelativeLayout #com.simplemobiletools.calendar.pro:id/month_calendar_holder [0,296,1080,2337]
+                    android.widget.ImageView #com.simplemobiletools.calendar.pro:id/top_left_arrow [0,296,147,438] click
+                    android.widget.TextView "December" #com.simplemobiletools.calendar.pro:id/top_value [147,296,933,438] click
+                    android.widget.ImageView #com.simplemobiletools.calendar.pro:id/top_right_arrow [933,296,1080,438] click
+                    android.widget.FrameLayout #com.simplemobiletools.calendar.pro:id/month_view_wrapper [0,438,1080,2337]
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view [0,438,1080,2337]
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [0,512,154,816] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [154,512,308,816] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [309,512,463,816] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [463,512,617,816] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [617,512,771,816] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [771,512,925,816] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [926,512,1080,816] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [0,816,154,1120] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [154,816,308,1120] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [309,816,463,1120] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [463,816,617,1120] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [617,816,771,1120] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [771,816,925,1120] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [926,816,1080,1120] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [0,1120,154,1424] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [154,1120,308,1424] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [309,1120,463,1424] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [463,1120,617,1424] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [617,1120,771,1424] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [771,1120,925,1424] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [926,1120,1080,1424] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [0,1425,154,1729] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [154,1425,308,1729] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [309,1425,463,1729] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [463,1425,617,1729] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [617,1425,771,1729] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [771,1425,925,1729] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [926,1425,1080,1729] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [0,1729,154,2033] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [154,1729,308,2033] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [309,1729,463,2033] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [463,1729,617,2033] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [617,1729,771,2033] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [771,1729,925,2033] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [926,1729,1080,2033] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [0,2033,154,2337] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [154,2033,308,2337] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [309,2033,463,2337] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [463,2033,617,2337] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [617,2033,771,2337] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [771,2033,925,2337] click
+                      android.view.View #com.simplemobiletools.calendar.pro:id/month_view_background [926,2033,1080,2337] click
+            android.widget.ImageButton desc="New Event" #com.simplemobiletools.calendar.pro:id/calendar_fab [891,2148,1038,2295] click
+  android.view.View #android:id/navigationBarBackground [0,2337,1080,2400]

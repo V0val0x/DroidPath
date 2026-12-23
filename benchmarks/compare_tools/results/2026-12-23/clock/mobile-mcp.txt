@@ -1,0 +1,46 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 LinearLayout id="com.google.android.deskclock:id/action_bar_root" at=0,0 size=1080x2400
+@e2 FrameLayout id="android:id/content" at=0,0 size=1080x2400
+@e3 ViewGroup id="com.google.android.deskclock:id/content" at=0,0 size=1080x2400
+@e4 LinearLayout id="com.google.android.deskclock:id/app_bar_layout" at=0,0 size=1080x296
+@e5 ViewGroup id="com.google.android.deskclock:id/toolbar" at=0,128 size=1080x168
+@e6 TextView text="Clock" id="com.google.android.deskclock:id/action_bar_title" at=63,175 size=151x73
+@e7 ImageView label="More options" id="com.google.android.deskclock:id/overflow_action_button" at=975,148 size=105x126
+@e8 ViewGroup id="com.google.android.deskclock:id/desk_clock_pager_frame" at=0,296 size=1080x1831
+@e9 ViewGroup id="com.google.android.deskclock:id/desk_clock_pager" at=0,296 size=1080x1831
+@e10 RecyclerView id="com.google.android.deskclock:id/cities" at=0,296 size=1080x1831
+@e11 TextView text="12:51" label="12:51" id="com.google.android.deskclock:id/digital_clock" at=63,296 size=549x299
+@e12 TextView text="Wed, Dec 23" label="Wednesday, December 23" id="com.google.android.deskclock:id/date_and_next_alarm" at=63,595 size=264x60
+@e13 ViewGroup id="com.google.android.deskclock:id/fab_container" at=0,1791 size=1080x336
+@e14 Button label="Add city" id="com.google.android.deskclock:id/fab" at=414,1833 size=252x252
+@e15 FrameLayout id="com.google.android.deskclock:id/navigation_bar" at=0,2127 size=1080x273
+@e16 FrameLayout label="Alarm" id="com.google.android.deskclock:id/tab_menu_alarm" at=0,2127 size=216x210
+@e17 FrameLayout id="com.google.android.deskclock:id/navigation_bar_item_icon_container" at=24,2159 size=168x84
+@e18 View id="com.google.android.deskclock:id/navigation_bar_item_active_indicator_view" at=74,2159 size=68x84
+@e19 ImageView id="com.google.android.deskclock:id/navigation_bar_item_icon_view" at=76,2169 size=63x63
+@e20 ViewGroup id="com.google.android.deskclock:id/navigation_bar_item_labels_group" at=57,2253 size=102x84
+@e21 TextView text="Alarm" id="com.google.android.deskclock:id/navigation_bar_item_small_label_view" at=57,2253 size=102x53
+@e22 FrameLayout label="Clock" id="com.google.android.deskclock:id/tab_menu_clock" at=216,2127 size=216x210 selected
+@e23 FrameLayout id="com.google.android.deskclock:id/navigation_bar_item_icon_container" at=240,2159 size=168x84 selected
+@e24 View id="com.google.android.deskclock:id/navigation_bar_item_active_indicator_view" at=240,2159 size=168x84 selected
+@e25 ImageView id="com.google.android.deskclock:id/navigation_bar_item_icon_view" at=292,2169 size=63x63 selected
+@e26 ViewGroup id="com.google.android.deskclock:id/navigation_bar_item_labels_group" at=274,2253 size=99x84 selected
+@e27 TextView text="Clock" id="com.google.android.deskclock:id/navigation_bar_item_large_label_view" at=274,2253 size=99x53 selected
+@e28 FrameLayout label="Timer" id="com.google.android.deskclock:id/tab_menu_timer" at=432,2127 size=216x210
+@e29 FrameLayout id="com.google.android.deskclock:id/navigation_bar_item_icon_container" at=456,2159 size=168x84
+@e30 View id="com.google.android.deskclock:id/navigation_bar_item_active_indicator_view" at=506,2159 size=68x84
+@e31 ImageView id="com.google.android.deskclock:id/navigation_bar_item_icon_view" at=508,2169 size=63x63
+@e32 ViewGroup id="com.google.android.deskclock:id/navigation_bar_item_labels_group" at=490,2253 size=99x84
+@e33 TextView text="Timer" id="com.google.android.deskclock:id/navigation_bar_item_small_label_view" at=490,2253 size=99x53
+@e34 FrameLayout label="Stopwatch" id="com.google.android.deskclock:id/tab_menu_stopwatch" at=648,2127 size=216x210
+@e35 FrameLayout id="com.google.android.deskclock:id/navigation_bar_item_icon_container" at=672,2159 size=168x84
+@e36 View id="com.google.android.deskclock:id/navigation_bar_item_active_indicator_view" at=722,2159 size=68x84
+@e37 ImageView id="com.google.android.deskclock:id/navigation_bar_item_icon_view" at=724,2169 size=63x63
+@e38 ViewGroup id="com.google.android.deskclock:id/navigation_bar_item_labels_group" at=663,2253 size=186x84
+@e39 TextView text="Stopwatch" id="com.google.android.deskclock:id/navigation_bar_item_small_label_view" at=663,2253 size=186x53
+@e40 FrameLayout label="Bedtime" id="com.google.android.deskclock:id/tab_menu_bedtime" at=864,2127 size=216x210
+@e41 FrameLayout id="com.google.android.deskclock:id/navigation_bar_item_icon_container" at=888,2159 size=168x84
+@e42 View id="com.google.android.deskclock:id/navigation_bar_item_active_indicator_view" at=938,2159 size=68x84
+@e43 ImageView id="com.google.android.deskclock:id/navigation_bar_item_icon_view" at=940,2169 size=63x63
+@e44 ViewGroup id="com.google.android.deskclock:id/navigation_bar_item_labels_group" at=899,2253 size=145x84
+@e45 TextView text="Bedtime" id="com.google.android.deskclock:id/navigation_bar_item_small_label_view" at=899,2253 size=145x53

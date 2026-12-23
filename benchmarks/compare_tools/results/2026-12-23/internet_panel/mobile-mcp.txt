@@ -1,0 +1,26 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 FrameLayout id="android:id/content" at=42,405 size=996x1654
+@e2 LinearLayout id="com.android.systemui:id/internet_connectivity_dialog" at=42,405 size=996x1654
+@e3 TextView text="Internet" id="com.android.systemui:id/internet_dialog_title" at=432,468 size=216x85
+@e4 TextView text="Tap a network to connect" id="com.android.systemui:id/internet_dialog_subtitle" at=333,564 size=414x51
+@e5 View id="com.android.systemui:id/divider" at=340,657 size=399x11
+@e6 ScrollView id="com.android.systemui:id/scroll_view" at=42,710 size=996x1349
+@e7 LinearLayout id="com.android.systemui:id/scroll_layout" at=42,710 size=996x1349
+@e8 LinearLayout id="com.android.systemui:id/mobile_network_layout" at=84,710 size=912x231
+@e9 ImageView id="com.android.systemui:id/signal_icon" at=142,794 size=63x63
+@e10 TextView text="T-Mobile" id="com.android.systemui:id/mobile_title" at=247,771 size=160x57
+@e11 TextView text="Connected / 3G" id="com.android.systemui:id/mobile_summary" at=247,828 size=256x51
+@e12 View id="com.android.systemui:id/mobile_toggle_divider" at=756,788 size=3x74
+@e13 Switch label="Mobile data" id="com.android.systemui:id/mobile_toggle" at=801,762 size=137x126 checked
+@e14 LinearLayout id="com.android.systemui:id/turn_on_wifi_layout" at=84,941 size=912x189
+@e15 TextView text="Wi‑Fi" id="com.android.systemui:id/wifi_toggle_title" at=142,1007 size=92x57
+@e16 Switch label="Wi‑Fi" id="com.android.systemui:id/wifi_toggle" at=801,972 size=137x126 checked
+@e17 RecyclerView id="com.android.systemui:id/wifi_list_layout" at=42,1130 size=996x567
+@e18 LinearLayout id="com.android.systemui:id/internet_container" at=42,1130 size=996x189
+@e19 LinearLayout id="com.android.systemui:id/wifi_list" at=84,1130 size=912x189
+@e20 ImageView id="com.android.systemui:id/wifi_icon" at=137,1193 size=63x63
+@e21 LinearLayout id="com.android.systemui:id/wifi_network_layout" at=200,1130 size=591x189
+@e22 TextView text="AndroidWifi" id="com.android.systemui:id/wifi_title" at=242,1152 size=192x51
+@e23 TextView text="Saved / Won’t automatically connect" id="com.android.systemui:id/wifi_summary" at=242,1203 size=531x94
+@e24 LinearLayout id="com.android.systemui:id/button_layout" at=105,1886 size=870x126
+@e25 Button text="Done" id="com.android.systemui:id/done_button" at=806,1886 size=169x126

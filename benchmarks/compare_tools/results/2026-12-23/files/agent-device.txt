@@ -1,0 +1,41 @@
+Page: com.google.android.documentsui
+App: com.google.android.documentsui
+Snapshot: 43 visible nodes (47 total)
+Collapsed 4 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [text] "12:52"
+@e2 [image] "Android System notification: Data warning"
+@e3 [group] "Phone three bars."
+  @e4 [image] "3G"
+  @e5 [image]
+@e6 [group] "Battery charging, 100 percent."
+  @e7 [image]
+    @e11 [group]
+      @e12 [group]
+        @e13 [group]
+          @e14 [drawerlayout] "com.google.android.documentsui:id/drawer_layout"
+            @e15 [scroll-area] [scrollable]
+              @e16 [group]
+                @e17 [group]
+                  @e18 [scroll-area] "Files in Downloads" [scrollable]
+                    @e19 [group]
+                      @e20 [list]
+                        @e21 [group] "Downloads"
+                      @e23 [scroll-area] [scrollable]
+                        @e25 [group]
+                          @e26 [compoundbutton] "Images" [unchecked]
+                          @e27 [compoundbutton] "Audio" [unchecked]
+                          @e28 [compoundbutton] "Videos" [unchecked]
+                          @e29 [compoundbutton] "Documents" [unchecked]
+                        @e32 [linearlayoutcompat] "com.google.android.documentsui:id/sub_menu"
+                          @e33 [text] "List view"
+                  @e34 [group]
+                    @e35 [button] "Show roots"
+                    @e36 [text] "Downloads"
+                    @e37 [linearlayoutcompat]
+                      @e38 [text] "Search"
+                      @e39 [image] "More options"
+                @e41 [group]
+                  @e43 [group]
+                    @e44 [list]
+                      @e45 [group] "No items"
+              [content below scroll-area hidden]

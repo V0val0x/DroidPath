@@ -1,0 +1,34 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 FrameLayout id="com.google.android.documentsui:id/action_bar_root" at=0,0 size=1080x2400
+@e2 FrameLayout id="android:id/content" at=0,0 size=1080x2400
+@e3 ViewGroup id="com.google.android.documentsui:id/coordinator_layout" at=0,0 size=1080x2400
+@e4 DrawerLayout id="com.google.android.documentsui:id/drawer_layout" at=0,128 size=1080x2272
+@e5 LinearLayout id="com.google.android.documentsui:id/app_bar" at=0,128 size=1080x539
+@e6 FrameLayout id="com.google.android.documentsui:id/collapsing_toolbar" at=0,128 size=1080x539
+@e7 LinearLayout id="com.google.android.documentsui:id/directory_header" at=0,257 size=1080x410
+@e8 RecyclerView id="com.google.android.documentsui:id/horizontal_breadcrumb" at=0,257 size=1080x126
+@e9 TextView text="Downloads" id="com.google.android.documentsui:id/breadcrumb_text" at=0,257 size=288x126
+@e10 LinearLayout id="com.google.android.documentsui:id/search_chip_group" at=53,383 size=1027x126
+@e11 CompoundButton text="Images" at=64,383 size=255x126
+@e12 CompoundButton text="Audio" at=341,383 size=230x126
+@e13 CompoundButton text="Videos" at=593,383 size=247x126
+@e14 CompoundButton text="Documents" at=862,383 size=218x126
+@e15 TextView text="Files in Downloads" id="com.google.android.documentsui:id/header_title" at=63,509 size=827x158
+@e16 LinearLayoutCompat id="com.google.android.documentsui:id/sub_menu" at=890,525 size=127x126
+@e17 TextView label="List view" id="com.google.android.documentsui:id/sub_menu_list" at=890,525 size=127x126
+@e18 ViewGroup id="com.google.android.documentsui:id/toolbar" at=0,128 size=1080x126
+@e19 ImageButton label="Show roots" at=0,128 size=147x126
+@e20 TextView text="Downloads" at=189,155 size=264x71
+@e21 TextView label="Search" id="com.google.android.documentsui:id/option_menu_search" at=827,128 size=127x126
+@e22 ImageView label="More options" at=954,128 size=126x126
+@e23 FrameLayout id="com.google.android.documentsui:id/container_search_fragment" at=0,128 size=1080x2272
+@e24 FrameLayout id="com.google.android.documentsui:id/container_directory" at=0,128 size=1080x2272
+@e25 ViewGroup id="com.google.android.documentsui:id/refresh_layout" at=0,128 size=1080x2272
+@e26 RecyclerView id="com.google.android.documentsui:id/dir_list" at=0,128 size=1080x2272
+@e27 FrameLayout id="android:id/empty" at=53,667 size=974x911
+@e28 LinearLayout id="com.google.android.documentsui:id/content" at=53,667 size=974x911
+@e29 ImageView id="com.google.android.documentsui:id/artwork" at=53,733 size=974x656
+@e30 TextView text="No items" id="com.google.android.documentsui:id/message" at=53,1455 size=974x57
+@e31 View id="com.google.android.documentsui:id/drawer_edge" at=0,128 size=32x2272
+@e32 ViewGroup id="com.google.android.documentsui:id/container_save" at=0,2337 size=1080x63
+@e33 View id="android:id/statusBarBackground" at=0,0 size=1080x128

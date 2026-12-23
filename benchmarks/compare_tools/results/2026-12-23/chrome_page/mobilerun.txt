@@ -1,0 +1,26 @@
+  **Current Phone State:**
+  • **App:** Chrome (com.android.chrome)
+  • **Keyboard:** Hidden
+  • **Focused Element:** 'Example Domain'
+  
+  Current Clickable UI elements:
+  'index. className: resourceId; checkedState, text - bounds(x1,y1,x2,y2)':
+  1. FrameLayout: "android.widget.FrameLayout" - (0,0,1080,2400)
+  2. FrameLayout: "android.widget.FrameLayout" - (0,128,1080,2337)
+  3. WebView: "Example Domain" - (0,275,1084,2339)
+  4. TextView: "This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes." - (84,868,1000,1141)
+  5. TextView: "هذا النطاق مُخصص للاستخدام في أمثلة التوثيق دون الحاجة إلى إذن. هذه ليست خدمة، يُرجى تجنب الاعتماد عليها لأغراض الاختبار والمراقبة." - (84,1178,1000,1359)
+  6. TextView: "该域名仅用于文档示例，无需获得许可。这并非一项服务，请勿将其用于测试和监控目的。" - (84,1390,1000,1514)
+  7. TextView: "L’usage de ce domaine est réservé à des exemples de documentation, sans autorisation préalable. Il ne s’agit pas d’un service ; son utilisation à des fins de test ou de surveillance est à éviter." - (84,1545,1000,1784)
+  8. TextView: "Данный домен предназначен для использования в примерах документации без необходимости получения предварительного разрешения. Это не сервис; не рекомендуется его использование для тестирования и мониторинга." - (84,1818,1000,2115)
+  9. TextView: "Este dominio está destinado al uso en ejemplos de documentación sin necesidad de permiso. Esto no es un servicio; evitar utilizarlo para realizar pruebas o monitoreos." - (84,2149,1000,2339)
+  10. ImageButton: "com.android.chrome:id/home_button", "Home" - (0,128,126,275)
+  11. FrameLayout: "com.android.chrome:id/location_bar", "com.android.chrome:id/location_bar" - (126,128,828,275)
+  12. LinearLayout: "com.android.chrome:id/location_bar_status", "com.android.chrome:id/location_bar_status" - (137,128,221,275)
+  13. ImageView: "com.android.chrome:id/location_bar_status_icon", "Connection is secure" - (147,128,210,275)
+  14. EditText: "com.android.chrome:id/url_bar", "example.com" - (221,136,807,267)
+  15. LinearLayout: "com.android.chrome:id/toolbar_buttons", "com.android.chrome:id/toolbar_buttons" - (828,128,1080,275)
+  16. ImageButton: "com.android.chrome:id/tab_switcher_button", "Switch or close tabs" - (828,128,954,275)
+  17. ImageButton: "com.android.chrome:id/menu_button", "Update available. More options" - (954,128,1080,275)
+
+Phone state: {'currentApp': 'Chrome', 'packageName': 'com.android.chrome', 'activityName': '', 'keyboardVisible': False, 'isEditable': False}

@@ -6,8 +6,9 @@ not which project is "best".
 How to read it: every cell about another project is taken from that project's
 own README, opened on 2026-12-09, and the source is linked under the table.
 "Not verified" means the README does not say, and we did not test it ourselves.
-DroidPath cells point to files in this repository. Nothing here is a benchmark
-of the other tools: we did not run them.
+DroidPath cells point to files in this repository. Nothing on this page is a
+benchmark of the other tools. For measured output size and completeness on the
+same screens, see [`tool-comparison.md`](tool-comparison.md).
 
 ## Matrix
 

@@ -1,0 +1,32 @@
+Page: com.android.settings
+App: com.android.settings
+Snapshot: 30 visible nodes (45 total)
+Collapsed 15 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [text] "12:46"
+@e2 [image] "Android System notification: Data warning"
+@e3 [group] "Phone three bars."
+  @e4 [image] "3G"
+  @e5 [image]
+@e6 [group] "Battery charging, 100 percent."
+  @e7 [image]
+    @e10 [group]
+      @e11 [scroll-area] "com.android.settings:id/content_parent" [scrollable]
+        @e12 [group]
+          @e13 [group] "Display"
+            @e14 [group]
+              @e15 [button] "Navigate up"
+        @e16 [group]
+          @e18 [group]
+            @e19 [group]
+              @e20 [group]
+                @e21 [list] "Brightness, Lock display, Appearance, Color"
+                  @e23 [group] "Brightness level, 0%"
+                  @e27 [group] "Lock screen, Show all notification content"
+                  @e30 [group] "Screen timeout, After null of inactivity"
+                  @e34 [group] "Dark theme, Will never turn on automatically"
+                    @e37 [group]
+                      @e38 [switch] "Dark theme" [unchecked]
+                  @e39 [group] "Screen saver, On / Clock"
+                  @e42 [group] "Display size and text"
+                  [content below list hidden]
+        [content below scroll-area hidden]

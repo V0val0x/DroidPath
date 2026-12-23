@@ -1,0 +1,68 @@
+device_serial: emulator-5554
+u2_code: d.dump_hierarchy()
+android.widget.LinearLayout #com.google.android.deskclock:id/action_bar_root [0,0,1080,2400]
+  android.widget.FrameLayout #android:id/content [0,0,1080,2400]
+    android.view.ViewGroup #com.google.android.deskclock:id/content [0,0,1080,2400]
+      android.widget.LinearLayout #com.google.android.deskclock:id/app_bar_layout [0,0,1080,296]
+        android.view.ViewGroup #com.google.android.deskclock:id/toolbar [0,128,1080,296]
+          android.widget.TextView "Clock" #com.google.android.deskclock:id/action_bar_title [63,175,214,248]
+          android.widget.ImageView desc="More options" #com.google.android.deskclock:id/overflow_action_button [975,148,1080,274] click
+      android.view.ViewGroup #com.google.android.deskclock:id/desk_clock_pager_frame [0,296,1080,2127]
+        android.view.ViewGroup #com.google.android.deskclock:id/desk_clock_pager [0,296,1080,2127]
+          android.support.v7.widget.RecyclerView #com.google.android.deskclock:id/cities [0,296,1080,2127]
+            android.widget.LinearLayout [63,296,1017,758]
+              android.widget.TextView "12:52" #com.google.android.deskclock:id/digital_clock [63,296,612,595]
+              android.widget.TextView "Wed, Dec 23" desc="Wednesday, December 23" #com.google.android.deskclock:id/date_and_next_alarm [63,595,327,655]
+        android.view.ViewGroup #com.google.android.deskclock:id/fab_container [0,1791,1080,2127]
+          android.widget.Button desc="Add city" #com.google.android.deskclock:id/fab [414,1833,666,2085] click
+      android.widget.FrameLayout #com.google.android.deskclock:id/navigation_bar [0,2127,1080,2400]
+        android.view.ViewGroup [0,2127,1080,2337]
+          android.widget.FrameLayout desc="Alarm" #com.google.android.deskclock:id/tab_menu_alarm [0,2127,216,2337] click
+            android.widget.FrameLayout #com.google.android.deskclock:id/navigation_bar_item_icon_container [24,2159,192,2243]
+              android.widget.ImageView #com.google.android.deskclock:id/navigation_bar_item_icon_view [76,2169,139,2232]
+            android.view.ViewGroup #com.google.android.deskclock:id/navigation_bar_item_labels_group [57,2253,159,2337]
+              android.widget.TextView "Alarm" #com.google.android.deskclock:id/navigation_bar_item_small_label_view [57,2253,159,2306]
+          android.widget.FrameLayout desc="Clock" #com.google.android.deskclock:id/tab_menu_clock [216,2127,432,2337] selected
+            android.widget.FrameLayout #com.google.android.deskclock:id/navigation_bar_item_icon_container [240,2159,408,2243] selected
+              android.view.View #com.google.android.deskclock:id/navigation_bar_item_active_indicator_view [240,2159,408,2243] selected
+              android.widget.ImageView #com.google.android.deskclock:id/navigation_bar_item_icon_view [292,2169,355,2232] selected
+            android.view.ViewGroup #com.google.android.deskclock:id/navigation_bar_item_labels_group [274,2253,373,2337] selected
+              android.widget.TextView "Clock" #com.google.android.deskclock:id/navigation_bar_item_large_label_view [274,2253,373,2306] selected
+          android.widget.FrameLayout desc="Timer" #com.google.android.deskclock:id/tab_menu_timer [432,2127,648,2337] click
+            android.widget.FrameLayout #com.google.android.deskclock:id/navigation_bar_item_icon_container [456,2159,624,2243]
+              android.widget.ImageView #com.google.android.deskclock:id/navigation_bar_item_icon_view [508,2169,571,2232]
+            android.view.ViewGroup #com.google.android.deskclock:id/navigation_bar_item_labels_group [490,2253,589,2337]
+              android.widget.TextView "Timer" #com.google.android.deskclock:id/navigation_bar_item_small_label_view [490,2253,589,2306]
+          android.widget.FrameLayout desc="Stopwatch" #com.google.android.deskclock:id/tab_menu_stopwatch [648,2127,864,2337] click
+            android.widget.FrameLayout #com.google.android.deskclock:id/navigation_bar_item_icon_container [672,2159,840,2243]
+              android.widget.ImageView #com.google.android.deskclock:id/navigation_bar_item_icon_view [724,2169,787,2232]
+            android.view.ViewGroup #com.google.android.deskclock:id/navigation_bar_item_labels_group [663,2253,849,2337]
+              android.widget.TextView "Stopwatch" #com.google.android.deskclock:id/navigation_bar_item_small_label_view [663,2253,849,2306]
+          android.widget.FrameLayout desc="Bedtime" #com.google.android.deskclock:id/tab_menu_bedtime [864,2127,1080,2337] click
+            android.widget.FrameLayout #com.google.android.deskclock:id/navigation_bar_item_icon_container [888,2159,1056,2243]
+              android.widget.ImageView #com.google.android.deskclock:id/navigation_bar_item_icon_view [940,2169,1003,2232]
+            android.view.ViewGroup #com.google.android.deskclock:id/navigation_bar_item_labels_group [899,2253,1044,2337]
+              android.widget.TextView "Bedtime" #com.google.android.deskclock:id/navigation_bar_item_small_label_view [899,2253,1044,2306]
+android.widget.FrameLayout [0,0,1080,128]
+  android.widget.FrameLayout #com.android.systemui:id/status_bar_launch_animation_container [0,0,1080,128]
+  android.widget.FrameLayout #com.android.systemui:id/status_bar_container [0,0,1080,128]
+    android.widget.FrameLayout #com.android.systemui:id/status_bar [0,0,1080,128]
+      android.widget.LinearLayout #com.android.systemui:id/status_bar_contents [50,0,1027,128]
+        android.widget.FrameLayout #com.android.systemui:id/status_bar_start_side_container [50,1,469,128]
+          android.widget.FrameLayout #com.android.systemui:id/status_bar_start_side_content [50,1,206,128]
+            android.widget.LinearLayout #com.android.systemui:id/status_bar_start_side_except_heads_up [50,1,206,128]
+              android.widget.TextView "12:52" #com.android.systemui:id/clock [50,1,148,128]
+              android.widget.FrameLayout #com.android.systemui:id/notification_icon_area [148,1,206,128]
+                android.view.ViewGroup #com.android.systemui:id/notificationIcons [148,1,206,128]
+                  android.widget.ImageView desc="Android System notification: Data warning" [148,1,206,128]
+        android.view.View #com.android.systemui:id/cutout_space_view [469,1,587,128]
+        android.widget.FrameLayout #com.android.systemui:id/status_bar_end_side_container [587,1,1006,128]
+          android.widget.LinearLayout #com.android.systemui:id/status_bar_end_side_content [866,1,1006,128]
+            android.widget.LinearLayout #com.android.systemui:id/system_icons [866,1,1006,128]
+              android.widget.LinearLayout #com.android.systemui:id/statusIcons [866,1,986,128]
+                android.widget.FrameLayout desc="Phone signal full." #com.android.systemui:id/mobile_combo [866,35,970,93]
+                  android.widget.LinearLayout #com.android.systemui:id/mobile_group [866,35,970,93]
+                    android.widget.ImageView desc="3G" #com.android.systemui:id/mobile_type [866,43,931,85]
+                    android.widget.ImageView #com.android.systemui:id/mobile_signal [931,44,970,83]
+              android.widget.LinearLayout desc="Battery charging, 100 percent." #com.android.systemui:id/battery [986,1,1006,128]
+                android.widget.ImageView [986,47,1006,81]

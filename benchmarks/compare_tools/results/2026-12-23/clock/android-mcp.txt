@@ -1,0 +1,12 @@
+Label  Name               ResourceId                            Class                                   Coordinates  Tap
+0      More options       overflow_action_button                android.widget.ImageView                (1027,211)   yes
+1      12:51 Wed, Dec 23  desk_clock_pager                      android.view.ViewGroup                  (540,1211)   no
+2      12:51 Wed, Dec 23  cities                                android.support.v7.widget.RecyclerView  (540,1211)   no
+3      Add city           fab                                   android.widget.Button                   (540,1959)   yes
+4      Alarm              tab_menu_alarm                        android.widget.FrameLayout              (108,2232)   yes
+5      Clock              tab_menu_clock                        android.widget.FrameLayout              (324,2232)   no
+6      Clock              navigation_bar_item_labels_group      android.view.ViewGroup                  (323,2295)   no
+7      Clock              navigation_bar_item_large_label_view  android.widget.TextView                 (323,2279)   no
+8      Timer              tab_menu_timer                        android.widget.FrameLayout              (540,2232)   yes
+9      Stopwatch          tab_menu_stopwatch                    android.widget.FrameLayout              (756,2232)   yes
+10     Bedtime            tab_menu_bedtime                      android.widget.FrameLayout              (972,2232)   yes

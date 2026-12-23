@@ -1,0 +1,5 @@
+Label  Name                       ResourceId   Class                      Coordinates  Tap
+0      Keep 1.19 MB of app data.  keepData     android.widget.CheckBox    (412,1259)   yes
+1      Cancel OK                  buttonPanel  android.widget.ScrollView  (540,1383)   no
+2      Cancel                     button2      android.widget.Button      (723,1383)   yes
+3      OK                         button1      android.widget.Button      (894,1383)   yes

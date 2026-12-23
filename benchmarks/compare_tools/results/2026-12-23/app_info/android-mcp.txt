@@ -1,0 +1,13 @@
+Label  Name                                                     ResourceId      Class                                      Coordinates  Tap
+0      App info                                                 content_parent  android.widget.ScrollView                  (540,1168)   yes
+1      Navigate up                                                              android.widget.ImageButton                 (73,201)     yes
+2      Tasks                                                    recycler_view   androidx.recyclerview.widget.RecyclerView  (540,1467)   yes
+3      Open                                                     button1         android.widget.Button                      (207,1057)   yes
+4      Uninstall                                                button2         android.widget.Button                      (540,1057)   yes
+5      Force stop                                               button3         android.widget.Button                      (873,1057)   yes
+6      Notifications Off                                                        android.widget.LinearLayout                (540,1297)   yes
+7      Permissions No permissions granted                                       android.widget.LinearLayout                (540,1503)   yes
+8      Storage & cache 48.82 MB used in internal storage                        android.widget.LinearLayout                (540,1709)   yes
+9      Mobile data & Wi‑Fi No data used                                         android.widget.LinearLayout                (540,1915)   yes
+10     Screen time 0 minutes today                                              android.widget.LinearLayout                (540,2121)   yes
+11     App battery usage No battery use since last full charge                  android.widget.LinearLayout                (540,2280)   yes

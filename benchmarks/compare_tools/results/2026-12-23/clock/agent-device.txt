@@ -1,0 +1,40 @@
+Page: com.google.android.deskclock
+App: com.google.android.deskclock
+Snapshot: 42 visible nodes (44 total)
+Collapsed 2 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [text] "12:52"
+@e2 [image] "Android System notification: Data warning"
+@e3 [group] "Phone signal full."
+  @e4 [image] "3G"
+  @e5 [image]
+@e6 [group] "Battery charging, 100 percent."
+  @e7 [image]
+    @e11 [group]
+      @e12 [group]
+        @e14 [group]
+          @e15 [group]
+            @e16 [group]
+              @e17 [text] "Clock"
+              @e18 [linearlayoutcompat]
+                @e19 [image] "More options"
+          @e20 [group]
+            @e21 [group]
+              @e23 [list] "12:52, Wed, Dec 23"
+            @e26 [group]
+              @e27 [button] "Add city"
+          @e28 [group]
+            @e30 [tab] "Alarm"
+              @e31 [image]
+              @e32 [text] "Alarm"
+            @e33 [tab] "Clock" [selected]
+              @e34 [image] [selected]
+              @e35 [text] "Clock" [selected]
+            @e36 [tab] "Timer"
+              @e37 [image]
+              @e38 [text] "Timer"
+            @e39 [tab] "Stopwatch"
+              @e40 [image]
+              @e41 [text] "Stopwatch"
+            @e42 [tab] "Bedtime"
+              @e43 [image]
+              @e44 [text] "Bedtime"

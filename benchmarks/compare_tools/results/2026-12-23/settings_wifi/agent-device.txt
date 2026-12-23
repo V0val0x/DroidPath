@@ -1,0 +1,38 @@
+Page: com.android.settings
+App: com.android.settings
+Snapshot: 36 visible nodes (50 total)
+Collapsed 14 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [text] "12:46"
+@e2 [image] "Android System notification: Data warning"
+@e3 [group] "Phone signal full."
+  @e4 [image] "3G"
+  @e5 [image]
+@e6 [group] "Battery charging, 100 percent."
+  @e7 [image]
+    @e10 [group]
+      @e11 [scroll-area] "com.android.settings:id/content_parent" [scrollable]
+        @e12 [group]
+          @e13 [group] "Internet"
+            @e14 [group]
+              @e15 [button] "Navigate up"
+                @e17 [text] "Fix connectivity"
+        @e18 [group]
+          @e20 [group]
+            @e21 [group]
+              @e22 [group]
+                @e23 [list]
+                  [content above list hidden]
+                  @e24 [group] "T-Mobile, Connected / 3G"
+                    @e28 [group]
+                      @e29 [image] "Settings"
+                  @e30 [group] "Wi-Fi"
+                    @e32 [switch] "android:id/switch_widget" [checked]
+                  @e33 [group] "AndroidWifi,Saved / Won’t automatically connect,Wifi signal full.,Open network"
+                    @e34 [image]
+                  @e37 [group] "Add network"
+                    @e40 [group]
+                      @e41 [button] "Scan QR code"
+                  @e42 [group] "Network preferences, Wi‑Fi turns back on automatically"
+                  @e45 [group] "Saved networks, 1 network"
+                  @e48 [group] "Non-carrier data usage, 147 MB used Nov 25 – Dec 23"
+        [content below scroll-area hidden]

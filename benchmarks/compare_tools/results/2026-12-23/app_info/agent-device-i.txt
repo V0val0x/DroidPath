@@ -1,0 +1,18 @@
+Page: com.android.settings
+App: com.android.settings
+Snapshot: 12 visible nodes (24 total)
+Collapsed 12 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [scroll-area] "com.android.settings:id/content_parent" [scrollable]
+  [content below scroll-area hidden]
+@e2 [button] "Navigate up"
+@e3 [list] "Tasks"
+  [content below list hidden]
+@e5 [button] "Open"
+@e6 [button] "Uninstall"
+@e7 [button] "Force stop"
+@e8 [group] "Notifications, Off"
+@e11 [group] "Permissions, No permissions granted"
+@e14 [group] "Storage & cache, 48.82 MB used in internal storage"
+@e17 [group] "Mobile data & Wi‑Fi, No data used"
+@e20 [group] "Screen time, 0 minutes today"
+@e23 [group] "App battery usage"

@@ -1,0 +1,8 @@
+Label  Name                                                 ResourceId           Class                        Coordinates  Tap
+0      Example Domain                                                            android.webkit.WebView       (540,1307)   no
+1      Home                                                 home_button          android.widget.ImageButton   (63,201)     yes
+2      Connection is secure                                 location_bar_status  android.widget.LinearLayout  (179,201)    yes
+3      example.com                                          url_bar              android.widget.EditText      (514,201)    yes
+4      Switch or close tabs Update available. More options  toolbar_buttons      android.widget.LinearLayout  (954,201)    yes
+5      Switch or close tabs                                 tab_switcher_button  android.widget.ImageButton   (891,201)    yes
+6      Update available. More options                       menu_button          android.widget.ImageButton   (1017,201)   yes

@@ -1,0 +1,81 @@
+device_serial: emulator-5554
+u2_code: d.dump_hierarchy()
+android.widget.FrameLayout #com.google.android.contacts:id/action_bar_root [0,0,1080,2400]
+  android.widget.FrameLayout #android:id/content [0,0,1080,2400]
+    androidx.drawerlayout.widget.DrawerLayout #com.google.android.contacts:id/drawer_layout [0,0,1080,2400]
+      android.widget.LinearLayout [0,0,1080,2400]
+        android.view.ViewGroup #com.google.android.contacts:id/root [0,0,1080,2127]
+          android.widget.FrameLayout #com.google.android.contacts:id/contacts_list_container [0,0,1080,2127]
+            android.widget.FrameLayout #com.google.android.contacts:id/nav_host_container [0,0,1080,2127]
+              android.widget.FrameLayout #com.google.android.contacts:id/nav_host_container [0,0,1080,2127]
+                android.widget.FrameLayout #com.google.android.contacts:id/contact_list_fragment [0,0,1080,2127]
+                  android.view.ViewGroup #com.google.android.contacts:id/contact_list [0,0,1080,2127]
+                    android.widget.LinearLayout #com.google.android.contacts:id/app_bar_layout [0,0,1080,296]
+                      android.widget.EditText "Search contacts" #com.google.android.contacts:id/open_search_bar [42,149,1038,275] click
+                        android.widget.ImageButton desc="Open navigation drawer" [53,149,179,275] click
+                        android.widget.TextView "Search contacts" #com.google.android.contacts:id/open_search_bar_text_view [179,185,486,239]
+                        android.support.v7.widget.LinearLayoutCompat [778,149,1038,275]
+                          android.support.v7.widget.LinearLayoutCompat #com.google.android.contacts:id/more_options [778,149,904,275]
+                            android.widget.ImageView desc="More options" [778,149,904,275] click
+                          android.widget.FrameLayout desc="Signed in as Device
+Account and settings." #com.google.android.contacts:id/selected_account_disc [904,149,1038,275] click
+                            android.widget.FrameLayout #com.google.android.contacts:id/og_selected_account_disc_apd [904,149,1030,275]
+                              android.widget.ImageView #com.google.android.contacts:id/og_apd_internal_image_view [912,157,1022,267]
+                    android.widget.LinearLayout #com.google.android.contacts:id/contact_list_anchor [0,297,1080,2127]
+                      android.view.ViewGroup #com.google.android.contacts:id/swipe_refresh [0,297,1080,2127] disabled
+                        android.widget.LinearLayout [0,297,1080,2127]
+                          android.widget.HorizontalScrollView #com.google.android.contacts:id/chips_container [0,308,1080,434] scroll
+                            android.view.ViewGroup #com.google.android.contacts:id/chip_group [42,308,1080,434]
+                              android.widget.Button "Phone contacts" [42,308,440,434] click
+                              android.widget.Button "Email contacts" [461,308,841,434] click
+                              android.widget.Button "Company" [862,308,1080,434] click
+                          android.widget.ListView #android:id/list [0,434,1080,2127]
+                            android.view.ViewGroup [0,434,1080,574]
+                              android.widget.TextView "Device • 1 contact" #com.google.android.contacts:id/attribution_header [0,434,471,571]
+                              android.view.View #com.google.android.contacts:id/divider [0,571,1080,574]
+                            android.view.ViewGroup [0,574,1080,721] click
+                              android.widget.TextView "H" [0,617,147,677]
+                              android.widget.ImageView [189,595,294,700]
+                              android.widget.TextView "Hugo Pereira" #com.google.android.contacts:id/cliv_name_textview [333,617,996,677]
+          android.widget.ImageButton desc="Create contact" #com.google.android.contacts:id/floating_action_button [870,1938,1017,2085] click
+        android.widget.FrameLayout #com.google.android.contacts:id/bottom_nav [0,2127,1080,2400]
+          android.view.ViewGroup [0,2127,1080,2337]
+            android.widget.FrameLayout desc="Contacts" #com.google.android.contacts:id/contacts [0,2127,360,2337] selected
+              android.widget.FrameLayout #com.google.android.contacts:id/navigation_bar_item_icon_container [96,2159,264,2243] selected
+                android.view.View #com.google.android.contacts:id/navigation_bar_item_active_indicator_view [96,2159,264,2243] selected
+                android.widget.ImageView #com.google.android.contacts:id/navigation_bar_item_icon_view [148,2169,211,2232] selected
+              android.view.ViewGroup #com.google.android.contacts:id/navigation_bar_item_labels_group [111,2259,249,2337] selected
+                android.widget.TextView "Contacts" #com.google.android.contacts:id/navigation_bar_item_large_label_view [111,2259,249,2305] selected
+            android.widget.FrameLayout desc="Highlights" #com.google.android.contacts:id/highlights [360,2127,720,2337] click
+              android.widget.FrameLayout #com.google.android.contacts:id/navigation_bar_item_icon_container [456,2159,624,2243]
+                android.widget.ImageView #com.google.android.contacts:id/navigation_bar_item_icon_view [508,2169,571,2232]
+              android.view.ViewGroup #com.google.android.contacts:id/navigation_bar_item_labels_group [463,2259,616,2337]
+                android.widget.TextView "Highlights" #com.google.android.contacts:id/navigation_bar_item_small_label_view [463,2259,616,2305]
+            android.widget.FrameLayout desc="Fix & manage" #com.google.android.contacts:id/nav_manage [720,2127,1080,2337] click
+              android.widget.FrameLayout #com.google.android.contacts:id/navigation_bar_item_icon_container [816,2159,984,2243]
+                android.widget.ImageView #com.google.android.contacts:id/navigation_bar_item_icon_view [868,2169,931,2232]
+              android.view.ViewGroup #com.google.android.contacts:id/navigation_bar_item_labels_group [797,2259,1002,2337]
+                android.widget.TextView "Fix & manage" #com.google.android.contacts:id/navigation_bar_item_small_label_view [797,2259,1002,2305]
+android.widget.FrameLayout [0,0,1080,128]
+  android.widget.FrameLayout #com.android.systemui:id/status_bar_launch_animation_container [0,0,1080,128]
+  android.widget.FrameLayout #com.android.systemui:id/status_bar_container [0,0,1080,128]
+    android.widget.FrameLayout #com.android.systemui:id/status_bar [0,0,1080,128]
+      android.widget.LinearLayout #com.android.systemui:id/status_bar_contents [50,0,1027,128]
+        android.widget.FrameLayout #com.android.systemui:id/status_bar_start_side_container [50,1,469,128]
+          android.widget.FrameLayout #com.android.systemui:id/status_bar_start_side_content [50,1,206,128]
+            android.widget.LinearLayout #com.android.systemui:id/status_bar_start_side_except_heads_up [50,1,206,128]
+              android.widget.TextView "12:49" #com.android.systemui:id/clock [50,1,148,128]
+              android.widget.FrameLayout #com.android.systemui:id/notification_icon_area [148,1,206,128]
+                android.view.ViewGroup #com.android.systemui:id/notificationIcons [148,1,206,128]
+                  android.widget.ImageView desc="Android System notification: Data warning" [148,1,206,128]
+        android.view.View #com.android.systemui:id/cutout_space_view [469,1,587,128]
+        android.widget.FrameLayout #com.android.systemui:id/status_bar_end_side_container [587,1,1006,128]
+          android.widget.LinearLayout #com.android.systemui:id/status_bar_end_side_content [866,1,1006,128]
+            android.widget.LinearLayout #com.android.systemui:id/system_icons [866,1,1006,128]
+              android.widget.LinearLayout #com.android.systemui:id/statusIcons [866,1,986,128]
+                android.widget.FrameLayout desc="Phone two bars." #com.android.systemui:id/mobile_combo [866,35,970,93]
+                  android.widget.LinearLayout #com.android.systemui:id/mobile_group [866,35,970,93]
+                    android.widget.ImageView desc="3G" #com.android.systemui:id/mobile_type [866,43,931,85]
+                    android.widget.ImageView #com.android.systemui:id/mobile_signal [931,44,970,83]
+              android.widget.LinearLayout desc="Battery charging, 100 percent." #com.android.systemui:id/battery [986,1,1006,128]
+                android.widget.ImageView [986,47,1006,81]

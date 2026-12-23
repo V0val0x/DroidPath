@@ -1,0 +1,1 @@
+{"elapsed_ms":0,"matched":true,"screen":"app: com.google.android.packageinstaller\n540,1082 TextView \"Tasks\"\n540,1167 TextView \"Do you want to uninstall this app?\"\n412,1259 CheckBox \"Keep 1.19 MB of app data.\" #keepData [tap,off]\n723,1383 Button \"Cancel\" #button2 [tap]\n894,1383 Button \"OK\" #button1 [tap]","status":"appeared"}

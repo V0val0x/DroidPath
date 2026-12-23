@@ -1,0 +1,52 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 FrameLayout id="com.google.android.contacts:id/action_bar_root" at=0,0 size=1080x2400
+@e2 FrameLayout id="android:id/content" at=0,0 size=1080x2400
+@e3 DrawerLayout id="com.google.android.contacts:id/drawer_layout" at=0,0 size=1080x2400
+@e4 ViewGroup id="com.google.android.contacts:id/root" at=0,0 size=1080x2127
+@e5 FrameLayout id="com.google.android.contacts:id/contacts_list_container" at=0,0 size=1080x2127
+@e6 FrameLayout id="com.google.android.contacts:id/nav_host_container" at=0,0 size=1080x2127
+@e7 FrameLayout id="com.google.android.contacts:id/nav_host_container" at=0,0 size=1080x2127
+@e8 FrameLayout id="com.google.android.contacts:id/contact_list_fragment" at=0,0 size=1080x2127
+@e9 ViewGroup id="com.google.android.contacts:id/contact_list" at=0,0 size=1080x2127
+@e10 LinearLayout id="com.google.android.contacts:id/app_bar_layout" at=0,0 size=1080x296
+@e11 EditText id="com.google.android.contacts:id/open_search_bar" at=42,149 size=996x126
+@e12 ImageButton label="Open navigation drawer" at=53,149 size=126x126
+@e13 TextView id="com.google.android.contacts:id/open_search_bar_text_view" at=179,185 size=307x54
+@e14 LinearLayoutCompat id="com.google.android.contacts:id/more_options" at=778,149 size=126x126
+@e15 ImageView label="More options" at=778,149 size=126x126
+@e16 FrameLayout label="Signed in as Device\nAccount and settings." id="com.google.android.contacts:id/selected_account_disc" at=904,149 size=134x126
+@e17 FrameLayout id="com.google.android.contacts:id/og_selected_account_disc_apd" at=904,149 size=126x126
+@e18 ImageView id="com.google.android.contacts:id/og_apd_internal_image_view" at=912,157 size=110x110
+@e19 LinearLayout id="com.google.android.contacts:id/contact_list_anchor" at=0,297 size=1080x1830
+@e20 ViewGroup id="com.google.android.contacts:id/swipe_refresh" at=0,297 size=1080x1830 disabled
+@e21 HorizontalScrollView id="com.google.android.contacts:id/chips_container" at=0,308 size=1080x126
+@e22 ViewGroup id="com.google.android.contacts:id/chip_group" at=42,308 size=1038x126
+@e23 Button text="Phone contacts" at=42,308 size=398x126
+@e24 Button text="Email contacts" at=461,308 size=380x126
+@e25 Button text="Company" at=862,308 size=218x126
+@e26 ListView id="android:id/list" at=0,434 size=1080x1693
+@e27 TextView text="Device • 1 contact" id="com.google.android.contacts:id/attribution_header" at=0,434 size=471x137
+@e28 View id="com.google.android.contacts:id/divider" at=0,571 size=1080x3
+@e29 ViewGroup at=0,574 size=1080x147
+@e30 TextView text="H" label="H" at=0,617 size=147x60
+@e31 TextView text="Hugo Pereira" label="Hugo Pereira" id="com.google.android.contacts:id/cliv_name_textview" at=333,617 size=663x60
+@e32 ImageButton label="Create contact" id="com.google.android.contacts:id/floating_action_button" at=870,1938 size=147x147
+@e33 FrameLayout id="com.google.android.contacts:id/bottom_nav" at=0,2127 size=1080x273
+@e34 FrameLayout label="Contacts" id="com.google.android.contacts:id/contacts" at=0,2127 size=360x210 selected
+@e35 FrameLayout id="com.google.android.contacts:id/navigation_bar_item_icon_container" at=96,2159 size=168x84 selected
+@e36 View id="com.google.android.contacts:id/navigation_bar_item_active_indicator_view" at=96,2159 size=168x84 selected
+@e37 ImageView id="com.google.android.contacts:id/navigation_bar_item_icon_view" at=148,2169 size=63x63 selected
+@e38 ViewGroup id="com.google.android.contacts:id/navigation_bar_item_labels_group" at=111,2259 size=138x78 selected
+@e39 TextView text="Contacts" id="com.google.android.contacts:id/navigation_bar_item_large_label_view" at=111,2259 size=138x46 selected
+@e40 FrameLayout label="Highlights" id="com.google.android.contacts:id/highlights" at=360,2127 size=360x210
+@e41 FrameLayout id="com.google.android.contacts:id/navigation_bar_item_icon_container" at=456,2159 size=168x84
+@e42 View id="com.google.android.contacts:id/navigation_bar_item_active_indicator_view" at=506,2159 size=68x84
+@e43 ImageView id="com.google.android.contacts:id/navigation_bar_item_icon_view" at=508,2169 size=63x63
+@e44 ViewGroup id="com.google.android.contacts:id/navigation_bar_item_labels_group" at=463,2259 size=153x78
+@e45 TextView text="Highlights" id="com.google.android.contacts:id/navigation_bar_item_small_label_view" at=463,2259 size=153x46
+@e46 FrameLayout label="Fix & manage" id="com.google.android.contacts:id/nav_manage" at=720,2127 size=360x210
+@e47 FrameLayout id="com.google.android.contacts:id/navigation_bar_item_icon_container" at=816,2159 size=168x84
+@e48 View id="com.google.android.contacts:id/navigation_bar_item_active_indicator_view" at=866,2159 size=68x84
+@e49 ImageView id="com.google.android.contacts:id/navigation_bar_item_icon_view" at=868,2169 size=63x63
+@e50 ViewGroup id="com.google.android.contacts:id/navigation_bar_item_labels_group" at=797,2259 size=205x78
+@e51 TextView text="Fix & manage" id="com.google.android.contacts:id/navigation_bar_item_small_label_view" at=797,2259 size=205x46

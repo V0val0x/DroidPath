@@ -1,0 +1,19 @@
+Page: com.android.settings
+App: com.android.settings
+Snapshot: 13 visible nodes (25 total)
+Collapsed 12 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [scroll-area] "com.android.settings:id/content_parent" [scrollable]
+  [content below scroll-area hidden]
+@e2 [button] "Navigate up"
+@e3 [text] "Fix connectivity"
+@e4 [list]
+  [content above list hidden]
+@e5 [group] "T-Mobile, Connected / 3G"
+@e8 [image] "Settings"
+@e9 [group] "Wi-Fi"
+@e11 [group] "AndroidWifi,Saved / Won’t automatically connect,Wifi signal full.,Open network"
+@e14 [group] "Add network"
+@e16 [button] "Scan QR code"
+@e17 [group] "Network preferences, Wi‑Fi turns back on automatically"
+@e20 [group] "Saved networks, 1 network"
+@e23 [group] "Non-carrier data usage, 147 MB used Nov 25 – Dec 23"

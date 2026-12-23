@@ -1,0 +1,81 @@
+device_serial: emulator-5554
+u2_code: d.dump_hierarchy()
+android.widget.FrameLayout #android:id/content [0,0,1080,2337]
+  android.widget.ScrollView #com.android.settings:id/content_parent [0,0,1080,2337] scroll
+    android.widget.LinearLayout #com.android.settings:id/app_bar [0,0,1080,598]
+      android.widget.FrameLayout desc="Internet" #com.android.settings:id/collapsing_toolbar [0,0,1080,598]
+        android.view.ViewGroup #com.android.settings:id/action_bar [0,128,1080,275]
+          android.widget.ImageButton desc="Navigate up" [0,128,147,275] click
+          android.view.View [189,128,954,275]
+          android.widget.TextView desc="Fix connectivity" [954,138,1080,264] click
+    android.widget.FrameLayout #com.android.settings:id/content_frame [0,598,1080,1959]
+      android.widget.FrameLayout #com.android.settings:id/main_content [0,598,1080,1959]
+        android.widget.LinearLayout #com.android.settings:id/container_material [0,598,1080,1959]
+          android.widget.FrameLayout #android:id/list_container [0,606,1080,1959]
+            androidx.recyclerview.widget.RecyclerView #com.android.settings:id/recycler_view [0,606,1080,1959] scroll
+              android.widget.LinearLayout [0,606,1080,812] click
+                android.widget.LinearLayout #com.android.settings:id/icon_frame [63,666,189,751]
+                  android.widget.ImageView #android:id/icon [63,677,126,740]
+                android.widget.RelativeLayout [189,606,804,812]
+                  android.widget.TextView "T-Mobile" #android:id/title [189,648,390,719]
+                  android.widget.TextView "Connected / 3G" #android:id/summary [189,719,445,770]
+                android.widget.LinearLayout #com.android.settings:id/two_target_divider [804,606,849,812]
+                  android.view.View [846,667,849,751]
+                android.widget.LinearLayout #android:id/widget_frame [849,606,1038,812]
+                  android.widget.ImageView desc="Settings" #com.android.settings:id/settings_button [849,606,1038,812] click
+              android.widget.LinearLayout [0,812,1080,967] click
+                android.widget.TextView "Wi-Fi" #android:id/title [63,854,180,925]
+                android.widget.LinearLayout #android:id/widget_frame [850,812,1038,967]
+                  android.widget.Switch #android:id/switch_widget [892,826,1038,952] checked
+              android.widget.LinearLayout desc="AndroidWifi,Saved / Won’t automatically connect,Wifi signal full.,Open network" [0,967,1080,1173] click
+                android.widget.LinearLayout [63,967,804,1173]
+                  android.widget.LinearLayout #com.android.settings:id/icon_frame [63,1027,189,1112]
+                    android.widget.ImageView #android:id/icon [63,1038,126,1101]
+                  android.widget.RelativeLayout [189,967,804,1173]
+                    android.widget.TextView "AndroidWifi" #android:id/title [189,1009,463,1080]
+                    android.widget.TextView "Saved / Won’t automatically connect" #android:id/summary [189,1080,784,1131]
+                android.widget.LinearLayout #android:id/widget_frame [849,967,1038,1173]
+              android.widget.LinearLayout [0,1173,1080,1341] click
+                android.widget.LinearLayout [63,1173,804,1341]
+                  android.widget.LinearLayout #com.android.settings:id/icon_frame [63,1214,189,1299]
+                    android.widget.ImageView #android:id/icon [63,1225,126,1288]
+                  android.widget.TextView "Add network" #android:id/title [189,1221,486,1292]
+                android.widget.LinearLayout #com.android.settings:id/two_target_divider [804,1173,849,1341]
+                  android.view.View [846,1215,849,1299]
+                android.widget.LinearLayout #android:id/widget_frame [849,1173,1038,1341]
+                  android.widget.ImageButton desc="Scan QR code" #com.android.settings:id/button_icon [849,1194,1038,1320] click
+              android.widget.LinearLayout [0,1341,1080,1547] click
+                android.widget.RelativeLayout [63,1341,1038,1547]
+                  android.widget.TextView "Network preferences" #android:id/title [63,1383,553,1454]
+                  android.widget.TextView "Wi‑Fi turns back on automatically" #android:id/summary [63,1454,605,1505]
+              android.widget.LinearLayout [0,1547,1080,1753] click
+                android.widget.RelativeLayout [63,1547,1038,1753]
+                  android.widget.TextView "Saved networks" #android:id/title [63,1589,436,1660]
+                  android.widget.TextView "1 network" #android:id/summary [63,1660,226,1711]
+              android.widget.LinearLayout [0,1753,1080,1959] click
+                android.widget.RelativeLayout [63,1753,1038,1959]
+                  android.widget.TextView "Non-carrier data usage" #android:id/title [63,1795,601,1866]
+                  android.widget.TextView "147 MB used Nov 25 – Dec 23" #android:id/summary [63,1866,560,1917]
+android.widget.FrameLayout [0,0,1080,128]
+  android.widget.FrameLayout #com.android.systemui:id/status_bar_launch_animation_container [0,0,1080,128]
+  android.widget.FrameLayout #com.android.systemui:id/status_bar_container [0,0,1080,128]
+    android.widget.FrameLayout #com.android.systemui:id/status_bar [0,0,1080,128]
+      android.widget.LinearLayout #com.android.systemui:id/status_bar_contents [50,0,1027,128]
+        android.widget.FrameLayout #com.android.systemui:id/status_bar_start_side_container [50,1,469,128]
+          android.widget.FrameLayout #com.android.systemui:id/status_bar_start_side_content [50,1,206,128]
+            android.widget.LinearLayout #com.android.systemui:id/status_bar_start_side_except_heads_up [50,1,206,128]
+              android.widget.TextView "12:46" #com.android.systemui:id/clock [50,1,148,128]
+              android.widget.FrameLayout #com.android.systemui:id/notification_icon_area [148,1,206,128]
+                android.view.ViewGroup #com.android.systemui:id/notificationIcons [148,1,206,128]
+                  android.widget.ImageView desc="Android System notification: Data warning" [148,1,206,128]
+        android.view.View #com.android.systemui:id/cutout_space_view [469,1,587,128]
+        android.widget.FrameLayout #com.android.systemui:id/status_bar_end_side_container [587,1,1006,128]
+          android.widget.LinearLayout #com.android.systemui:id/status_bar_end_side_content [866,1,1006,128]
+            android.widget.LinearLayout #com.android.systemui:id/system_icons [866,1,1006,128]
+              android.widget.LinearLayout #com.android.systemui:id/statusIcons [866,1,986,128]
+                android.widget.FrameLayout desc="Phone signal full." #com.android.systemui:id/mobile_combo [866,35,970,93]
+                  android.widget.LinearLayout #com.android.systemui:id/mobile_group [866,35,970,93]
+                    android.widget.ImageView desc="3G" #com.android.systemui:id/mobile_type [866,43,931,85]
+                    android.widget.ImageView #com.android.systemui:id/mobile_signal [931,44,970,83]
+              android.widget.LinearLayout desc="Battery charging, 100 percent." #com.android.systemui:id/battery [986,1,1006,128]
+                android.widget.ImageView [986,47,1006,81]

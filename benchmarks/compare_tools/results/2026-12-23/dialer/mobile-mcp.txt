@@ -1,0 +1,78 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 LinearLayout id="com.google.android.dialer:id/action_bar_root" at=0,128 size=1080x2209
+@e2 FrameLayout id="android:id/content" at=0,128 size=1080x2209
+@e3 FrameLayout id="com.google.android.dialer:id/outer_layout" at=0,128 size=1080x2209
+@e4 RelativeLayout id="com.google.android.dialer:id/root_layout" at=0,128 size=1080x2209
+@e5 FrameLayout id="com.google.android.dialer:id/dialpad_fragment_container" at=0,128 size=1080x2209
+@e6 View id="com.google.android.dialer:id/spacer" at=0,128 size=1080x1042
+@e7 LinearLayout id="com.google.android.dialer:id/dialpad_view_vertical" at=0,1170 size=1080x1167
+@e8 View id="com.google.android.dialer:id/dialpad_shadow" at=0,1170 size=1080x26
+@e9 LinearLayout id="com.google.android.dialer:id/dialpad_view" at=0,1196 size=1080x1141
+@e10 ViewGroup id="com.google.android.dialer:id/digits_container" at=0,1196 size=1080x144
+@e11 EditText id="com.google.android.dialer:id/digits" at=147,1196 size=786x144 selected
+@e12 ImageButton label="backspace" id="com.google.android.dialer:id/deleteButton" at=933,1196 size=147x144 disabled
+@e13 View id="com.google.android.dialer:id/divider_line" at=0,1340 size=1080x3
+@e14 LinearLayout id="com.google.android.dialer:id/dialpad" at=0,1364 size=1080x957
+@e15 FrameLayout label="1," id="com.google.android.dialer:id/one" at=32,1375 size=323x168
+@e16 LinearLayout id="com.google.android.dialer:id/dialpad_key_layout" at=162,1395 size=63x127
+@e17 TextView text="1" id="com.google.android.dialer:id/dialpad_key_number" at=181,1395 size=24x69
+@e18 LinearLayout id="com.google.android.dialer:id/dialpad_key_icon_or_letters_layout" at=162,1472 size=63x50
+@e19 ImageView id="com.google.android.dialer:id/dialpad_key_voicemail" at=162,1475 size=63x47
+@e20 FrameLayout label="2,ABC" id="com.google.android.dialer:id/two" at=377,1375 size=324x168
+@e21 LinearLayout id="com.google.android.dialer:id/dialpad_key_layout" at=507,1395 size=63x127
+@e22 TextView text="2" id="com.google.android.dialer:id/dialpad_key_number" at=517,1395 size=42x70
+@e23 LinearLayout id="com.google.android.dialer:id/dialpad_key_icon_or_letters_layout" at=507,1473 size=63x49
+@e24 TextView text="ABC" id="com.google.android.dialer:id/dialpad_key_letters" at=507,1485 size=63x25
+@e25 FrameLayout label="3,DEF" id="com.google.android.dialer:id/three" at=723,1375 size=324x168
+@e26 LinearLayout id="com.google.android.dialer:id/dialpad_key_layout" at=857,1395 size=56x127
+@e27 TextView text="3" id="com.google.android.dialer:id/dialpad_key_number" at=863,1395 size=43x72
+@e28 LinearLayout id="com.google.android.dialer:id/dialpad_key_icon_or_letters_layout" at=857,1475 size=56x47
+@e29 TextView text="DEF" id="com.google.android.dialer:id/dialpad_key_letters" at=857,1487 size=56x23
+@e30 FrameLayout label="4,GHI" id="com.google.android.dialer:id/four" at=32,1565 size=323x168
+@e31 LinearLayout id="com.google.android.dialer:id/dialpad_key_layout" at=168,1585 size=51x127
+@e32 TextView text="4" id="com.google.android.dialer:id/dialpad_key_number" at=170,1585 size=47x69
+@e33 LinearLayout id="com.google.android.dialer:id/dialpad_key_icon_or_letters_layout" at=168,1662 size=51x50
+@e34 TextView text="GHI" id="com.google.android.dialer:id/dialpad_key_letters" at=168,1674 size=51x25
+@e35 FrameLayout label="5,JKL" id="com.google.android.dialer:id/five" at=377,1565 size=324x168
+@e36 LinearLayout id="com.google.android.dialer:id/dialpad_key_layout" at=512,1585 size=54x127
+@e37 TextView text="5" id="com.google.android.dialer:id/dialpad_key_number" at=516,1585 size=45x71
+@e38 LinearLayout id="com.google.android.dialer:id/dialpad_key_icon_or_letters_layout" at=512,1664 size=54x48
+@e39 TextView text="JKL" id="com.google.android.dialer:id/dialpad_key_letters" at=512,1676 size=54x24
+@e40 FrameLayout label="6,MNO" id="com.google.android.dialer:id/six" at=723,1565 size=324x168
+@e41 LinearLayout id="com.google.android.dialer:id/dialpad_key_layout" at=849,1585 size=72x127
+@e42 TextView text="6" id="com.google.android.dialer:id/dialpad_key_number" at=862,1585 size=46x71
+@e43 LinearLayout id="com.google.android.dialer:id/dialpad_key_icon_or_letters_layout" at=849,1664 size=72x48
+@e44 TextView text="MNO" id="com.google.android.dialer:id/dialpad_key_letters" at=849,1675 size=72x25
+@e45 FrameLayout label="7,PQRS" id="com.google.android.dialer:id/seven" at=32,1755 size=323x168
+@e46 LinearLayout id="com.google.android.dialer:id/dialpad_key_layout" at=154,1775 size=79x127
+@e47 TextView text="7" id="com.google.android.dialer:id/dialpad_key_number" at=172,1775 size=42x69
+@e48 LinearLayout id="com.google.android.dialer:id/dialpad_key_icon_or_letters_layout" at=154,1852 size=79x50
+@e49 TextView text="PQRS" id="com.google.android.dialer:id/dialpad_key_letters" at=154,1864 size=79x26
+@e50 FrameLayout label="8,TUV" id="com.google.android.dialer:id/eight" at=377,1755 size=324x168
+@e51 LinearLayout id="com.google.android.dialer:id/dialpad_key_layout" at=509,1775 size=60x127
+@e52 TextView text="8" id="com.google.android.dialer:id/dialpad_key_number" at=517,1775 size=44x72
+@e53 LinearLayout id="com.google.android.dialer:id/dialpad_key_icon_or_letters_layout" at=509,1855 size=60x47
+@e54 TextView text="TUV" id="com.google.android.dialer:id/dialpad_key_letters" at=509,1866 size=60x24
+@e55 FrameLayout label="9,WXYZ" id="com.google.android.dialer:id/nine" at=723,1755 size=324x168
+@e56 LinearLayout id="com.google.android.dialer:id/dialpad_key_layout" at=843,1775 size=84x127
+@e57 TextView text="9" id="com.google.android.dialer:id/dialpad_key_number" at=862,1775 size=46x71
+@e58 LinearLayout id="com.google.android.dialer:id/dialpad_key_icon_or_letters_layout" at=843,1854 size=84x48
+@e59 TextView text="WXYZ" id="com.google.android.dialer:id/dialpad_key_letters" at=843,1866 size=84x23
+@e60 FrameLayout label="*" id="com.google.android.dialer:id/star" at=32,1945 size=323x168
+@e61 LinearLayout id="com.google.android.dialer:id/dialpad_key_layout" at=175,1994 size=36x69
+@e62 TextView text="*" id="com.google.android.dialer:id/dialpad_key_number" at=175,1994 size=36x35
+@e63 FrameLayout label="0" id="com.google.android.dialer:id/zero" at=377,1945 size=324x168
+@e64 LinearLayout id="com.google.android.dialer:id/dialpad_key_layout" at=512,1965 size=54x127
+@e65 TextView text="0" id="com.google.android.dialer:id/dialpad_key_number" at=512,1965 size=54x72
+@e66 LinearLayout id="com.google.android.dialer:id/dialpad_key_icon_or_letters_layout" at=531,2045 size=15x47
+@e67 TextView text="+" id="com.google.android.dialer:id/dialpad_key_letters" at=531,2061 size=15x15
+@e68 FrameLayout label="#" id="com.google.android.dialer:id/pound" at=723,1945 size=324x168
+@e69 LinearLayout id="com.google.android.dialer:id/dialpad_key_layout" at=866,1990 size=37x77
+@e70 TextView text="#" id="com.google.android.dialer:id/dialpad_key_number" at=866,1990 size=37x43
+@e71 Button text="Call" label="dial" id="com.google.android.dialer:id/dialpad_voice_call_button" at=413,2158 size=254x147
+@e72 ViewGroup id="com.google.android.dialer:id/main_activity_coordinator_layout" at=0,128 size=1080x2209
+@e73 FrameLayout id="com.google.android.dialer:id/search_fragment_container" at=0,128 size=1080x2209
+@e74 ScrollView id="com.google.android.dialer:id/result_container" at=0,128 size=1080x2209
+@e75 RecyclerView id="com.google.android.dialer:id/search_recycler_view" at=0,128 size=1080x1068
+@e76 View id="android:id/statusBarBackground" at=0,0 size=1080x128
+@e77 View id="android:id/navigationBarBackground" at=0,2337 size=1080x63

@@ -1,0 +1,36 @@
+Page: com.android.settings
+App: com.android.settings
+Snapshot: 33 visible nodes (55 total)
+Collapsed 22 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [text] "12:45"
+@e2 [image] "Android System notification: Data warning"
+@e3 [group] "Phone signal full."
+  @e4 [image] "3G"
+  @e5 [image]
+@e6 [group] "Battery charging, 100 percent."
+  @e7 [image]
+    @e10 [group]
+      @e11 [scroll-area] "com.android.settings:id/settings_homepage_container" [scrollable]
+        @e12 [group]
+          @e13 [group]
+            @e14 [group]
+              @e15 [image] "Profile picture, double tap to open Google Account"
+              @e16 [text] "Settings"
+                @e18 [cardview] "com.android.settings:id/search_bar"
+                  @e19 [group] "Search settings"
+                    @e20 [button]
+        @e22 [scroll-area] "com.android.settings:id/main_content_scrollable_container" [scrollable]
+          @e23 [group]
+            @e24 [group]
+              @e25 [group]
+                @e26 [group]
+                  @e27 [list]
+                    @e28 [group] "Network & internet, Mobile, Wi‑Fi, hotspot"
+                    @e32 [group] "Connected devices, Bluetooth, pairing"
+                    @e36 [group] "Apps, Assistant, recent apps, default apps"
+                    @e40 [group] "Notifications, Notification history, conversations"
+                    @e44 [group] "Battery, 100%"
+                    @e48 [group] "Storage, 38% used - 4.96 GB free"
+                    @e52 [group] "Sound & vibration, Volume, haptics, Do Not Disturb"
+          [content below scroll-area hidden]
+        [content below scroll-area hidden]

@@ -1,0 +1,20 @@
+Page: com.android.settings
+App: com.android.settings
+Snapshot: 14 visible nodes (29 total)
+Collapsed 15 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [scroll-area] "com.android.settings:id/settings_homepage_container" [scrollable]
+  [content below scroll-area hidden]
+@e2 [image] "Profile picture, double tap to open Google Account"
+@e3 [group] "Search settings"
+@e4 [button]
+@e6 [scroll-area] "com.android.settings:id/main_content_scrollable_container" [scrollable]
+  [content below scroll-area hidden]
+@e7 [group]
+@e8 [list]
+@e9 [group] "Network & internet, Mobile, Wi‑Fi, hotspot"
+@e12 [group] "Connected devices, Bluetooth, pairing"
+@e15 [group] "Apps, Assistant, recent apps, default apps"
+@e18 [group] "Notifications, Notification history, conversations"
+@e21 [group] "Battery, 100%"
+@e24 [group] "Storage, 38% used - 4.96 GB free"
+@e27 [group] "Sound & vibration, Volume, haptics, Do Not Disturb"

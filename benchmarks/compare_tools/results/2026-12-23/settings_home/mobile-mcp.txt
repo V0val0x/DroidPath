@@ -1,0 +1,60 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 FrameLayout id="android:id/content" at=0,0 size=1080x2400
+@e2 ScrollView id="com.android.settings:id/settings_homepage_container" at=0,128 size=1080x2209
+@e3 LinearLayout id="com.android.settings:id/app_bar" at=0,128 size=1080x642
+@e4 LinearLayout id="com.android.settings:id/app_bar_container" at=0,128 size=1080x642
+@e5 LinearLayout id="com.android.settings:id/homepage_app_bar_regular_phone_view" at=0,128 size=1080x642
+@e6 ImageView label="Profile picture, double tap to open Google Account" id="com.android.settings:id/account_avatar" at=891,275 size=126x126
+@e7 TextView text="Settings" id="com.android.settings:id/homepage_title" at=63,401 size=345x127
+@e8 CardView id="com.android.settings:id/search_bar" at=42,591 size=996x137
+@e9 ViewGroup id="com.android.settings:id/search_action_bar" at=42,591 size=996x137
+@e10 TextView text="Search settings" id="com.android.settings:id/search_action_bar_title" at=200,624 size=353x71
+@e11 ScrollView id="com.android.settings:id/main_content_scrollable_container" at=0,770 size=1080x1567
+@e12 LinearLayout id="com.android.settings:id/homepage_container" at=0,770 size=1080x1567
+@e13 FrameLayout id="com.android.settings:id/main_content" at=0,770 size=1080x1567
+@e14 LinearLayout id="com.android.settings:id/container_material" at=0,770 size=1080x1567
+@e15 FrameLayout id="android:id/list_container" at=0,770 size=1080x1567
+@e16 RecyclerView id="com.android.settings:id/recycler_view" at=0,770 size=1080x1567
+@e17 LinearLayout at=0,770 size=1080x231
+@e18 LinearLayout id="com.android.settings:id/icon_frame" at=0,843 size=147x85
+@e19 ImageView id="android:id/icon" at=84,854 size=63x63
+@e20 RelativeLayout id="com.android.settings:id/text_frame" at=147,782 size=933x206
+@e21 TextView text="Network & internet" id="android:id/title" at=189,824 size=436x71
+@e22 TextView text="Mobile, Wi‑Fi, hotspot" id="android:id/summary" at=189,895 size=351x51
+@e23 LinearLayout at=0,1001 size=1080x231
+@e24 LinearLayout id="com.android.settings:id/icon_frame" at=0,1074 size=147x85
+@e25 ImageView id="android:id/icon" at=84,1085 size=63x63
+@e26 RelativeLayout id="com.android.settings:id/text_frame" at=147,1013 size=933x206
+@e27 TextView text="Connected devices" id="android:id/title" at=189,1055 size=447x71
+@e28 TextView text="Bluetooth, pairing" id="android:id/summary" at=189,1126 size=287x51
+@e29 LinearLayout at=0,1232 size=1080x231
+@e30 LinearLayout id="com.android.settings:id/icon_frame" at=0,1305 size=147x85
+@e31 ImageView id="android:id/icon" at=84,1316 size=63x63
+@e32 RelativeLayout id="com.android.settings:id/text_frame" at=147,1244 size=933x206
+@e33 TextView text="Apps" id="android:id/title" at=189,1286 size=122x71
+@e34 TextView text="Assistant, recent apps, default apps" id="android:id/summary" at=189,1357 size=585x51
+@e35 LinearLayout at=0,1463 size=1080x231
+@e36 LinearLayout id="com.android.settings:id/icon_frame" at=0,1536 size=147x85
+@e37 ImageView id="android:id/icon" at=84,1547 size=63x63
+@e38 RelativeLayout id="com.android.settings:id/text_frame" at=147,1475 size=933x206
+@e39 TextView text="Notifications" id="android:id/title" at=189,1517 size=300x71
+@e40 TextView text="Notification history, conversations" id="android:id/summary" at=189,1588 size=556x51
+@e41 LinearLayout at=0,1694 size=1080x231
+@e42 LinearLayout id="com.android.settings:id/icon_frame" at=0,1767 size=147x85
+@e43 ImageView id="android:id/icon" at=84,1778 size=63x63
+@e44 RelativeLayout id="com.android.settings:id/text_frame" at=147,1706 size=933x206
+@e45 TextView text="Battery" id="android:id/title" at=189,1748 size=168x71
+@e46 TextView text="100%" id="android:id/summary" at=189,1819 size=90x51
+@e47 LinearLayout at=0,1925 size=1080x231
+@e48 LinearLayout id="com.android.settings:id/icon_frame" at=0,1998 size=147x85
+@e49 ImageView id="android:id/icon" at=84,2009 size=63x63
+@e50 RelativeLayout id="com.android.settings:id/text_frame" at=147,1937 size=933x206
+@e51 TextView text="Storage" id="android:id/title" at=189,1979 size=182x71
+@e52 TextView text="38% used - 4.96 GB free" id="android:id/summary" at=189,2050 size=391x51
+@e53 LinearLayout at=0,2156 size=1080x181
+@e54 LinearLayout id="com.android.settings:id/icon_frame" at=0,2229 size=147x85
+@e55 ImageView id="android:id/icon" at=84,2240 size=63x63
+@e56 RelativeLayout id="com.android.settings:id/text_frame" at=147,2168 size=933x169
+@e57 TextView text="Sound & vibration" id="android:id/title" at=189,2210 size=412x71
+@e58 TextView text="Volume, haptics, Do Not Disturb" id="android:id/summary" at=189,2281 size=518x51
+@e59 View id="android:id/statusBarBackground" at=0,0 size=1080x128

@@ -1,0 +1,41 @@
+  **Current Phone State:**
+  • **App:** Settings (com.android.settings)
+  • **Keyboard:** Hidden
+  • **Focused Element:** ''
+  
+  Current Clickable UI elements:
+  'index. className: resourceId; checkedState, text - bounds(x1,y1,x2,y2)':
+  1. FrameLayout: "android.widget.FrameLayout" - (0,0,1080,2400)
+  2. ScrollView: "com.android.settings:id/content_parent", "com.android.settings:id/content_parent" - (0,0,1080,2337)
+  3. FrameLayout: "com.android.settings:id/collapsing_toolbar", "Display" - (0,0,1080,598)
+  4. ImageButton: "Navigate up" - (0,128,147,275)
+  5. RecyclerView: "com.android.settings:id/recycler_view", "com.android.settings:id/recycler_view" - (0,598,1080,2337)
+  6. LinearLayout: "android.widget.LinearLayout" - (0,640,1080,733)
+  7. TextView: "android:id/title", "Brightness" - (63,661,1038,712)
+  8. LinearLayout: "android.widget.LinearLayout" - (0,733,1080,939)
+  9. TextView: "android:id/title", "Brightness level" - (63,775,435,846)
+  10. TextView: "android:id/summary", "0%" - (63,846,111,897)
+  11. LinearLayout: "android.widget.LinearLayout" - (0,981,1080,1074)
+  12. TextView: "android:id/title", "Lock display" - (63,1002,1038,1053)
+  13. LinearLayout: "android.widget.LinearLayout" - (0,1074,1080,1280)
+  14. TextView: "android:id/title", "Lock screen" - (63,1116,348,1187)
+  15. TextView: "android:id/summary", "Show all notification content" - (63,1187,527,1238)
+  16. LinearLayout: "android.widget.LinearLayout" - (0,1280,1080,1486)
+  17. TextView: "android:id/title", "Screen timeout" - (63,1322,418,1393)
+  18. TextView: "android:id/summary", "After null of inactivity" - (63,1393,410,1444)
+  19. LinearLayout: "android.widget.LinearLayout" - (0,1528,1080,1621)
+  20. TextView: "android:id/title", "Appearance" - (63,1549,1038,1600)
+  21. LinearLayout: "android.widget.LinearLayout" - (0,1621,1080,1827)
+  22. TextView: "android:id/title", "Dark theme" - (63,1663,333,1734)
+  23. TextView: "android:id/summary", "Will never turn on automatically" - (63,1734,577,1785)
+  24. Switch: "com.android.settings:id/switchWidget", "Dark theme" ; isChecked=False - (849,1621,1038,1827)
+  25. LinearLayout: "android.widget.LinearLayout" - (0,1827,1080,2033)
+  26. TextView: "android:id/title", "Screen saver" - (63,1869,365,1940)
+  27. TextView: "android:id/summary", "On / Clock" - (63,1940,233,1991)
+  28. LinearLayout: "android.widget.LinearLayout" - (0,2033,1080,2188)
+  29. TextView: "android:id/title", "Display size and text" - (63,2075,544,2146)
+  30. LinearLayout: "android.widget.LinearLayout" - (0,2230,1080,2323)
+  31. TextView: "android:id/title", "Color" - (63,2251,1038,2302)
+  32. LinearLayout: "android.widget.LinearLayout" - (0,2323,1080,2337)
+
+Phone state: {'currentApp': 'Settings', 'packageName': 'com.android.settings', 'activityName': '', 'keyboardVisible': False, 'isEditable': False}

@@ -1,0 +1,47 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 FrameLayout id="android:id/content" at=0,0 size=1080x2337
+@e2 ScrollView id="com.android.settings:id/content_parent" at=0,0 size=1080x2337
+@e3 LinearLayout id="com.android.settings:id/app_bar" at=0,0 size=1080x598
+@e4 FrameLayout label="Internet" id="com.android.settings:id/collapsing_toolbar" at=0,0 size=1080x598
+@e5 ViewGroup id="com.android.settings:id/action_bar" at=0,128 size=1080x147
+@e6 ImageButton label="Navigate up" at=0,128 size=147x147
+@e7 TextView label="Fix connectivity" at=954,138 size=126x126
+@e8 FrameLayout id="com.android.settings:id/content_frame" at=0,598 size=1080x1361
+@e9 FrameLayout id="com.android.settings:id/main_content" at=0,598 size=1080x1361
+@e10 LinearLayout id="com.android.settings:id/container_material" at=0,598 size=1080x1361
+@e11 FrameLayout id="android:id/list_container" at=0,606 size=1080x1353
+@e12 RecyclerView id="com.android.settings:id/recycler_view" at=0,606 size=1080x1353
+@e13 LinearLayout at=0,606 size=1080x206
+@e14 LinearLayout id="com.android.settings:id/icon_frame" at=63,666 size=126x85
+@e15 ImageView id="android:id/icon" at=63,677 size=63x63
+@e16 TextView text="T-Mobile" id="android:id/title" at=189,648 size=201x71
+@e17 TextView text="Connected / 3G" id="android:id/summary" at=189,719 size=256x51
+@e18 LinearLayout id="com.android.settings:id/two_target_divider" at=804,606 size=45x206
+@e19 LinearLayout id="android:id/widget_frame" at=849,606 size=189x206
+@e20 ImageView label="Settings" id="com.android.settings:id/settings_button" at=849,606 size=189x206
+@e21 LinearLayout at=0,812 size=1080x155
+@e22 TextView text="Wi-Fi" id="android:id/title" at=63,854 size=117x71
+@e23 LinearLayout id="android:id/widget_frame" at=850,812 size=188x155
+@e24 Switch id="android:id/switch_widget" at=892,826 size=146x126 checked
+@e25 LinearLayout label="AndroidWifi,Saved / Won’t automatically connect,Wifi signal full.,Open network" at=0,967 size=1080x206
+@e26 LinearLayout id="com.android.settings:id/icon_frame" at=63,1027 size=126x85
+@e27 ImageView id="android:id/icon" at=63,1038 size=63x63
+@e28 TextView text="AndroidWifi" id="android:id/title" at=189,1009 size=274x71
+@e29 TextView text="Saved / Won’t automatically connect" id="android:id/summary" at=189,1080 size=595x51
+@e30 LinearLayout id="android:id/widget_frame" at=849,967 size=189x206
+@e31 LinearLayout at=0,1173 size=1080x168
+@e32 LinearLayout id="com.android.settings:id/icon_frame" at=63,1214 size=126x85
+@e33 ImageView id="android:id/icon" at=63,1225 size=63x63
+@e34 TextView text="Add network" id="android:id/title" at=189,1221 size=297x71
+@e35 LinearLayout id="com.android.settings:id/two_target_divider" at=804,1173 size=45x168
+@e36 LinearLayout id="android:id/widget_frame" at=849,1173 size=189x168
+@e37 ImageButton label="Scan QR code" id="com.android.settings:id/button_icon" at=849,1194 size=189x126
+@e38 LinearLayout at=0,1341 size=1080x206
+@e39 TextView text="Network preferences" id="android:id/title" at=63,1383 size=490x71
+@e40 TextView text="Wi‑Fi turns back on automatically" id="android:id/summary" at=63,1454 size=542x51
+@e41 LinearLayout at=0,1547 size=1080x206
+@e42 TextView text="Saved networks" id="android:id/title" at=63,1589 size=373x71
+@e43 TextView text="1 network" id="android:id/summary" at=63,1660 size=163x51
+@e44 LinearLayout at=0,1753 size=1080x206
+@e45 TextView text="Non-carrier data usage" id="android:id/title" at=63,1795 size=538x71
+@e46 TextView text="147 MB used Nov 25 – Dec 23" id="android:id/summary" at=63,1866 size=497x51

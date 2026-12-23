@@ -1,0 +1,23 @@
+Page: com.google.android.contacts
+App: com.google.android.contacts
+Snapshot: 18 visible nodes (19 total)
+Collapsed 1 Android helper node from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [button] "Cancel"
+@e2 [button] "Save"
+@e3 [image] "More options"
+@e4 [scroll-area] "com.google.android.contacts:id/contact_editor_scroller" [scrollable]
+  [content below scroll-area hidden]
+@e5 [group] "Add contact photo"
+@e6 [button] "Add picture"
+@e7 [text-field] "First name" [editable]
+@e8 [text-field] "Last name" [editable]
+@e9 [group] "Show more name fields"
+@e11 [text-field] "Company" [editable]
+@e12 [text-field] "Phone" [editable]
+@e13 [combobox] "Mobile" [editable]
+@e14 [button] "Show dropdown menu" [unchecked]
+@e15 [text-field] "Email" [editable]
+@e16 [combobox] "Home" [editable]
+@e17 [button] "Show dropdown menu" [unchecked]
+@e18 [text-field] "Significant date" [editable]
+@e19 [button] "Show date picker"

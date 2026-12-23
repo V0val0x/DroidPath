@@ -1,0 +1,69 @@
+device_serial: emulator-5554
+u2_code: d.dump_hierarchy()
+android.widget.FrameLayout [0,0,1080,128]
+  android.widget.FrameLayout #com.android.systemui:id/status_bar_launch_animation_container [0,0,1080,128]
+  android.widget.FrameLayout #com.android.systemui:id/status_bar_container [0,0,1080,128]
+    android.widget.FrameLayout #com.android.systemui:id/status_bar [0,0,1080,128]
+      android.widget.LinearLayout #com.android.systemui:id/status_bar_contents [50,0,1027,128]
+        android.widget.FrameLayout #com.android.systemui:id/status_bar_start_side_container [50,1,469,128]
+          android.widget.FrameLayout #com.android.systemui:id/status_bar_start_side_content [50,1,206,128]
+            android.widget.LinearLayout #com.android.systemui:id/status_bar_start_side_except_heads_up [50,1,206,128]
+              android.widget.TextView "12:46" #com.android.systemui:id/clock [50,1,148,128]
+              android.widget.FrameLayout #com.android.systemui:id/notification_icon_area [148,1,206,128]
+                android.view.ViewGroup #com.android.systemui:id/notificationIcons [148,1,206,128]
+                  android.widget.ImageView desc="Android System notification: Data warning" [148,1,206,128]
+        android.view.View #com.android.systemui:id/cutout_space_view [469,1,587,128]
+        android.widget.FrameLayout #com.android.systemui:id/status_bar_end_side_container [587,1,1006,128]
+          android.widget.LinearLayout #com.android.systemui:id/status_bar_end_side_content [866,1,1006,128]
+            android.widget.LinearLayout #com.android.systemui:id/system_icons [866,1,1006,128]
+              android.widget.LinearLayout #com.android.systemui:id/statusIcons [866,1,986,128]
+                android.widget.FrameLayout desc="Phone three bars." #com.android.systemui:id/mobile_combo [866,35,970,93]
+                  android.widget.LinearLayout #com.android.systemui:id/mobile_group [866,35,970,93]
+                    android.widget.ImageView desc="3G" #com.android.systemui:id/mobile_type [866,43,931,85]
+                    android.widget.ImageView #com.android.systemui:id/mobile_signal [931,44,970,83]
+              android.widget.LinearLayout desc="Battery charging, 100 percent." #com.android.systemui:id/battery [986,1,1006,128]
+                android.widget.ImageView [986,47,1006,81]
+android.widget.FrameLayout #android:id/content [0,0,1080,2337]
+  android.widget.ScrollView #com.android.settings:id/content_parent [0,0,1080,2337] scroll
+    android.widget.LinearLayout #com.android.settings:id/app_bar [0,0,1080,598]
+      android.widget.FrameLayout desc="Display" #com.android.settings:id/collapsing_toolbar [0,0,1080,598]
+        android.view.ViewGroup #com.android.settings:id/action_bar [0,128,1080,275]
+          android.widget.ImageButton desc="Navigate up" [0,128,147,275] click
+          android.view.View [189,128,1080,275]
+    android.widget.FrameLayout #com.android.settings:id/content_frame [0,598,1080,2337]
+      android.widget.FrameLayout #com.android.settings:id/main_content [0,598,1080,2337]
+        android.widget.LinearLayout #com.android.settings:id/container_material [0,598,1080,2337]
+          android.widget.FrameLayout #android:id/list_container [0,598,1080,2337]
+            androidx.recyclerview.widget.RecyclerView #com.android.settings:id/recycler_view [0,598,1080,2337] scroll
+              android.widget.TextView "Brightness" #android:id/title [63,661,1038,712]
+              android.widget.LinearLayout [0,733,1080,939] click
+                android.widget.RelativeLayout [63,733,1038,939]
+                  android.widget.TextView "Brightness level" #android:id/title [63,775,435,846]
+                  android.widget.TextView "0%" #android:id/summary [63,846,111,897]
+              android.widget.TextView "Lock display" #android:id/title [63,1002,1038,1053]
+              android.widget.LinearLayout [0,1074,1080,1280] click
+                android.widget.RelativeLayout [63,1074,1038,1280]
+                  android.widget.TextView "Lock screen" #android:id/title [63,1116,348,1187]
+                  android.widget.TextView "Show all notification content" #android:id/summary [63,1187,527,1238]
+              android.widget.LinearLayout [0,1280,1080,1486] click
+                android.widget.RelativeLayout [63,1280,1038,1486]
+                  android.widget.TextView "Screen timeout" #android:id/title [63,1322,418,1393]
+                  android.widget.TextView "After null of inactivity" #android:id/summary [63,1393,410,1444]
+              android.widget.TextView "Appearance" #android:id/title [63,1549,1038,1600]
+              android.widget.LinearLayout [0,1621,1080,1827] click
+                android.widget.RelativeLayout [63,1621,804,1827]
+                  android.widget.TextView "Dark theme" #android:id/title [63,1663,333,1734]
+                  android.widget.TextView "Will never turn on automatically" #android:id/summary [63,1734,577,1785]
+                android.widget.LinearLayout #com.android.settings:id/two_target_divider [804,1621,849,1827]
+                  android.view.View [846,1682,849,1766]
+                android.widget.LinearLayout #android:id/widget_frame [849,1621,1038,1827]
+                  android.widget.Switch desc="Dark theme" #com.android.settings:id/switchWidget [849,1621,1038,1827] click
+              android.widget.LinearLayout [0,1827,1080,2033] click
+                android.widget.RelativeLayout [63,1827,1038,2033]
+                  android.widget.TextView "Screen saver" #android:id/title [63,1869,365,1940]
+                  android.widget.TextView "On / Clock" #android:id/summary [63,1940,233,1991]
+              android.widget.LinearLayout [0,2033,1080,2188] click
+                android.widget.TextView "Display size and text" #android:id/title [63,2075,544,2146]
+              android.widget.TextView "Color" #android:id/title [63,2251,1038,2302]
+              android.widget.LinearLayout [0,2323,1080,2337] click
+                android.widget.RelativeLayout [63,2323,1038,2337]

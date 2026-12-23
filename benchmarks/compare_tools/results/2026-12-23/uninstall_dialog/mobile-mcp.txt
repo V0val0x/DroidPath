@@ -1,0 +1,13 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 FrameLayout id="android:id/content" at=70,1000 size=940x465
+@e2 LinearLayout id="android:id/parentPanel" at=70,1000 size=940x465
+@e3 LinearLayout id="android:id/topPanel" at=70,1000 size=940x118
+@e4 LinearLayout id="android:id/title_template" at=70,1000 size=940x118
+@e5 TextView text="Tasks" id="android:id/alertTitle" at=133,1047 size=814x71
+@e6 FrameLayout id="android:id/customPanel" at=70,1118 size=940x183
+@e7 FrameLayout id="android:id/custom" at=70,1118 size=940x183
+@e8 TextView text="Do you want to uninstall this app?" id="com.android.packageinstaller:id/message" at=133,1139 size=814x57
+@e9 CheckBox text="Keep 1.19 MB of app data." id="com.android.packageinstaller:id/keepData" at=112,1217 size=600x84
+@e10 ScrollView id="android:id/buttonPanel" at=70,1301 size=940x164
+@e11 Button text="Cancel" id="android:id/button2" at=636,1312 size=174x142
+@e12 Button text="OK" id="android:id/button1" at=810,1312 size=168x142

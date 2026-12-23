@@ -1,0 +1,26 @@
+  **Current Phone State:**
+  • **App:** System UI (com.android.systemui)
+  • **Keyboard:** Hidden
+  • **Focused Element:** ''
+  
+  Current Clickable UI elements:
+  'index. className: resourceId; checkedState, text - bounds(x1,y1,x2,y2)':
+  1. FrameLayout: "android.widget.FrameLayout" - (0,363,1080,2101)
+  2. LinearLayout: "com.android.systemui:id/internet_connectivity_dialog", "com.android.systemui:id/internet_connectivity_dialog" - (42,405,1038,2059)
+  3. TextView: "com.android.systemui:id/internet_dialog_title", "Internet" - (432,468,648,553)
+  4. TextView: "com.android.systemui:id/internet_dialog_subtitle", "Tap a network to connect" - (333,564,747,615)
+  5. ScrollView: "com.android.systemui:id/scroll_view", "com.android.systemui:id/scroll_view" - (42,710,1038,2059)
+  6. LinearLayout: "com.android.systemui:id/mobile_network_layout", "com.android.systemui:id/mobile_network_layout" - (84,710,996,941)
+  7. TextView: "com.android.systemui:id/mobile_title", "T-Mobile" - (247,771,407,828)
+  8. TextView: "com.android.systemui:id/mobile_summary", "Connected / 3G" - (247,828,503,879)
+  9. Switch: "com.android.systemui:id/mobile_toggle", "Mobile data" ; isChecked=True - (801,762,938,888)
+  10. TextView: "com.android.systemui:id/wifi_toggle_title", "Wi‑Fi" - (142,1007,234,1064)
+  11. Switch: "com.android.systemui:id/wifi_toggle", "Wi‑Fi" ; isChecked=True - (801,972,938,1098)
+  12. RecyclerView: "com.android.systemui:id/wifi_list_layout", "com.android.systemui:id/wifi_list_layout" - (42,1130,1038,1697)
+  13. LinearLayout: "com.android.systemui:id/internet_container", "com.android.systemui:id/internet_container" - (42,1130,1038,1319)
+  14. LinearLayout: "com.android.systemui:id/wifi_list", "com.android.systemui:id/wifi_list" - (84,1130,996,1319)
+  15. TextView: "com.android.systemui:id/wifi_title", "AndroidWifi" - (242,1152,434,1203)
+  16. TextView: "com.android.systemui:id/wifi_summary", "Saved / Won’t automatically connect" - (242,1203,773,1297)
+  17. Button: "com.android.systemui:id/done_button", "Done" - (806,1886,975,2012)
+
+Phone state: {'currentApp': 'System UI', 'packageName': 'com.android.systemui', 'activityName': '', 'keyboardVisible': False, 'isEditable': False}

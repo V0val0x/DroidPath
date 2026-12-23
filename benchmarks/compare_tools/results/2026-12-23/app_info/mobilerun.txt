@@ -1,0 +1,36 @@
+  **Current Phone State:**
+  • **App:** Settings (com.android.settings)
+  • **Keyboard:** Hidden
+  • **Focused Element:** ''
+  
+  Current Clickable UI elements:
+  'index. className: resourceId; checkedState, text - bounds(x1,y1,x2,y2)':
+  1. FrameLayout: "android.widget.FrameLayout" - (0,0,1080,2400)
+  2. ScrollView: "com.android.settings:id/content_parent", "com.android.settings:id/content_parent" - (0,0,1080,2337)
+  3. FrameLayout: "com.android.settings:id/collapsing_toolbar", "App info" - (0,0,1080,598)
+  4. ImageButton: "Navigate up" - (0,128,147,275)
+  5. RecyclerView: "com.android.settings:id/recycler_view", "com.android.settings:id/recycler_view" - (0,598,1080,2337)
+  6. TextView: "com.android.settings:id/entity_header_title", "Tasks" - (470,808,610,879)
+  7. LinearLayout: "android.widget.LinearLayout" - (21,942,1059,1173)
+  8. Button: "com.android.settings:id/button1", "Open" - (42,942,372,1173)
+  9. Button: "com.android.settings:id/button2", "Uninstall" - (375,942,705,1173)
+  10. Button: "com.android.settings:id/button3", "Force stop" - (708,942,1038,1173)
+  11. LinearLayout: "android.widget.LinearLayout" - (0,1194,1080,1400)
+  12. TextView: "android:id/title", "Notifications" - (63,1236,363,1307)
+  13. TextView: "android:id/summary", "Off" - (63,1307,114,1358)
+  14. LinearLayout: "android.widget.LinearLayout" - (0,1400,1080,1606)
+  15. TextView: "android:id/title", "Permissions" - (63,1442,354,1513)
+  16. TextView: "android:id/summary", "No permissions granted" - (63,1513,457,1564)
+  17. LinearLayout: "android.widget.LinearLayout" - (0,1606,1080,1812)
+  18. TextView: "android:id/title", "Storage & cache" - (63,1648,446,1719)
+  19. TextView: "android:id/summary", "48.82 MB used in internal storage" - (63,1719,614,1770)
+  20. LinearLayout: "android.widget.LinearLayout" - (0,1812,1080,2018)
+  21. TextView: "android:id/title", "Mobile data & Wi‑Fi" - (63,1854,517,1925)
+  22. TextView: "android:id/summary", "No data used" - (63,1925,281,1976)
+  23. LinearLayout: "android.widget.LinearLayout" - (0,2018,1080,2224)
+  24. TextView: "android:id/title", "Screen time" - (63,2060,342,2131)
+  25. TextView: "android:id/summary", "0 minutes today" - (63,2131,326,2182)
+  26. LinearLayout: "android.widget.LinearLayout" - (0,2224,1080,2337)
+  27. TextView: "android:id/title", "App battery usage" - (63,2266,492,2337)
+
+Phone state: {'currentApp': 'Settings', 'packageName': 'com.android.settings', 'activityName': '', 'keyboardVisible': False, 'isEditable': False}

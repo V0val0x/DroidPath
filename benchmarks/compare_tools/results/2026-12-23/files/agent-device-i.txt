@@ -1,0 +1,20 @@
+Page: com.google.android.documentsui
+App: com.google.android.documentsui
+Snapshot: 15 visible nodes (18 total)
+Collapsed 3 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [scroll-area] [scrollable]
+  [content below scroll-area hidden]
+@e2 [scroll-area] "Files in Downloads" [scrollable]
+@e3 [list]
+@e4 [group] "Downloads"
+@e6 [scroll-area] [scrollable]
+@e7 [compoundbutton] "Images" [unchecked]
+@e8 [compoundbutton] "Audio" [unchecked]
+@e9 [compoundbutton] "Videos" [unchecked]
+@e10 [compoundbutton] "Documents" [unchecked]
+@e12 [text] "List view"
+@e13 [button] "Show roots"
+@e14 [text] "Search"
+@e15 [image] "More options"
+@e16 [list]
+@e17 [group] "No items"

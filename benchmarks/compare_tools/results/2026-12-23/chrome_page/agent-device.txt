@@ -1,0 +1,34 @@
+Page: com.android.chrome
+App: com.android.chrome
+Snapshot: 35 visible nodes (36 total)
+Collapsed 1 Android helper node from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [text] "12:54"
+@e2 [image] "Android System notification: Data warning"
+@e3 [group] "Phone signal full."
+  @e4 [image] "3G"
+  @e5 [image]
+@e6 [group] "Battery charging, 100 percent."
+  @e7 [image]
+    @e12 [group]
+      @e13 [group]
+        @e14 [group]
+          @e16 [webview] "Example Domain" [focused]
+            @e17 [text] "Text view" [preview:"This domain is for use in documentation examp..."] [truncated]
+            @e18 [text] "Text view" [preview:"هذا النطاق مُخصص للاستخدام في أمثلة التوثيق د..."] [truncated]
+            @e19 [text] "该域名仅用于文档示例，无需获得许可。这并非一项服务，请勿将其用于测试和监控目的。"
+            @e20 [text] "Text view" [preview:"L’usage de ce domaine est réservé à des exemp..."] [truncated]
+            @e21 [text] "Text view" [preview:"Данный домен предназначен для использования в..."] [truncated]
+            @e22 [text] "Text view" [preview:"Este dominio está destinado al uso en ejemplo..."] [truncated]
+        @e23 [group]
+          @e24 [group]
+            @e25 [group]
+              @e26 [button] "Home"
+              @e27 [group]
+                @e28 [group] "Connection is secure"
+                @e30 [text-field] "example.com" [editable]
+              @e31 [group]
+                @e32 [button] "Switch or close tabs"
+                @e33 [group]
+                  @e34 [button] "Update available. More options"
+                  @e35 [image]
+            @e36 [image]

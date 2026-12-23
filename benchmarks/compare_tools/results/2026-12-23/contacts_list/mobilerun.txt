@@ -1,0 +1,36 @@
+  **Current Phone State:**
+  • **App:** Contacts (com.google.android.contacts)
+  • **Keyboard:** Hidden
+  • **Focused Element:** ''
+  
+  Current Clickable UI elements:
+  'index. className: resourceId; checkedState, text - bounds(x1,y1,x2,y2)':
+  1. FrameLayout: "android.widget.FrameLayout" - (0,0,1080,2400)
+  2. DrawerLayout: "com.google.android.contacts:id/drawer_layout", "com.google.android.contacts:id/drawer_layout" - (0,0,1080,2400)
+  3. LinearLayout: "android.widget.LinearLayout" - (0,0,1080,2400)
+  4. ViewGroup: "com.google.android.contacts:id/root", "com.google.android.contacts:id/root" - (0,0,1080,2127)
+  5. SlidingPaneLayout: "androidx.slidingpanelayout.widget.SlidingPaneLayout" - (0,0,1080,2127)
+  6. FrameLayout: "com.google.android.contacts:id/contact_list_fragment", "com.google.android.contacts:id/contact_list_fragment" - (0,0,1080,2127)
+  7. ViewGroup: "com.google.android.contacts:id/contact_list", "com.google.android.contacts:id/contact_list" - (0,0,1080,2127)
+  8. EditText: "com.google.android.contacts:id/open_search_bar", "Search contacts" - (42,149,1038,275)
+  9. ImageButton: "Open navigation drawer" - (53,149,179,275)
+  10. ImageView: "More options" - (778,149,904,275)
+  11. FrameLayout: "com.google.android.contacts:id/selected_account_disc", "Signed in as Device
+  Account and settings." - (904,149,1038,275)
+  12. HorizontalScrollView: "com.google.android.contacts:id/chips_container", "com.google.android.contacts:id/chips_container" - (0,308,1080,434)
+  13. ViewGroup: "com.google.android.contacts:id/chip_group", "com.google.android.contacts:id/chip_group" - (42,308,1080,434)
+  14. Button: "Phone contacts" ; isChecked=False - (42,308,440,434)
+  15. Button: "Email contacts" ; isChecked=False - (461,308,841,434)
+  16. Button: "Company" ; isChecked=False - (862,308,1080,434)
+  17. ListView: "android:id/list", "android:id/list" - (0,434,1080,2127)
+  18. ViewGroup: "android.view.ViewGroup" - (0,434,1080,574)
+  19. TextView: "com.google.android.contacts:id/attribution_header", "Device • 1 contact" - (0,434,471,571)
+  20. ViewGroup: "android.view.ViewGroup" - (0,574,1080,721)
+  21. TextView: "com.google.android.contacts:id/cliv_name_textview", "Hugo Pereira" - (333,617,996,677)
+  22. ImageButton: "com.google.android.contacts:id/floating_action_button", "Create contact" - (870,1938,1017,2085)
+  23. ViewGroup: "android.view.ViewGroup" - (0,2127,1080,2337)
+  24. FrameLayout: "com.google.android.contacts:id/contacts", "Contacts" - (0,2127,360,2337)
+  25. FrameLayout: "com.google.android.contacts:id/highlights", "Highlights" - (360,2127,720,2337)
+  26. FrameLayout: "com.google.android.contacts:id/nav_manage", "Fix & manage" - (720,2127,1080,2337)
+
+Phone state: {'currentApp': 'Contacts', 'packageName': 'com.google.android.contacts', 'activityName': '', 'keyboardVisible': False, 'isEditable': False}

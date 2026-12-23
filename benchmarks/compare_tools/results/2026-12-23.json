@@ -1,0 +1,2394 @@
+{
+ "screens": {
+  "settings_home": {
+   "labels": 17,
+   "interactive": 11,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 23463,
+     "chars": 23461,
+     "chars_div_4": 5865,
+     "o200k_base": 5972,
+     "cl100k_base": 5916,
+     "elements": 65,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 542.9,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 7721,
+     "chars": 7719,
+     "chars_div_4": 1930,
+     "o200k_base": 2233,
+     "cl100k_base": 2180,
+     "elements": 37,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 203.0,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 953,
+     "chars": 951,
+     "chars_div_4": 238,
+     "o200k_base": 272,
+     "cl100k_base": 259,
+     "elements": 12,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 24.7,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 966,
+     "chars": 964,
+     "chars_div_4": 241,
+     "o200k_base": 269,
+     "cl100k_base": 269,
+     "elements": 14,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 0.941,
+     "tokens_per_kept_interactive": 24.5,
+     "lost_labels": [
+      "Settings"
+     ],
+     "lost_interactive": []
+    },
+    "agent-device": {
+     "bytes": 1695,
+     "chars": 1693,
+     "chars_div_4": 423,
+     "o200k_base": 433,
+     "cl100k_base": 433,
+     "elements": 30,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 39.4,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 1475,
+     "chars": 1473,
+     "chars_div_4": 368,
+     "o200k_base": 260,
+     "cl100k_base": 251,
+     "elements": 10,
+     "interactive_kept": 10,
+     "interactive_recall": 0.909,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 26.0,
+     "lost_labels": [],
+     "lost_interactive": [
+      [
+       0,
+       770,
+       1080,
+       2337
+      ]
+     ]
+    },
+    "mobilerun": {
+     "bytes": 2849,
+     "chars": 2841,
+     "chars_div_4": 710,
+     "o200k_base": 913,
+     "cl100k_base": 875,
+     "elements": 30,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 83.0,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 4714,
+     "chars": 4712,
+     "chars_div_4": 1178,
+     "o200k_base": 1582,
+     "cl100k_base": 1528,
+     "elements": 59,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 143.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 7947,
+     "chars": 7945,
+     "chars_div_4": 1986,
+     "o200k_base": 1942,
+     "cl100k_base": 1874,
+     "elements": 82,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 176.5,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "settings_wifi": {
+   "labels": 18,
+   "interactive": 14,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 23341,
+     "chars": 23333,
+     "chars_div_4": 5833,
+     "o200k_base": 5950,
+     "cl100k_base": 5901,
+     "elements": 66,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 425.0,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 7213,
+     "chars": 7205,
+     "chars_div_4": 1801,
+     "o200k_base": 2103,
+     "cl100k_base": 2051,
+     "elements": 35,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 150.2,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 1036,
+     "chars": 1028,
+     "chars_div_4": 257,
+     "o200k_base": 305,
+     "cl100k_base": 291,
+     "elements": 15,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 21.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 829,
+     "chars": 823,
+     "chars_div_4": 206,
+     "o200k_base": 243,
+     "cl100k_base": 243,
+     "elements": 13,
+     "interactive_kept": 12,
+     "interactive_recall": 0.857,
+     "label_recall": 0.944,
+     "tokens_per_kept_interactive": 20.2,
+     "lost_labels": [
+      "Internet"
+     ],
+     "lost_interactive": [
+      [
+       0,
+       0,
+       1080,
+       2337
+      ],
+      [
+       892,
+       826,
+       1038,
+       952
+      ]
+     ]
+    },
+    "agent-device": {
+     "bytes": 1643,
+     "chars": 1637,
+     "chars_div_4": 409,
+     "o200k_base": 428,
+     "cl100k_base": 428,
+     "elements": 32,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 30.6,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 2303,
+     "chars": 2295,
+     "chars_div_4": 574,
+     "o200k_base": 327,
+     "cl100k_base": 317,
+     "elements": 13,
+     "interactive_kept": 13,
+     "interactive_recall": 0.929,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 25.2,
+     "lost_labels": [],
+     "lost_interactive": [
+      [
+       892,
+       826,
+       1038,
+       952
+      ]
+     ]
+    },
+    "mobilerun": {
+     "bytes": 2452,
+     "chars": 2438,
+     "chars_div_4": 610,
+     "o200k_base": 819,
+     "cl100k_base": 785,
+     "elements": 28,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 58.5,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 3616,
+     "chars": 3608,
+     "chars_div_4": 902,
+     "o200k_base": 1231,
+     "cl100k_base": 1191,
+     "elements": 46,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 87.9,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 7204,
+     "chars": 7196,
+     "chars_div_4": 1799,
+     "o200k_base": 1795,
+     "cl100k_base": 1736,
+     "elements": 79,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 128.2,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "settings_display": {
+   "labels": 17,
+   "interactive": 11,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 19930,
+     "chars": 19930,
+     "chars_div_4": 4982,
+     "o200k_base": 5116,
+     "cl100k_base": 5072,
+     "elements": 57,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 465.1,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 7798,
+     "chars": 7798,
+     "chars_div_4": 1950,
+     "o200k_base": 2292,
+     "cl100k_base": 2236,
+     "elements": 39,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 208.4,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 908,
+     "chars": 908,
+     "chars_div_4": 227,
+     "o200k_base": 271,
+     "cl100k_base": 257,
+     "elements": 16,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 24.6,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 753,
+     "chars": 753,
+     "chars_div_4": 188,
+     "o200k_base": 204,
+     "cl100k_base": 205,
+     "elements": 10,
+     "interactive_kept": 9,
+     "interactive_recall": 0.818,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 22.7,
+     "lost_labels": [],
+     "lost_interactive": [
+      [
+       0,
+       0,
+       1080,
+       2337
+      ],
+      [
+       0,
+       2323,
+       1080,
+       2337
+      ]
+     ]
+    },
+    "agent-device": {
+     "bytes": 1370,
+     "chars": 1370,
+     "chars_div_4": 342,
+     "o200k_base": 355,
+     "cl100k_base": 356,
+     "elements": 26,
+     "interactive_kept": 10,
+     "interactive_recall": 0.909,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 35.5,
+     "lost_labels": [],
+     "lost_interactive": [
+      [
+       0,
+       2323,
+       1080,
+       2337
+      ]
+     ]
+    },
+    "android-mcp": {
+     "bytes": 1535,
+     "chars": 1535,
+     "chars_div_4": 384,
+     "o200k_base": 252,
+     "cl100k_base": 247,
+     "elements": 11,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 22.9,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobilerun": {
+     "bytes": 2614,
+     "chars": 2608,
+     "chars_div_4": 652,
+     "o200k_base": 891,
+     "cl100k_base": 849,
+     "elements": 32,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 81.0,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 2765,
+     "chars": 2765,
+     "chars_div_4": 691,
+     "o200k_base": 964,
+     "cl100k_base": 935,
+     "elements": 36,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 87.6,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 6016,
+     "chars": 6016,
+     "chars_div_4": 1504,
+     "o200k_base": 1531,
+     "cl100k_base": 1483,
+     "elements": 67,
+     "interactive_kept": 11,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 139.2,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "settings_all_apps": {
+   "labels": 20,
+   "interactive": 14,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 24951,
+     "chars": 24951,
+     "chars_div_4": 6238,
+     "o200k_base": 6424,
+     "cl100k_base": 6356,
+     "elements": 71,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 458.9,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 8095,
+     "chars": 8095,
+     "chars_div_4": 2024,
+     "o200k_base": 2396,
+     "cl100k_base": 2333,
+     "elements": 40,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 171.1,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 889,
+     "chars": 889,
+     "chars_div_4": 222,
+     "o200k_base": 298,
+     "cl100k_base": 279,
+     "elements": 15,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 21.3,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 759,
+     "chars": 759,
+     "chars_div_4": 190,
+     "o200k_base": 254,
+     "cl100k_base": 250,
+     "elements": 14,
+     "interactive_kept": 13,
+     "interactive_recall": 0.929,
+     "label_recall": 0.95,
+     "tokens_per_kept_interactive": 19.5,
+     "lost_labels": [
+      "All apps"
+     ],
+     "lost_interactive": [
+      [
+       0,
+       0,
+       1080,
+       2337
+      ]
+     ]
+    },
+    "agent-device": {
+     "bytes": 1312,
+     "chars": 1312,
+     "chars_div_4": 328,
+     "o200k_base": 389,
+     "cl100k_base": 385,
+     "elements": 27,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 27.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 1567,
+     "chars": 1567,
+     "chars_div_4": 392,
+     "o200k_base": 309,
+     "cl100k_base": 294,
+     "elements": 13,
+     "interactive_kept": 13,
+     "interactive_recall": 0.929,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 23.8,
+     "lost_labels": [],
+     "lost_interactive": [
+      [
+       0,
+       598,
+       1080,
+       2337
+      ]
+     ]
+    },
+    "mobilerun": {
+     "bytes": 2602,
+     "chars": 2596,
+     "chars_div_4": 649,
+     "o200k_base": 926,
+     "cl100k_base": 880,
+     "elements": 33,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 66.1,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 4142,
+     "chars": 4142,
+     "chars_div_4": 1036,
+     "o200k_base": 1466,
+     "cl100k_base": 1410,
+     "elements": 55,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 104.7,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 7510,
+     "chars": 7510,
+     "chars_div_4": 1878,
+     "o200k_base": 1972,
+     "cl100k_base": 1895,
+     "elements": 88,
+     "interactive_kept": 14,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 140.9,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "app_info": {
+   "labels": 17,
+   "interactive": 12,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 17725,
+     "chars": 17723,
+     "chars_div_4": 4431,
+     "o200k_base": 4540,
+     "cl100k_base": 4505,
+     "elements": 50,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 378.3,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 6882,
+     "chars": 6880,
+     "chars_div_4": 1720,
+     "o200k_base": 1978,
+     "cl100k_base": 1952,
+     "elements": 34,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 164.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 869,
+     "chars": 867,
+     "chars_div_4": 217,
+     "o200k_base": 270,
+     "cl100k_base": 260,
+     "elements": 14,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 22.5,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 740,
+     "chars": 738,
+     "chars_div_4": 184,
+     "o200k_base": 217,
+     "cl100k_base": 217,
+     "elements": 12,
+     "interactive_kept": 11,
+     "interactive_recall": 0.917,
+     "label_recall": 0.941,
+     "tokens_per_kept_interactive": 19.7,
+     "lost_labels": [
+      "App info"
+     ],
+     "lost_interactive": [
+      [
+       0,
+       0,
+       1080,
+       2337
+      ]
+     ]
+    },
+    "agent-device": {
+     "bytes": 1360,
+     "chars": 1358,
+     "chars_div_4": 340,
+     "o200k_base": 364,
+     "cl100k_base": 364,
+     "elements": 27,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 30.3,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 1821,
+     "chars": 1819,
+     "chars_div_4": 455,
+     "o200k_base": 281,
+     "cl100k_base": 275,
+     "elements": 12,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 23.4,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobilerun": {
+     "bytes": 2288,
+     "chars": 2280,
+     "chars_div_4": 570,
+     "o200k_base": 778,
+     "cl100k_base": 747,
+     "elements": 27,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 64.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 2926,
+     "chars": 2924,
+     "chars_div_4": 731,
+     "o200k_base": 1005,
+     "cl100k_base": 978,
+     "elements": 37,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 83.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 6140,
+     "chars": 6138,
+     "chars_div_4": 1534,
+     "o200k_base": 1551,
+     "cl100k_base": 1504,
+     "elements": 67,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 129.2,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "uninstall_dialog": {
+   "labels": 5,
+   "interactive": 3,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 5996,
+     "chars": 5996,
+     "chars_div_4": 1499,
+     "o200k_base": 1524,
+     "cl100k_base": 1515,
+     "elements": 16,
+     "interactive_kept": 3,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 508.0,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 2966,
+     "chars": 2966,
+     "chars_div_4": 742,
+     "o200k_base": 872,
+     "cl100k_base": 854,
+     "elements": 14,
+     "interactive_kept": 3,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 290.7,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 341,
+     "chars": 341,
+     "chars_div_4": 85,
+     "o200k_base": 108,
+     "cl100k_base": 104,
+     "elements": 5,
+     "interactive_kept": 3,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 36.0,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 319,
+     "chars": 319,
+     "chars_div_4": 80,
+     "o200k_base": 101,
+     "cl100k_base": 101,
+     "elements": 6,
+     "interactive_kept": 3,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 33.7,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device": {
+     "bytes": 666,
+     "chars": 666,
+     "chars_div_4": 166,
+     "o200k_base": 210,
+     "cl100k_base": 210,
+     "elements": 17,
+     "interactive_kept": 3,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 70.0,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 453,
+     "chars": 453,
+     "chars_div_4": 113,
+     "o200k_base": 104,
+     "cl100k_base": 103,
+     "elements": 4,
+     "interactive_kept": 3,
+     "interactive_recall": 1.0,
+     "label_recall": 0.6,
+     "tokens_per_kept_interactive": 34.7,
+     "lost_labels": [
+      "Do you want to uninstall this app?",
+      "Tasks"
+     ],
+     "lost_interactive": []
+    },
+    "mobilerun": {
+     "bytes": 838,
+     "chars": 832,
+     "chars_div_4": 208,
+     "o200k_base": 268,
+     "cl100k_base": 260,
+     "elements": 7,
+     "interactive_kept": 3,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 89.3,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 1052,
+     "chars": 1052,
+     "chars_div_4": 263,
+     "o200k_base": 362,
+     "cl100k_base": 354,
+     "elements": 12,
+     "interactive_kept": 3,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 120.7,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 3454,
+     "chars": 3454,
+     "chars_div_4": 864,
+     "o200k_base": 900,
+     "cl100k_base": 875,
+     "elements": 37,
+     "interactive_kept": 3,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 300.0,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "internet_panel": {
+   "labels": 9,
+   "interactive": 5,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 13768,
+     "chars": 13762,
+     "chars_div_4": 3440,
+     "o200k_base": 3542,
+     "cl100k_base": 3518,
+     "elements": 38,
+     "interactive_kept": 5,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 708.4,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 3816,
+     "chars": 3810,
+     "chars_div_4": 952,
+     "o200k_base": 1093,
+     "cl100k_base": 1069,
+     "elements": 17,
+     "interactive_kept": 5,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 218.6,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 526,
+     "chars": 520,
+     "chars_div_4": 130,
+     "o200k_base": 154,
+     "cl100k_base": 148,
+     "elements": 8,
+     "interactive_kept": 5,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 30.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 619,
+     "chars": 613,
+     "chars_div_4": 153,
+     "o200k_base": 172,
+     "cl100k_base": 172,
+     "elements": 7,
+     "interactive_kept": 5,
+     "interactive_recall": 1.0,
+     "label_recall": 0.778,
+     "tokens_per_kept_interactive": 34.4,
+     "lost_labels": [
+      "Internet",
+      "Tap a network to connect"
+     ],
+     "lost_interactive": []
+    },
+    "agent-device": {
+     "bytes": 864,
+     "chars": 858,
+     "chars_div_4": 214,
+     "o200k_base": 244,
+     "cl100k_base": 244,
+     "elements": 15,
+     "interactive_kept": 5,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 48.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 879,
+     "chars": 873,
+     "chars_div_4": 218,
+     "o200k_base": 152,
+     "cl100k_base": 152,
+     "elements": 6,
+     "interactive_kept": 5,
+     "interactive_recall": 1.0,
+     "label_recall": 0.778,
+     "tokens_per_kept_interactive": 30.4,
+     "lost_labels": [
+      "Internet",
+      "Tap a network to connect"
+     ],
+     "lost_interactive": []
+    },
+    "mobilerun": {
+     "bytes": 2017,
+     "chars": 2005,
+     "chars_div_4": 501,
+     "o200k_base": 627,
+     "cl100k_base": 609,
+     "elements": 17,
+     "interactive_kept": 5,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 125.4,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 2411,
+     "chars": 2405,
+     "chars_div_4": 601,
+     "o200k_base": 783,
+     "cl100k_base": 763,
+     "elements": 25,
+     "interactive_kept": 5,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 156.6,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 2899,
+     "chars": 2893,
+     "chars_div_4": 723,
+     "o200k_base": 749,
+     "cl100k_base": 727,
+     "elements": 29,
+     "interactive_kept": 5,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 149.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "contacts_list": {
+   "labels": 14,
+   "interactive": 12,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 23077,
+     "chars": 23075,
+     "chars_div_4": 5769,
+     "o200k_base": 5765,
+     "cl100k_base": 5732,
+     "elements": 61,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 480.4,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 6926,
+     "chars": 6924,
+     "chars_div_4": 1731,
+     "o200k_base": 1985,
+     "cl100k_base": 1947,
+     "elements": 33,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 0.929,
+     "tokens_per_kept_interactive": 165.4,
+     "lost_labels": [
+      "H"
+     ],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 841,
+     "chars": 839,
+     "chars_div_4": 210,
+     "o200k_base": 237,
+     "cl100k_base": 231,
+     "elements": 14,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 0.929,
+     "tokens_per_kept_interactive": 19.8,
+     "lost_labels": [
+      "H"
+     ],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 880,
+     "chars": 878,
+     "chars_div_4": 220,
+     "o200k_base": 267,
+     "cl100k_base": 268,
+     "elements": 18,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 22.2,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device": {
+     "bytes": 2352,
+     "chars": 2350,
+     "chars_div_4": 588,
+     "o200k_base": 549,
+     "cl100k_base": 548,
+     "elements": 46,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 45.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 2412,
+     "chars": 2410,
+     "chars_div_4": 602,
+     "o200k_base": 352,
+     "cl100k_base": 346,
+     "elements": 16,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 29.3,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobilerun": {
+     "bytes": 2639,
+     "chars": 2631,
+     "chars_div_4": 658,
+     "o200k_base": 808,
+     "cl100k_base": 785,
+     "elements": 26,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 0.929,
+     "tokens_per_kept_interactive": 67.3,
+     "lost_labels": [
+      "H"
+     ],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 5070,
+     "chars": 5068,
+     "chars_div_4": 1267,
+     "o200k_base": 1520,
+     "cl100k_base": 1493,
+     "elements": 51,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 0.929,
+     "tokens_per_kept_interactive": 126.7,
+     "lost_labels": [
+      "Search contacts"
+     ],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 8481,
+     "chars": 8479,
+     "chars_div_4": 2120,
+     "o200k_base": 1960,
+     "cl100k_base": 1912,
+     "elements": 78,
+     "interactive_kept": 12,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 163.3,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "contact_new": {
+   "labels": 19,
+   "interactive": 18,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 32164,
+     "chars": 32164,
+     "chars_div_4": 8041,
+     "o200k_base": 8105,
+     "cl100k_base": 8040,
+     "elements": 89,
+     "interactive_kept": 18,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 450.3,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 6090,
+     "chars": 6090,
+     "chars_div_4": 1522,
+     "o200k_base": 1742,
+     "cl100k_base": 1704,
+     "elements": 29,
+     "interactive_kept": 18,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 96.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 1126,
+     "chars": 1126,
+     "chars_div_4": 282,
+     "o200k_base": 343,
+     "cl100k_base": 329,
+     "elements": 19,
+     "interactive_kept": 18,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 19.1,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 946,
+     "chars": 946,
+     "chars_div_4": 236,
+     "o200k_base": 286,
+     "cl100k_base": 286,
+     "elements": 18,
+     "interactive_kept": 18,
+     "interactive_recall": 1.0,
+     "label_recall": 0.842,
+     "tokens_per_kept_interactive": 15.9,
+     "lost_labels": [
+      "Create contact",
+      "Home Email",
+      "Mobile Phone"
+     ],
+     "lost_interactive": []
+    },
+    "agent-device": {
+     "bytes": 2550,
+     "chars": 2550,
+     "chars_div_4": 638,
+     "o200k_base": 622,
+     "cl100k_base": 619,
+     "elements": 55,
+     "interactive_kept": 18,
+     "interactive_recall": 1.0,
+     "label_recall": 0.895,
+     "tokens_per_kept_interactive": 34.6,
+     "lost_labels": [
+      "Home Email",
+      "Mobile Phone"
+     ],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 4445,
+     "chars": 4445,
+     "chars_div_4": 1111,
+     "o200k_base": 425,
+     "cl100k_base": 418,
+     "elements": 18,
+     "interactive_kept": 18,
+     "interactive_recall": 1.0,
+     "label_recall": 0.947,
+     "tokens_per_kept_interactive": 23.6,
+     "lost_labels": [
+      "Create contact"
+     ],
+     "lost_interactive": []
+    },
+    "mobilerun": {
+     "bytes": 2048,
+     "chars": 2042,
+     "chars_div_4": 510,
+     "o200k_base": 643,
+     "cl100k_base": 621,
+     "elements": 22,
+     "interactive_kept": 18,
+     "interactive_recall": 1.0,
+     "label_recall": 0.895,
+     "tokens_per_kept_interactive": 35.7,
+     "lost_labels": [
+      "Home Email",
+      "Mobile Phone"
+     ],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 4213,
+     "chars": 4213,
+     "chars_div_4": 1053,
+     "o200k_base": 1327,
+     "cl100k_base": 1285,
+     "elements": 48,
+     "interactive_kept": 18,
+     "interactive_recall": 1.0,
+     "label_recall": 0.789,
+     "tokens_per_kept_interactive": 73.7,
+     "lost_labels": [
+      "Company",
+      "First name",
+      "Last name",
+      "Significant date"
+     ],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 8299,
+     "chars": 8299,
+     "chars_div_4": 2075,
+     "o200k_base": 1990,
+     "cl100k_base": 1927,
+     "elements": 84,
+     "interactive_kept": 18,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 110.6,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "calendar_month": {
+   "labels": 6,
+   "interactive": 52,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 28593,
+     "chars": 28593,
+     "chars_div_4": 7148,
+     "o200k_base": 7199,
+     "cl100k_base": 7183,
+     "elements": 72,
+     "interactive_kept": 52,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 138.4,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 14241,
+     "chars": 14241,
+     "chars_div_4": 3560,
+     "o200k_base": 3969,
+     "cl100k_base": 3896,
+     "elements": 63,
+     "interactive_kept": 52,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 76.3,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 2414,
+     "chars": 2414,
+     "chars_div_4": 604,
+     "o200k_base": 719,
+     "cl100k_base": 711,
+     "elements": 52,
+     "interactive_kept": 52,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 13.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 866,
+     "chars": 866,
+     "chars_div_4": 216,
+     "o200k_base": 367,
+     "cl100k_base": 367,
+     "elements": 53,
+     "interactive_kept": 52,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 7.1,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device": {
+     "bytes": 2648,
+     "chars": 2648,
+     "chars_div_4": 662,
+     "o200k_base": 592,
+     "cl100k_base": 591,
+     "elements": 73,
+     "interactive_kept": 52,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 11.4,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 1052,
+     "chars": 1052,
+     "chars_div_4": 263,
+     "o200k_base": 177,
+     "cl100k_base": 173,
+     "elements": 8,
+     "interactive_kept": 8,
+     "interactive_recall": 0.154,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 22.1,
+     "lost_labels": [],
+     "lost_interactive": [
+      [
+       42,
+       149,
+       147,
+       275
+      ],
+      [
+       0,
+       296,
+       147,
+       438
+      ],
+      [
+       933,
+       296,
+       1080,
+       438
+      ],
+      [
+       0,
+       512,
+       154,
+       816
+      ],
+      [
+       154,
+       512,
+       308,
+       816
+      ],
+      [
+       309,
+       512,
+       463,
+       816
+      ],
+      [
+       463,
+       512,
+       617,
+       816
+      ],
+      [
+       617,
+       512,
+       771,
+       816
+      ],
+      [
+       771,
+       512,
+       925,
+       816
+      ],
+      [
+       926,
+       512,
+       1080,
+       816
+      ],
+      [
+       0,
+       816,
+       154,
+       1120
+      ],
+      [
+       154,
+       816,
+       308,
+       1120
+      ],
+      [
+       309,
+       816,
+       463,
+       1120
+      ],
+      [
+       463,
+       816,
+       617,
+       1120
+      ],
+      [
+       617,
+       816,
+       771,
+       1120
+      ],
+      [
+       771,
+       816,
+       925,
+       1120
+      ],
+      [
+       926,
+       816,
+       1080,
+       1120
+      ],
+      [
+       0,
+       1120,
+       154,
+       1424
+      ],
+      [
+       154,
+       1120,
+       308,
+       1424
+      ],
+      [
+       309,
+       1120,
+       463,
+       1424
+      ],
+      [
+       617,
+       1120,
+       771,
+       1424
+      ],
+      [
+       771,
+       1120,
+       925,
+       1424
+      ],
+      [
+       926,
+       1120,
+       1080,
+       1424
+      ],
+      [
+       0,
+       1425,
+       154,
+       1729
+      ],
+      [
+       154,
+       1425,
+       308,
+       1729
+      ],
+      [
+       309,
+       1425,
+       463,
+       1729
+      ],
+      [
+       463,
+       1425,
+       617,
+       1729
+      ],
+      [
+       617,
+       1425,
+       771,
+       1729
+      ],
+      [
+       771,
+       1425,
+       925,
+       1729
+      ],
+      [
+       926,
+       1425,
+       1080,
+       1729
+      ],
+      [
+       0,
+       1729,
+       154,
+       2033
+      ],
+      [
+       154,
+       1729,
+       308,
+       2033
+      ],
+      [
+       309,
+       1729,
+       463,
+       2033
+      ],
+      [
+       463,
+       1729,
+       617,
+       2033
+      ],
+      [
+       617,
+       1729,
+       771,
+       2033
+      ],
+      [
+       771,
+       1729,
+       925,
+       2033
+      ],
+      [
+       926,
+       1729,
+       1080,
+       2033
+      ],
+      [
+       0,
+       2033,
+       154,
+       2337
+      ],
+      [
+       154,
+       2033,
+       308,
+       2337
+      ],
+      [
+       309,
+       2033,
+       463,
+       2337
+      ],
+      [
+       463,
+       2033,
+       617,
+       2337
+      ],
+      [
+       617,
+       2033,
+       771,
+       2337
+      ],
+      [
+       771,
+       2033,
+       925,
+       2337
+      ],
+      [
+       926,
+       2033,
+       1080,
+       2337
+      ]
+     ]
+    },
+    "mobilerun": {
+     "bytes": 8392,
+     "chars": 8386,
+     "chars_div_4": 2096,
+     "o200k_base": 2185,
+     "cl100k_base": 2173,
+     "elements": 56,
+     "interactive_kept": 52,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 42.0,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 6739,
+     "chars": 6739,
+     "chars_div_4": 1685,
+     "o200k_base": 1995,
+     "cl100k_base": 1980,
+     "elements": 68,
+     "interactive_kept": 52,
+     "interactive_recall": 1.0,
+     "label_recall": 0.833,
+     "tokens_per_kept_interactive": 38.4,
+     "lost_labels": [
+      "Search"
+     ],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 10531,
+     "chars": 10531,
+     "chars_div_4": 2633,
+     "o200k_base": 2427,
+     "cl100k_base": 2396,
+     "elements": 92,
+     "interactive_kept": 52,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 46.7,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "clock": {
+   "labels": 9,
+   "interactive": 6,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 19396,
+     "chars": 19396,
+     "chars_div_4": 4849,
+     "o200k_base": 4995,
+     "cl100k_base": 4961,
+     "elements": 50,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 832.5,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 4754,
+     "chars": 4754,
+     "chars_div_4": 1188,
+     "o200k_base": 1399,
+     "cl100k_base": 1369,
+     "elements": 22,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 233.2,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 601,
+     "chars": 601,
+     "chars_div_4": 150,
+     "o200k_base": 187,
+     "cl100k_base": 182,
+     "elements": 10,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 31.2,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 542,
+     "chars": 542,
+     "chars_div_4": 136,
+     "o200k_base": 195,
+     "cl100k_base": 195,
+     "elements": 14,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 0.889,
+     "tokens_per_kept_interactive": 32.5,
+     "lost_labels": [
+      "Wednesday, December 23"
+     ],
+     "lost_interactive": []
+    },
+    "agent-device": {
+     "bytes": 1331,
+     "chars": 1331,
+     "chars_div_4": 333,
+     "o200k_base": 398,
+     "cl100k_base": 397,
+     "elements": 36,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 0.889,
+     "tokens_per_kept_interactive": 66.3,
+     "lost_labels": [
+      "Wednesday, December 23"
+     ],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 1446,
+     "chars": 1446,
+     "chars_div_4": 362,
+     "o200k_base": 280,
+     "cl100k_base": 274,
+     "elements": 11,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 0.889,
+     "tokens_per_kept_interactive": 46.7,
+     "lost_labels": [
+      "Wednesday, December 23"
+     ],
+     "lost_interactive": []
+    },
+    "mobilerun": {
+     "bytes": 1570,
+     "chars": 1564,
+     "chars_div_4": 391,
+     "o200k_base": 520,
+     "cl100k_base": 506,
+     "elements": 15,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 0.889,
+     "tokens_per_kept_interactive": 86.7,
+     "lost_labels": [
+      "Wednesday, December 23"
+     ],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 4981,
+     "chars": 4981,
+     "chars_div_4": 1245,
+     "o200k_base": 1533,
+     "cl100k_base": 1505,
+     "elements": 45,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 255.5,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 7319,
+     "chars": 7319,
+     "chars_div_4": 1830,
+     "o200k_base": 1847,
+     "cl100k_base": 1801,
+     "elements": 66,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 307.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "files": {
+   "labels": 11,
+   "interactive": 10,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 16706,
+     "chars": 16706,
+     "chars_div_4": 4176,
+     "o200k_base": 4206,
+     "cl100k_base": 4180,
+     "elements": 45,
+     "interactive_kept": 10,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 420.6,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 6372,
+     "chars": 6372,
+     "chars_div_4": 1593,
+     "o200k_base": 1828,
+     "cl100k_base": 1786,
+     "elements": 31,
+     "interactive_kept": 10,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 182.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 699,
+     "chars": 699,
+     "chars_div_4": 175,
+     "o200k_base": 214,
+     "cl100k_base": 203,
+     "elements": 14,
+     "interactive_kept": 10,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 21.4,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 718,
+     "chars": 718,
+     "chars_div_4": 180,
+     "o200k_base": 218,
+     "cl100k_base": 218,
+     "elements": 15,
+     "interactive_kept": 10,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 21.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device": {
+     "bytes": 1810,
+     "chars": 1810,
+     "chars_div_4": 452,
+     "o200k_base": 437,
+     "cl100k_base": 435,
+     "elements": 36,
+     "interactive_kept": 10,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 43.7,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 2218,
+     "chars": 2218,
+     "chars_div_4": 554,
+     "o200k_base": 312,
+     "cl100k_base": 305,
+     "elements": 15,
+     "interactive_kept": 10,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 31.2,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobilerun": {
+     "bytes": 2378,
+     "chars": 2372,
+     "chars_div_4": 593,
+     "o200k_base": 732,
+     "cl100k_base": 706,
+     "elements": 24,
+     "interactive_kept": 10,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 73.2,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 2936,
+     "chars": 2936,
+     "chars_div_4": 734,
+     "o200k_base": 934,
+     "cl100k_base": 913,
+     "elements": 33,
+     "interactive_kept": 9,
+     "interactive_recall": 0.9,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 103.8,
+     "lost_labels": [],
+     "lost_interactive": [
+      [
+       0,
+       383,
+       1080,
+       509
+      ]
+     ]
+    },
+    "uiautomator2": {
+     "bytes": 5974,
+     "chars": 5974,
+     "chars_div_4": 1494,
+     "o200k_base": 1443,
+     "cl100k_base": 1404,
+     "elements": 60,
+     "interactive_kept": 10,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 144.3,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "dialer": {
+   "labels": 33,
+   "interactive": 16,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 34328,
+     "chars": 34328,
+     "chars_div_4": 8582,
+     "o200k_base": 9112,
+     "cl100k_base": 9050,
+     "elements": 91,
+     "interactive_kept": 16,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 569.5,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 10620,
+     "chars": 10620,
+     "chars_div_4": 2655,
+     "o200k_base": 3192,
+     "cl100k_base": 3135,
+     "elements": 48,
+     "interactive_kept": 16,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 199.5,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 934,
+     "chars": 934,
+     "chars_div_4": 234,
+     "o200k_base": 351,
+     "cl100k_base": 349,
+     "elements": 16,
+     "interactive_kept": 16,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 21.9,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 895,
+     "chars": 895,
+     "chars_div_4": 224,
+     "o200k_base": 369,
+     "cl100k_base": 369,
+     "elements": 31,
+     "interactive_kept": 16,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 23.1,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device": {
+     "bytes": 2011,
+     "chars": 2011,
+     "chars_div_4": 503,
+     "o200k_base": 552,
+     "cl100k_base": 552,
+     "elements": 49,
+     "interactive_kept": 16,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 34.5,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 2249,
+     "chars": 2249,
+     "chars_div_4": 562,
+     "o200k_base": 368,
+     "cl100k_base": 365,
+     "elements": 14,
+     "interactive_kept": 14,
+     "interactive_recall": 0.875,
+     "label_recall": 0.939,
+     "tokens_per_kept_interactive": 26.3,
+     "lost_labels": [
+      "+",
+      "Call"
+     ],
+     "lost_interactive": [
+      [
+       147,
+       1196,
+       933,
+       1340
+      ],
+      [
+       933,
+       1196,
+       1080,
+       1340
+      ]
+     ]
+    },
+    "mobilerun": {
+     "bytes": 4096,
+     "chars": 4090,
+     "chars_div_4": 1022,
+     "o200k_base": 1465,
+     "cl100k_base": 1434,
+     "elements": 41,
+     "interactive_kept": 16,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 91.6,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 7570,
+     "chars": 7570,
+     "chars_div_4": 1892,
+     "o200k_base": 2619,
+     "cl100k_base": 2564,
+     "elements": 77,
+     "interactive_kept": 16,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 163.7,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 11976,
+     "chars": 11976,
+     "chars_div_4": 2994,
+     "o200k_base": 3035,
+     "cl100k_base": 2960,
+     "elements": 107,
+     "interactive_kept": 16,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 189.7,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  },
+  "chrome_page": {
+   "labels": 12,
+   "interactive": 6,
+   "same_screen": true,
+   "tools": {
+    "raw": {
+     "bytes": 13940,
+     "chars": 13556,
+     "chars_div_4": 3389,
+     "o200k_base": 3453,
+     "cl100k_base": 3560,
+     "elements": 36,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 575.5,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-tree": {
+     "bytes": 6168,
+     "chars": 5784,
+     "chars_div_4": 1446,
+     "o200k_base": 1626,
+     "cl100k_base": 1713,
+     "elements": 24,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 271.0,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "droidpath-screen": {
+     "bytes": 1899,
+     "chars": 1515,
+     "chars_div_4": 379,
+     "o200k_base": 400,
+     "cl100k_base": 508,
+     "elements": 12,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 66.7,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "agent-device-i": {
+     "bytes": 1134,
+     "chars": 970,
+     "chars_div_4": 242,
+     "o200k_base": 309,
+     "cl100k_base": 350,
+     "elements": 13,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 0.583,
+     "tokens_per_kept_interactive": 51.5,
+     "lost_labels": [
+      "Este dominio está destinado al uso en ejemplos de documentación sin necesidad de permiso. Esto no es un servicio; evitar utilizarlo para realizar pruebas o monitoreos.",
+      "L’usage de ce domaine est réservé à des exemples de documentation, sans autorisation préalable. Il ne s’agit pas d’un service ; son utilisation à des fins de test ou de surveillance est à éviter.",
+      "This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.",
+      "Данный домен предназначен для использования в примерах документации без необходимости получения предварительного разрешения. Это не сервис; не рекомендуется его использование для тестирования и мониторинга.",
+      "هذا النطاق مُخصص للاستخدام في أمثلة التوثيق دون الحاجة إلى إذن. هذه ليست خدمة، يُرجى تجنب الاعتماد عليها لأغراض الاختبار والمراقبة."
+     ],
+     "lost_interactive": []
+    },
+    "agent-device": {
+     "bytes": 1757,
+     "chars": 1593,
+     "chars_div_4": 398,
+     "o200k_base": 467,
+     "cl100k_base": 508,
+     "elements": 30,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 0.583,
+     "tokens_per_kept_interactive": 77.8,
+     "lost_labels": [
+      "Este dominio está destinado al uso en ejemplos de documentación sin necesidad de permiso. Esto no es un servicio; evitar utilizarlo para realizar pruebas o monitoreos.",
+      "L’usage de ce domaine est réservé à des exemples de documentation, sans autorisation préalable. Il ne s’agit pas d’un service ; son utilisation à des fins de test ou de surveillance est à éviter.",
+      "This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.",
+      "Данный домен предназначен для использования в примерах документации без необходимости получения предварительного разрешения. Это не сервис; не рекомендуется его использование для тестирования и мониторинга.",
+      "هذا النطاق مُخصص للاستخدام في أمثلة التوثيق دون الحاجة إلى إذن. هذه ليست خدمة، يُرجى تجنب الاعتماد عليها لأغراض الاختبار والمراقبة."
+     ],
+     "lost_interactive": []
+    },
+    "android-mcp": {
+     "bytes": 1014,
+     "chars": 1014,
+     "chars_div_4": 254,
+     "o200k_base": 173,
+     "cl100k_base": 170,
+     "elements": 7,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 0.5,
+     "tokens_per_kept_interactive": 28.8,
+     "lost_labels": [
+      "Este dominio está destinado al uso en ejemplos de documentación sin necesidad de permiso. Esto no es un servicio; evitar utilizarlo para realizar pruebas o monitoreos.",
+      "L’usage de ce domaine est réservé à des exemples de documentation, sans autorisation préalable. Il ne s’agit pas d’un service ; son utilisation à des fins de test ou de surveillance est à éviter.",
+      "This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.",
+      "Данный домен предназначен для использования в примерах документации без необходимости получения предварительного разрешения. Это не сервис; не рекомендуется его использование для тестирования и мониторинга.",
+      "هذا النطاق مُخصص للاستخدام في أمثلة التوثيق دون الحاجة إلى إذن. هذه ليست خدمة، يُرجى تجنب الاعتماد عليها لأغراض الاختبار والمراقبة.",
+      "该域名仅用于文档示例，无需获得许可。这并非一项服务，请勿将其用于测试和监控目的。"
+     ],
+     "lost_interactive": []
+    },
+    "mobilerun": {
+     "bytes": 2761,
+     "chars": 2371,
+     "chars_div_4": 593,
+     "o200k_base": 692,
+     "cl100k_base": 798,
+     "elements": 17,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 115.3,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "mobile-mcp": {
+     "bytes": 3505,
+     "chars": 3121,
+     "chars_div_4": 780,
+     "o200k_base": 938,
+     "cl100k_base": 1043,
+     "elements": 27,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 156.3,
+     "lost_labels": [],
+     "lost_interactive": []
+    },
+    "uiautomator2": {
+     "bytes": 6026,
+     "chars": 5642,
+     "chars_div_4": 1410,
+     "o200k_base": 1403,
+     "cl100k_base": 1496,
+     "elements": 51,
+     "interactive_kept": 6,
+     "interactive_recall": 1.0,
+     "label_recall": 1.0,
+     "tokens_per_kept_interactive": 233.8,
+     "lost_labels": [],
+     "lost_interactive": []
+    }
+   }
+  }
+ },
+ "average": {
+  "raw": {
+   "bytes": 21241,
+   "chars": 21212,
+   "chars_div_4": 5303,
+   "o200k_base": 5422,
+   "cl100k_base": 5392,
+   "screens": 14,
+   "interactive_recall": 1.0,
+   "label_recall": 1.0,
+   "tokens_per_kept_interactive": 399.5
+  },
+  "droidpath-tree": {
+   "bytes": 7119,
+   "chars": 7090,
+   "chars_div_4": 1772,
+   "o200k_base": 2051,
+   "cl100k_base": 2016,
+   "screens": 14,
+   "interactive_recall": 1.0,
+   "label_recall": 0.995,
+   "tokens_per_kept_interactive": 151.1
+  },
+  "droidpath-screen": {
+   "bytes": 1003,
+   "chars": 974,
+   "chars_div_4": 244,
+   "o200k_base": 295,
+   "cl100k_base": 294,
+   "screens": 14,
+   "interactive_recall": 1.0,
+   "label_recall": 0.995,
+   "tokens_per_kept_interactive": 21.7
+  },
+  "agent-device-i": {
+   "bytes": 783,
+   "chars": 770,
+   "chars_div_4": 193,
+   "o200k_base": 248,
+   "cl100k_base": 251,
+   "screens": 14,
+   "interactive_recall": 0.968,
+   "label_recall": 0.928,
+   "tokens_per_kept_interactive": 18.9
+  },
+  "agent-device": {
+   "bytes": 1669,
+   "chars": 1656,
+   "chars_div_4": 414,
+   "o200k_base": 431,
+   "cl100k_base": 434,
+   "screens": 14,
+   "interactive_recall": 0.995,
+   "label_recall": 0.961,
+   "tokens_per_kept_interactive": 32.0
+  },
+  "android-mcp": {
+   "bytes": 1776,
+   "chars": 1775,
+   "chars_div_4": 444,
+   "o200k_base": 269,
+   "cl100k_base": 264,
+   "screens": 14,
+   "interactive_recall": 0.742,
+   "label_recall": 0.932,
+   "tokens_per_kept_interactive": 26.8
+  },
+  "mobilerun": {
+   "bytes": 2825,
+   "chars": 2790,
+   "chars_div_4": 697,
+   "o200k_base": 876,
+   "cl100k_base": 859,
+   "screens": 14,
+   "interactive_recall": 1.0,
+   "label_recall": 0.981,
+   "tokens_per_kept_interactive": 64.6
+  },
+  "mobile-mcp": {
+   "bytes": 4046,
+   "chars": 4017,
+   "chars_div_4": 1004,
+   "o200k_base": 1304,
+   "cl100k_base": 1282,
+   "screens": 14,
+   "interactive_recall": 0.995,
+   "label_recall": 0.971,
+   "tokens_per_kept_interactive": 96.6
+  },
+  "uiautomator2": {
+   "bytes": 7127,
+   "chars": 7098,
+   "chars_div_4": 1775,
+   "o200k_base": 1753,
+   "cl100k_base": 1714,
+   "screens": 14,
+   "interactive_recall": 1.0,
+   "label_recall": 1.0,
+   "tokens_per_kept_interactive": 129.2
+  }
+ }
+}

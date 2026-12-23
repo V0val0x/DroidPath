@@ -1,0 +1,26 @@
+{
+ "droidpath": {
+  "tools": 15,
+  "chars": 27588,
+  "o200k_base": 5850,
+  "cl100k_base": 5730
+ },
+ "android-mcp": {
+  "tools": 14,
+  "chars": 5518,
+  "o200k_base": 1293,
+  "cl100k_base": 1252
+ },
+ "mobile-mcp": {
+  "tools": 36,
+  "chars": 31083,
+  "o200k_base": 6904,
+  "cl100k_base": 6819
+ },
+ "agent-device": {
+  "tools": 65,
+  "chars": 121808,
+  "o200k_base": 27190,
+  "cl100k_base": 26816
+ }
+}

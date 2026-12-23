@@ -1,0 +1,37 @@
+  **Current Phone State:**
+  • **App:** Settings (com.android.settings)
+  • **Keyboard:** Hidden
+  • **Focused Element:** ''
+  
+  Current Clickable UI elements:
+  'index. className: resourceId; checkedState, text - bounds(x1,y1,x2,y2)':
+  1. FrameLayout: "android.widget.FrameLayout" - (0,0,1080,2400)
+  2. ScrollView: "com.android.settings:id/content_parent", "com.android.settings:id/content_parent" - (0,0,1080,2337)
+  3. FrameLayout: "com.android.settings:id/collapsing_toolbar", "Internet" - (0,0,1080,598)
+  4. ImageButton: "Navigate up" - (0,128,147,275)
+  5. TextView: "Fix connectivity" - (954,138,1080,264)
+  6. RecyclerView: "com.android.settings:id/recycler_view", "com.android.settings:id/recycler_view" - (0,606,1080,1959)
+  7. LinearLayout: "android.widget.LinearLayout" - (0,606,1080,812)
+  8. TextView: "android:id/title", "T-Mobile" - (189,648,390,719)
+  9. TextView: "android:id/summary", "Connected / 3G" - (189,719,445,770)
+  10. ImageView: "com.android.settings:id/settings_button", "Settings" - (849,606,1038,812)
+  11. LinearLayout: "android.widget.LinearLayout" - (0,812,1080,967)
+  12. TextView: "android:id/title", "Wi-Fi" - (63,854,180,925)
+  13. Switch: "android:id/switch_widget", "android:id/switch_widget" ; isChecked=True - (892,826,1038,952)
+  14. LinearLayout: "AndroidWifi,Saved / Won’t automatically connect,Wifi signal full.,Open network" - (0,967,1080,1173)
+  15. TextView: "android:id/title", "AndroidWifi" - (189,1009,463,1080)
+  16. TextView: "android:id/summary", "Saved / Won’t automatically connect" - (189,1080,784,1131)
+  17. LinearLayout: "android.widget.LinearLayout" - (0,1173,1080,1341)
+  18. TextView: "android:id/title", "Add network" - (189,1221,486,1292)
+  19. ImageButton: "com.android.settings:id/button_icon", "Scan QR code" - (849,1194,1038,1320)
+  20. LinearLayout: "android.widget.LinearLayout" - (0,1341,1080,1547)
+  21. TextView: "android:id/title", "Network preferences" - (63,1383,553,1454)
+  22. TextView: "android:id/summary", "Wi‑Fi turns back on automatically" - (63,1454,605,1505)
+  23. LinearLayout: "android.widget.LinearLayout" - (0,1547,1080,1753)
+  24. TextView: "android:id/title", "Saved networks" - (63,1589,436,1660)
+  25. TextView: "android:id/summary", "1 network" - (63,1660,226,1711)
+  26. LinearLayout: "android.widget.LinearLayout" - (0,1753,1080,1959)
+  27. TextView: "android:id/title", "Non-carrier data usage" - (63,1795,601,1866)
+  28. TextView: "android:id/summary", "147 MB used Nov 25 – Dec 23" - (63,1866,560,1917)
+
+Phone state: {'currentApp': 'Settings', 'packageName': 'com.android.settings', 'activityName': '', 'keyboardVisible': False, 'isEditable': False}

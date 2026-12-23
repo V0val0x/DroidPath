@@ -1,0 +1,24 @@
+  **Current Phone State:**
+  • **App:** Clock (com.google.android.deskclock)
+  • **Keyboard:** Hidden
+  • **Focused Element:** ''
+  
+  Current Clickable UI elements:
+  'index. className: resourceId; checkedState, text - bounds(x1,y1,x2,y2)':
+  1. FrameLayout: "android.widget.FrameLayout" - (0,0,1080,2400)
+  2. ViewGroup: "android.view.ViewGroup" - (0,0,1080,2400)
+  3. TextView: "com.google.android.deskclock:id/action_bar_title", "Clock" - (63,175,214,248)
+  4. ImageView: "com.google.android.deskclock:id/overflow_action_button", "More options" - (975,148,1080,274)
+  5. RecyclerView: "com.google.android.deskclock:id/cities", "com.google.android.deskclock:id/cities" - (0,296,1080,2127)
+  6. LinearLayout: "android.widget.LinearLayout" - (63,296,1017,758)
+  7. TextView: "com.google.android.deskclock:id/digital_clock", "12:52" - (63,296,612,595)
+  8. TextView: "com.google.android.deskclock:id/date_and_next_alarm", "Wed, Dec 23" - (63,595,327,655)
+  9. Button: "com.google.android.deskclock:id/fab", "Add city" - (414,1833,666,2085)
+  10. ViewGroup: "android.view.ViewGroup" - (0,2127,1080,2337)
+  11. FrameLayout: "com.google.android.deskclock:id/tab_menu_alarm", "Alarm" - (0,2127,216,2337)
+  12. FrameLayout: "com.google.android.deskclock:id/tab_menu_clock", "Clock" - (216,2127,432,2337)
+  13. FrameLayout: "com.google.android.deskclock:id/tab_menu_timer", "Timer" - (432,2127,648,2337)
+  14. FrameLayout: "com.google.android.deskclock:id/tab_menu_stopwatch", "Stopwatch" - (648,2127,864,2337)
+  15. FrameLayout: "com.google.android.deskclock:id/tab_menu_bedtime", "Bedtime" - (864,2127,1080,2337)
+
+Phone state: {'currentApp': 'Clock', 'packageName': 'com.google.android.deskclock', 'activityName': '', 'keyboardVisible': False, 'isEditable': False}

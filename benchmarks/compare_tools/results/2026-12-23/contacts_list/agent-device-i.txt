@@ -1,0 +1,23 @@
+Page: com.google.android.contacts
+App: com.google.android.contacts
+Snapshot: 18 visible nodes (21 total)
+Collapsed 3 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [text-field] "Search contacts" [editable]
+@e2 [button] "Open navigation drawer"
+@e3 [text] "Search contacts"
+@e4 [image] "More options"
+@e5 [group] "Signed in as Device
+Account and settings."
+@e6 [scroll-area] "com.google.android.contacts:id/chips_container" [scrollable]
+@e7 [button] "Phone contacts" [unchecked]
+@e8 [button] "Email contacts" [unchecked]
+@e9 [button] "Company" [unchecked]
+@e10 [list] "Device • 1 contact"
+@e12 [group] "H, Hugo Pereira"
+@e15 [button] "Create contact"
+@e16 [tab] "Contacts" [selected]
+@e17 [text] "Contacts" [selected]
+@e18 [tab] "Highlights"
+@e19 [text] "Highlights"
+@e20 [tab] "Fix & manage"
+@e21 [text] "Fix & manage"

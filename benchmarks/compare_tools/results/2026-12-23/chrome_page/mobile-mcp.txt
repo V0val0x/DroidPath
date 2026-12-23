@@ -1,0 +1,28 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 FrameLayout id="android:id/content" at=0,128 size=1080x2209
+@e2 ViewGroup id="com.android.chrome:id/coordinator" at=0,128 size=1080x2209
+@e3 FrameLayout id="com.android.chrome:id/compositor_view_holder" at=0,128 size=1080x2209
+@e4 WebView text="Example Domain" at=0,275 size=1084x2064 focused
+@e5 TextView text="This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes." at=84,868 size=916x273
+@e6 TextView text="هذا النطاق مُخصص للاستخدام في أمثلة التوثيق دون الحاجة إلى إذن. هذه ليست خدمة، يُرجى تجنب الاعتماد عليها لأغراض الاختبار والمراقبة." at=84,1178 size=916x181
+@e7 TextView text="该域名仅用于文档示例，无需获得许可。这并非一项服务，请勿将其用于测试和监控目的。" at=84,1390 size=916x124
+@e8 TextView text="L’usage de ce domaine est réservé à des exemples de documentation, sans autorisation préalable. Il ne s’agit pas d’un service ; son utilisation à des fins de test ou de surveillance est à éviter." at=84,1545 size=916x239
+@e9 TextView text="Данный домен предназначен для использования в примерах документации без необходимости получения предварительного разрешения. Это не сервис; не рекомендуется его использование для тестирования и мониторинга." at=84,1818 size=916x297
+@e10 TextView text="Este dominio está destinado al uso en ejemplos de documentación sin necesidad de permiso. Esto no es un servicio; evitar utilizarlo para realizar pruebas o monitoreos." at=84,2149 size=916x190
+@e11 FrameLayout id="com.android.chrome:id/control_container" at=0,128 size=1080x150
+@e12 FrameLayout id="com.android.chrome:id/toolbar_container" at=0,128 size=1080x150
+@e13 FrameLayout id="com.android.chrome:id/toolbar" at=0,128 size=1080x147
+@e14 ImageButton label="Home" id="com.android.chrome:id/home_button" at=0,128 size=126x147
+@e15 FrameLayout id="com.android.chrome:id/location_bar" at=126,128 size=702x147
+@e16 LinearLayout id="com.android.chrome:id/location_bar_status" at=137,128 size=84x147
+@e17 FrameLayout id="com.android.chrome:id/location_bar_status_icon_frame" at=137,128 size=84x147
+@e18 ImageView label="Connection is secure" id="com.android.chrome:id/location_bar_status_icon" at=147,128 size=63x147
+@e19 EditText text="example.com" value="example.com" id="com.android.chrome:id/url_bar" at=221,136 size=586x131
+@e20 LinearLayout id="com.android.chrome:id/toolbar_buttons" at=828,128 size=252x147
+@e21 ImageButton label="Switch or close tabs" id="com.android.chrome:id/tab_switcher_button" at=828,128 size=126x147
+@e22 FrameLayout id="com.android.chrome:id/menu_button_wrapper" at=954,128 size=126x147
+@e23 ImageButton label="Update available. More options" id="com.android.chrome:id/menu_button" at=954,128 size=126x147
+@e24 ImageView id="com.android.chrome:id/menu_badge" at=954,128 size=126x147
+@e25 ImageView id="com.android.chrome:id/toolbar_hairline" at=0,275 size=1080x3
+@e26 View id="android:id/statusBarBackground" at=0,0 size=1080x128
+@e27 View id="android:id/navigationBarBackground" at=0,2337 size=1080x63

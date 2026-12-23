@@ -1,0 +1,60 @@
+Page: com.google.android.contacts
+App: com.google.android.contacts
+Snapshot: 95 visible nodes (96 total)
+Collapsed 1 Android helper node from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [text] "12:50"
+@e2 [image] "Android System notification: Data warning"
+@e3 [group] "Phone signal full."
+  @e4 [image] "3G"
+  @e5 [image]
+@e6 [group] "Battery charging, 100 percent."
+  @e7 [image]
+    @e11 [group]
+      @e12 [group]
+        @e13 [group]
+          @e15 [group]
+            @e16 [button] "Cancel"
+            @e17 [text] "Create contact"
+            @e18 [linearlayoutcompat]
+              @e19 [group]
+                @e20 [button] "Save"
+              @e21 [image] "More options"
+          @e22 [group]
+            @e23 [scroll-area] "com.google.android.contacts:id/contact_editor_scroller" [scrollable]
+              @e25 [group]
+                @e26 [linearlayoutcompat] "com.google.android.contacts:id/photo_editor"
+                  @e27 [group] "Add contact photo"
+                    @e28 [image]
+                    @e29 [image]
+                  @e30 [linearlayoutcompat] "com.google.android.contacts:id/photo_actions_view_group"
+                    @e31 [button] "Add picture"
+              @e32 [group]
+                @e33 [group]
+                  @e35 [image]
+                  @e36 [group]
+                    @e38 [group]
+                      @e41 [text-field] "First name" [editable]
+                      @e44 [text-field] "Last name" [editable]
+                    @e45 [group] "Show more name fields"
+                  @e48 [image]
+                  @e49 [group]
+                    @e52 [group]
+                      @e55 [text-field] "Company" [editable]
+                  @e57 [image]
+                  @e58 [group]
+                    @e61 [group]
+                      @e64 [text-field] "Phone" [editable]
+                      @e67 [combobox] "Mobile" [editable]
+                        @e70 [button] "Show dropdown menu" [unchecked]
+                  @e72 [image]
+                  @e73 [group]
+                    @e76 [group]
+                      @e79 [text-field] "Email" [editable]
+                      @e82 [combobox] "Home" [editable]
+                        @e85 [button] "Show dropdown menu" [unchecked]
+                  @e87 [image]
+                  @e88 [group]
+                    @e91 [group]
+                      @e93 [text-field] "Significant date" [editable]
+                        @e96 [button] "Show date picker"
+              [content below scroll-area hidden]

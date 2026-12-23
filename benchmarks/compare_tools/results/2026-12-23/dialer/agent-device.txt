@@ -1,0 +1,53 @@
+Page: com.google.android.dialer
+App: com.google.android.dialer
+Snapshot: 61 visible nodes (69 total)
+Collapsed 8 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [text] "12:53"
+@e2 [image] "Android System notification: Data warning"
+@e3 [group] "Phone two bars."
+  @e4 [image] "3G"
+  @e5 [image]
+@e6 [group] "Battery charging, 100 percent."
+  @e7 [image]
+    @e11 [group]
+      @e12 [group]
+        @e13 [group]
+          @e14 [group]
+            @e15 [group]
+              @e17 [group]
+                @e19 [group]
+                  @e20 [group]
+                    @e21 [text-field] "com.google.android.dialer:id/digits" [selected] [editable]
+                    @e22 [button] "backspace" [disabled]
+                  @e23 [group]
+                    @e25 [group] "1,"
+                      @e26 [text] "1"
+                      @e27 [image]
+                    @e28 [group] "2,ABC"
+                      @e29 [text] "2"
+                    @e31 [group] "3,DEF"
+                      @e32 [text] "3"
+                    @e35 [group] "4,GHI"
+                      @e36 [text] "4"
+                    @e38 [group] "5,JKL"
+                      @e39 [text] "5"
+                    @e41 [group] "6,MNO"
+                      @e42 [text] "6"
+                    @e45 [group] "7,PQRS"
+                      @e46 [text] "7"
+                    @e48 [group] "8,TUV"
+                      @e49 [text] "8"
+                    @e51 [group] "9,WXYZ"
+                      @e52 [text] "9"
+                    @e55 [group] "*"
+                      @e56 [text] "*"
+                    @e57 [group] "0"
+                      @e58 [text] "0"
+                      @e59 [text] "+"
+                    @e60 [group] "#"
+                      @e61 [text] "#"
+              @e62 [button] "Call"
+            @e63 [group]
+              @e64 [group]
+                @e67 [scroll-area] "com.google.android.dialer:id/result_container" [scrollable]
+                  @e69 [list]

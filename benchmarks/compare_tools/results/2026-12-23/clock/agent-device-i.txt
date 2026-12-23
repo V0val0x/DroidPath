@@ -1,0 +1,18 @@
+Page: com.google.android.deskclock
+App: com.google.android.deskclock
+Snapshot: 14 visible nodes (16 total)
+Collapsed 2 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [image] "More options"
+@e2 [group]
+@e3 [list] "12:52, Wed, Dec 23"
+@e6 [button] "Add city"
+@e7 [tab] "Alarm"
+@e8 [text] "Alarm"
+@e9 [tab] "Clock" [selected]
+@e10 [text] "Clock" [selected]
+@e11 [tab] "Timer"
+@e12 [text] "Timer"
+@e13 [tab] "Stopwatch"
+@e14 [text] "Stopwatch"
+@e15 [tab] "Bedtime"
+@e16 [text] "Bedtime"

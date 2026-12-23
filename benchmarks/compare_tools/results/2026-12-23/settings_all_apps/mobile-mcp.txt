@@ -1,0 +1,56 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 FrameLayout id="android:id/content" at=0,0 size=1080x2337
+@e2 ScrollView id="com.android.settings:id/content_parent" at=0,0 size=1080x2337
+@e3 LinearLayout id="com.android.settings:id/app_bar" at=0,0 size=1080x598
+@e4 FrameLayout label="All apps" id="com.android.settings:id/collapsing_toolbar" at=0,0 size=1080x598
+@e5 ViewGroup id="com.android.settings:id/action_bar" at=0,128 size=1080x147
+@e6 ImageButton label="Navigate up" at=0,128 size=147x147
+@e7 TextView label="Search" id="com.android.settings:id/search_app_list_menu" at=849,138 size=126x126
+@e8 ImageButton label="More options" at=975,138 size=105x126
+@e9 FrameLayout id="com.android.settings:id/content_frame" at=0,598 size=1080x1739
+@e10 FrameLayout id="com.android.settings:id/main_content" at=0,598 size=1080x1739
+@e11 RecyclerView id="com.android.settings:id/apps_list" at=0,598 size=1080x1739
+@e12 LinearLayout at=0,598 size=1080x206
+@e13 LinearLayout id="com.android.settings:id/icon_frame" at=63,648 size=126x106
+@e14 ImageView id="android:id/icon" at=63,659 size=84x84
+@e15 TextView text="Agent Device Snapshot Helper" label="Agent Device Snapshot Helper" id="android:id/title" at=189,640 size=713x71
+@e16 TextView text="238 kB" id="android:id/summary" at=189,711 size=849x51
+@e17 LinearLayout at=0,804 size=1080x206
+@e18 LinearLayout id="com.android.settings:id/icon_frame" at=63,854 size=126x106
+@e19 ImageView id="android:id/icon" at=63,865 size=84x84
+@e20 TextView text="Android Auto" label="Android Auto" id="android:id/title" at=189,846 size=308x71
+@e21 TextView text="81.92 kB" id="android:id/summary" at=189,917 size=849x51
+@e22 LinearLayout at=0,1010 size=1080x206
+@e23 LinearLayout id="com.android.settings:id/icon_frame" at=63,1060 size=126x106
+@e24 ImageView id="android:id/icon" at=63,1071 size=84x84
+@e25 TextView text="Android System WebView" label="Android System WebView" id="android:id/title" at=189,1052 size=604x71
+@e26 TextView text="76.83 MB" id="android:id/summary" at=189,1123 size=849x51
+@e27 LinearLayout at=0,1216 size=1080x206
+@e28 LinearLayout id="com.android.settings:id/icon_frame" at=63,1266 size=126x106
+@e29 ImageView id="android:id/icon" at=63,1277 size=84x84
+@e30 TextView text="AndroidWorld" label="AndroidWorld" id="android:id/title" at=189,1258 size=322x71
+@e31 TextView text="20.84 MB" id="android:id/summary" at=189,1329 size=849x51
+@e32 LinearLayout at=0,1422 size=1080x206
+@e33 LinearLayout id="com.android.settings:id/icon_frame" at=63,1472 size=126x106
+@e34 ImageView id="android:id/icon" at=63,1483 size=84x84
+@e35 TextView text="Calendar" label="Calendar" id="android:id/title" at=189,1464 size=211x71
+@e36 TextView text="1.17 MB" id="android:id/summary" at=189,1535 size=849x51
+@e37 LinearLayout at=0,1628 size=1080x206
+@e38 LinearLayout id="com.android.settings:id/icon_frame" at=63,1678 size=126x106
+@e39 ImageView id="android:id/icon" at=63,1689 size=84x84
+@e40 TextView text="Calendar" label="Calendar" id="android:id/title" at=189,1670 size=211x71
+@e41 TextView text="14.84 MB" id="android:id/summary" at=189,1741 size=849x51
+@e42 LinearLayout at=0,1834 size=1080x206
+@e43 LinearLayout id="com.android.settings:id/icon_frame" at=63,1884 size=126x106
+@e44 ImageView id="android:id/icon" at=63,1895 size=84x84
+@e45 TextView text="Camera" label="Camera" id="android:id/title" at=189,1876 size=184x71
+@e46 TextView text="65.54 kB" id="android:id/summary" at=189,1947 size=849x51
+@e47 LinearLayout at=0,2040 size=1080x206
+@e48 LinearLayout id="com.android.settings:id/icon_frame" at=63,2090 size=126x106
+@e49 ImageView id="android:id/icon" at=63,2101 size=84x84
+@e50 TextView text="Chrome" label="Chrome" id="android:id/title" at=189,2082 size=186x71
+@e51 TextView text="64.70 MB" id="android:id/summary" at=189,2153 size=849x51
+@e52 LinearLayout at=0,2246 size=1080x91
+@e53 LinearLayout id="com.android.settings:id/icon_frame" at=63,2296 size=126x41
+@e54 ImageView id="android:id/icon" at=63,2307 size=84x30
+@e55 TextView text="Clipper" label="Clipper" id="android:id/title" at=189,2288 size=167x49

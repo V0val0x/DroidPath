@@ -1,0 +1,33 @@
+Page: com.android.settings
+App: com.android.settings
+Snapshot: 32 visible nodes (58 total)
+Collapsed 26 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [text] "12:47"
+@e2 [image] "Android System notification: Data warning"
+@e3 [group] "Phone two bars."
+  @e4 [image] "3G"
+  @e5 [image]
+@e6 [group] "Battery charging, 100 percent."
+  @e7 [image]
+    @e10 [group]
+      @e11 [scroll-area] "com.android.settings:id/content_parent" [scrollable]
+        @e12 [group]
+          @e13 [group] "All apps"
+            @e14 [group]
+              @e15 [button] "Navigate up"
+                @e17 [text] "Search"
+                @e18 [button] "More options"
+        @e19 [group]
+          @e21 [group]
+            @e23 [list]
+              @e24 [group] "Agent Device Snapshot Helper, 238 kB"
+              @e28 [group] "Android Auto, 81.92 kB"
+              @e32 [group] "Android System WebView, 76.83 MB"
+              @e36 [group] "AndroidWorld, 20.84 MB"
+              @e40 [group] "Calendar, 1.17 MB"
+              @e44 [group] "Calendar, 14.84 MB"
+              @e48 [group] "Camera, 65.54 kB"
+              @e52 [group] "Chrome, 64.70 MB"
+              @e56 [group] "Clipper"
+              [content below list hidden]
+        [content below scroll-area hidden]

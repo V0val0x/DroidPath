@@ -1,0 +1,31 @@
+device_serial: emulator-5554
+u2_code: d.dump_hierarchy()
+android.widget.FrameLayout #android:id/content [42,405,1038,2059]
+  android.widget.LinearLayout #com.android.systemui:id/internet_connectivity_dialog [42,405,1038,2059]
+    android.widget.LinearLayout [42,468,1038,615]
+      android.widget.TextView "Internet" #com.android.systemui:id/internet_dialog_title [432,468,648,553]
+      android.widget.TextView "Tap a network to connect" #com.android.systemui:id/internet_dialog_subtitle [333,564,747,615]
+    android.widget.ProgressBar #com.android.systemui:id/wifi_searching_progress [340,657,739,668]
+    android.widget.ScrollView #com.android.systemui:id/scroll_view [42,710,1038,2059]
+      android.widget.LinearLayout #com.android.systemui:id/scroll_layout [42,710,1038,2059]
+        android.widget.LinearLayout [42,710,1038,1697]
+          android.widget.LinearLayout #com.android.systemui:id/mobile_network_layout [84,710,996,941] click
+            android.widget.ImageView #com.android.systemui:id/signal_icon [142,794,205,857]
+            android.widget.LinearLayout [205,710,738,941]
+              android.widget.TextView "T-Mobile" #com.android.systemui:id/mobile_title [247,771,407,828]
+              android.widget.TextView "Connected / 3G" #com.android.systemui:id/mobile_summary [247,828,503,879]
+            android.view.View #com.android.systemui:id/mobile_toggle_divider [756,788,759,862]
+            android.widget.Switch desc="Mobile data" #com.android.systemui:id/mobile_toggle [801,762,938,888] click checked
+          android.widget.LinearLayout #com.android.systemui:id/turn_on_wifi_layout [84,941,996,1130]
+            android.widget.TextView "Wi‑Fi" #com.android.systemui:id/wifi_toggle_title [142,1007,234,1064]
+            android.widget.Switch desc="Wi‑Fi" #com.android.systemui:id/wifi_toggle [801,972,938,1098] click checked
+          androidx.recyclerview.widget.RecyclerView #com.android.systemui:id/wifi_list_layout [42,1130,1038,1697]
+            android.widget.LinearLayout #com.android.systemui:id/internet_container [42,1130,1038,1319]
+              android.widget.LinearLayout #com.android.systemui:id/wifi_list [84,1130,996,1319] click
+                android.widget.ImageView #com.android.systemui:id/wifi_icon [137,1193,200,1256]
+                android.widget.LinearLayout #com.android.systemui:id/wifi_network_layout [200,1130,791,1319]
+                  android.widget.TextView "AndroidWifi" #com.android.systemui:id/wifi_title [242,1152,434,1203]
+                  android.widget.TextView "Saved / Won’t automatically connect" #com.android.systemui:id/wifi_summary [242,1203,773,1297]
+                android.widget.FrameLayout [870,1130,933,1319]
+        android.widget.LinearLayout #com.android.systemui:id/button_layout [105,1886,975,2012]
+          android.widget.Button "Done" #com.android.systemui:id/done_button [806,1886,975,2012] click

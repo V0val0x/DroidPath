@@ -1,0 +1,39 @@
+  **Current Phone State:**
+  • **App:** Settings (com.android.settings)
+  • **Keyboard:** Hidden
+  • **Focused Element:** ''
+  
+  Current Clickable UI elements:
+  'index. className: resourceId; checkedState, text - bounds(x1,y1,x2,y2)':
+  1. FrameLayout: "android.widget.FrameLayout" - (0,0,1080,2400)
+  2. ScrollView: "com.android.settings:id/settings_homepage_container", "com.android.settings:id/settings_homepage_container" - (0,128,1080,2337)
+  3. ImageView: "com.android.settings:id/account_avatar", "Profile picture, double tap to open Google Account" - (891,275,1017,401)
+  4. TextView: "com.android.settings:id/homepage_title", "Settings" - (63,401,408,528)
+  5. ViewGroup: "com.android.settings:id/search_action_bar", "com.android.settings:id/search_action_bar" - (42,591,1038,728)
+  6. TextView: "com.android.settings:id/search_action_bar_title", "Search settings" - (200,624,553,695)
+  7. ScrollView: "com.android.settings:id/main_content_scrollable_container", "com.android.settings:id/main_content_scrollable_container" - (0,770,1080,2337)
+  8. LinearLayout: "com.android.settings:id/homepage_container", "com.android.settings:id/homepage_container" - (0,770,1080,2337)
+  9. RecyclerView: "com.android.settings:id/recycler_view", "com.android.settings:id/recycler_view" - (0,770,1080,2337)
+  10. LinearLayout: "android.widget.LinearLayout" - (0,770,1080,1001)
+  11. TextView: "android:id/title", "Network & internet" - (189,824,625,895)
+  12. TextView: "android:id/summary", "Mobile, Wi‑Fi, hotspot" - (189,895,540,946)
+  13. LinearLayout: "android.widget.LinearLayout" - (0,1001,1080,1232)
+  14. TextView: "android:id/title", "Connected devices" - (189,1055,636,1126)
+  15. TextView: "android:id/summary", "Bluetooth, pairing" - (189,1126,476,1177)
+  16. LinearLayout: "android.widget.LinearLayout" - (0,1232,1080,1463)
+  17. TextView: "android:id/title", "Apps" - (189,1286,311,1357)
+  18. TextView: "android:id/summary", "Assistant, recent apps, default apps" - (189,1357,774,1408)
+  19. LinearLayout: "android.widget.LinearLayout" - (0,1463,1080,1694)
+  20. TextView: "android:id/title", "Notifications" - (189,1517,489,1588)
+  21. TextView: "android:id/summary", "Notification history, conversations" - (189,1588,745,1639)
+  22. LinearLayout: "android.widget.LinearLayout" - (0,1694,1080,1925)
+  23. TextView: "android:id/title", "Battery" - (189,1748,357,1819)
+  24. TextView: "android:id/summary", "100%" - (189,1819,279,1870)
+  25. LinearLayout: "android.widget.LinearLayout" - (0,1925,1080,2156)
+  26. TextView: "android:id/title", "Storage" - (189,1979,371,2050)
+  27. TextView: "android:id/summary", "38% used - 4.96 GB free" - (189,2050,580,2101)
+  28. LinearLayout: "android.widget.LinearLayout" - (0,2156,1080,2337)
+  29. TextView: "android:id/title", "Sound & vibration" - (189,2210,601,2281)
+  30. TextView: "android:id/summary", "Volume, haptics, Do Not Disturb" - (189,2281,707,2332)
+
+Phone state: {'currentApp': 'Settings', 'packageName': 'com.android.settings', 'activityName': '', 'keyboardVisible': False, 'isEditable': False}

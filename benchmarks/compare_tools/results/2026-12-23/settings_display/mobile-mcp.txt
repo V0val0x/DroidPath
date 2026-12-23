@@ -1,0 +1,37 @@
+One element per line: @ref Type text= label= name= value= id= at=x,y size=WxH [focused] [selected] [checked] [disabled]
+@e1 FrameLayout id="android:id/content" at=0,0 size=1080x2337
+@e2 ScrollView id="com.android.settings:id/content_parent" at=0,0 size=1080x2337
+@e3 LinearLayout id="com.android.settings:id/app_bar" at=0,0 size=1080x598
+@e4 FrameLayout label="Display" id="com.android.settings:id/collapsing_toolbar" at=0,0 size=1080x598
+@e5 ViewGroup id="com.android.settings:id/action_bar" at=0,128 size=1080x147
+@e6 ImageButton label="Navigate up" at=0,128 size=147x147
+@e7 FrameLayout id="com.android.settings:id/content_frame" at=0,598 size=1080x1739
+@e8 FrameLayout id="com.android.settings:id/main_content" at=0,598 size=1080x1739
+@e9 LinearLayout id="com.android.settings:id/container_material" at=0,598 size=1080x1739
+@e10 FrameLayout id="android:id/list_container" at=0,598 size=1080x1739
+@e11 RecyclerView id="com.android.settings:id/recycler_view" at=0,598 size=1080x1739
+@e12 TextView text="Brightness" id="android:id/title" at=63,661 size=975x51
+@e13 LinearLayout at=0,733 size=1080x206
+@e14 TextView text="Brightness level" id="android:id/title" at=63,775 size=372x71
+@e15 TextView text="0%" id="android:id/summary" at=63,846 size=48x51
+@e16 TextView text="Lock display" id="android:id/title" at=63,1002 size=975x51
+@e17 LinearLayout at=0,1074 size=1080x206
+@e18 TextView text="Lock screen" id="android:id/title" at=63,1116 size=285x71
+@e19 TextView text="Show all notification content" id="android:id/summary" at=63,1187 size=464x51
+@e20 LinearLayout at=0,1280 size=1080x206
+@e21 TextView text="Screen timeout" id="android:id/title" at=63,1322 size=355x71
+@e22 TextView text="After null of inactivity" id="android:id/summary" at=63,1393 size=347x51
+@e23 TextView text="Appearance" id="android:id/title" at=63,1549 size=975x51
+@e24 LinearLayout at=0,1621 size=1080x206
+@e25 TextView text="Dark theme" id="android:id/title" at=63,1663 size=270x71
+@e26 TextView text="Will never turn on automatically" id="android:id/summary" at=63,1734 size=514x51
+@e27 LinearLayout id="com.android.settings:id/two_target_divider" at=804,1621 size=45x206
+@e28 LinearLayout id="android:id/widget_frame" at=849,1621 size=189x206
+@e29 Switch label="Dark theme" id="com.android.settings:id/switchWidget" at=849,1621 size=189x206
+@e30 LinearLayout at=0,1827 size=1080x206
+@e31 TextView text="Screen saver" id="android:id/title" at=63,1869 size=302x71
+@e32 TextView text="On / Clock" id="android:id/summary" at=63,1940 size=170x51
+@e33 LinearLayout at=0,2033 size=1080x155
+@e34 TextView text="Display size and text" id="android:id/title" at=63,2075 size=481x71
+@e35 TextView text="Color" id="android:id/title" at=63,2251 size=975x51
+@e36 LinearLayout at=0,2323 size=1080x14

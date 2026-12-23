@@ -1,0 +1,16 @@
+Label  Name                                             ResourceId             Class                                      Coordinates  Tap
+0      Downloads Files in Downloads Downloads No items                         android.widget.ScrollView                  (540,1264)   no
+1      Downloads Files in Downloads                                            android.widget.ScrollView                  (540,397)    yes
+2      Downloads                                        horizontal_breadcrumb  androidx.recyclerview.widget.RecyclerView  (540,320)    no
+3      Downloads                                                               android.widget.LinearLayout                (144,320)    no
+4      Images Audio Videos Documents                                           android.widget.HorizontalScrollView        (540,446)    yes
+5      Images                                                                  android.widget.CompoundButton              (191,446)    yes
+6      Audio                                                                   android.widget.CompoundButton              (456,446)    yes
+7      Videos                                                                  android.widget.CompoundButton              (716,446)    yes
+8      Documents                                                               android.widget.CompoundButton              (971,446)    yes
+9      List view                                        sub_menu_list          android.widget.TextView                    (953,588)    yes
+10     Show roots                                                              android.widget.ImageButton                 (73,191)     yes
+11     Search                                           option_menu_search     android.widget.TextView                    (890,191)    yes
+12     More options                                                            android.widget.ImageView                   (1017,191)   yes
+13     No items                                         dir_list               androidx.recyclerview.widget.RecyclerView  (540,1264)   no
+14     No items                                         empty                  android.widget.FrameLayout                 (540,1122)   no

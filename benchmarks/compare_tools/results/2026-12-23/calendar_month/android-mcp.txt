@@ -1,0 +1,9 @@
+Label  Name                                      ResourceId          Class                          Coordinates  Tap
+0      Search Change view Settings More options  top_toolbar_holder  android.widget.RelativeLayout  (540,212)    yes
+1      Search                                    top_toolbar_search  android.widget.EditText        (386,212)    yes
+2      Change view                               change_view         android.widget.Button          (731,212)    yes
+3      Settings                                  settings            android.widget.Button          (858,212)    yes
+4      More options                                                  android.widget.ImageView       (974,212)    yes
+5      December                                                      androidx.viewpager.widget.b    (540,1316)   yes
+6      December                                  top_value           android.widget.TextView        (540,367)    yes
+7      New Event                                 calendar_fab        android.widget.ImageButton     (964,2221)   yes

@@ -1,0 +1,51 @@
+Page: com.google.android.contacts
+App: com.google.android.contacts
+Snapshot: 54 visible nodes (58 total)
+Collapsed 4 Android helper nodes from the agent-facing text snapshot; use --raw or --json for the full hierarchy.
+@e1 [text] "12:50"
+@e2 [image] "Android System notification: Data warning"
+@e3 [group] "Phone two bars."
+  @e4 [image] "3G"
+  @e5 [image]
+@e6 [group] "Battery charging, 100 percent."
+  @e7 [image]
+    @e11 [group]
+      @e12 [group]
+        @e13 [drawerlayout] "com.google.android.contacts:id/drawer_layout"
+          @e16 [group]
+            @e17 [group]
+              @e18 [group]
+                @e19 [group] [same label as parent]
+                  @e20 [slidingpanelayout]
+                    @e21 [group]
+                      @e22 [group]
+                        @e23 [group]
+                          @e24 [text-field] "Search contacts" [editable]
+                            @e25 [button] "Open navigation drawer"
+                            @e26 [text] "Search contacts"
+                            @e27 [linearlayoutcompat]
+                              @e28 [linearlayoutcompat] "com.google.android.contacts:id/more_options"
+                                @e29 [image] "More options"
+                              @e30 [group] "Signed in as Device
+Account and settings."
+                                @e31 [image]
+                          @e33 [group]
+                            @e34 [group] [disabled]
+                              @e36 [scroll-area] "com.google.android.contacts:id/chips_container" [scrollable]
+                                @e37 [group]
+                                  @e38 [button] "Phone contacts" [unchecked]
+                                  @e39 [button] "Email contacts" [unchecked]
+                                  @e40 [button] "Company" [unchecked]
+                              @e41 [list] "Device • 1 contact"
+                                @e43 [group] "H, Hugo Pereira"
+            @e47 [button] "Create contact"
+          @e48 [group]
+            @e50 [tab] "Contacts" [selected]
+              @e51 [image] [selected]
+              @e52 [text] "Contacts" [selected]
+            @e53 [tab] "Highlights"
+              @e54 [image]
+              @e55 [text] "Highlights"
+            @e56 [tab] "Fix & manage"
+              @e57 [image]
+              @e58 [text] "Fix & manage"
