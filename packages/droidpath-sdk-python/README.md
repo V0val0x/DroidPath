@@ -31,8 +31,10 @@ with DroidPathClient(deploy=True) as client:
 ## Requirements
 
 - Python 3.9+
-- `droidpath-mcp` from the [latest release](https://github.com/V0val0x/DroidPath/releases)
-  on `PATH`, or `DROIDPATH_MCP_BIN=/path/to/droidpath-mcp`
+- `droidpath-mcp`, which this package does not contain. `npx -y droidpath quickstart`
+  downloads it to `~/.droidpath/bin`, where the SDK finds it. Or take it from the
+  [latest release](https://github.com/V0val0x/DroidPath/releases) and put it on `PATH`
+  or in `DROIDPATH_MCP_BIN=/path/to/droidpath-mcp`
 - One Android device with USB debugging, or a running `android-daemon`
 
 ## The fifteen tools
@@ -193,7 +195,16 @@ with DroidPathClient() as client:
 ## Verified recipes
 
 A verified recipe is a successful trace turned into a replay that needs no model
-and checks its own result. Record with `droidpath-mcp --trace <dir>` and
+and checks its own result. The short way is `record`, which does a task step by
+step and saves it ([five-minute guide](https://github.com/V0val0x/DroidPath/blob/main/docs/quickstart-recipes.md)):
+
+```bash
+python -m droidpath record battery.json --goal "Open the Battery page" \
+  --do "launch com.android.settings" --do "tap Battery" --do "check Battery usage"
+```
+
+To compile the trace of a script or an agent session, record with
+`DroidPathClient(trace_dir="traces")` or `droidpath-mcp --trace <dir>`, use
 `include_screen: true` on each action, and call
 `android_get_ui_tree(format: "compact")` after typing, because a trace hides the
 result of typed text. Then compile and run:

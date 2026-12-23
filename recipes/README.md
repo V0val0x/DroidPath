@@ -115,7 +115,9 @@ and nothing is confirmed or pressed after that.
 `run-recipe` also takes the macros above with `--allow-unverified`, because they
 have no check. `export-test` takes both kinds.
 
-To make your own, start the server with `--trace <dir>`, let every action return
+The short way to make your own is `python -m droidpath record`; see
+[the five-minute guide](../docs/quickstart-recipes.md). To compile a trace of an
+agent session instead, start the server with `--trace <dir>`, let every action return
 its screen (`include_screen: true`), read the screen with
 `android_get_ui_tree(format: "compact")` after typing, do the task once, then:
 

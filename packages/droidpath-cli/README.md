@@ -66,7 +66,7 @@ and prints the install hint on stderr. Every other result is informational and t
 | Devices | `adb devices -l`, run only when adb was found | `Devices:       ✅ <model> (<serial>), ...` | `Devices:       ⚠️ None attached` (also shown when the adb server is not running) |
 | Daemon JAR | `--jar`, `DROIDPATH_DAEMON_JAR`, `$DROIDPATH_HOME/share`, the bundled `assets/android-daemon.jar`, then `~/.droidpath/share`; in a clone also `android-daemon/build/dist/android-daemon.jar` | `Daemon JAR:    ✅ <path>` | `Daemon JAR:    ❌ Missing` |
 | Daemon port | A ping on `127.0.0.1:<--daemon-port>` (default 27189) that must get a JSON reply | `Daemon :27189:  ✅ Reachable` | ``Daemon :27189:  ⚠️ Offline (run `droidpath start`)`` |
-| MCP Binary | `DROIDPATH_MCP_BIN`, `$DROIDPATH_HOME/bin`, `~/.droidpath/bin`, `target/release` and `target/debug` in a clone, then `PATH` | `MCP Binary:    ✅ <path>` | `MCP Binary:    ⚠️ Not installed (auto-downloads on first `mcp` run)` |
+| MCP Binary | `DROIDPATH_MCP_BIN`, `$DROIDPATH_HOME/bin`, `~/.droidpath/bin`, `target/release` and `target/debug` in a clone, then `PATH` | `MCP Binary:    ✅ <path>` | `MCP Binary:    ⚠️ Not installed (`droidpath quickstart` or the first `mcp` run downloads it)` |
 | Desktop HUD | The optional Tauri v2 app: `/Applications/DroidPath.app` on macOS, `$DROIDPATH_HOME/bin` and `~/.droidpath/bin` on Windows and Linux, and `target/release` in a clone (`PATH` is not searched) | `Desktop HUD:   ✅ <path>` | `Desktop HUD:   ℹ️ Optional (Tauri v2 app)` |
 | Spatial Graph | `--graph-path`, else `$DROIDPATH_HOME/shadow_graph.json`, else `~/.droidpath/shadow_graph.json` | `Spatial Graph: ✅ <path>` | `Spatial Graph: ℹ️ Will be created at <path>` |
 
@@ -80,6 +80,17 @@ Gemini CLI, Antigravity, LM Studio and the local-AI bundle (`mcpConfigs`). The t
 `droidpath doctor --fix` runs the checks above and then adds a `Fix:` section. It only starts the adb
 server and sets the `adb forward` for the daemon port, and prints the command for everything else.
 With no adb it prints the install command for your platform and runs nothing. It still exits `1`.
+
+## First recipe: `droidpath quickstart`
+
+`droidpath quickstart` checks adb, the device, the `droidpath-mcp` server and the Python SDK, and
+prints the exact commands to record and repeat a first task. It downloads the server when it is
+missing (SHA-256 checked) and starts the helper on the device. It installs no packages, changes no
+device settings, and asks for `--serial` when several devices are attached. If the default port
+belongs to another device or program, it uses a free one and prints it. See the
+[five-minute guide](https://github.com/V0val0x/DroidPath/blob/main/docs/quickstart-recipes.md).
+
+`droidpath record`, `compile-recipe` and `run-recipe` are forwarded to the Python SDK like `export-test`.
 
 ## Exporting a recorded macro as a test
 

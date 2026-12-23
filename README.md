@@ -41,13 +41,13 @@ This installs the server, starts the helper on the phone and adds DroidPath to C
 $env:DROIDPATH_DEPLOY="1"; $env:DROIDPATH_CONFIGURE_MCP="all"; irm https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.ps1 | iex
 ```
 
-**npm.** Uses a `droidpath-mcp` binary that is already in `~/.droidpath/bin` or on `PATH`:
+**npm.** Starts the helper on the phone. For the client configs it uses a `droidpath-mcp` binary from `~/.droidpath/bin` or `PATH`, which the installer above puts there:
 
 ```bash
 npx -y droidpath start --configure
 ```
 
-**Python SDK**
+**Python SDK.** Needs the `droidpath-mcp` binary too. Install it inside a virtual environment:
 
 ```bash
 pip install droidpath
@@ -106,6 +106,7 @@ DroidPath is not the smallest here: the shortest output, from agent-device, is a
 |---|---|
 | Control a phone from Cursor, Claude, Gemini or VS Code | [Client setup](docs/integrations.md) |
 | Write Python that drives a phone | [Python SDK](packages/droidpath-sdk-python/README.md) |
+| Record a phone task once and repeat it as a test | [First recipe in five minutes](docs/quickstart-recipes.md) |
 | Turn an agent session into a repeatable test | [Recipes](recipes/README.md) and `droidpath export-test` |
 | Use Anthropic computer use on Android | [Adapter](docs/computer-use.md) |
 | Reach a phone on another network | [Self-hosted relay](docs/relay.md) |

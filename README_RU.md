@@ -41,13 +41,13 @@ curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/inst
 $env:DROIDPATH_DEPLOY="1"; $env:DROIDPATH_CONFIGURE_MCP="all"; irm https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.ps1 | iex
 ```
 
-**npm.** Использует файл `droidpath-mcp`, который уже лежит в `~/.droidpath/bin` или в `PATH`:
+**npm.** Запускает помощника на телефоне. Для настройки клиентов берёт файл `droidpath-mcp` из `~/.droidpath/bin` или `PATH`, куда его кладёт установщик выше:
 
 ```bash
 npx -y droidpath start --configure
 ```
 
-**Python SDK**
+**Python SDK.** Ему тоже нужен файл `droidpath-mcp`. Ставьте в виртуальное окружение:
 
 ```bash
 pip install droidpath
@@ -106,6 +106,7 @@ pip install droidpath
 |---|---|
 | Управлять телефоном из Cursor, Claude, Gemini или VS Code | [Настройка клиентов](docs/integrations.md) |
 | Писать на Python код, который управляет телефоном | [Python SDK](packages/droidpath-sdk-python/README.md) |
+| Записать задачу один раз и повторять её как тест | [Первый рецепт за пять минут](docs/quickstart-recipes_ru.md) |
 | Превратить сессию агента в повторяемый тест | [Рецепты](recipes/README.md) и `droidpath export-test` |
 | Использовать Anthropic computer use на Android | [Адаптер](docs/computer-use.md) |
 | Подключиться к телефону в другой сети | [Свой relay](docs/relay.md) |
