@@ -1135,3 +1135,56 @@ async fn long_press_in_relay_mode_goes_through_the_daemon_swipe_path() {
         cmds[0]
     );
 }
+
+/// A daemon that is slow to answer may still have tapped. A second tap through
+/// adb would hit the button twice.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_unanswered_input_is_not_repeated_through_adb() {
+    use std::os::unix::fs::PermissionsExt;
+
+    // Answers the handshake, then nothing.
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let hello = "{\"type\":\"hello\",\"protocol_version\":1,\"format\":\"ndjson/1\",\"sdk_int\":34,\"device_model\":\"Mock\",\"pid\":1,\"capabilities\":[\"input\",\"append_text\"]}\n";
+        let _ = socket.write_all(hello.as_bytes()).await;
+        tokio::time::sleep(Duration::from_secs(30)).await;
+    });
+    let client = Arc::new(DaemonTcpClient::new(
+        DaemonEndpointConfiguration::with_port(port),
+    ));
+    client.start().await;
+    wait_connected_hello(&client).await;
+
+    // An adb that records that it ran.
+    let dir = std::env::temp_dir().join(format!("droidpath_adb_{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (adb, log) = (dir.join("adb"), dir.join("log"));
+    std::fs::write(
+        &adb,
+        format!("#!/bin/sh\necho \"$@\" >> '{}'\n", log.display()),
+    )
+    .unwrap();
+    std::fs::set_permissions(&adb, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let exec = DroidPathActionExecutor::with_daemon(
+        DroidPathAdbRunner::new(Some(adb)),
+        Arc::clone(&client),
+        Some(Arc::new(RwLock::new(Some("SER_A".to_string())))),
+    );
+
+    let tap = exec.dispatch_tap("SER_A", 10, 20).await.unwrap_err();
+    assert!(tap.to_string().contains("Read the screen"), "{tap}");
+    assert!(exec
+        .dispatch_type_text("SER_A", "abc", false, true)
+        .await
+        .is_err());
+    assert!(!log.exists(), "adb repeated the input");
+
+    // Without a connection the input cannot have happened, so adb takes over.
+    client.stop().await;
+    exec.dispatch_tap("SER_A", 10, 20).await.unwrap();
+    assert!(std::fs::read_to_string(&log).unwrap().contains("input tap"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

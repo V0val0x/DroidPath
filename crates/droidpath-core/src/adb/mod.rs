@@ -13,7 +13,7 @@ use tokio::sync::{Mutex, RwLock};
 use crate::input::NaturalSwipe;
 use crate::router::{MacroActionExecutor, PathDeviationError};
 use crate::spatial_graph::{AttributedUIAction, UIActionKind};
-use crate::transport::DaemonTcpClient;
+use crate::transport::{DaemonClientError, DaemonTcpClient};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DroidPathDevice {
@@ -40,6 +40,8 @@ pub enum DroidPathAdbError {
     CommandFailed { exit_code: i32, stderr: String },
     #[error("ADB command timed out after {seconds:.1}s.")]
     TimedOut { seconds: f64 },
+    #[error("The phone did not confirm the input in time, and it may still have happened. Read the screen before you repeat it.")]
+    Unconfirmed,
     #[error("IO error executing ADB: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -464,6 +466,17 @@ impl DroidPathActionExecutor {
         }
     }
 
+    /// Whether the daemon carried out an input, so that adb is not needed.
+    /// A timeout is neither yes nor no: sending the input again through adb
+    /// could tap or type twice.
+    fn daemon_did<T>(result: Result<T, DaemonClientError>) -> Result<bool, DroidPathAdbError> {
+        match result {
+            Ok(_) => Ok(true),
+            Err(DaemonClientError::InputTimeout) => Err(DroidPathAdbError::Unconfirmed),
+            Err(_) => Ok(false),
+        }
+    }
+
     async fn daemon_client_for_serial(&self, serial: &str) -> Option<&Arc<DaemonTcpClient>> {
         let client = self.daemon_client.as_ref()?;
         if let Some(ref active_serial) = self.daemon_active_serial {
@@ -488,7 +501,7 @@ impl DroidPathActionExecutor {
         y: i32,
     ) -> Result<(), DroidPathAdbError> {
         if let Some(client) = self.daemon_client_for_serial(serial).await {
-            if client.inject_tap(x, y).await.is_ok() {
+            if Self::daemon_did(client.inject_tap(x, y).await)? {
                 return Ok(());
             }
         }
@@ -514,7 +527,7 @@ impl DroidPathActionExecutor {
         // works over the relay bridge where there is no local adb.
         if let Some(client) = self.daemon_client_for_serial(serial).await {
             let daemon_dur = (duration_ms.min(5000) as i32).clamp(20, 5000);
-            if client.inject_swipe(x, y, x, y, daemon_dur, 0).await.is_ok() {
+            if Self::daemon_did(client.inject_swipe(x, y, x, y, daemon_dur, 0).await)? {
                 return Ok(());
             }
         }
@@ -590,11 +603,11 @@ impl DroidPathActionExecutor {
             let daemon_dur = duration_ms
                 .unwrap_or(Self::DEFAULT_DAEMON_SWIPE_DURATION_MS)
                 .clamp(20, 5000);
-            if client
-                .inject_swipe(x1, y1, x2, y2, daemon_dur, hold_ms.clamp(0, 1000))
-                .await
-                .is_ok()
-            {
+            if Self::daemon_did(
+                client
+                    .inject_swipe(x1, y1, x2, y2, daemon_dur, hold_ms.clamp(0, 1000))
+                    .await,
+            )? {
                 return Ok(());
             }
         }
@@ -623,7 +636,7 @@ impl DroidPathActionExecutor {
     ) -> Result<(), DroidPathAdbError> {
         if let Ok(kc_num) = key_code.parse::<i32>() {
             if let Some(client) = self.daemon_client_for_serial(serial).await {
-                if client.inject_keyevent(kc_num).await.is_ok() {
+                if Self::daemon_did(client.inject_keyevent(kc_num).await)? {
                     return Ok(());
                 }
             }
@@ -650,10 +663,7 @@ impl DroidPathActionExecutor {
         if let Some(client) = self.daemon_client_for_serial(serial).await {
             // An older daemon ignores `append` and would replace the text.
             if (!append || client.supports_append_text().await)
-                && client
-                    .inject_type_text(text, press_enter, append)
-                    .await
-                    .is_ok()
+                && Self::daemon_did(client.inject_type_text(text, press_enter, append).await)?
             {
                 return Ok(if append {
                     TypedText::Appended
@@ -709,18 +719,19 @@ impl DroidPathActionExecutor {
     ) -> Result<bool, DroidPathAdbError> {
         if let Some(client) = self.daemon_client_for_serial(serial).await {
             if client.supports_curved_swipe().await
-                && client
-                    .inject_swipe_curved(
-                        from.0,
-                        from.1,
-                        to.0,
-                        to.1,
-                        swipe.duration_ms,
-                        hold_ms.clamp(0, 1000),
-                        swipe.curve_px,
-                    )
-                    .await
-                    .is_ok()
+                && Self::daemon_did(
+                    client
+                        .inject_swipe_curved(
+                            from.0,
+                            from.1,
+                            to.0,
+                            to.1,
+                            swipe.duration_ms,
+                            hold_ms.clamp(0, 1000),
+                            swipe.curve_px,
+                        )
+                        .await,
+                )?
             {
                 return Ok(true);
             }
@@ -766,6 +777,9 @@ impl DroidPathActionExecutor {
                             exit_code: 1,
                             stderr: format!("typing stopped after {i} insertions: {e}"),
                         });
+                    }
+                    if e == DaemonClientError::InputTimeout {
+                        return Err(DroidPathAdbError::Unconfirmed);
                     }
                     use_daemon = false;
                 }
