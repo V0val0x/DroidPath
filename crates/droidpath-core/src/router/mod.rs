@@ -2,6 +2,7 @@ pub mod astar;
 pub mod dismiss;
 pub mod executor;
 pub mod macro_engine;
+pub mod steady;
 
 pub use astar::{AStarCostConfiguration, AStarPathfinder, AStarSearchResult};
 pub use dismiss::{DismissCandidate, UniversalDismissDetector};

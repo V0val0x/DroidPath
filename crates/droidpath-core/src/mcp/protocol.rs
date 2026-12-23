@@ -9,6 +9,7 @@ use crate::bridge::{ExploreOutcome, ShadowNavigationOutcome};
 use crate::input::NaturalTiming;
 use crate::manager::DroidPathManager;
 use crate::protocol::ShadowCompactNode;
+use crate::router::steady::{wait_for_steady_target, Placed, Steady, STILL_MOVING};
 use crate::router::{MacroActionExecutor, PathDeviationError};
 use crate::shadow_dom::{BoundsRect, ShadowTreeIndex};
 use crate::spatial_graph::{
@@ -1503,6 +1504,31 @@ impl DroidPathMcpServerCore {
         Ok((tx, ty))
     }
 
+    /// What `find` finds once it is at rest. `Err` is the answer for a target that
+    /// keeps moving; nothing may be tapped then.
+    async fn steady_node<T, F, Fut>(
+        &self,
+        serial: &str,
+        find: F,
+    ) -> Result<Option<T>, McpToolResult>
+    where
+        T: Placed,
+        F: Fn() -> Fut,
+        Fut: std::future::Future<Output = Option<T>>,
+    {
+        let executor = self.manager.action_executor();
+        let dom = &self.manager.bridge.dom_state;
+        match wait_for_steady_target(dom, executor.as_ref(), serial, |_| find()).await {
+            Steady::Found(node) => Ok(Some(node)),
+            Steady::Gone => Ok(None),
+            Steady::Unverified => Ok(find().await),
+            Steady::Moving => Err(McpToolResult::text(
+                json!({ "status": "target_moving", "message": STILL_MOVING }).to_string(),
+                true,
+            )),
+        }
+    }
+
     /// Sequence number plus semantic layout hash of the current tree.
     async fn state_signature(&self) -> Option<(u64, u64)> {
         let index = self.manager.bridge.dom_state.current_index().await?;
@@ -2146,26 +2172,34 @@ impl DroidPathMcpServerCore {
                 if let Some(stop) = self.secure_screen_stop(name, &serial).await {
                     return Ok(stop);
                 }
-                let mut resolved: Option<ShadowCompactNode> = None;
+                let find = || async move {
+                    match (text_q, id_q, desc_q) {
+                        (Some(t), None, None) => self
+                            .manager
+                            .find_node_by_text(t, true)
+                            .await
+                            .map(|n| n.to_compact_node()),
+                        (None, Some(rid), None) => self
+                            .manager
+                            .find_node_by_resource_id(rid)
+                            .await
+                            .map(|n| n.to_compact_node()),
+                        (None, None, Some(desc)) => self
+                            .manager
+                            .find_node_by_content_desc(desc)
+                            .await
+                            .map(|n| n.to_compact_node()),
+                        _ => {
+                            let nodes = self.manager.fast_compact_tree_if_fresh(0.25, 15.0).await?;
+                            Self::find_matching_compact(&nodes, text_q, id_q, desc_q)
+                        }
+                    }
+                };
+                let mut resolved = match self.steady_node(&serial, find).await {
+                    Ok(found) => found,
+                    Err(moving) => return Ok(moving),
+                };
                 let mut fallback_nodes: Option<Vec<ShadowCompactNode>> = None;
-
-                if let (Some(t), None, None) = (text_q, id_q, desc_q) {
-                    if let Some(n) = self.manager.find_node_by_text(t, true).await {
-                        resolved = Some(n.to_compact_node());
-                    }
-                } else if let (None, Some(rid), None) = (text_q, id_q, desc_q) {
-                    if let Some(n) = self.manager.find_node_by_resource_id(rid).await {
-                        resolved = Some(n.to_compact_node());
-                    }
-                } else if let (None, None, Some(desc)) = (text_q, id_q, desc_q) {
-                    if let Some(n) = self.manager.find_node_by_content_desc(desc).await {
-                        resolved = Some(n.to_compact_node());
-                    }
-                } else if let Some(live_nodes) =
-                    self.manager.fast_compact_tree_if_fresh(0.25, 15.0).await
-                {
-                    resolved = Self::find_matching_compact(&live_nodes, text_q, id_q, desc_q);
-                }
 
                 // Only fall back to `uiautomator dump` when the Shadow DOM stream is cold/unavailable;
                 // invoking `uiautomator` while the daemon holds UiAutomation fails with exit 137 on Android
@@ -2277,9 +2311,15 @@ impl DroidPathMcpServerCore {
                         .bridge
                         .ensure_shadow_stream_ready(0.8, 15.0)
                         .await;
-                    let node = match self.manager.find_node_by_text(label, true).await {
-                        Some(n) => Some(n),
-                        None => self.manager.find_node_by_content_desc(label).await,
+                    let find = || async move {
+                        match self.manager.find_node_by_text(label, true).await {
+                            Some(n) => Some(n),
+                            None => self.manager.find_node_by_content_desc(label).await,
+                        }
+                    };
+                    let node = match self.steady_node(&serial, find).await {
+                        Ok(node) => node,
+                        Err(moving) => return Ok(moving),
                     };
                     let Some(node) = node else {
                         let fb = self
@@ -2896,18 +2936,24 @@ impl DroidPathMcpServerCore {
                 if let Some(stop) = self.secure_screen_stop(name, &serial).await {
                     return Ok(stop);
                 }
-                let node = if let Some(text) = text_q {
-                    self.manager.find_node_by_text(text, true).await
-                } else if let Some(rid) = id_q {
-                    self.manager.find_node_by_resource_id(rid).await
-                } else {
-                    // Screen output shows one label per element without saying whether it
-                    // is the text or the description, so fall back to the text.
-                    let desc = desc_q.unwrap_or_default();
-                    match self.manager.find_node_by_content_desc(desc).await {
-                        Some(node) => Some(node),
-                        None => self.manager.find_node_by_text(desc, true).await,
+                let find = || async move {
+                    if let Some(text) = text_q {
+                        self.manager.find_node_by_text(text, true).await
+                    } else if let Some(rid) = id_q {
+                        self.manager.find_node_by_resource_id(rid).await
+                    } else {
+                        // Screen output shows one label per element without saying whether it
+                        // is the text or the description, so fall back to the text.
+                        let desc = desc_q.unwrap_or_default();
+                        match self.manager.find_node_by_content_desc(desc).await {
+                            Some(node) => Some(node),
+                            None => self.manager.find_node_by_text(desc, true).await,
+                        }
                     }
+                };
+                let node = match self.steady_node(&serial, find).await {
+                    Ok(node) => node,
+                    Err(moving) => return Ok(moving),
                 };
                 let Some(node) = node else {
                     let query = text_q.or(id_q).or(desc_q);

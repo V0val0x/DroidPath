@@ -12,6 +12,7 @@ use tokio::task::JoinHandle;
 use crate::protocol::{
     ShadowCompactNode, ShadowTreeMatchMode, ShadowUINode, WireSecureScreenPayload,
 };
+use crate::router::steady::{wait_for_quiet_screen, wait_for_steady_target, Steady, STILL_MOVING};
 use crate::router::{
     AStarCostConfiguration, AStarPathfinder, DismissCandidate, HazardousConfirmationRequest,
     MacroActionExecutor, MacroExecutionConfiguration, MacroExecutionEngine, MacroExecutionEvent,
@@ -1826,15 +1827,9 @@ impl ShadowGraphBridge {
 
         let mut active_query = trimmed_target.to_string();
 
-        // The pushed tree can be older than the last scroll, and a tap needs exact positions.
-        if let Some(cached) = self.dom_state.current_index().await {
-            if executor.request_fresh_tree(serial).await {
-                let _ = self
-                    .dom_state
-                    .wait_for_snapshot_after(cached.seq, 1.5)
-                    .await;
-            }
-        }
+        // The pushed tree can be older than the last scroll, and an app that was just
+        // started may still be drawing its first page.
+        wait_for_quiet_screen(&self.dom_state, executor.as_ref(), serial).await;
 
         // A label that is on the screen exactly as asked needs no route.
         let exact_on_screen = match self.dom_state.current_index().await {
@@ -2063,6 +2058,7 @@ impl ShadowGraphBridge {
         let mut scrolls_performed = 0usize;
         let mut scrolling_down = true;
         let mut reversed_direction = false;
+        let mut vanished = 0usize;
 
         loop {
             if let Some(timeout_outcome) = self
@@ -2088,6 +2084,25 @@ impl ShadowGraphBridge {
 
             // Step 3: Found a strong match (score >= 500) -> validate hazard & banner, tap, settle, record DAG edge.
             if let Some(best_candidate) = scored.first().filter(|c| c.score >= 500).cloned() {
+                let steady = self
+                    .steady_candidate(&active_query, serial, executor.as_ref())
+                    .await;
+                let (best_candidate, current_index) = match steady {
+                    Steady::Found((found, _)) => found,
+                    Steady::Unverified => (best_candidate, current_index),
+                    // It scrolled away or was replaced: search the screen as it is now.
+                    Steady::Gone if vanished < 3 => {
+                        vanished += 1;
+                        continue;
+                    }
+                    Steady::Gone | Steady::Moving => {
+                        return Err(PathDeviationError::ActionDispatchFailed {
+                            step_index: 0,
+                            action_signature: format!("tap:{}", best_candidate.label),
+                            underlying_message: STILL_MOVING.to_string(),
+                        });
+                    }
+                };
                 return self
                     .execute_explore_candidate_tap(
                         best_candidate,
@@ -2350,6 +2365,26 @@ impl ShadowGraphBridge {
             scrolls_performed,
             candidates,
         })
+    }
+
+    /// The best match for `query` once it is at rest, with the tree it was found in.
+    async fn steady_candidate(
+        &self,
+        query: &str,
+        serial: &str,
+        executor: &dyn MacroActionExecutor,
+    ) -> Steady<((ExploreCandidate, Arc<ShadowTreeIndex>), ShadowUINode)> {
+        wait_for_steady_target(&self.dom_state, executor, serial, |index| {
+            let best = Self::score_live_candidates(&index, query, &self.hasher.ignored_packages)
+                .into_iter()
+                .next()
+                .filter(|c| c.score >= 500);
+            std::future::ready(best.and_then(|candidate| {
+                let node = index.nodes_by_id.get(&candidate.node_id)?.clone();
+                Some(((candidate, index), node))
+            }))
+        })
+        .await
     }
 
     #[allow(clippy::too_many_arguments)]

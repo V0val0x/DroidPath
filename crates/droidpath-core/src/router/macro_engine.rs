@@ -18,6 +18,7 @@ use super::executor::{
     HazardousConfirmationRequest, MacroActionExecutor, MacroExecutionConfiguration,
     MacroExecutionEvent, MacroExecutionReport, MacroStepReport, PathDeviationError,
 };
+use super::steady::{wait_for_steady_target, Steady, STILL_MOVING};
 
 pub type MacroEventCallback = Arc<dyn Fn(MacroExecutionEvent) + Send + Sync>;
 
@@ -289,8 +290,9 @@ impl MacroExecutionEngine {
                 });
             };
 
-            let (mut resolved_action, mut matched_node) =
-                self.resolve_live_action_with_node(raw_action).await;
+            let (mut resolved_action, mut matched_node) = self
+                .resolve_steady_action(raw_action, serial, step_index)
+                .await?;
             let mut did_smart_scroll = false;
 
             // Smart Scroll-to-Selector: if tap selector is off-screen inside a scrollable container,
@@ -1478,6 +1480,44 @@ impl MacroExecutionEngine {
         &self,
         action: &AttributedUIAction,
     ) -> (AttributedUIAction, Option<ShadowUINode>) {
+        let index = self.dom_state.current_index().await;
+        self.resolve_action_in(action, index.as_deref())
+    }
+
+    /// The same once the target is at rest, for the moment right before the tap.
+    async fn resolve_steady_action(
+        &self,
+        action: &AttributedUIAction,
+        serial: &str,
+        step_index: usize,
+    ) -> Result<(AttributedUIAction, Option<ShadowUINode>), PathDeviationError> {
+        if action.kind != UIActionKind::Tap {
+            return Ok((action.clone(), None));
+        }
+        let steady =
+            wait_for_steady_target(&self.dom_state, self.executor.as_ref(), serial, |index| {
+                let (updated, node) = self.resolve_action_in(action, Some(&index));
+                std::future::ready(node.map(|node| (updated, node)))
+            })
+            .await;
+        match steady {
+            Steady::Found((updated, node)) => Ok((updated, Some(node))),
+            Steady::Moving => Err(PathDeviationError::ActionDispatchFailed {
+                step_index: step_index as i32,
+                action_signature: action.signature(),
+                underlying_message: STILL_MOVING.to_string(),
+            }),
+            Steady::Gone | Steady::Unverified => {
+                Ok(self.resolve_live_action_with_node(action).await)
+            }
+        }
+    }
+
+    fn resolve_action_in(
+        &self,
+        action: &AttributedUIAction,
+        current_index: Option<&ShadowTreeIndex>,
+    ) -> (AttributedUIAction, Option<ShadowUINode>) {
         if action.kind != UIActionKind::Tap {
             return (action.clone(), None);
         }
@@ -1499,10 +1539,8 @@ impl MacroExecutionEngine {
             .filter(|s| !s.is_empty());
 
         let has_aliases = action.selector_aliases.iter().any(|a| !a.trim().is_empty());
-        let current_index = self.dom_state.current_index().await;
-
         if rid.is_none() && text.is_none() && desc.is_none() && !has_aliases {
-            if let (Some(x), Some(y), Some(idx)) = (action.x, action.y, current_index.as_ref()) {
+            if let (Some(x), Some(y), Some(idx)) = (action.x, action.y, current_index) {
                 if let Some(live_node) = idx.resolve_node_at(x, y) {
                     return (action.clone(), Some(live_node.clone()));
                 }
@@ -1511,7 +1549,6 @@ impl MacroExecutionEngine {
         }
 
         let visible_nodes: Vec<&ShadowUINode> = current_index
-            .as_ref()
             .map(|idx| {
                 idx.ordered_nodes
                     .iter()

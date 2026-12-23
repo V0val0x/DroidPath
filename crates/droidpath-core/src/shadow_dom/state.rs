@@ -10,6 +10,8 @@ use crate::protocol::{
     WireHeartbeatPayload, WireHelloPayload, WireMessage, WireNodePatch, WireSecureScreenPayload,
 };
 
+use crate::mcp::settle::ScreenSignature;
+
 use super::index::{ShadowDOMUpdate, ShadowTreeIndex};
 
 pub type ResyncHandler = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
@@ -28,6 +30,9 @@ struct DomInner {
     last_heartbeat: Option<WireHeartbeatPayload>,
     last_error: Option<WireErrorPayload>,
     last_received_at: Option<Instant>,
+    signature: Option<ScreenSignature>,
+    /// When the screen last looked different from the tree before it.
+    changed_at: Option<Instant>,
     is_disconnected: bool,
     has_session_snapshot: bool,
     resync_request_count: u64,
@@ -35,6 +40,16 @@ struct DomInner {
     secure_screen_reason: Option<String>,
     secure_screen_package: String,
     last_resync_requested_at: Option<Instant>,
+}
+
+impl DomInner {
+    fn note_change(&mut self, index: &ShadowTreeIndex, now: Instant) {
+        let next = ScreenSignature::of(index);
+        if self.signature.map(|s| s.shape) != Some(next.shape) {
+            self.changed_at = Some(now);
+        }
+        self.signature = Some(next);
+    }
 }
 
 /// Thread-safe source of truth holding the absolute latest Android Shadow DOM.
@@ -60,6 +75,8 @@ impl ShadowDomState {
                 last_heartbeat: None,
                 last_error: None,
                 last_received_at: None,
+                signature: None,
+                changed_at: None,
                 is_disconnected: true,
                 has_session_snapshot: false,
                 resync_request_count: 0,
@@ -92,6 +109,7 @@ impl ShadowDomState {
             WireMessage::Hello(payload) => {
                 let mut inner = self.inner.write().await;
                 inner.last_hello = Some(payload);
+                inner.signature = None;
                 inner.has_session_snapshot = false;
             }
 
@@ -113,6 +131,7 @@ impl ShadowDomState {
                     inner.is_disconnected = false;
                     inner.has_session_snapshot = true;
                     inner.current_index = Some(Arc::clone(&index));
+                    inner.note_change(&index, now);
 
                     if let Some(explicit_secure) = snap.secure_screen_active {
                         if explicit_secure && !inner.is_secure_screen_active {
@@ -231,6 +250,7 @@ impl ShadowDomState {
                             ));
                             let has_nodes = !next_index.ordered_nodes.is_empty();
                             inner.current_index = Some(Arc::clone(&next_index));
+                            inner.note_change(&next_index, now);
                             inner.has_session_snapshot = true;
 
                             if has_nodes && inner.is_secure_screen_active {
@@ -455,6 +475,18 @@ impl ShadowDomState {
                 return None;
             }
         }
+    }
+
+    /// How long the screen has looked the same, over all trees received.
+    pub async fn unchanged_for(&self) -> Duration {
+        let changed_at = self.inner.read().await.changed_at;
+        changed_at.map_or(Duration::ZERO, |at| at.elapsed())
+    }
+
+    /// Whether the current tree is nearly empty, as while a page loads.
+    pub async fn is_sparse(&self) -> bool {
+        let signature = self.inner.read().await.signature;
+        signature.is_none_or(|s| s.sparse)
     }
 
     pub async fn is_fresh(&self, max_age_secs: f64) -> bool {
