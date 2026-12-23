@@ -39,6 +39,11 @@ case "$1" in
   version|start-server|--version) exec "$REAL" "$@" ;;
   kill-server) echo "device_guard: kill-server ignored" >&2; exit 0 ;;
   connect|disconnect|tcpip|usb|pair) echo "device_guard: $1 refused" >&2; exit 97 ;;
+  shell)
+    if [ "$2" = "monkey" ]; then  # aborts with exit 251 on images without hardware keys unless system keys are off
+      shift 2; exec "$REAL" -s "$PIN" shell monkey --pct-syskeys 0 "$@"
+    fi
+    exec "$REAL" -s "$PIN" "$@" ;;
   -*) echo "device_guard: global option $1 refused" >&2; exit 97 ;;
   *) exec "$REAL" -s "$PIN" "$@" ;;
 esac

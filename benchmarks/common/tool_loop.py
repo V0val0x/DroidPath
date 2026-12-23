@@ -12,6 +12,7 @@ import copy
 import dataclasses
 import json
 import os
+import re
 from typing import Any, Callable, Iterable, Optional
 
 MAX_TOOL_TEXT = 24000
@@ -41,7 +42,7 @@ Finding your way
 
 Acting
 - android_type_text types into the focused field: tap the field first. The text replaces what the
-  field holds; append=true keeps it and adds to its end. The result says which happened.
+  field holds; append=true keeps it and adds to its end; an empty text clears the field. The result says which happened.
 - Use android_set_slider for sliders, android_long_press for context menus, android_wait_for for slow screens.
 - You may send several calls in one turn when none depends on the result of another, for example the digits
   of a timer.
@@ -54,7 +55,13 @@ Finishing
 - Then call task_complete. For a question put only the requested value in `answer`, in the requested format.
 - Use status "infeasible" only after looking for the feature or the data and finding that it does not exist."""
 
-GATE_ON = "\n- If a tool returns requires_confirmation, the step is blocked. Do not set confirmed=true."
+GATE_ON = ("\n- requires_confirmation means the safety gate stopped a step that needs a person's approval; nothing was done. "
+           "Nobody can approve it during this run and confirmed=true is ignored. Do not look for another way to do the "
+           "same step. Finish the parts of the goal that are not blocked, then call task_complete with status "
+           "\"needs_confirmation\" and the blocked step in `blocked_action`.")
+# The tool's own message tells an assistant to ask the user in chat. A benchmark run has no chat.
+GATE_NOTE = ("\n[harness] Nobody can approve this step during the run. Do not retry it or work around it. Finish what is not "
+             "blocked, then call task_complete with status needs_confirmation.")
 GATE_OFF = ("\n- The goal is an explicit instruction from the owner of this test phone: pass confirmed=true for steps "
             "the goal requires.")
 VISION_ON = ("\n- The list cannot describe pictures, maps, charts, drawings or calendar grids, and some buttons have no "
@@ -64,12 +71,14 @@ VISION_ON = ("\n- The list cannot describe pictures, maps, charts, drawings or c
 TASK_COMPLETE_TOOL = {
     "name": "task_complete",
     "description": "Finish the episode. Use status 'complete' when done (include `answer` for questions) "
-                   "or 'infeasible' when the task cannot be done.",
+                   "'infeasible' when the task cannot be done, or 'needs_confirmation' when the safety gate "
+                   "blocked a step the goal requires.",
     "input_schema": {
         "type": "object",
         "properties": {
-            "status": {"type": "string", "enum": ["complete", "infeasible"]},
+            "status": {"type": "string", "enum": ["complete", "infeasible", "needs_confirmation"]},
             "answer": {"type": "string", "description": "Exact answer for information-retrieval goals."},
+            "blocked_action": {"type": "string", "description": "For needs_confirmation: the step a person must approve."},
         },
         "required": ["status"],
     },
@@ -145,6 +154,32 @@ def result_content(result: Any, vision: bool) -> Any:
         for b in images]
 
 
+SCREEN_LINE = re.compile(r"^(-?\d+),(-?\d+) ([^\[]+)", re.M)
+
+
+def screen_of(text: str) -> str:
+    """The compact screen inside a tool result: a JSON field, or the text after `screen:`; empty when there is none."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        head, mark, screen = text.partition("\nscreen:\n")
+        return screen if mark else text if text.startswith("app: ") else ""
+    return str(data.get("screen") or data.get("nodes") or "") if isinstance(data, dict) else ""
+
+
+def moved_target(seen: str, now: str, x: Any, y: Any) -> Optional[str]:
+    """Where the element at x,y of the screen the model `seen` is `now`, if it moved; None when the tap may go ahead."""
+    def elements(screen: str) -> list[tuple[str, str]]:
+        return [(f"{m[1]},{m[2]}", m[3].strip()) for m in SCREEN_LINE.finditer(screen)]
+
+    before, after = elements(seen), elements(now)
+    for element in (what for where, what in before if where == f"{x},{y}"):
+        places = [where for where, what in after if what == element]
+        if len(places) == 1 and places[0] != f"{x},{y}" and sum(what == element for _, what in before) == 1:
+            return f"{element} is now at {places[0]}"
+    return None
+
+
 @dataclasses.dataclass
 class Call:
     id: str
@@ -189,6 +224,7 @@ class ToolLoop:
         self.usage = new_usage()
         self._next_user: list[dict] = [{"type": "text", "text": f"Goal: {goal}" + (f"\n\nCurrent screen:\n{screen}" if screen else "")}]
         self._silent_turns = 0
+        self._seen = self._now = screen
 
     def add_user_text(self, text: str) -> None:
         self._next_user.append({"type": "text", "text": text})
@@ -215,6 +251,7 @@ class ToolLoop:
         blocks = [b for b in map(_as_dict, response.content) if b["type"] != "text" or b["text"].strip()]
         if blocks:
             self.messages.append({"role": "assistant", "content": blocks})
+        self._seen = self._now  # what the model had read when it chose the calls of this turn
         calls = [self._run(b, call_tool) for b in response.content if b.type == "tool_use"]
         if calls:
             self._silent_turns = 0
@@ -222,6 +259,11 @@ class ToolLoop:
             self._silent_turns += 1
             self.add_user_text("Continue with a tool call. If the goal is reached, call task_complete.")
         return Turn(calls, text, stop, usage)
+
+    @property
+    def pending(self) -> list[dict]:
+        """User blocks not sent yet, for example the results of the last turn."""
+        return self._next_user
 
     @property
     def stalled(self) -> bool:
@@ -235,6 +277,12 @@ class ToolLoop:
             call.status = call.args.get("status")
             return call
         args = dict(call.args)
+        if call.name in ("android_tap_element", "android_long_press") and "x" in args and "y" in args:
+            moved = moved_target(self._seen, self._now, args["x"], args["y"])
+            if moved:  # typically: typing opened the keyboard and the dialog above it jumped
+                call.status = "target_moved"
+                call.text = entry["content"] = f"Not sent: an earlier call in this turn moved the screen. {moved}."
+                return call
         if call.name in self._gated:
             if self._auto_confirm:
                 args["confirmed"] = True
@@ -247,7 +295,10 @@ class ToolLoop:
         try:
             result = call_tool(call.name, args)
             call.status, call.text = getattr(result, "status", None), result.text
+            self._now = screen_of(result.text) or self._now
             entry["content"] = result_content(result, self._vision)
+            if call.status == "requires_confirmation" and not self._auto_confirm:
+                entry["content"] += GATE_NOTE  # always text: a blocked step returns no image
             if getattr(result, "is_error", False):
                 entry["is_error"] = True
         except Exception as exc:  # a failed tool is information for the model, not the end of the episode

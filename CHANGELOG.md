@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Free benchmark metadata:** the result JSON carries `device_model`, `android_version` and `adb_version` (null when adb cannot supply them).
 - **`check_claims.py --json`:** prints a list of `{path, line, message}` objects.
 - **Desktop HUD:** pressing F fits the whole graph in the viewport.
+- **AndroidWorld harness, app preparation:** `prepare_apps.py` checks and repairs the app snapshots that AndroidWorld restores before each episode, and `run_eval.py` stops before the first model call when one is missing. `monkey` launches work on emulator images without hardware keys, so VLC gets its database.
+- **AndroidWorld harness, model loop:** the model is told its step budget; a step blocked by the safety gate ends as `needs_confirmation` and is counted separately, still as a failure; a tap whose target moved earlier in the same turn is not sent.
 
 ### Fixed
 - **Taps that lists ignored:** injected touches now carry the finger tool type. Before it was "unknown", and lists that choose their touch handler by tool type dropped every tap without an error: in the system file manager no file or folder could be opened.

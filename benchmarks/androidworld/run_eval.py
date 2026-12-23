@@ -46,6 +46,8 @@ def main(argv=None, client_factory=None, meta_extra=None) -> int:
     parser.add_argument("--console_port", type=int, default=5554)
     parser.add_argument("--adb_path", default=find_adb())
     parser.add_argument("--perform_emulator_setup", action="store_true", help="first run only")
+    parser.add_argument("--allow_unprepared_apps", action="store_true",
+                        help="run although AndroidWorld has no app snapshot to restore before an episode; noted in meta.json")
     parser.add_argument("--output_path", default=os.path.join(HERE, "runs"))
     parser.add_argument("--checkpoint_dir", default="")
     parser.add_argument("--auto_confirm", action="store_true", help="DroidPath arm: pass confirmed=true for gated steps")
@@ -68,6 +70,7 @@ def main(argv=None, client_factory=None, meta_extra=None) -> int:
     from claude_wrapper import ClaudeWrapper
     from device_guard import DeviceGuard
     from droidpath_agent import DroidPathAgent
+    from prepare_apps import packages_of, suite_apps, unprepared
     from tool_loop import PRICES, ToolLoop, load_tools
 
     if args.model not in PRICES:
@@ -86,6 +89,12 @@ def main(argv=None, client_factory=None, meta_extra=None) -> int:
         use_identical_params=False,
     )
     suite.suite_family = args.suite_family
+    unready = unprepared(guard, packages_of(suite_apps(suite)))
+    if unready and not args.allow_unprepared_apps:
+        env.close()
+        guard.close()
+        raise SystemExit(f"no app snapshot for: {', '.join(unready)}. Run `python prepare_apps.py --apps '{','.join(unready)}'` "
+                         "(free, clears the data of these apps on the emulator) or pass --allow_unprepared_apps.")
 
     if args.agent == "droidpath":
         if client_factory is None:
@@ -117,6 +126,7 @@ def main(argv=None, client_factory=None, meta_extra=None) -> int:
         "task_random_seed": args.task_random_seed,
         "auto_confirm": args.auto_confirm,
         "vision": args.vision,
+        "apps_without_snapshot": unready,
         "effort": args.effort or "model default",
         "droidpath_commit": git_sha(REPO),
         "android_world_commit": git_sha(os.path.dirname(os.path.dirname(suite_utils.__file__))),

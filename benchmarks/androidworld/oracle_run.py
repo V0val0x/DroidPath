@@ -225,6 +225,60 @@ def markor_note(p, t):
     time.sleep(1)
 
 
+def markor_merge(p, t):
+    """The note name in the goal has no extension, so the dialog's separate ".md" field is cleared."""
+    q = t.params
+    p.launch("net.gsantner.markor")
+    p.tap(content_desc=has("create a new file"))
+    markor_name(p, q["new_file_name"])
+    p.tap(text="OK")
+    p.tap(**{"class": "EditText"})
+    p.type("\n\n".join(q[f"file{i}_content"] for i in (1, 2, 3)))
+    p.tap(content_desc="Save")
+    time.sleep(1)
+
+
+def file_move(p, t):
+    q = t.params
+    p.launch("com.google.android.documentsui")
+    p.tap(content_desc="Show roots")
+    p.tap(text=has("sdk_gphone"))
+    open_folder(p, q["source_folder"])
+    for _ in range(6):
+        row = p.find(timeout=1, text=q["file_name"])
+        if row:
+            break
+        p.call("android_swipe", x1=540, y1=1900, x2=540, y2=1100)
+    else:
+        raise StepFailed(f"no file {q['file_name']}")
+    p.call("android_long_press", x=row["center_x"], y=row["center_y"])
+    p.tap(content_desc="More options")
+    p.tap(text="Move to…")
+    p.tap(content_desc="Show roots")
+    p.tap(text=has("sdk_gphone"))
+    open_folder(p, q["destination_folder"])
+    p.tap(text=lambda v: v.lower() == "move")
+    time.sleep(3)
+
+
+def open_folder(p, name):
+    found = p.call("android_explore_and_click", target=name)
+    if found.status not in ("explored_and_clicked", "arrived_via_graph"):
+        raise StepFailed(f"{name}: {found.status}")
+    if p.find(text=f"Files in {name}") is None:
+        raise StepFailed(f"the tap did not open {name}")
+
+
+def expense_delete(p, t):
+    p.launch("com.arduia.expense")
+    for row in t.params["row_objects"]:
+        p.tap(text=row.name)
+        # The goal is the user's explicit order to delete these rows, so the safety gate is confirmed here.
+        p.tap(resource_id=ends("btn_delete"), confirmed=True)
+        p.tap(text="CONFIRM", confirmed=True)
+        time.sleep(1)
+
+
 def markor_folder(p, t):
     p.launch("net.gsantner.markor")
     p.tap(content_desc=has("create a new file"))
@@ -337,8 +391,11 @@ POLICIES = {
     "ContactsAddContact": contact_add,
     "ContactsNewContactDraft": contact_draft,
     "ExpenseAddSingle": expense_add,
+    "ExpenseDeleteMultiple": expense_delete,
+    "FilesMoveFile": file_move,
     "MarkorCreateFolder": markor_folder,
     "MarkorCreateNote": markor_note,
+    "MarkorMergeNotes": markor_merge,
     "OpenAppTaskEval": open_app,
     "SimpleCalendarAddOneEvent": calendar_add,
     "SimpleSmsSend": sms_send,

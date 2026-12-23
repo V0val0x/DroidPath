@@ -114,3 +114,37 @@ def test_repeated_goal_in_a_new_episode_starts_a_new_conversation():
         agent.step("same goal")
         agent.end_episode()
     assert len(agent.loop.messages) == 2
+
+
+def texts(agent):
+    return [b["text"] for m in agent.loop.messages if m["role"] == "user" for b in m["content"] if b["type"] == "text"]
+
+
+def test_the_model_learns_its_step_budget():
+    agent, _ = make_agent(*[[tool_use(i, "android_get_ui_tree")] for i in range(7)])
+    agent.reset()
+    agent._max_steps = 7  # AndroidWorld calls set_max_steps after reset
+    for _ in range(7):
+        agent.step("g")
+    said = [t for t in texts(agent) if "turns" in t.lower()]
+    assert [t.split(",")[0] for t in said] == ["You have 7 turns", "Turns left: 5", "Turns left: 1"]
+
+
+def test_a_gate_stop_is_recorded_and_not_submitted_as_an_answer(tmp_path):
+    agent, _ = make_agent([tool_use(1, "task_complete", status="needs_confirmation", answer="please confirm")], trace_dir=str(tmp_path))
+    agent.reset()
+    result = agent.step("Delete it")
+    agent.end_episode()
+    assert result.done and result.data["final_status"] == "needs_confirmation" and agent.env.interaction_cache == ""
+    trace = json.loads((tmp_path / "episode_001.json").read_text())
+    assert trace["steps"] == 1 and trace["last_results"][0]["type"] == "tool_result"
+
+
+def test_summary_counts_failures_after_a_gate_stop():
+    import summarize
+
+    def episode(success, *statuses):
+        return {"is_successful": success, "episode_data": {"statuses": [list(s) for s in statuses]}}
+
+    made = summarize.summarise([episode(0.0, ["ok"], ["requires_confirmation"]), episode(0.0, ["ok"]), episode(1.0, ["requires_confirmation"])], 0, 0)
+    assert made["failed_at_gate"] == 1

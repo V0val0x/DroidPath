@@ -53,6 +53,8 @@ class Phone:
 
 def make_task(name, goal, start_wifi, want_wifi):
     class Task:
+        app_names = ("settings",)
+
         def __init__(self):
             self.name, self.goal = name, goal
 
@@ -72,7 +74,7 @@ def make_task(name, goal, start_wifi, want_wifi):
 def pipeline(monkeypatch, tmp_path):
     """Installs a stub android_world (suite, episode runner, checkpointer) and a stub DeviceGuard."""
     state = {"wifi": False}
-    log = {"released": 0, "clients": 0, "closed": 0}
+    log = {"released": 0, "clients": 0, "closed": 0, "snapshots": ["com.android.settings"]}
     tasks = {"SystemWifiTurnOn": make_task("SystemWifiTurnOn", "Turn wifi on.", False, True),
              "SystemWifiTurnOff": make_task("SystemWifiTurnOff", "Turn wifi off.", True, False)}
 
@@ -133,11 +135,16 @@ def pipeline(monkeypatch, tmp_path):
     env_launcher.load_and_setup_env = lambda **_: env
     env_pkg = types.ModuleType("android_world.env")
     env_pkg.env_launcher = env_launcher
+    env_pkg.adb_utils = SimpleNamespace(get_adb_activity=lambda app: f"com.android.{app}/.Main",
+                                        extract_package_name=lambda activity: activity.split("/")[0])
     m3a = types.ModuleType("android_world.agents.m3a")
 
     class Guard:
         def __init__(self, serial, adb=None):
             self.adb = adb
+
+        def shell(self, command, timeout=30):
+            return "\n".join(log["snapshots"])
 
         def make_client(self, binary, jar, **_):
             log["clients"] += 1
@@ -206,6 +213,39 @@ def test_outage_stops_after_three_failed_episodes(pipeline, capsys):
     out = capsys.readouterr().out
     assert "three episodes in a row" in out and "DRY RUN CHECK ok" in out
     assert len(episodes(pipeline)) == 2 and pipeline.log["released"] == 3  # the third one raised SystemExit before being recorded
+
+
+def test_a_run_without_app_snapshots_stops_before_any_model_call(pipeline):
+    import run_eval
+
+    pipeline.log["snapshots"] = []
+    args = ["--agent", "droidpath", "--model", dry_run.MODEL, "--checkpoint_dir", pipeline.out, "--droidpath_binary", "x"]
+    with pytest.raises(SystemExit, match="no app snapshot for: settings"):
+        run_eval.main(args, client_factory=lambda: pytest.fail("no client may be made"))
+    fake = dry_run.FakeAnthropic()
+    assert run_eval.main([*args, "--allow_unprepared_apps"], client_factory=lambda: fake) == 0
+    assert json.load(open(os.path.join(pipeline.out, "meta.json"), encoding="utf-8"))["apps_without_snapshot"] == ["settings"]
+
+
+def test_app_setup_is_tried_again_and_reports_the_last_error(monkeypatch):
+    import prepare_apps
+
+    saved, resets, outcomes = [], [], [ValueError("slow start"), None]
+    utils = types.ModuleType("android_world.utils")
+    utils.app_snapshot = SimpleNamespace(save_snapshot=lambda name, controller: saved.append(name))
+    monkeypatch.setitem(sys.modules, "android_world.utils", utils)
+
+    def setup(env):
+        outcome = outcomes.pop(0)
+        if outcome:
+            raise outcome
+
+    app = SimpleNamespace(app_name="vlc", package_name=lambda: "org.videolan.vlc", setup=setup)
+    guard = SimpleNamespace(shell=resets.append)
+    env = SimpleNamespace(controller=SimpleNamespace(refresh_env=lambda: None))
+    assert prepare_apps.prepare(app, env, guard) == "" and saved == ["vlc"] and len(resets) == 2
+    outcomes[:] = [ValueError("still broken")] * 3
+    assert "still broken" in prepare_apps.prepare(app, env, guard) and saved == ["vlc"]
 
 
 def test_check_reports_a_broken_promise(pipeline, capsys):

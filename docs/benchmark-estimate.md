@@ -168,8 +168,8 @@ Setup: DroidPath arm only, claude-sonnet-5-5, safety gate on, no vision, default
 | SimpleCalendarAddRepeatingEvent (calendar) | pass | 14 | |
 | SportsTrackerTotalDistanceForCategoryOverInterval (retrieval, OpenTracks) | pass | 20 | |
 | ExpenseDeleteMultiple (deletion) | fail | 5 | **Safety gate.** The destructive tap on the delete button returned `requires_confirmation`; the model, which cannot confirm with the gate on, ended with "infeasible". The task itself asks for the deletion. Expected with the gate on; the arm with `--auto_confirm` was not run. |
-| FilesMoveFile (file manager) | fail | 20 | **Agent, probably the step limit.** The episode ran 20 model turns and ended while still tapping through the documents UI. Not confirmed. |
-| MarkorMergeNotes (Markor) | fail | 14 | **Agent.** The model declared "complete", the checker did not accept the result. Content not inspected. |
+| FilesMoveFile (file manager) | fail | 20 | **Tool fault, then the step limit.** DroidPath's taps had no effect on the file list, so the folder never opened. See the root causes below. |
+| MarkorMergeNotes (Markor) | fail | 14 | **Agent.** The merged text was right, but the note was saved as `mIObBbo4.md`; the goal names it `mIObBbo4`. See the root causes below. |
 | VlcCreatePlaylist (VLC) | not counted | | **Infrastructure.** VLC's database folder `/data/data/org.videolan.vlc/app_db` does not exist on this emulator image, so the task could not be initialised (AndroidWorld logged the exception and skipped it). Excluded. |
 
 Result: **4 of 7 valid episodes passed**; with one episode per template this is a probe, not a rate (95% interval roughly 25 to 84%). Estimated spend: **$0.62** for the whole probe, about $0.09 per valid episode, more than the easy templates ($0.04) as expected from the longer episodes. No episode was rerun.
@@ -178,7 +178,14 @@ What this suggests, with low confidence:
 
 - The 92.6% on the easy 18 does not carry over. On harder templates, expect roughly half passing, with losses from the confirmation gate (deletions), the step limit and wrong final states.
 - The gate costs successes on tasks that ask for destructive steps. Report gate-on and `--auto_confirm` numbers separately, as the harness protocol says.
-- Nothing here points at the tools or the screen tree as the first cause of failure; two of three failures are the gate and an unfinished long episode.
+- One of the three failures was a DroidPath fault (see below), one the gate, one the agent.
+
+Root causes, found afterwards from the traces and with scripts on the emulator (no model, no cost):
+
+- **FilesMoveFile.** AndroidWorld allows 10 steps per point of complexity, here 20, and the episode used all 20. Every tap on a folder left the screen unchanged, because the daemon sent touches without the finger tool type and the file manager's list ignores those. The same scripted steps fail with the old daemon and pass AndroidWorld's checker with the fixed one.
+- **MarkorMergeNotes.** Markor's dialog has a separate extension field that holds `.md`; the model left it. The checker looks for the exact name. A script that clears the field passes, the same script with `.md` fails. The model also lost 4 turns because it sent a tap together with the typing, and the keyboard had moved the button; the harness now holds such a tap back. `android_type_text` could not empty a field either; it can now.
+- **ExpenseDeleteMultiple.** The gate blocked the tap on `btn_delete`. Its message told the model to ask the user in chat, which a benchmark run does not have. The gate stays on; the harness now says that nobody can approve and records the episode as `needs_confirmation`. It still counts as a failure.
+- **VlcCreatePlaylist.** VLC had never been opened on this emulator, because `monkey` aborts on images without hardware keys. No app had the snapshot that AndroidWorld restores before an episode, so earlier runs here, this probe included, started from the state the previous episode left behind. `prepare_apps.py` repairs both; both VLC templates now initialise. No model has run on them yet.
 
 Estimate for the full 116-template suite (3 parameter sets each, 348 episodes), as a judgment from 54 easy and 7 harder episodes plus the published context:
 

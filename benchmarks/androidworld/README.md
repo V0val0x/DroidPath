@@ -32,7 +32,34 @@ Emulator mode needs the setup below (emulator on `emulator-5554`, built `droidpa
 1. Follow the AndroidWorld README: AVD `AndroidWorldAvd` (Pixel 6, API 33), started with `-no-snapshot -grpc 8554`.
 2. Python 3.11; install `android_world`, then `pip install anthropic` and the SDK from `packages/droidpath-sdk-python`.
 3. Build `droidpath-mcp` (release) and `android-daemon/build/dist/android-daemon.jar`.
-4. First run only: `run_eval.py --perform_emulator_setup`.
+4. First run only: `run_eval.py --perform_emulator_setup`. It downloads and installs the apps.
+5. Check the result, because AndroidWorld only logs a setup step that failed:
+
+```bash
+python prepare_apps.py --check
+```
+
+```bash
+python prepare_apps.py
+```
+
+The second command repeats AndroidWorld's own setup for every installed app that has no snapshot. It is free, needs no model, and clears the data of those apps on the emulator. It leaves out `osmand`, whose setup downloads maps; name it with `--apps osmand` to include it. Run one copy at a time: two of them fight over the screen.
+
+AndroidWorld's setup expects every first-run dialog. On an emulator where a dialog was already answered, the app is reported as `FAILED ... Target text "..." not found` although it works. Open the app, check that its main screen appears without a dialog, then save that state:
+
+```bash
+python prepare_apps.py --apps contacts --as_is
+```
+
+### `/data/data/org.videolan.vlc/app_db does not exist`
+
+VLC creates its database on its first start from the launcher. AndroidWorld does that with `monkey`, which aborts with exit code 251 (`SYS_KEYS has no physical keys`) on emulator images without hardware keys, so VLC is installed but was never opened. The adb shim in `common/device_guard.py` now adds `--pct-syskeys 0`. On an emulator set up before that change, run this once:
+
+```bash
+python prepare_apps.py --apps vlc
+```
+
+`run_eval.py` stops before the first model call when an app of the chosen tasks has no snapshot. `--allow_unprepared_apps` overrides that; `meta.json` lists the apps under `apps_without_snapshot`.
 
 ## Commands
 
@@ -56,7 +83,9 @@ python summarize.py --strict runs/<droidpath-run> runs/<m3a-run>
 - **Grading after the daemon.** DroidPath's UiAutomation daemon suspends other accessibility services. After it stops, AndroidWorld's forwarder returns an empty screen *without an error*, so every checker that reads the screen scores 0. `release_for_grading` reconnects it, restores the Wi-Fi state that the reconnect changes, and fails loudly if the screen is still empty.
 - **No shared memory.** Each episode starts with an empty navigation graph.
 - **Append-only history.** Current models reject or ignore their own thinking blocks if earlier messages change, so old trees are not cut out. Prompt caching covers the repeated part.
-- **Safety gate.** The model's own `confirmed=true` is removed unless `--auto_confirm` is set.
+- **Safety gate.** The model's own `confirmed=true` is removed unless `--auto_confirm` is set. With the gate on, a blocked step tells the model that nobody can approve it during the run: it finishes what is not blocked and ends with status `needs_confirmation`. The episode still counts as a failure; `summarize.py` shows how many failures followed a gate stop.
+- **Step budget.** One model turn is one step, and AndroidWorld allows 10 steps per point of task complexity (`FilesMoveFile`: 20). An episode that reaches the limit fails even if the phone is in the right state, so the model is told the limit at the start and when 5 turns and 1 turn are left. M3A does not pass the limit on to its model; mention this next to a comparison. Traces hold `steps`, `max_steps` and the results of the last turn.
+- **Stale coordinates.** The model may send several calls in one turn. When an earlier one moves the target of a later tap (typing opens the keyboard and the dialog jumps), the tap is not sent and the model gets the new position.
 
 ## Protocol (fixed before looking at results)
 
@@ -65,4 +94,4 @@ python summarize.py --strict runs/<droidpath-run> runs/<m3a-run>
 - Publish the `--strict` number: episodes lost to exceptions count as failures. Rerun an episode only for a fault of the emulator, and say how many were rerun.
 - About 6 templates need pixels (list in RESULTS_2026-12-08.md). They stay in the total; a tree-only subtotal may be shown next to it.
 - Keep `meta.json` and the traces of every published run.
-- Do not tune the prompt on the tasks being reported. Use a different seed for development.
+- Do not tune the prompt on the tasks being reported. Use a different seed for development. The 8 templates of the 2026-12-23 probe (seed 30) were used to find faults in the tools and the harness, so a later run on them is not independent evidence.
