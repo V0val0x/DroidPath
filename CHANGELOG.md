@@ -38,6 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Explore auto-scroll:** swipe coordinates are computed in 64-bit and clamped, so extreme bounds from the daemon cannot overflow `i32`.
 - **A momentary blank window reported as a secure screen:** between two windows an app has no accessibility root for a moment. Actions, `include_screen` and `android_get_ui_tree` now wait up to 3 s for it to pass, as `android_wait_for` did; a screen that stays blank and a biometric prompt are reported as before, and input to them is still refused.
 - **Protected screens in `format: "compact"`:** the text starts with `secure_screen_active` instead of falling back to a JSON tree without a word about it, and results that carry no `screen` for this reason say `secure_screen: true`.
+- **Screen read while the next page is still loading:** a keyboard or a bare status bar no longer counts as a loaded page, so the longer quiet period applies.
 
 ### Security
 - **Saved routes never repeat a publish tap:** `Post`, `Post now`, `Publish` and similar whole labels stop a route with `requires_confirmation`, including routes saved earlier. Direct taps keep their rules.
