@@ -90,7 +90,15 @@ mod tests {
             state_before: None,
             state_after: None,
             top_labels: vec!["LABEL_MUST_NOT_APPEAR".into()],
+            status: None,
         }
+    }
+
+    #[test]
+    fn recorded_status_counts_when_the_preview_is_cut() {
+        let mut e = ev(1, "t", false, "{\"blocked_action\":\"Pay\",\"scr");
+        e.status = Some("requires_confirmation".into());
+        assert_eq!(audit_status(&e), "requires_confirmation");
     }
 
     #[test]

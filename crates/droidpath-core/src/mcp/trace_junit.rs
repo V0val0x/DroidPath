@@ -31,6 +31,9 @@ pub fn escape_xml(s: &str) -> String {
 }
 
 pub(crate) fn skip_status(e: &TraceEvent) -> Option<&'static str> {
+    if let Some(status) = &e.status {
+        return SKIP_STATUSES.iter().copied().find(|s| s == status);
+    }
     let preview = e.result_preview.trim();
     // Prefer the JSON `status` field; the preview may be cut, so also accept the
     // compact `"status":"<word>"` form (optional spaces). A bare word only counts
@@ -126,6 +129,7 @@ mod tests {
             state_before: None,
             state_after: None,
             top_labels: vec!["LABEL_MUST_NOT_APPEAR".into()],
+            status: None,
         }
     }
 

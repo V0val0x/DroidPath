@@ -50,6 +50,10 @@ pub struct TraceEvent {
     pub state_after: Option<String>,
     #[serde(default)]
     pub top_labels: Vec<String>,
+    /// The `status` of a JSON result. The preview may be cut before that field,
+    /// and then a reader could not tell a blocked or failed call from a good one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
 }
 
 pub struct TraceWriter {
@@ -296,6 +300,20 @@ pub fn preview(text: &str) -> String {
         .chars()
         .take(PREVIEW_MAX_CHARS)
         .collect()
+}
+
+/// The `status` word of a tool result. Anything that is not a plain word such as
+/// `needs_selection` is left out, so no screen text gets into the trace this way.
+pub fn result_status(text: &str) -> Option<String> {
+    let status = match serde_json::from_str::<Value>(text) {
+        Ok(value) => value.get("status")?.as_str()?.to_string(),
+        Err(_) if text.starts_with("secure_screen_active") => "secure_screen_active".to_string(),
+        Err(_) => return None,
+    };
+    let is_word = !status.is_empty()
+        && status.len() <= 40
+        && status.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
+    is_word.then_some(status)
 }
 
 pub(crate) fn hash_hex(hash: u64) -> String {

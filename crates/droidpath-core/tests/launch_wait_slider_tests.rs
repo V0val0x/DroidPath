@@ -383,6 +383,7 @@ async fn launch_app_hazard_gate_passes_once_confirmed() {
 
     let mut call = Map::new();
     call.insert("package".into(), json!("com.pay.app"));
+    call.insert("first_page".into(), json!(true));
     let blocked = core.execute_tool("android_launch_app", &call).await;
     assert_eq!(
         status(&blocked.text),
@@ -410,7 +411,7 @@ async fn launch_app_hazard_gate_passes_once_confirmed() {
 
 /// A stand-in adb whose notification shade covers every app until it is collapsed.
 #[cfg(unix)]
-async fn launch_with_focus(covering: &str) -> (Value, String) {
+async fn launch_with_focus(covering: &str, first_page: Option<bool>) -> (Value, String) {
     use std::os::unix::fs::PermissionsExt;
     let dir = std::env::temp_dir().join(format!("droidpath_shade_{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -440,6 +441,9 @@ async fn launch_with_focus(covering: &str) -> (Value, String) {
     let mut call = Map::new();
     call.insert("device_serial".into(), json!("fake-1"));
     call.insert("package".into(), json!("com.notes"));
+    if let Some(value) = first_page {
+        call.insert("first_page".into(), json!(value));
+    }
     let result = core.execute_tool("android_launch_app", &call).await;
     assert!(!result.is_error, "{}", result.text);
     let calls = std::fs::read_to_string(&log).unwrap();
@@ -450,7 +454,7 @@ async fn launch_with_focus(covering: &str) -> (Value, String) {
 #[cfg(unix)]
 #[tokio::test]
 async fn launch_app_closes_a_notification_shade_that_covers_the_app() {
-    let (payload, calls) = launch_with_focus("NotificationShade").await;
+    let (payload, calls) = launch_with_focus("NotificationShade", None).await;
     assert_eq!(payload["foreground_confirmed"], json!(true), "{payload}");
     assert_eq!(calls.matches("statusbar collapse").count(), 1, "{calls}");
 }
@@ -458,7 +462,17 @@ async fn launch_app_closes_a_notification_shade_that_covers_the_app() {
 #[cfg(unix)]
 #[tokio::test]
 async fn launch_app_leaves_other_windows_alone() {
-    let (payload, calls) = launch_with_focus("com.other/com.other.Dialog").await;
+    let (payload, calls) = launch_with_focus("com.other/com.other.Dialog", None).await;
     assert_eq!(payload["foreground_confirmed"], json!(false), "{payload}");
     assert!(!calls.contains("statusbar"), "{calls}");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn launch_app_closes_open_pages_only_when_asked() {
+    for (asked, expected) in [(None, false), (Some(false), false), (Some(true), true)] {
+        let (_, calls) = launch_with_focus("com.other/com.other.Dialog", asked).await;
+        assert_eq!(calls.contains("--activity-clear-task"), expected, "{calls}");
+        assert!(!calls.contains("force-stop"), "{calls}");
+    }
 }

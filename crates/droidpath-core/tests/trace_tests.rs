@@ -403,6 +403,7 @@ fn sample_event(seq: u64, tool: &str, result: &str) -> TraceEvent {
         state_before: Some("aaaa".into()),
         state_after: Some("bbbb".into()),
         top_labels: vec!["Settings".into()],
+        status: None,
     }
 }
 
@@ -800,6 +801,7 @@ fn test_trace_audit_json_validates_against_schema() {
         state_before: None,
         state_after: None,
         top_labels: vec![],
+        status: None,
     };
     let events = [
         mk(1, false, "ok"),
@@ -849,4 +851,20 @@ fn test_trace_audit_json_validates_against_schema() {
             "validator accepted {bad}"
         );
     }
+}
+
+#[test]
+fn test_trace_result_status_is_a_plain_word_only() {
+    use droidpath_core::mcp::trace::result_status;
+    let long = format!(
+        r#"{{"candidates":"{}","status":"needs_selection"}}"#,
+        "x".repeat(5000)
+    );
+    assert_eq!(result_status(&long).as_deref(), Some("needs_selection"));
+    assert_eq!(
+        result_status("secure_screen_active\nUnlock the phone").as_deref(),
+        Some("secure_screen_active")
+    );
+    assert_eq!(result_status(r#"{"status":"Dear Ada, hello"}"#), None);
+    assert_eq!(result_status("Tapped at (1, 2)."), None);
 }

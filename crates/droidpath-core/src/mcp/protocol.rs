@@ -728,6 +728,11 @@ impl DroidPathMcpServerCore {
                             "default": false,
                             "description": "Set true only after the user explicitly approved launching a hazardous package."
                         },
+                        "first_page": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Open the app on its first page instead of the page it was left on. Closes its open pages, so unsaved input there is lost. Default: false."
+                        },
                         "include_screen": screen_prop,
                         "device_serial": serial_prop
                     },
@@ -987,6 +992,7 @@ impl DroidPathMcpServerCore {
                 state_before,
                 state_after,
                 top_labels,
+                status: super::trace::result_status(&result.text),
             })
             .await;
         result
@@ -2743,22 +2749,16 @@ impl DroidPathMcpServerCore {
                         true,
                     ));
                 }
+                // Inner classes such as `Shell$HomeActivity` reach the device shell.
+                let quoted = DroidPathAdbRunner::shell_quote(&component);
+                let mut start = vec!["-s", &serial, "shell", "am", "start", "-W"];
+                if get_bool("first_page").unwrap_or(false) {
+                    start.push("--activity-clear-task");
+                }
+                start.extend(["-n", &quoted]);
                 let output = self
                     .adb_runner
-                    .execute(
-                        &[
-                            "-s",
-                            &serial,
-                            "shell",
-                            "am",
-                            "start",
-                            "-W",
-                            "-n",
-                            // Inner classes such as `Shell$HomeActivity` reach the device shell.
-                            &DroidPathAdbRunner::shell_quote(&component),
-                        ],
-                        10.0,
-                    )
+                    .execute(&start, 10.0)
                     .await
                     .map_err(|e| e.to_string())?;
                 if output.contains("Error") && !output.contains("Warning") {

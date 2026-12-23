@@ -460,6 +460,11 @@
             "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
             "type": "string"
           },
+          "first_page": {
+            "default": false,
+            "description": "Open the app on its first page instead of the page it was left on. Closes its open pages, so unsaved input there is lost. Default: false.",
+            "type": "boolean"
+          },
           "include_screen": {
             "default": false,
             "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
