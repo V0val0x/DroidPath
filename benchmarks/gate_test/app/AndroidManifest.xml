@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- debuggable, so that the test can look at the app's own marker file with run-as. No permissions. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.droidpath.gatetest"
+    android:versionCode="1" android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+  <application android:label="Gate Test" android:debuggable="true" android:allowBackup="false"
+      android:icon="@android:drawable/sym_def_app_icon" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+    <activity android:name=".MainActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
