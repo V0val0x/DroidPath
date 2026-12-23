@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Clearing a field:** `android_type_text` with an empty `text` empties the focused field. It needs the on-device daemon; without it the tool returns an error, because adb can only insert.
 - **Verified recipes (Python SDK prototype):** `recipe_from_trace`, `run_recipe`, `Recipe` and `Postcondition` compile a successful trace into a model-free replay with postconditions, a one-shot fallback and an audit list. Traces with a confirmation or secure-screen stop are refused, and `confirmed` is never stored or sent. Not validated on a real device.
 - **`include_screen` on acting tools:** the result carries the new screen, so an agent needs no separate `android_get_ui_tree` call after each action.
 - **`format: "compact"` on `android_get_ui_tree`:** one text line per element instead of JSON, about 8 times smaller on 14 measured app screens. Text inside a pressable row is joined to the row, and field, switch and focus states are shown.

@@ -46,8 +46,10 @@ class CommandParserTest {
     }
 
     @Test
-    fun rejectsEmptyText() {
-        val cmd = CommandParser.parseLine("""{"cmd":"type_text","id":1,"text":""}""")
+    fun emptyTextClearsTheFieldButCannotBeAppended() {
+        val clear = CommandParser.parseLine("""{"cmd":"type_text","id":1,"text":""}""")
+        assertEquals("", assertIs<InboundCommand.TypeText>(clear).text)
+        val cmd = CommandParser.parseLine("""{"cmd":"type_text","id":1,"text":"","append":true}""")
         val unknown = assertIs<InboundCommand.Unknown>(cmd)
         assertEquals("empty_text", unknown.reason)
         assertEquals("type_text", unknown.cmd)

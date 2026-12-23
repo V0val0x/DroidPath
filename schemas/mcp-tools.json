@@ -354,7 +354,7 @@
         "readOnlyHint": false,
         "title": "Type Text into Focused Android Field"
       },
-      "description": "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward. The text replaces what the field holds; append=true keeps it and adds to its end. The result tells which happened: when the field refuses direct input, adb inserts at the cursor instead. Records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails. With press_enter it stops with requires_confirmation, typing nothing, while a hazardous button (Send, Pay) is on screen, unless confirmed=true. Stops with secure_screen_active on FLAG_SECURE screens.",
+      "description": "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward. The text replaces what the field holds; append=true keeps it and adds to its end, and an empty text clears the field. The result tells which happened: when the field refuses direct input, adb inserts at the cursor instead. Records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if dispatch fails. With press_enter it stops with requires_confirmation, typing nothing, while a hazardous button (Send, Pay) is on screen, unless confirmed=true. Stops with secure_screen_active on FLAG_SECURE screens.",
       "inputSchema": {
         "properties": {
           "append": {
@@ -387,8 +387,7 @@
             "type": "boolean"
           },
           "text": {
-            "description": "Non-empty ASCII or Unicode string to type into the currently focused field.",
-            "minLength": 1,
+            "description": "ASCII or Unicode string to type into the currently focused field. An empty string clears the field.",
             "type": "string"
           },
           "timing_seed": {

@@ -246,9 +246,9 @@ impl WireCodec for NdjsonWireCodec {
                 press_enter,
                 append,
             } => {
-                if text.is_empty() {
+                if text.is_empty() && append {
                     return Err(WireCodecError::InvalidInputParameter(
-                        "type_text text is empty".to_string(),
+                        "type_text has no text to append".to_string(),
                     ));
                 }
                 if text.chars().count() > MAX_TYPE_TEXT_CHARS {

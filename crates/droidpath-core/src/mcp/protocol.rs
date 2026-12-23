@@ -619,14 +619,13 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_type_text",
-                description: "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward. The text replaces what the field holds; append=true keeps it and adds to its end. The result tells which happened: when the field refuses direct input, adb inserts at the cursor instead. Records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if text is empty or dispatch fails. With press_enter it stops with requires_confirmation, typing nothing, while a hazardous button (Send, Pay) is on screen, unless confirmed=true. Stops with secure_screen_active on FLAG_SECURE screens.",
+                description: "Types ASCII or Unicode text into the currently focused Android input field on the first connected ADB device (or device_serial), optionally sending ENTER afterward. The text replaces what the field holds; append=true keeps it and adds to its end, and an empty text clears the field. The result tells which happened: when the field refuses direct input, adb inserts at the cursor instead. Records the input action in the navigation graph. Works over a relay: the on-device daemon inserts the text with ACTION_SET_TEXT, with an adb fallback on a USB-connected host. Focus the field first with android_tap_element or android_explore_and_click if no cursor is active; use android_keyevent instead for navigation or hardware keys. Blocks until text entry completes and returns the typed character count, or an error if dispatch fails. With press_enter it stops with requires_confirmation, typing nothing, while a hazardous button (Send, Pay) is on screen, unless confirmed=true. Stops with secure_screen_active on FLAG_SECURE screens.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
                         "text": {
                             "type": "string",
-                            "minLength": 1,
-                            "description": "Non-empty ASCII or Unicode string to type into the currently focused field."
+                            "description": "ASCII or Unicode string to type into the currently focused field. An empty string clears the field."
                         },
                         "press_enter": {
                             "type": "boolean",
@@ -2387,9 +2386,16 @@ impl DroidPathMcpServerCore {
             }
 
             "android_type_text" => {
-                let Some(text) = get_str("text").filter(|s| !s.is_empty()) else {
+                let Some(text) = get_str("text") else {
                     return Ok(McpToolResult::text("Missing 'text' parameter.", true));
                 };
+                let append = get_bool("append").unwrap_or(false);
+                if text.is_empty() && append {
+                    return Ok(McpToolResult::text(
+                        "Empty text clears the field, so it cannot be combined with append.",
+                        true,
+                    ));
+                }
                 let press_enter = get_bool("press_enter").unwrap_or(false);
                 let serial = self.resolve_serial(get_serial()).await?;
                 self.manager.ensure_started(Some(&serial), false).await;
@@ -2413,9 +2419,8 @@ impl DroidPathMcpServerCore {
                 self.manager
                     .record_action(AttributedUIAction::type_text(text, press_enter))
                     .await;
-                let append = get_bool("append").unwrap_or(false);
                 let executor = self.manager.action_executor();
-                let typed = match natural.as_mut() {
+                let typed = match natural.as_mut().filter(|_| !text.is_empty()) {
                     Some(timing) => {
                         let plan = timing.typing_plan(text);
                         executor
@@ -2429,6 +2434,15 @@ impl DroidPathMcpServerCore {
                     }
                 }
                 .map_err(|e| e.to_string())?;
+                if text.is_empty() {
+                    return Ok(McpToolResult::text(
+                        format!(
+                            "Cleared the field's text{}.",
+                            if press_enter { " and sent ENTER" } else { "" }
+                        ),
+                        false,
+                    ));
+                }
                 Ok(McpToolResult::text(
                     format!(
                         "Typed {} characters{}{}.{timing_note}",

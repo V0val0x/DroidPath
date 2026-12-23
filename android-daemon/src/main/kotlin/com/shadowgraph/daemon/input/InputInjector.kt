@@ -486,7 +486,7 @@ object InputInjector {
 
     /**
      * Types [text] into the focused editable node with `ACTION_SET_TEXT`, which replaces
-     * what the field holds. With [append] the old text is kept in front of the new one.
+     * what the field holds; an empty [text] clears it. With [append] the old text is kept in front of the new one.
      *
      * This needs no shell and no adb: the daemon already holds a
      * [UiAutomation] connection. The text is never echoed in errors or logs.
@@ -498,7 +498,7 @@ object InputInjector {
         append: Boolean = false
     ): InputExecutionResult {
         val startNs = System.nanoTime()
-        if (text.isEmpty()) {
+        if (text.isEmpty() && append) {
             return InputExecutionResult(ok = false, error = "empty_text", elapsedMs = elapsedMs(startNs))
         }
         // A cached tree can still report the field that had the focus before the last tap.

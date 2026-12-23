@@ -399,6 +399,29 @@ async fn type_text_natural_sends_growing_prefixes_while_the_default_sends_once()
 }
 
 #[tokio::test]
+async fn an_empty_text_clears_the_field_and_cannot_be_appended() {
+    let daemon = spawn_fake_daemon(DaemonOptions::default()).await;
+    let (_manager, core) = setup(&daemon).await;
+    let mut args = base_args();
+    let missing = core.execute_tool("android_type_text", &args).await;
+    assert!(missing.is_error, "{}", missing.text);
+
+    args.insert("text".into(), json!(""));
+    args.insert("natural_timing".into(), json!(true));
+    let result = core.execute_tool("android_type_text", &args).await;
+    assert!(!result.is_error, "{}", result.text);
+    assert!(result.text.contains("Cleared"), "{}", result.text);
+    let typed = daemon.commands_named("type_text");
+    assert_eq!(typed.len(), 1);
+    assert_eq!(typed[0]["text"], "");
+
+    args.insert("append".into(), json!(true));
+    let result = core.execute_tool("android_type_text", &args).await;
+    assert!(result.is_error, "{}", result.text);
+    assert_eq!(daemon.commands_named("type_text").len(), 1);
+}
+
+#[tokio::test]
 async fn get_ui_tree_keeps_the_array_shape_and_adds_marked_vision_only_when_asked() {
     let daemon = spawn_fake_daemon(DaemonOptions {
         capabilities: vec!["input", "hybrid_vision"],
