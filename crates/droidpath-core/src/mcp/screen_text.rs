@@ -15,16 +15,21 @@ const MAX_LABEL: usize = 300;
 /// Lines of the form `x,y Class "label" #resource_id [flags]`.
 pub fn render(index: &ShadowTreeIndex) -> String {
     let nodes = &index.ordered_nodes;
-    let height = nodes.iter().filter_map(rect).map(|r| r.max_y).max();
-    let height = height.unwrap_or(0);
+    // With a dialog open the tree ends at its lower edge, but the status bar
+    // spans the width: whichever side gives the larger strip is right.
+    let edge = |side: fn(BoundsRect) -> i32| nodes.iter().filter_map(rect).map(side).max();
+    let height = edge(|r| r.max_y).unwrap_or(0);
+    let width = edge(|r| r.max_x).unwrap_or(0);
+    let strip = (height / 14).max(height.min(width) / 8);
     let mut lines = vec![format!("app: {}", index.active_package)];
     let mut keyboard = false;
 
     let mut used: Vec<&ShadowUINode> = Vec::new();
     for node in nodes {
-        if node.package_name.contains("inputmethod") {
+        // A keyboard's own settings page is a page like any other.
+        if node.package_name.contains("inputmethod") && node.package_name != index.active_package {
             keyboard = true;
-        } else if !is_status_bar(node, &index.active_package, height) {
+        } else if !is_status_bar(node, &index.active_package, strip) {
             used.push(node);
         }
     }
@@ -144,10 +149,10 @@ fn is_control(node: &ShadowUINode) -> bool {
 
 /// The thin strip at the top of the screen. An open notification shade or a
 /// system dialog is larger and stays visible.
-fn is_status_bar(node: &ShadowUINode, active: &str, height: i32) -> bool {
+fn is_status_bar(node: &ShadowUINode, active: &str, strip: i32) -> bool {
     node.package_name == SYSTEM_UI
         && (active != SYSTEM_UI || !node.clickable)
-        && rect(node).is_some_and(|r| r.max_y <= height / 14)
+        && rect(node).is_some_and(|r| r.max_y <= strip)
 }
 
 fn pressable_ancestor(index: &ShadowTreeIndex, node: &ShadowUINode) -> Option<i64> {
@@ -250,6 +255,31 @@ mod tests {
             "app: com.app\n\
              500,300 EditText \"Name\" [tap,edit,focused,disabled]\n\
              keyboard: open"
+        );
+    }
+
+    #[test]
+    fn a_keyboard_settings_page_is_shown() {
+        let ime = "com.google.android.inputmethod.latin";
+        let mut row = node(1, None, "TextView", "Theme", "[0,200][1000,400]");
+        row.package_name = ime.into();
+        row.clickable = true;
+        assert_eq!(
+            render(&ShadowTreeIndex::new(1, 0, ime, 1, vec![row])),
+            format!("app: {ime}\n500,300 TextView \"Theme\" [tap]")
+        );
+    }
+
+    #[test]
+    fn the_status_bar_is_left_out_behind_a_dialog_too() {
+        // 1080 x 2400 device, the dialog ends at 1500.
+        let mut clock = node(1, None, "TextView", "15:34", "[0,0][1080,128]");
+        clock.package_name = SYSTEM_UI.into();
+        let mut ok = node(2, None, "Button", "OK", "[600,1300][900,1500]");
+        ok.clickable = true;
+        assert_eq!(
+            text(vec![clock, ok]),
+            "app: com.app\n750,1400 Button \"OK\" [tap]"
         );
     }
 
