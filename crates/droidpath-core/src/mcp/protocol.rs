@@ -29,6 +29,22 @@ const SECURE_SCREEN_NOTE: &str = "secure_screen_active: a protected screen is op
 /// it is reported as a secure screen. Biometric prompts stop at once.
 const SECURE_SCREEN_WAIT_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
 
+/// Words that name a field whose content must not be kept.
+const PROTECTED_FIELD_MARKERS: [&str; 12] = [
+    "password",
+    "passwd",
+    "passcode",
+    "pin_input",
+    "pininput",
+    "pin code",
+    "cvv",
+    "cvc",
+    "security_code",
+    "security code",
+    "парол",
+    "пин-код",
+];
+
 /// DPAD_CENTER, SPACE, ENTER and NUMPAD_ENTER activate a button or submit a form.
 const SUBMIT_KEYS: [&str; 4] = ["23", "62", "66", "160"];
 
@@ -1381,6 +1397,25 @@ impl DroidPathMcpServerCore {
             .or_else(|| Self::hazard_stop(action, &node.content_desc, "", confirmed))
     }
 
+    /// Whether the focused field takes a password, a PIN or a card code. The
+    /// daemon masks entered text as `***`; an empty field still shows its hint.
+    async fn protected_field_has_focus(&self) -> bool {
+        let Some(index) = self.manager.bridge.dom_state.current_index().await else {
+            return false;
+        };
+        index
+            .ordered_nodes
+            .iter()
+            .filter(|n| n.focused && n.editable)
+            .any(|n| {
+                let named = [&n.resource_id, &n.text, &n.content_desc].map(|s| s.to_lowercase());
+                n.text == "***"
+                    || PROTECTED_FIELD_MARKERS
+                        .iter()
+                        .any(|marker| named.iter().any(|name| name.contains(marker)))
+            })
+    }
+
     /// ENTER and its kin can press the default button of a form or a chat, so
     /// they stop while a hazardous button (Send, Pay) is on screen.
     async fn submit_key_stop(&self, action: &str, confirmed: bool) -> Option<McpToolResult> {
@@ -2449,9 +2484,18 @@ impl DroidPathMcpServerCore {
                         return Ok(stop);
                     }
                 }
-                self.manager
-                    .record_action(AttributedUIAction::type_text(text, press_enter))
-                    .await;
+                if self.protected_field_has_focus().await {
+                    // The saved graph keeps typed text: never a password.
+                    self.manager
+                        .bridge
+                        .graph_engine
+                        .discard_pending_action()
+                        .await;
+                } else {
+                    self.manager
+                        .record_action(AttributedUIAction::type_text(text, press_enter))
+                        .await;
+                }
                 let append = get_bool("append").unwrap_or(false);
                 let executor = self.manager.action_executor();
                 let typed = match natural.as_mut() {

@@ -1091,3 +1091,45 @@ async fn the_search_waits_for_a_list_that_scrolls_late() {
     );
     assert_eq!(daemon.commands_named("swipe").len(), 1);
 }
+
+#[tokio::test]
+async fn a_typed_password_never_reaches_the_saved_graph() {
+    let screen = |label: &str| {
+        nodes_json(
+            &[row_json(label, "[100,200][900,300]", true, "app:id/field")
+                .replace("\"editable\":false", "\"editable\":true")
+                .replace("\"focused\":false", "\"focused\":true")],
+        )
+    };
+    let next = nodes_json(&[
+        row_json("Welcome", "[100,200][900,300]", true, "app:id/welcome"),
+        row_json("Inbox", "[100,400][900,500]", true, "app:id/inbox"),
+    ]);
+    // The ordinary field shows that the text would be found if it were kept.
+    for (label, kept) in [("Title", true), ("Password", false), ("Пароль", false)] {
+        let daemon = spawn_fake_daemon(DaemonOptions {
+            nodes: screen(label),
+            after_touch: Some((Duration::ZERO, next.clone())),
+            ..DaemonOptions::default()
+        })
+        .await;
+        let (manager, core) = setup(&daemon).await;
+        let mut args = base_args();
+        args.insert("text".into(), json!("correct horse"));
+        let result = core.execute_tool("android_type_text", &args).await;
+        assert!(result.text.starts_with("Typed"), "{}", result.text);
+        // The next screen arrives; a direct swipe records no action of its own.
+        manager
+            .bridge
+            .client
+            .inject_swipe(500, 900, 500, 100, 100, 0)
+            .await
+            .unwrap();
+        manager.bridge.client.request_snapshot().await.unwrap();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        manager.flush_persisted_graph().await;
+        let saved = std::fs::read_to_string(manager.storage_path()).unwrap_or_default();
+        assert!(saved.contains("inbox"), "{label}: {saved}");
+        assert_eq!(saved.contains("correct horse"), kept, "{label}");
+    }
+}

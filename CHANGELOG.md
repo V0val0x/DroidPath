@@ -52,6 +52,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Relay token errors:** a rejected device or client token closes with a message that names the token kind and the fix, and the comparison no longer returns early on a length mismatch. The close code is unchanged.
 - **More hazardous targets stop for confirmation:** unlabelled icons with ids such as `delete`, `btnDelete`, `pay`, `checkout`, `sendButton`; "Clear data", "Clear storage", "Empty trash", "Format SD card", "Очистить данные", "Очистить корзину", "Форматировать", "Заплатить"; and controls that say it only in their description.
 - **`android_keyevent` with leading zeros:** `066` is ENTER for Android and now stops for confirmation like `66` when a hazardous button is on screen.
+- **Passwords in the saved graph:** text that `android_type_text` puts into a password, PIN or card-code field is no longer recorded in `shadow_graph.json`. Before, only card and one-time-code numbers were removed from it. Text typed into other fields is still stored.
 
 ## [2.6.0] - 2026-12-14
 
