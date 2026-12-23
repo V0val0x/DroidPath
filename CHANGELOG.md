@@ -46,6 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Saved routes never repeat a publish tap:** `Post`, `Post now`, `Publish` and similar whole labels stop a route with `requires_confirmation`, including routes saved earlier. Direct taps keep their rules.
 - **Dependencies:** `serde_json` 1.0.157 and `url` 2.5.9 fix four RustSec advisories (RUSTSEC-2026-0650, -0649, -0659, -0592). Seven `cargo audit` warnings remain; see `docs/security-audit.md`.
 - **Relay token errors:** a rejected device or client token closes with a message that names the token kind and the fix, and the comparison no longer returns early on a length mismatch. The close code is unchanged.
+- **More hazardous targets stop for confirmation:** unlabelled icons with ids such as `delete`, `btnDelete`, `pay`, `checkout`, `sendButton`; "Clear data", "Clear storage", "Empty trash", "Format SD card", "Очистить данные", "Очистить корзину", "Форматировать", "Заплатить"; and controls that say it only in their description.
 
 ## [2.6.0] - 2026-12-14
 

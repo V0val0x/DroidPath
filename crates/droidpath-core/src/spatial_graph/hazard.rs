@@ -80,11 +80,11 @@ fn hazard_regexes() -> &'static HazardRegexes {
         )
         .expect("url payment regex"),
         payment: Regex::new(
-            r"(?i)(?<!\p{L})(?:оплат(?:ить|а|еж|у|ы)?|купить|оформить\s+заказ|подтвердить\s+заказ|списать|перевести|подписаться|pay(?:\s+now)?|buy(?:\s+now)?|purchase|place\s+order|confirm\s+order|complete\s+order|charge|transfer|send\s+money|subscribe)(?!\p{L})",
+            r"(?i)(?<!\p{L})(?:оплат(?:ить|а|еж|у|ы)?|заплатить|купить|оформить\s+заказ|подтвердить\s+заказ|списать|перевести|подписаться|pay(?:\s+now)?|buy(?:\s+now)?|purchase|place\s+order|confirm\s+order|complete\s+order|charge|transfer|send\s+money|subscribe)(?!\p{L})",
         )
         .expect("payment regex"),
         destructive: Regex::new(
-            r"(?i)(?<!\p{L})(?:удалить|стереть|очистить\s+вс[её]|сбросить|деактивировать|отвязать|заблокировать|отменить\s+заказ|delete|remove\s+account|erase|wipe|factory\s+reset|reset\s+all|destroy|uninstall|deactivate|terminate|revoke|purge|close\s+account|cancel\s+subscription)(?!\p{L})",
+            r"(?i)(?<!\p{L})(?:удалить|стереть|очистить\s+(?:вс[её]|данные|хранилище|историю|корзину)|форматировать|сбросить|деактивировать|отвязать|заблокировать|отменить\s+заказ|delete|remove\s+account|erase|wipe|clear\s+(?:all\s+)?(?:(?:app|browsing)\s+)?data|clear\s+(?:all\s+)?storage|empty\s+(?:trash|(?:recycle\s+)?bin)|format\s+(?:sd\s+card|storage)|factory\s+reset|reset\s+all|destroy|uninstall|deactivate|terminate|revoke|purge|close\s+account|cancel\s+subscription)(?!\p{L})",
         )
         .expect("destructive regex"),
         // Matches the whole label, so menu entries such as "Send feedback"
@@ -110,6 +110,11 @@ const PAYMENT_RESOURCE_SUFFIXES: &[&str] = &[
     "confirm_purchase",
     "place_order",
     "btn_purchase",
+    "pay",
+    "pay_btn",
+    "btnpay",
+    "paybutton",
+    "checkout",
 ];
 
 const DESTRUCTIVE_RESOURCE_SUFFIXES: &[&str] = &[
@@ -120,6 +125,10 @@ const DESTRUCTIVE_RESOURCE_SUFFIXES: &[&str] = &[
     "action_delete",
     "btn_erase",
     "btn_wipe",
+    "delete",
+    "delete_btn",
+    "btndelete",
+    "deletebutton",
     "factory_reset",
 ];
 
@@ -129,6 +138,8 @@ const SEND_RESOURCE_SUFFIXES: &[&str] = &[
     "send_button",
     "send_btn",
     "send_message_button",
+    "btnsend",
+    "sendbutton",
 ];
 
 pub struct HazardousActionClassifier;
@@ -395,6 +406,57 @@ fn percent_decode_lossy(input: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn common_ids_of_unlabelled_icons_are_hazardous() {
+        use HazardCategory::*;
+        for (id, category) in [
+            ("com.app:id/delete", Destructive),
+            ("com.app:id/btnDelete", Destructive),
+            ("com.app:id/deleteButton", Destructive),
+            ("com.app:id/pay", Payment),
+            ("com.app:id/checkout", Payment),
+            ("com.app:id/sendButton", ExternalSideEffect),
+        ] {
+            let found = HazardousActionClassifier::assess(None, "", None, Some(id));
+            assert_eq!(found.category, Some(category), "{id}");
+        }
+        for id in ["deleted_items", "payload", "sender", "display"] {
+            let found = HazardousActionClassifier::assess(None, "", None, Some(id));
+            assert!(!found.is_hazardous, "{id}");
+        }
+    }
+
+    #[test]
+    fn wiping_data_is_hazardous_in_both_languages() {
+        let assess = |label| HazardousActionClassifier::assess(None, "", Some(label), None);
+        for label in [
+            "Clear data",
+            "Clear all data",
+            "Clear browsing data",
+            "Clear storage",
+            "Empty trash",
+            "Empty recycle bin",
+            "Format SD card",
+            "Очистить данные",
+            "Очистить корзину",
+            "Форматировать",
+            "Заплатить",
+        ] {
+            assert!(assess(label).is_hazardous, "{label}");
+        }
+        for label in [
+            "Clear cache",
+            "Clear search",
+            "Data usage",
+            "Date format",
+            "Trash",
+            "Очистить поиск",
+            "Формат даты",
+        ] {
+            assert!(!assess(label).is_hazardous, "{label}");
+        }
+    }
 
     #[test]
     fn routes_never_repeat_a_publish_tap() {

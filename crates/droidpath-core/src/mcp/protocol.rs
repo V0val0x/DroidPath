@@ -1365,12 +1365,20 @@ impl DroidPathMcpServerCore {
         let index = self.manager.bridge.dom_state.current_index().await?;
         let nodes = &index.compact_nodes;
         let hit = Self::clickable_node_at(nodes, x, y)?;
-        Self::hazard_stop(
-            action,
-            &som::label_of(hit, nodes),
-            &hit.resource_id,
-            confirmed,
-        )
+        Self::hazard_stop_node(action, hit, nodes, confirmed)
+    }
+
+    /// Checks the label a person would read on `node`, and its description too:
+    /// an icon font shows a symbol as text and says "Delete" in the description.
+    fn hazard_stop_node(
+        action: &str,
+        node: &ShadowCompactNode,
+        nodes: &[ShadowCompactNode],
+        confirmed: bool,
+    ) -> Option<McpToolResult> {
+        let label = som::label_of(node, nodes);
+        Self::hazard_stop(action, &label, &node.resource_id, confirmed)
+            .or_else(|| Self::hazard_stop(action, &node.content_desc, "", confirmed))
     }
 
     /// ENTER and its kin can press the default button of a form or a chat, so
@@ -2135,16 +2143,10 @@ impl DroidPathMcpServerCore {
                 };
 
                 // A match by id or a bare row has no label of its own.
-                let label = match self.manager.bridge.dom_state.current_index().await {
-                    Some(idx) => som::label_of(&m, &idx.compact_nodes),
-                    None => target_desc.clone(),
-                };
-                if let Some(stop) = Self::hazard_stop(
-                    "tap",
-                    &label,
-                    &m.resource_id,
-                    get_bool("confirmed").unwrap_or(false),
-                ) {
+                let index = self.manager.bridge.dom_state.current_index().await;
+                let nodes = index.as_ref().map_or(&[][..], |i| &i.compact_nodes);
+                let confirmed = get_bool("confirmed").unwrap_or(false);
+                if let Some(stop) = Self::hazard_stop_node("tap", &m, nodes, confirmed) {
                     return Ok(stop);
                 }
 

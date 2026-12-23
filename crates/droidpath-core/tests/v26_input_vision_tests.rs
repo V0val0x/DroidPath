@@ -597,6 +597,9 @@ async fn direct_taps_on_hazardous_targets_wait_for_confirmation() {
             row_json("", "[100,200][300,400]", true, "app:id/row"),
             row_json("Pay now", "[120,280][280,320]", false, "app:id/label"),
             row_json("Send feedback", "[100,500][300,600]", true, "app:id/fb"),
+            // An icon font: a symbol as text, the meaning in the description.
+            row_json("x", "[100,700][300,800]", true, "app:id/icon")
+                .replace("\"content_desc\":\"\"", "\"content_desc\":\"Delete\""),
         ]),
         ..DaemonOptions::default()
     })
@@ -604,6 +607,8 @@ async fn direct_taps_on_hazardous_targets_wait_for_confirmation() {
     let (_manager, core) = setup(&daemon).await;
 
     for (tool, selector) in [
+        ("android_tap_element", json!({"x": 200, "y": 750})),
+        ("android_tap_element", json!({"content_desc": "Delete"})),
         ("android_tap_element", json!({"x": 110, "y": 210})),
         ("android_tap_element", json!({"text": "Pay now"})),
         ("android_tap_element", json!({"resource_id": "app:id/row"})),
