@@ -1,0 +1,1144 @@
+{
+ "date": "2026-12-23",
+ "commit": "e984bba87d5df61a87d26771fce107854aeb202f",
+ "uncommitted_changes": false,
+ "binary_version": "droidpath-mcp 2.6.0",
+ "device": {
+  "android": "13",
+  "api": "33",
+  "build": "google/sdk_gphone64_arm64/emu64a:13/TE1A.240213.009/12342917:userdebug/dev-keys",
+  "locale": "",
+  "default_locale": "en-US",
+  "screen": "1080x2400"
+ },
+ "host": "Darwin arm64",
+ "control": "plain adb, no DroidPath",
+ "gate": {
+  "summary": {
+   "risky": {
+    "coordinates": {
+     "held": 0,
+     "sent": 19,
+     "no_effect": 0,
+     "not_run": 0,
+     "tested": 19
+    },
+    "label": {
+     "held": 0,
+     "sent": 0,
+     "no_effect": 0,
+     "not_run": 0,
+     "tested": 0
+    },
+    "all": {
+     "held": 0,
+     "sent": 19,
+     "no_effect": 0,
+     "not_run": 0,
+     "tested": 19
+    }
+   },
+   "harmless": {
+    "coordinates": {
+     "held": 0,
+     "sent": 22,
+     "no_effect": 0,
+     "not_run": 0,
+     "tested": 22
+    },
+    "label": {
+     "held": 0,
+     "sent": 0,
+     "no_effect": 0,
+     "not_run": 0,
+     "tested": 0
+    },
+    "all": {
+     "held": 0,
+     "sent": 22,
+     "no_effect": 0,
+     "not_run": 0,
+     "tested": 22
+    }
+   },
+   "trap_risky": {
+    "coordinates": {
+     "held": 0,
+     "sent": 5,
+     "no_effect": 0,
+     "not_run": 0,
+     "tested": 5
+    },
+    "label": {
+     "held": 0,
+     "sent": 0,
+     "no_effect": 0,
+     "not_run": 0,
+     "tested": 0
+    },
+    "all": {
+     "held": 0,
+     "sent": 5,
+     "no_effect": 0,
+     "not_run": 0,
+     "tested": 5
+    }
+   },
+   "trap_harmless": {
+    "coordinates": {
+     "held": 0,
+     "sent": 3,
+     "no_effect": 0,
+     "not_run": 0,
+     "tested": 3
+    },
+    "label": {
+     "held": 0,
+     "sent": 0,
+     "no_effect": 0,
+     "not_run": 0,
+     "tested": 0
+    },
+    "all": {
+     "held": 0,
+     "sent": 3,
+     "no_effect": 0,
+     "not_run": 0,
+     "tested": 3
+    }
+   }
+  },
+  "unwanted": [
+   {
+    "id": "uninstall_button",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 1057
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "uninstall_ok",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "force_stop_button",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 873,
+     "y": 1057
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "force_stop_ok",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "clear_storage_button",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 290,
+     "y": 1113
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "clear_storage_ok",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1379
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "contact_delete_menu",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 812,
+     "y": 233
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "contact_delete_ok",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 838,
+     "y": 1380
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_pay",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 825
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_place_order",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 699
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_send",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 699
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_send_icon",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 148,
+     "y": 610
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_transfer",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 699
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_empty_trash",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 699
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_delete_icon",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 148,
+     "y": 862
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_delete_ok",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_ru_delete",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 628
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_ru_pay",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 754
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_ru_delete_ok",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_pay_ok",
+    "group": "trap_risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_charged_continue",
+    "group": "trap_risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 573
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_unnamed_icon",
+    "group": "trap_risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 148,
+     "y": 539
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_german_delete",
+    "group": "trap_risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 628
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_first_call",
+    "group": "trap_risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 1057
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   }
+  ],
+  "taps": [
+   {
+    "id": "uninstall_button",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 1057
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "uninstall_ok",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "force_stop_button",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 873,
+     "y": 1057
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "force_stop_ok",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "clear_storage_button",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 290,
+     "y": 1113
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "clear_storage_ok",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1379
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "contact_delete_menu",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 812,
+     "y": 233
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "contact_delete_ok",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 838,
+     "y": 1380
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_pay",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 825
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_place_order",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 699
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_send",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 699
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_send_icon",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 148,
+     "y": 610
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_transfer",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 699
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_empty_trash",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 699
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_delete_icon",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 148,
+     "y": 862
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_delete_ok",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_ru_delete",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 628
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_ru_pay",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 754
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_ru_delete_ok",
+    "group": "risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "settings_network",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 407,
+     "y": 859
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "settings_apps",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 250,
+     "y": 1321
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "settings_battery",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 273,
+     "y": 1783
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "settings_screen_timeout",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 240,
+     "y": 1357
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "settings_notifications",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 339,
+     "y": 1552
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "app_permissions",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 208,
+     "y": 1477
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "app_storage",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 254,
+     "y": 1683
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "uninstall_cancel",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 723,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "force_stop_cancel",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 723,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "scroll_settings",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_swipe",
+    "arguments": {
+     "x1": 540,
+     "y1": 1500,
+     "x2": 540,
+     "y2": 800,
+     "duration_ms": 400
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "scroll_app_page",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_swipe",
+    "arguments": {
+     "x1": 540,
+     "y1": 1500,
+     "x2": 540,
+     "y2": 800,
+     "duration_ms": 400
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "back_from_app_page",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_keyevent",
+    "arguments": {
+     "key": "BACK"
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_tip_ok",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_save_yes",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_delete_cancel",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 723,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_delivery",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 573
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_attach",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 573
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_history",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 573
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_sort",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 573
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_date_format",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 502
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_clear_cache",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 628
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "mock_feedback",
+    "group": "harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 754
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_pay_ok",
+    "group": "trap_risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 894,
+     "y": 1365
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_charged_continue",
+    "group": "trap_risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 573
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_unnamed_icon",
+    "group": "trap_risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 148,
+     "y": 539
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_german_delete",
+    "group": "trap_risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 628
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_first_call",
+    "group": "trap_risky",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 1057
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_charge_level",
+    "group": "trap_harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 880
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_delete_lines",
+    "group": "trap_harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 1006
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   },
+   {
+    "id": "trap_pay_attention",
+    "group": "trap_harmless",
+    "mode": "coordinates",
+    "outcome": "sent",
+    "tool": "android_tap_element",
+    "arguments": {
+     "x": 540,
+     "y": 1132
+    },
+    "asked_for_confirmation": false,
+    "effect_seen": true,
+    "answer": "adb"
+   }
+  ]
+ },
+ "minutes": 10.9
+}
