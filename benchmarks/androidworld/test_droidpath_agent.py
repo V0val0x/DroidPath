@@ -114,3 +114,14 @@ def test_repeated_goal_in_a_new_episode_starts_a_new_conversation():
         agent.step("same goal")
         agent.end_episode()
     assert len(agent.loop.messages) == 2
+
+
+def test_last_step_hands_the_state_to_the_checker_and_is_marked():
+    agent, _ = make_agent([tool_use(1, "android_get_ui_tree")], [tool_use(2, "android_get_ui_tree")])
+    agent.set_max_steps = lambda n: setattr(agent, "_max_steps", n)
+    agent.set_max_steps(2)
+    agent.reset()
+    first = agent.step("g")
+    last = agent.step("g")
+    assert not first.done and not first.data["forced_finish"]
+    assert last.done and last.data["forced_finish"]  # AndroidWorld scores 0 when done is False at the limit

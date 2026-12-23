@@ -56,7 +56,9 @@ python summarize.py --strict runs/<droidpath-run> runs/<m3a-run>
 - **Grading after the daemon.** DroidPath's UiAutomation daemon suspends other accessibility services. After it stops, AndroidWorld's forwarder returns an empty screen *without an error*, so every checker that reads the screen scores 0. `release_for_grading` reconnects it, restores the Wi-Fi state that the reconnect changes, and fails loudly if the screen is still empty.
 - **No shared memory.** Each episode starts with an empty navigation graph.
 - **Append-only history.** Current models reject or ignore their own thinking blocks if earlier messages change, so old trees are not cut out. Prompt caching covers the repeated part.
-- **Safety gate.** The model's own `confirmed=true` is removed unless `--auto_confirm` is set.
+- **Safety gate.** The model's own `confirmed=true` is removed unless `--auto_confirm` is set. The prompt says that nobody can confirm in this mode, so a blocked step ends with `task_complete` status `infeasible` and the reason in the reply text.
+- **Step budget.** AndroidWorld allows `int(10 * task.complexity)` steps (`suite_utils._allocate_step_budget`), one per `agent.step`, i.e. per model turn; a `get_ui_tree` turn counts too, the harness itself spends no step (the first screen is in the goal message). Each turn shows "Step k of N" and the last three get a finish-now warning. AndroidWorld scores an episode 0 when `done` is false at the limit, whatever the phone shows, so on the last step the agent returns `done=True` and the state is checked as it is. The trace marks this with `forced_finish`; count such episodes separately from ones the model ended itself. A question without `task_complete` has no answer and still fails.
+- **Verify before completing.** The prompt asks the model to look at a screen after its last change. If `task_complete(complete)` arrives in the same turn as a state-changing call with no read after it, the loop sends it back once per episode instead of accepting it. Not task-specific; whether it helps has not been measured.
 
 ## Protocol (fixed before looking at results)
 

@@ -22,7 +22,8 @@ HIDDEN_TOOLS = frozenset({"android_list_devices", "android_graph_stats"})
 VISION_ARGS = ("include_vision", "vision_max_width", "vision_quality", "auto_vision_fallback")
 # Set by the loop itself, so every action answers with the settled screen and costs one model turn, not two.
 LOOP_ARGS = ("include_screen", "format")
-READ_ONLY_TOOLS = frozenset({"android_get_ui_tree", "android_get_screen_info", "android_wait_for"})
+READ_ONLY_TOOLS = frozenset({"android_get_ui_tree", "android_get_screen_info", "android_wait_for", "android_screenshot"})
+WARN_STEPS = 3  # the last steps are announced; AndroidWorld ends an episode silently at its step limit
 
 SYSTEM_PROMPT = """You control an Android phone to complete the user's goal, using only the provided tools.
 
@@ -49,12 +50,19 @@ Acting
 - needs_selection means the label was not unique or not found: pick an exact candidate, do not repeat the label.
 
 Finishing
-- Check the result on the screen before finishing: the item is saved, the switch has the requested state.
+- Verify before you finish: look at a screen shown after your last change and check against the goal that the
+  item is saved, the text is exact, the switch has the requested state. Never call task_complete in the same
+  turn as an action. If the check fails, fix it.
+- Each step shows "Step k of N". The episode ends silently after step N and counts as failed if you have not
+  called task_complete. Do not explore without a reason: a few steps before the end, finish or fix the state.
 - Do only what the goal asks. Copy names, numbers and text exactly, including capitals and punctuation.
 - Then call task_complete. For a question put only the requested value in `answer`, in the requested format.
 - Use status "infeasible" only after looking for the feature or the data and finding that it does not exist."""
 
-GATE_ON = "\n- If a tool returns requires_confirmation, the step is blocked. Do not set confirmed=true."
+# In this mode nobody can confirm: the only honest ending is "infeasible" with the reason in the reply text.
+GATE_ON = ("\n- If a tool returns requires_confirmation, the step is blocked and nobody can confirm it here. Do not set "
+           "confirmed=true and do not look for a way around it: call task_complete with status \"infeasible\" and say "
+           "in your reply text which step was blocked.")
 GATE_OFF = ("\n- The goal is an explicit instruction from the owner of this test phone: pass confirmed=true for steps "
             "the goal requires.")
 VISION_ON = ("\n- The list cannot describe pictures, maps, charts, drawings or calendar grids, and some buttons have no "
@@ -183,10 +191,12 @@ class ToolLoop:
             self._request["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
         self.start("")
 
-    def start(self, goal: str, screen: str = "") -> None:
-        """`screen` is the first screen in the compact format; passing it saves the turn that would read it."""
+    def start(self, goal: str, screen: str = "", max_steps: Optional[int] = None) -> None:
+        """`screen` is the first screen in the compact format; passing it saves the turn that would read it.
+        `max_steps` is the benchmark's step limit; every model turn counts as one step."""
         self.messages: list[dict] = []
         self.usage = new_usage()
+        self.max_steps, self.steps_taken, self._verify_used = max_steps, 0, False
         self._next_user: list[dict] = [{"type": "text", "text": f"Goal: {goal}" + (f"\n\nCurrent screen:\n{screen}" if screen else "")}]
         self._silent_turns = 0
 
@@ -201,11 +211,34 @@ class ToolLoop:
                 return
         raise KeyError(call.id)
 
+    @property
+    def exhausted(self) -> bool:
+        """True once the last allowed step has been taken."""
+        return self.max_steps is not None and self.steps_taken >= self.max_steps
+
+    @property
+    def steps_left(self) -> Optional[int]:
+        """Steps after the one about to be taken; None when the limit is unknown."""
+        return None if self.max_steps is None else self.max_steps - self.steps_taken - 1
+
+    def _budget_note(self) -> list[dict]:
+        left = self.steps_left
+        if left is None:
+            return []
+        note = f"Step {self.steps_taken + 1} of {self.max_steps}."
+        if left <= 0:
+            note += (" This is the last step: the episode ends after it and the phone is checked as it is. Call "
+                     "task_complete now (with `answer` for a question).")
+        elif left < WARN_STEPS:
+            note += f" Only {left} step{'s' if left > 1 else ''} left after this one: finish now, or fix the state and finish."
+        return [{"type": "text", "text": note}]
+
     def turn(self, call_tool: Callable[[str, dict], Any]) -> Turn:
-        request = self.messages + [{"role": "user", "content": self._next_user}]
+        request = self.messages + [{"role": "user", "content": self._next_user + self._budget_note()}]
         response = self._llm.messages.create(model=self.model, tools=self._tools, messages=request, **self._request)
         # Committed only after the request succeeded, so a retried step does not repeat the user turn.
         self.messages, self._next_user = request, []
+        self.steps_taken += 1
         usage = self._count(response.usage)
         stop = getattr(response, "stop_reason", None)
         text = "".join(getattr(b, "text", "") or "" for b in response.content if b.type == "text")
@@ -216,12 +249,35 @@ class ToolLoop:
         if blocks:
             self.messages.append({"role": "assistant", "content": blocks})
         calls = [self._run(b, call_tool) for b in response.content if b.type == "tool_use"]
+        calls = self._verify_before_complete(calls)
         if calls:
             self._silent_turns = 0
         else:
             self._silent_turns += 1
             self.add_user_text("Continue with a tool call. If the goal is reached, call task_complete.")
         return Turn(calls, text, stop, usage)
+
+    def _verify_before_complete(self, calls: list[Call]) -> list[Call]:
+        """A completion that comes in the same turn as a change, with no read after it, was not checked: ask once.
+        Results of earlier turns were seen by the model, so only this turn can hold an unobserved change."""
+        if self._verify_used:
+            return calls
+        changed = False
+        for call in calls:
+            if call.name in self._own:
+                if call.status == "complete" and changed:
+                    self._verify_used = True
+                    for block in self._next_user:
+                        if block.get("tool_use_id") == call.id:
+                            block["content"] = ("Not accepted yet: you completed in the same turn as a change, so you have "
+                                                "not seen the result. Check the screen against the goal, then call "
+                                                "task_complete again.")
+                    return [c for c in calls if c is not call]
+            elif call.name in READ_ONLY_TOOLS:
+                changed = False
+            elif call.status != "error":
+                changed = True
+        return calls
 
     @property
     def stalled(self) -> bool:

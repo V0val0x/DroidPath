@@ -200,3 +200,54 @@ def test_release_retries_and_refuses_to_grade_an_empty_screen(guard, monkeypatch
     assert env.screens == []
     with pytest.raises(RuntimeError, match="empty screen"):
         guard.release_for_grading(Env([], [], []))
+
+
+def _user_texts(request):
+    return [b.get("text", "") for b in request["messages"][-1]["content"] if b.get("type") == "text"]
+
+
+def test_step_budget_is_shown_and_the_last_steps_are_announced():
+    llm = LLM(*[[use(i, "android_get_ui_tree")] for i in range(1, 6)])
+    made = loop(llm)
+    made.start("Do it", max_steps=5)
+    for _ in range(5):
+        made.turn(lambda name, args: Result("{}"))
+    notes = [" ".join(_user_texts(r)) for r in llm.requests]
+    assert "Step 1 of 5." in notes[0] and "left" not in notes[0]
+    assert "Step 3 of 5. Only 2 steps left" in notes[2] and "Only 1 step left" in notes[3]
+    assert "Step 5 of 5. This is the last step" in notes[4] and made.exhausted
+
+
+def test_no_budget_line_when_the_limit_is_unknown():
+    llm = LLM([use(1, "android_get_ui_tree")])
+    loop(llm).turn(lambda name, args: Result("{}"))
+    assert not any(t.startswith("Step ") for t in _user_texts(llm.requests[0]))
+
+
+def test_completion_in_the_same_turn_as_a_change_is_sent_back_once():
+    llm = LLM([use(1, "android_tap_element", x=1, y=2), use(2, "task_complete", status="complete")],
+              [use(3, "task_complete", status="complete")])
+    made = loop(llm)
+    first = made.turn(lambda name, args: Result("ok"))
+    assert first.control("task_complete") is None and [c.name for c in first.calls] == ["android_tap_element"]
+    reply = [b for b in made._next_user if b.get("tool_use_id") == "t2"][0]["content"]
+    assert "Not accepted" in reply
+    assert made.turn(lambda name, args: Result("ok")).control("task_complete") is not None  # only once
+
+
+def test_completion_after_a_read_or_in_a_later_turn_is_accepted_and_infeasible_is_exempt():
+    llm = LLM([use(1, "android_tap_element", x=1, y=2), use(2, "android_get_ui_tree"), use(3, "task_complete", status="complete")],
+              [use(4, "android_tap_element", x=1, y=2)], [use(5, "task_complete", status="complete")],
+              [use(6, "android_tap_element", x=1, y=2), use(7, "task_complete", status="infeasible")])
+    made = loop(llm)
+    assert made.turn(lambda name, args: Result("ok")).control("task_complete")
+    made.start("again")
+    made.turn(lambda name, args: Result("ok"))
+    assert made.turn(lambda name, args: Result("ok")).control("task_complete")
+    made.start("third")
+    assert made.turn(lambda name, args: Result("ok")).control("task_complete").status == "infeasible"
+
+
+def test_prompt_tells_the_model_the_gate_cannot_be_confirmed_and_names_the_ending():
+    system = tl.build_system(auto_confirm=False, vision=False)
+    assert "nobody can confirm" in system and "infeasible" in system and "Step k of N" in system

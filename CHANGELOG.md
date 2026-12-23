@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Benchmark agent loop (AndroidWorld harness):** each step shows "Step k of N" with a warning for the last three, the last step hands the state to the checker (`forced_finish` in the trace), one `task_complete` per episode is sent back if it came in the same turn as an unobserved change, and the prompt explains that a blocked step cannot be confirmed in benchmark mode. The safety gate defaults are unchanged. Not yet measured with a model.
+
 ### Added
 - **Verified recipes (Python SDK prototype):** `recipe_from_trace`, `run_recipe`, `Recipe` and `Postcondition` compile a successful trace into a model-free replay with postconditions, a one-shot fallback and an audit list. Traces with a confirmation or secure-screen stop are refused, and `confirmed` is never stored or sent. Not validated on a real device.
 - **`include_screen` on acting tools:** the result carries the new screen, so an agent needs no separate `android_get_ui_tree` call after each action.

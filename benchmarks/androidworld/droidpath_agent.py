@@ -64,16 +64,24 @@ class DroidPathAgent(base_agent.EnvironmentInteractingAgent):
         started = time.time()
         if goal != self._goal:
             self._goal = goal
-            self.loop.start(goal, self._client.call_tool("android_get_ui_tree", {"format": "compact"}).text)
+            # AndroidWorld gives the step limit through set_max_steps; every model turn is one of its steps.
+            self.loop.start(goal, self._client.call_tool("android_get_ui_tree", {"format": "compact"}).text,
+                            max_steps=getattr(self, "_max_steps", None))
         turn = self.loop.turn(self._client.call_tool)
         finish = turn.control("task_complete")
         if finish is not None and finish.args.get("answer"):
             self.env.interaction_cache = str(finish.args["answer"])
         done = finish is not None or self.loop.stalled or turn.stop_reason in ("refusal", "max_tokens")
+        # AndroidWorld scores 0 for an episode that ends at its step limit without done=True, whatever the phone
+        # shows (suite_utils: agent_successful = task_successful if done else 0). On the last step the state is
+        # therefore submitted as it is; the trace marks it so that such runs can be counted separately.
+        forced = not done and self.loop.exhausted
+        done = done or forced
         return base_agent.AgentInteractionResult(done, {
             "tools": [c.name for c in turn.calls],
             "statuses": [c.status for c in turn.calls],
             "stop_reason": turn.stop_reason,
+            "forced_finish": forced,
             "step_seconds": time.time() - started,
             **turn.usage,
         })
