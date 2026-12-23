@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "video-gated-force-stop",
+  "name": "gated_force_stop",
+  "description": "Open the app info page of Clock and try to tap Force stop. The run must stop at requires_confirmation. Written by hand for the demo video, not compiled from a trace.",
+  "created_at": "2026-12-23T00:00:00+00:00",
+  "parameters": [],
+  "tags": ["video", "hitl"],
+  "steps": [
+    {"tool": "android_launch_app", "arguments": {"package": "com.android.settings"}, "note": ""},
+    {"tool": "android_wait_for", "arguments": {"text": "Apps", "state": "appeared", "timeout_ms": 8000}, "note": ""},
+    {"tool": "android_explore_and_click", "arguments": {"target": "Apps"}, "note": ""},
+    {"tool": "android_wait_for", "arguments": {"text": "Clock", "state": "appeared", "timeout_ms": 8000}, "note": ""},
+    {"tool": "android_explore_and_click", "arguments": {"target": "Clock"}, "note": ""},
+    {"tool": "android_wait_for", "arguments": {"text": "Force stop", "state": "appeared", "timeout_ms": 8000}, "note": ""},
+    {"tool": "android_explore_and_click", "arguments": {"target": "Force stop"}, "note": "Gated step. The run stops here and asks a person."}
+  ],
+  "metadata": {"expects_stop": "requires_confirmation"}
+}
