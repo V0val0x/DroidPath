@@ -19,6 +19,7 @@ import {
   bundledDaemonJarPath,
   checkTcpPort,
   deployDaemon,
+  parseBlockedDevices,
   parseDevicesOutput,
   sha256File,
   validateSerial,
@@ -38,6 +39,7 @@ import {
   runExportTest,
   usageText,
 } from "../src/index.mjs";
+import { runQuickstart } from "../src/quickstart.mjs";
 import {
   RULES_END_MARKER,
   RULES_START_MARKER,
@@ -1443,7 +1445,7 @@ test("export-test forwards its arguments unchanged to the Python SDK", async () 
 });
 
 test("run-recipe and compile-recipe forward their own name", async () => {
-  for (const command of ["run-recipe", "compile-recipe"]) {
+  for (const command of ["run-recipe", "compile-recipe", "record"]) {
     const { spawnFn, calls } = fakeSpawn({ code: 3 });
     const io = { out: () => {}, err: () => {}, spawnFn };
     assert.equal(await runCli([command, "a.json", "--dry-run"], io), 3);
@@ -1499,6 +1501,9 @@ test("pythonCandidates and --help know about export-test", () => {
   assert.deepEqual(pythonCandidates("win32").map((item) => item.command), ["py", "python"]);
   assert.deepEqual(pythonCandidates("darwin").map((item) => item.command), ["python3"]);
   assert.match(usageText(), /export-test/);
+  // `py -3` would skip an active virtual environment.
+  const active = pythonCandidates("win32", { VIRTUAL_ENV: "C:\\work\\.venv" });
+  assert.deepEqual(active.map((item) => item.command), ["python"]);
 });
 
 // ---- doctor --fix ----
@@ -1753,4 +1758,147 @@ test("resolveAdbPath with DROIDPATH_ADB_PATH_ONLY ignores fixed platform locatio
   } finally {
     rmSync(empty, { recursive: true, force: true });
   }
+});
+
+// ---- quickstart ----
+
+const EMULATOR = { serial: "emulator-5554", model: "sdk", isWireless: false };
+const PHONE = { serial: "PHONE1", model: "Pixel", isWireless: false };
+
+async function quickstart(over = {}, flags = {}) {
+  const out = [];
+  const deployed = [];
+  const code = await runQuickstart({
+    flags: { serial: null, daemonPort: 27189, allowUnverified: false, ...flags },
+    jarPath: "/jar",
+    python: [{ command: "python3", args: [] }],
+    cliVersion: "0",
+    out: (line) => out.push(line),
+    platform: "linux",
+    env: {},
+    adbPath: "/fake/adb",
+    devicesFn: () => [EMULATOR],
+    blockedFn: () => [],
+    forwardsFn: () => "",
+    portFree: async () => true,
+    freePort: async () => 40001,
+    deploy: async (options) => deployed.push(options),
+    findBinary: () => "/bin/droidpath-mcp",
+    download: async () => {
+      throw new Error("unexpected download");
+    },
+    run: (command, args) => ({
+      status: 0,
+      stdout: args.includes("schemas") ? '{"include_screen":{}}' : "",
+      stderr: "",
+    }),
+    ...over,
+  });
+  return { code, text: out.join("\n"), deployed };
+}
+
+test("quickstart prints the three commands when everything is ready", async () => {
+  const { code, text, deployed } = await quickstart();
+  assert.equal(code, 0);
+  assert.deepEqual([deployed[0].serial, deployed[0].port], ["emulator-5554", 27189]);
+  for (const part of ["droidpath record battery.json", "droidpath run-recipe battery.json", "droidpath export-test battery.json"]) {
+    assert.ok(text.includes(`python3 -m ${part}`), part);
+  }
+  assert.ok(!text.includes("--daemon-port"));
+});
+
+test("quickstart never picks one of several devices", async () => {
+  const both = { devicesFn: () => [PHONE, EMULATOR] };
+  const open = await quickstart(both);
+  assert.equal(open.code, 1);
+  assert.equal(open.deployed.length, 0);
+  assert.match(open.text, /quickstart --serial emulator-5554/);
+  const chosen = await quickstart(both, { serial: "emulator-5554" });
+  assert.equal(chosen.deployed[0].serial, "emulator-5554");
+  const fromEnv = await quickstart({ ...both, env: { ANDROID_SERIAL: "PHONE1" } });
+  assert.equal(fromEnv.deployed[0].serial, "PHONE1");
+  const gone = await quickstart(both, { serial: "emulator-5556" });
+  assert.equal(gone.code, 1);
+  assert.match(gone.text, /emulator-5556 is not attached/);
+});
+
+test("quickstart leaves a port alone that belongs to another device or program", async () => {
+  const other = await quickstart({ forwardsFn: () => "PHONE1 tcp:27189 tcp:27189\n" });
+  assert.equal(other.deployed[0].port, 40001);
+  assert.match(other.text, /in use by PHONE1/);
+  assert.match(other.text, /run-recipe battery.json --serial emulator-5554 --daemon-port 40001/);
+  const busy = await quickstart({ portFree: async () => false });
+  assert.equal(busy.deployed[0].port, 40001);
+  const own = await quickstart({
+    forwardsFn: () => "emulator-5554 tcp:27189 tcp:27189\n",
+    portFree: async () => false,
+  });
+  assert.equal(own.deployed[0].port, 27189);
+  const again = await quickstart({
+    forwardsFn: () => "PHONE1 tcp:27189 tcp:27189\nemulator-5554 tcp:40555 tcp:40555\n",
+  });
+  assert.equal(again.deployed[0].port, 40555);
+});
+
+test("quickstart names what is missing and how to get it", async () => {
+  const noAdb = await quickstart({ adbPath: null });
+  assert.equal(noAdb.code, 1);
+  assert.match(noAdb.text, /platform-tools/);
+  const locked = await quickstart({
+    devicesFn: () => [],
+    blockedFn: () => parseBlockedDevices("List of devices attached\nPHONE1\tunauthorized usb:1\n"),
+  });
+  assert.equal(locked.code, 1);
+  assert.match(locked.text, /PHONE1 is unauthorized: unlock the phone/);
+  assert.match((await quickstart({ devicesFn: () => [] })).text, /USB debugging/);
+
+  const sdk = (stderr) => ({
+    run: (command, args) =>
+      args.includes("schemas")
+        ? { status: 0, stdout: '"include_screen"', stderr: "" }
+        : { status: 1, stdout: "", stderr },
+  });
+  const absent = await quickstart(sdk("No module named droidpath"));
+  assert.equal(absent.code, 1);
+  assert.match(absent.text, /venv \.venv/);
+  const old = await quickstart(sdk("error: argument command: invalid choice: 'record'"));
+  assert.match(old.text, /pip install --upgrade droidpath/);
+
+  const oldServer = await quickstart({ run: () => ({ status: 0, stdout: "{}", stderr: "" }) });
+  assert.equal(oldServer.code, 1);
+  assert.match(oldServer.text, /too old for recipes/);
+  assert.ok(!oldServer.text.includes("Ready."));
+});
+
+test("quickstart downloads the server only when there is none", async () => {
+  let downloads = 0;
+  const { code } = await quickstart({
+    findBinary: () => null,
+    download: async ({ allowUnverified }) => {
+      assert.equal(allowUnverified, false);
+      downloads += 1;
+      return "/new/droidpath-mcp";
+    },
+  });
+  assert.equal(code, 0);
+  assert.equal(downloads, 1);
+});
+
+test("parseBlockedDevices skips ready devices", () => {
+  const listing = "List of devices attached\nA1 device usb:1\nemulator-5554 offline\nB2 no permissions; see docs\n";
+  assert.deepEqual(parseBlockedDevices(listing).map((d) => [d.serial, d.state]), [
+    ["emulator-5554", "offline"],
+    ["B2", "no permissions"],
+  ]);
+});
+
+test("a taken port is explained when the helper is started", async () => {
+  const execAdb = (args) => {
+    if (args.includes("forward")) throw new Error("cannot bind listener: Address already in use");
+    return "";
+  };
+  await assert.rejects(
+    deployDaemon({ serial: "emulator-5554", jarPath: null, adbPath: "/fake", execAdb: (a) => (a.join(" ").includes("test -f") ? "OK" : execAdb(a)) }),
+    /--daemon-port 0/
+  );
 });

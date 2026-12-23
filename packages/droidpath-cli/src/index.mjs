@@ -11,12 +11,14 @@ import {
   bundledDaemonJarPath,
   checkTcpPort,
   deployDaemon,
+  listBlockedDevices,
   listDevices,
   resolveAdbPath,
   runAdb,
   stopDaemon,
 } from "./adb.mjs";
 import { formatFixLines, runDoctorFixes } from "./doctor-fix.mjs";
+import { runQuickstart } from "./quickstart.mjs";
 import {
   downloadNativeBinary,
   resolveDesktopHudBinaryPath,
@@ -47,6 +49,8 @@ USAGE:
   droidpath [COMMAND] [OPTIONS]
 
 COMMANDS:
+  quickstart            Check adb, the phone, the server and the Python SDK, start the on-device helper,
+                        and print the next commands for a first recipe
   start | up            1-click onboarding: auto-inject android-daemon.jar (adb push + forward + app_process)
                         and optionally configure MCP clients & agent rules
   init                  Auto-configure MCP configs + idempotent agent rules (Cursor, Claude, Gemini CLI,
@@ -61,6 +65,7 @@ COMMANDS:
                         --fix starts the adb server / sets adb forward, and prints commands for the rest
   export-test           Forward all arguments to \`python3 -m droidpath export-test\`
                         (macro to pytest; needs the Python SDK: pip install droidpath)
+  record                Forward to the Python SDK: do a task once, step by step, and save it as a recipe
   compile-recipe        Forward to the Python SDK: a recorded trace to a checked recipe
   run-recipe            Forward to the Python SDK: replay a recipe with no model and check the result
 
@@ -93,8 +98,10 @@ OPTIONS:
 `;
 }
 
-export function pythonCandidates(platform = process.platform) {
+export function pythonCandidates(platform = process.platform, env = {}) {
   if (platform === "win32") {
+    // `py -3` ignores an active virtual environment, where the SDK usually is.
+    if (env.VIRTUAL_ENV) return [{ command: "python", args: [] }];
     return [
       { command: "py", args: ["-3"] },
       { command: "python", args: [] },
@@ -106,7 +113,7 @@ export function pythonCandidates(platform = process.platform) {
 const PYTHON_MODULE_MISSING = /No module named ['"]?droidpath/;
 
 // Commands that live in the Python SDK.
-export const PYTHON_COMMANDS = ["export-test", "compile-recipe", "run-recipe"];
+export const PYTHON_COMMANDS = ["export-test", "record", "compile-recipe", "run-recipe"];
 
 /**
  * Run `droidpath export-test` (or another Python command) through the Python SDK.
@@ -119,7 +126,7 @@ export function runExportTest(
   args,
   { command = "export-test", spawnFn = spawn, platform = process.platform, err = (text) => process.stderr.write(text) } = {}
 ) {
-  const candidates = pythonCandidates(platform);
+  const candidates = pythonCandidates(platform, process.env);
   return new Promise((resolve) => {
     const attempt = (index) => {
       const candidate = candidates[index];
@@ -484,10 +491,22 @@ export async function runCli(argv, io = { out: console.log, err: console.error }
           io.out(`✅ Rules (${r.action}) -> ${r.filePath}`);
         }
         if (!flags.configure) {
-          io.out(`   Next: run \`droidpath init\` to auto-configure Cursor, Claude, Gemini, Antigravity & Local AI.`);
+          io.out(`   Next: run \`droidpath init\` to auto-configure Cursor, Claude, Gemini, Antigravity & Local AI,`);
+          io.out(`   or \`droidpath quickstart\` to record a first recipe without an agent.`);
         }
       }
       return 0;
+    }
+
+    if (command === "quickstart") {
+      return await runQuickstart({
+        flags,
+        jarPath,
+        python: pythonCandidates(process.platform, process.env),
+        cliVersion: CLI_VERSION,
+        out: io.out,
+        ...(io.quickstart || {}),
+      });
     }
 
     if (command === "init") {
@@ -666,7 +685,7 @@ export async function runCli(argv, io = { out: console.log, err: console.error }
             const devices = listDevices();
             if (devices.length > 0) {
               const deployed = await deployDaemon({
-                serial: flags.serial || devices[0].serial,
+                serial: flags.serial || process.env.ANDROID_SERIAL || devices[0].serial,
                 port: effectiveDaemonPort,
                 jarPath,
                 headless,
@@ -762,6 +781,14 @@ export async function runCli(argv, io = { out: console.log, err: console.error }
           serverError = true;
         }
       }
+      let blocked = [];
+      if (adbPath && !serverError && devices.length === 0) {
+        try {
+          blocked = (dep.listBlockedDevices || (() => listBlockedDevices({ adbPath })))();
+        } catch {
+          blocked = [];
+        }
+      }
       const tcpReachable = await tcpFn("127.0.0.1", flags.daemonPort, 350);
       const mcpBin = resolveMcpBinaryPath();
       const hudBin = resolveDesktopHudBinaryPath();
@@ -781,6 +808,7 @@ export async function runCli(argv, io = { out: console.log, err: console.error }
         nodeVersion: process.version,
         adb: { found: Boolean(adbPath), path: adbPath },
         devices,
+        blockedDevices: blocked,
         daemonJar: { found: Boolean(jarPath), path: jarPath },
         daemonTcp: { port: flags.daemonPort, reachable: tcpReachable },
         mcpBinary: { found: Boolean(mcpBin), path: mcpBin },
@@ -820,9 +848,10 @@ export async function runCli(argv, io = { out: console.log, err: console.error }
         io.out(`DroidPath Doctor v${CLI_VERSION} (${report.platform})`);
         io.out(`  ADB:           ${report.adb.found ? `✅ ${report.adb.path}` : "❌ Not found"}`);
         io.out(`  Devices:       ${devices.length > 0 ? `✅ ${devices.map((d) => `${d.model} (${d.serial})`).join(", ")}` : "⚠️ None attached"}`);
+        for (const d of blocked) io.out(`                 👉 ${d.serial} is ${d.state}: ${d.advice}`);
         io.out(`  Daemon JAR:    ${report.daemonJar.found ? `✅ ${report.daemonJar.path}` : "❌ Missing"}`);
         io.out(`  Daemon :${flags.daemonPort}:  ${tcpReachable ? "✅ Reachable" : "⚠️ Offline (run `droidpath start`)"}`);
-        io.out(`  MCP Binary:    ${report.mcpBinary.found ? `✅ ${report.mcpBinary.path}` : "⚠️ Not installed (auto-downloads on first `mcp` run)"}`);
+        io.out(`  MCP Binary:    ${report.mcpBinary.found ? `✅ ${report.mcpBinary.path}` : "⚠️ Not installed (`droidpath quickstart` or the first `mcp` run downloads it)"}`);
         io.out(`  Desktop HUD:   ${report.desktopHud.found ? `✅ ${report.desktopHud.path}` : "ℹ️ Optional (Tauri v2 app)"}`);
         io.out(`  Spatial Graph: ${report.spatialGraph.exists ? `✅ ${graphPath}` : `ℹ️ Will be created at ${graphPath}`}`);
         if (fixes) {

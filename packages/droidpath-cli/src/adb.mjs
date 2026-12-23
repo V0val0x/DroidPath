@@ -146,12 +146,36 @@ export function parseDevicesOutput(output) {
   return devices;
 }
 
+/** Devices adb sees but cannot use yet, with what to do about each. */
+export function parseBlockedDevices(output) {
+  const advice = {
+    unauthorized: "unlock the phone and accept the \"Allow USB debugging?\" prompt",
+    authorizing: "unlock the phone and accept the \"Allow USB debugging?\" prompt",
+    offline: "reconnect it, or wait until the emulator has started",
+    "no permissions": "Linux: add udev rules (sudo apt install android-sdk-platform-tools-common), then reconnect",
+  };
+  const blocked = [];
+  for (const line of String(output || "").split(/\r?\n/)) {
+    const match = /^(\S+)\s+(unauthorized|authorizing|offline|no permissions)\b/.exec(line.trim());
+    if (match && validateSerial(match[1])) {
+      blocked.push({ serial: match[1], state: match[2], advice: advice[match[2]] });
+    }
+  }
+  return blocked;
+}
+
+export function listBlockedDevices(opts = {}) {
+  return parseBlockedDevices(runAdb(["devices", "-l"], { ...opts, timeoutMs: 4000 }));
+}
+
 export function listDevices(opts = {}) {
   const out = runAdb(["devices", "-l"], { ...opts, timeoutMs: 4000 });
   return parseDevicesOutput(out);
 }
 
 export function resolveTargetSerial(requested, opts = {}) {
+  // adb itself follows ANDROID_SERIAL, so a choice made there counts here too.
+  requested = requested || process.env.ANDROID_SERIAL;
   if (requested && requested.trim()) {
     const trimmed = requested.trim();
     if (!validateSerial(trimmed)) {
@@ -161,6 +185,10 @@ export function resolveTargetSerial(requested, opts = {}) {
   }
   const devices = listDevices(opts);
   if (devices.length === 0) {
+    const blocked = listBlockedDevices(opts);
+    if (blocked.length > 0) {
+      throw new Error(blocked.map((d) => `Device ${d.serial} is ${d.state}: ${d.advice}.`).join("\n"));
+    }
     throw new Error("No authorized Android devices found via `adb devices`. Connect a device and enable USB Debugging.");
   }
   return devices[0].serial;
@@ -318,10 +346,17 @@ export async function deployDaemon({
   }
 
   // Forward loopback TCP port
-  execAdb(["-s", resolvedSerial, "forward", `tcp:${effectivePort}`, `tcp:${effectivePort}`], {
-    adbPath,
-    timeoutMs: 3000,
-  });
+  try {
+    execAdb(["-s", resolvedSerial, "forward", `tcp:${effectivePort}`, `tcp:${effectivePort}`], {
+      adbPath,
+      timeoutMs: 3000,
+    });
+  } catch (error) {
+    if (!/cannot bind|in use|10048/i.test(error.message)) throw error;
+    throw new Error(
+      `Port ${effectivePort} on this computer is taken by another program. Pass --daemon-port 0 to use a free one.`
+    );
+  }
 
   // Launch detached via app_process
   const headlessFlags = headless ? " --wait-boot --connect-retries=12" : " --connect-retries=8";
