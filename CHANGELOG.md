@@ -44,6 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`requires_confirmation` without an instruction:** blocked `android_long_press` by label, `android_open_url` and `android_launch_app` now say to ask the user and repeat the call with `confirmed: true`, like the other tools.
 - **Input sent twice:** when the daemon does not confirm a tap, swipe, key or text in time, the call returns an error that asks to read the screen. Before, the same input was sent again through adb, which could tap or type twice.
 - **`android_set_slider` when nothing matches:** the error lists what is on the screen, like the other tools, instead of one bare sentence.
+- **Touches without a tool type:** the daemon marks its touches as a finger, as `adb shell input` does. File rows in the Android Files app ignored the old ones in a recorded run. Takes effect with the next daemon build; not yet checked on a device.
 
 ### Security
 - **Saved routes never repeat a publish tap:** `Post`, `Post now`, `Publish` and similar whole labels stop a route with `requires_confirmation`, including routes saved earlier. Direct taps keep their rules.
