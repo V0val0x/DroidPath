@@ -108,8 +108,14 @@ impl DroidPathPersistenceCoordinator {
         if self.storage_path.exists() {
             match tokio::fs::read(&self.storage_path).await {
                 Ok(data) => match engine.import_graph_json(&data).await {
-                    Ok(()) => {
+                    Ok(held_typed_text) => {
                         self.inner.lock().await.last_saved_data = Some(data);
+                        if held_typed_text {
+                            // Older versions saved typed text: replace the file now.
+                            self.write_snapshot_if_changed(&engine).await;
+                        } else {
+                            make_owner_only(&self.storage_path).await;
+                        }
                     }
                     Err(err) => {
                         DroidPathManager::log_stderr(&format!(
@@ -227,7 +233,8 @@ impl DroidPathPersistenceCoordinator {
             .unwrap_or_else(|| Path::new("."))
             .join(tmp_name);
 
-        if let Err(err) = tokio::fs::write(&tmp_path, &data).await {
+        if let Err(err) = write_owner_only(&tmp_path, &data).await {
+            let _ = tokio::fs::remove_file(&tmp_path).await;
             DroidPathManager::log_stderr(&format!(
                 "Failed to write temp graph file {}: {err}",
                 tmp_path.display()
@@ -254,6 +261,29 @@ impl DroidPathPersistenceCoordinator {
 
         self.inner.lock().await.last_saved_data = Some(data);
     }
+}
+
+/// Creates `path` readable by its owner only.
+async fn write_owner_only(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    use tokio::io::AsyncWriteExt;
+    let mut options = tokio::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut file = options.open(path).await?;
+    file.write_all(data).await?;
+    file.flush().await
+}
+
+/// Files written by older versions have the default permissions.
+async fn make_owner_only(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).await;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
 }
 
 struct ManagerState {

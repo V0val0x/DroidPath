@@ -897,18 +897,14 @@ impl MacroActionExecutor for DroidPathActionExecutor {
             }
 
             UIActionKind::TypeText => {
-                let text = action
-                    .text_input
-                    .as_deref()
-                    .unwrap_or(action.target_description.as_str());
-                // A recorded empty text clears the field.
-                if text.is_empty() && action.text_input.is_none() {
+                // An empty text clears the field; a saved action has no text at all.
+                let Some(text) = action.text_input.as_deref() else {
                     return Err(PathDeviationError::ActionDispatchFailed {
                         step_index: -1,
                         action_signature: sig,
                         underlying_message: "Missing textInput payload.".to_string(),
                     });
-                }
+                };
                 self.dispatch_type_text(serial, text, action.press_enter == Some(true), false)
                     .await
                     .map_err(map_err)?;

@@ -10,7 +10,8 @@ use tokio::sync::{broadcast, Mutex};
 use tokio::task::JoinHandle;
 
 use crate::protocol::{
-    ShadowCompactNode, ShadowTreeMatchMode, ShadowUINode, WireSecureScreenPayload,
+    is_text_field_class, ShadowCompactNode, ShadowTreeMatchMode, ShadowUINode,
+    WireSecureScreenPayload,
 };
 use crate::router::steady::{wait_for_quiet_screen, wait_for_steady_target, Steady, STILL_MOVING};
 use crate::router::{
@@ -1856,10 +1857,13 @@ impl ShadowGraphBridge {
                 auto_explore: false,
                 secure_handoff_timeout_secs: opts.secure_handoff_timeout_secs,
             };
-            if let Ok(nav_outcome) =
+            let routed =
                 Box::pin(self.perform_route_and_execute(serial, Arc::clone(&executor), graph_opts))
-                    .await
-            {
+                    .await;
+            if let Err(paused @ PathDeviationError::TextRequired { .. }) = routed {
+                return Err(paused);
+            }
+            if let Ok(nav_outcome) = routed {
                 match nav_outcome {
                     ShadowNavigationOutcome::Arrived(report) => {
                         let pkg = self
@@ -2047,6 +2051,9 @@ impl ShadowGraphBridge {
                                 active_package,
                                 timeout_seconds,
                             });
+                        }
+                        Err(paused @ PathDeviationError::TextRequired { .. }) => {
+                            return Err(paused);
                         }
                         _ => {}
                     }
@@ -2404,6 +2411,21 @@ impl ShadowGraphBridge {
 
         // Build attributed tap action
         let build_action = |cand: &ExploreCandidate, node_opt: Option<&ShadowUINode>| {
+            let field = match node_opt {
+                Some(n) => n.is_text_field(),
+                None => is_text_field_class(&cand.class_name),
+            };
+            if field {
+                // What the field shows may have been typed.
+                let desc = node_opt.map_or("", |n| n.storable_content_desc());
+                return AttributedUIAction::tap_element(
+                    "",
+                    desc,
+                    &cand.resource_id,
+                    cand.center_x,
+                    cand.center_y,
+                );
+            }
             let desc = if !cand.label.is_empty() {
                 cand.label.clone()
             } else if !cand.resource_id.is_empty() {

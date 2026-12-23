@@ -276,3 +276,21 @@ def test_macro_parameter_required_with_default_is_rejected() -> None:
     with pytest.raises(MacroValidationError) as info:
         MacroParameter("count", required=True, default=5).validate()
     assert str(info.value) == "parameter 'count' is required and must not declare a default"
+
+
+def test_typed_text_becomes_a_parameter(fake_client: DroidPathClient, tmp_path: Path) -> None:
+    with fake_client.recording("note", parameters=(MacroParameter("text_1"),)) as recording:
+        fake_client.call_tool("android_type_text", {"text": "hunter22", "press_enter": True})
+        fake_client.call_tool("android_type_text", {"text": ""})
+        fake_client.call_tool("android_type_text", {"text": "second"})
+    macro = recording.finish()
+    assert [step.arguments["text"] for step in macro.steps] == ["${text_2}", "", "${text_3}"]
+    assert recording.typed_text == {"text_2": "hunter22", "text_3": "second"}
+    saved = macro.save(tmp_path / "note.json").read_text(encoding="utf-8")
+    assert "hunter22" not in saved and "second" not in saved
+
+    # The replay asks for the text instead of typing an old one.
+    with pytest.raises(MacroValidationError, match="missing required macro parameter"):
+        macro.plan({"text_1": "x"})
+    plan = Macro.load(tmp_path / "note.json").plan({"text_1": "x", **recording.typed_text})
+    assert plan[0].arguments == {"text": "hunter22", "press_enter": True}

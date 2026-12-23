@@ -63,7 +63,7 @@ DroidPath's human-in-the-loop statuses are preserved:
 | `requires_confirmation` | `blocked=True`, tool result `is_error=True`, never retried automatically |
 | `secure_screen_active` / `FLAG_SECURE` | All input refused, screenshot omitted, agent is told to ask the user to unlock |
 | `needs_selection` | Normal refinement result with up to 20 candidates |
-| `no_route`, `target_not_found`, `path_deviation` | Failed tool result, no blind retry |
+| `no_route`, `target_not_found`, `path_deviation`, `needs_text` | Failed tool result, no blind retry |
 
 ## Cost, latency and success
 

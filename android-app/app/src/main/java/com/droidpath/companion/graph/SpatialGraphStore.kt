@@ -1,5 +1,6 @@
 package com.droidpath.companion.graph
 
+import com.droidpath.companion.daemon.DaemonJson
 import java.io.File
 
 /**
@@ -15,7 +16,14 @@ class SpatialGraphStore(private val file: File) {
     fun load(): SpatialGraph {
         if (!file.isFile) return SpatialGraph()
         return try {
-            SpatialGraph.fromSnapshotJson(file.readText())
+            val raw = file.readText()
+            if (DaemonJson.parseObject(raw)[SpatialGraph.FIELD_TEXT_EXCLUDED] != true) {
+                // Older versions saved what text fields showed, mixed with other
+                // labels. The graph is only a cache: drop it and learn again.
+                file.delete()
+                return SpatialGraph()
+            }
+            SpatialGraph.fromSnapshotJson(raw)
         } catch (error: Exception) {
             SpatialGraph()
         }

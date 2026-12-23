@@ -57,6 +57,8 @@ STOP_STATUSES = frozenset(
         "no_route",
         "target_not_found",
         "path_deviation",
+        # A saved route reached a step that typed text; the text is not saved.
+        "needs_text",
         "element_not_found",
         # android_wait_for: the expected label never came (or never left).
         "timeout",
@@ -343,6 +345,15 @@ def _placeholders(value: Any) -> List[str]:
     return found
 
 
+def typed_parameters(macro: Macro) -> Tuple[str, ...]:
+    """Names of the parameters that *macro* types into a field."""
+    names: List[str] = []
+    for step in macro.steps:
+        if step.tool == "android_type_text":
+            names.extend(_placeholders(step.arguments.get("text")))
+    return tuple(dict.fromkeys(names))
+
+
 def _substitute(value: Any, parameters: Mapping[str, Any]) -> Any:
     if isinstance(value, str):
         exact = _PLACEHOLDER.fullmatch(value)
@@ -372,6 +383,11 @@ class MacroRecorder:
     Use :meth:`DroidPathClient.recording` rather than constructing this
     directly. Only calls that return a non-error, non-blocked result are kept;
     the rest are available in :attr:`skipped` for diagnostics.
+
+    Typed text is not stored: every ``android_type_text`` step gets a required
+    parameter ``text_1``, ``text_2``, ... that the replay has to fill.
+    :attr:`typed_text` holds the recorded values, in memory only, for an
+    immediate ``client.run_macro(macro, recording.typed_text)``.
     """
 
     def __init__(
@@ -394,6 +410,7 @@ class MacroRecorder:
         self._include_device_serial = include_device_serial
         self._steps: List[MacroStep] = []
         self._skipped: List[Tuple[str, str]] = []
+        self._typed: Dict[str, str] = {}
         self._previous: Any = None
         self._active = False
         self._finished = False
@@ -405,6 +422,19 @@ class MacroRecorder:
     @property
     def skipped(self) -> List[Tuple[str, str]]:
         return list(self._skipped)
+
+    @property
+    def typed_text(self) -> Dict[str, str]:
+        """What was typed, by parameter name. Never saved with the macro."""
+        return dict(self._typed)
+
+    def _typed_parameter(self, text: str) -> str:
+        declared = {parameter.name for parameter in self._parameters} | set(self._typed)
+        number = len(self._typed) + 1
+        while f"text_{number}" in declared:
+            number += 1
+        self._typed[f"text_{number}"] = text
+        return "${" + f"text_{number}" + "}"
 
     def __enter__(self) -> MacroRecorder:
         if self._active or self._finished:
@@ -435,6 +465,10 @@ class MacroRecorder:
             if key != "confirmed"
             and (self._include_device_serial or key not in _DEVICE_SPECIFIC_ARGUMENTS)
         }
+        text = cleaned.get("text")
+        # An empty text only clears the field.
+        if tool == "android_type_text" and isinstance(text, str) and text:
+            cleaned["text"] = self._typed_parameter(text)
         self._steps.append(MacroStep(tool=tool, arguments=cleaned))
 
     def finish(self) -> Macro:
@@ -451,7 +485,11 @@ class MacroRecorder:
         return Macro(
             name=self._name,
             description=self._description,
-            parameters=self._parameters,
+            parameters=self._parameters
+            + tuple(
+                MacroParameter(name, description="typed text, not saved with the recording")
+                for name in self._typed
+            ),
             tags=self._tags,
             steps=tuple(self._steps),
             metadata={"recorder": "droidpath-sdk"},

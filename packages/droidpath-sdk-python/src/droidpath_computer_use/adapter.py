@@ -16,6 +16,7 @@ FAILED_STATUSES = {
     "target_not_found",
     "needs_selection",
     "path_deviation",
+    "needs_text",
     "secure_screen_active",
     "requires_confirmation",
 }

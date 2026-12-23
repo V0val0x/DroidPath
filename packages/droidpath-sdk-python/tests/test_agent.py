@@ -15,6 +15,7 @@ from droidpath import (
     AnthropicPlanner,
     DroidPathAgent,
     Macro,
+    MacroParameter,
     MacroStep,
     RulePlanner,
     ScriptedPlanner,
@@ -256,3 +257,30 @@ def test_anthropic_planner_maps_tool_use_and_macro_tool() -> None:
     assert planner._client.messages.calls[0]["model"]
     tool_names = [tool["name"] for tool in planner._client.messages.calls[0]["tools"]]
     assert AnthropicPlanner.RUN_MACRO_TOOL in tool_names
+
+
+def test_text_typed_by_a_macro_stays_out_of_memory(tmp_path: Path) -> None:
+    macro = Macro(
+        name="note",
+        parameters=(MacroParameter("body"), MacroParameter("app")),
+        steps=(
+            MacroStep("android_launch_app", {"package": "${app}"}),
+            MacroStep("android_type_text", {"text": "${body}"}),
+        ),
+    )
+    tree = _result("android_get_ui_tree", text='EditText "hunter22"')
+    client = FakeClient([_result(), _result(), tree])
+    planner = ScriptedPlanner(
+        [
+            AgentDecision(macro=macro, macro_parameters={"body": "hunter22", "app": "com.notes"}),
+            AgentDecision(tool="android_get_ui_tree"),
+            AgentDecision(finish=True, summary="ok"),
+        ]
+    )
+    with AgentMemory(tmp_path / "memory.db") as memory:
+        run = DroidPathAgent(client, planner=planner, memory=memory, macros=[macro]).run("note")
+        assert run.success
+        assert client.calls[1][1] == {"text": "hunter22"}
+        steps = memory.episodes()[0].steps
+        assert steps[0].arguments == {"body": "***", "app": "com.notes"}
+        assert steps[1].summary == 'EditText "***"'

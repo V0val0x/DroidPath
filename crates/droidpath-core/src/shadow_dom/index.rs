@@ -280,32 +280,15 @@ impl ShadowTreeIndex {
             };
         };
 
-        let label = if !node.text.is_empty() {
-            node.text.clone()
-        } else if !node.content_desc.is_empty() {
-            node.content_desc.clone()
-        } else if !node.resource_id.is_empty() {
-            node.resource_id.clone()
-        } else {
-            format!("({x},{y})")
-        };
-
         AttributedUIAction {
-            kind: UIActionKind::Tap,
-            target_description: label,
-            x: Some(x),
-            y: Some(y),
-            end_x: None,
-            end_y: None,
-            duration_ms: None,
-            text_input: None,
-            press_enter: None,
-            selector_resource_id: (!node.resource_id.is_empty()).then(|| node.resource_id.clone()),
-            selector_text: (!node.text.is_empty()).then(|| node.text.clone()),
-            selector_content_desc: (!node.content_desc.is_empty())
-                .then(|| node.content_desc.clone()),
-            selector_aliases: Vec::new(),
             timestamp,
+            ..AttributedUIAction::tap_element(
+                node.storable_text(),
+                node.storable_content_desc(),
+                &node.resource_id,
+                x,
+                y,
+            )
         }
     }
 

@@ -28,10 +28,11 @@ pub use mcp::{
     ToolSchemaFormat, TraceEvent, TraceWriter,
 };
 pub use protocol::{
-    DaemonCommand, NdjsonWireCodec, ShadowCompactNode, ShadowPatchMask, ShadowTreeMatchMode,
-    ShadowUINode, WireCodec, WireCodecError, WireDiffPayload, WireErrorPayload,
-    WireHeartbeatPayload, WireHelloPayload, WireInputResultPayload, WireMessage, WireNodePatch,
-    WirePongPayload, WireSecureScreenPayload, WireSnapshotPayload, WireVisionFramePayload,
+    is_text_field_class, DaemonCommand, NdjsonWireCodec, ShadowCompactNode, ShadowPatchMask,
+    ShadowTreeMatchMode, ShadowUINode, WireCodec, WireCodecError, WireDiffPayload,
+    WireErrorPayload, WireHeartbeatPayload, WireHelloPayload, WireInputResultPayload, WireMessage,
+    WireNodePatch, WirePongPayload, WireSecureScreenPayload, WireSnapshotPayload,
+    WireVisionFramePayload,
 };
 pub use router::{
     AStarCostConfiguration, AStarPathfinder, AStarSearchResult, DismissCandidate,
@@ -51,7 +52,7 @@ pub use spatial_graph::{
     FeedbackCandidate, HazardCategory, HazardousActionAssessment, HazardousActionClassifier,
     RankedVertexMatch, ScreenDeltaSummary, ScreenLayoutHasher, ScreenSemanticFingerprint,
     ScreenStateVertex, ScreenTransitionEdge, SeedGraphCatalog, SeedMergeReport, SpatialGraphEngine,
-    SpatialGraphSnapshot, TopologyChangedHandler, UIActionKind,
+    SpatialGraphSnapshot, TopologyChangedHandler, UIActionKind, TYPED_TEXT,
 };
 pub use transport::{
     consumer_url, start_relay_bridge, BeforeReconnectHook, DaemonClientError, DaemonClientMetrics,

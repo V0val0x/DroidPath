@@ -88,6 +88,39 @@ impl ShadowUINode {
     pub fn to_compact_node(&self) -> ShadowCompactNode {
         ShadowCompactNode::from(self)
     }
+
+    /// Whether the text of this node is something a person or an agent can type.
+    pub fn is_text_field(&self) -> bool {
+        self.editable || is_text_field_class(&self.class_name)
+    }
+
+    /// The visible text, or `""` for a text field: its text may have been typed
+    /// and must not reach a saved graph.
+    pub fn storable_text(&self) -> &str {
+        if self.is_text_field() {
+            ""
+        } else {
+            &self.text
+        }
+    }
+
+    /// The content description, unless it repeats what a text field holds.
+    pub fn storable_content_desc(&self) -> &str {
+        let text = self.text.trim();
+        if self.is_text_field() && !text.is_empty() && self.content_desc.contains(text) {
+            ""
+        } else {
+            &self.content_desc
+        }
+    }
+}
+
+/// Text field classes, for nodes and saved tokens that carry no `editable` flag.
+pub fn is_text_field_class(class_name: &str) -> bool {
+    let short = class_name.rsplit('.').next().unwrap_or(class_name);
+    ["EditText", "AutoComplete", "TextField"]
+        .iter()
+        .any(|marker| short.contains(marker))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

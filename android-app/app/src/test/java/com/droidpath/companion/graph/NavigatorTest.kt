@@ -132,4 +132,35 @@ class NavigatorTest {
         val failed = assertIs<Navigator.Result.Failed>(result)
         assertTrue(failed.summary.contains("hasher"), failed.summary)
     }
+
+    @Test
+    fun aTapOnATextFieldIsNeitherSavedNorRepeated() {
+        val graphStore = store()
+        val field = node("my secret", x = 10, y = 10).copy(editable = true, bounds = "[0,0][20,20]")
+        val device = FakeDevice(
+            screens = listOf(
+                listOf(field, node("Next", x = 30, y = 30)),
+                listOf(node("Night Light", x = 20, y = 20, clickable = false)),
+            ),
+            transitions = mapOf((0 to "Next") to 1),
+        )
+        val result = Navigator(
+            session = device,
+            store = graphStore,
+            // Without known labels the first node, the field, is tried first.
+            hashScreen = { nodes, name ->
+                val hash = fakeHash(nodes.filterNot { it.isTextField }, name).layoutHash
+                ScreenFingerprint(hash, name, emptyList())
+            },
+            shortestPath = { _, _, _ -> null },
+            settleMs = 0,
+            sleep = {},
+        ).navigate("Night Light", maxSteps = 4)
+
+        assertIs<Navigator.Result.Completed>(result, "result: $result")
+        assertEquals(listOf("my secret", "Next"), device.tapped)
+        assertEquals(listOf("tap:Next"), graphStore.load().edges.values.map { it.actionSignature })
+        assertTrue("my secret" !in graphStore.load().toSnapshotJson())
+        assertTrue("my secret" !in result.toString())
+    }
 }

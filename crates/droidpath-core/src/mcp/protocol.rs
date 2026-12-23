@@ -8,7 +8,7 @@ use crate::adb::{DroidPathAdbRunner, TypedText};
 use crate::bridge::{ExploreOutcome, ShadowNavigationOutcome};
 use crate::input::NaturalTiming;
 use crate::manager::DroidPathManager;
-use crate::protocol::ShadowCompactNode;
+use crate::protocol::{is_text_field_class, ShadowCompactNode};
 use crate::router::steady::{wait_for_steady_target, Placed, Steady, STILL_MOVING};
 use crate::router::{MacroActionExecutor, PathDeviationError};
 use crate::shadow_dom::{BoundsRect, ShadowTreeIndex};
@@ -2224,14 +2224,6 @@ impl DroidPathMcpServerCore {
                     return Ok(McpToolResult::text(payload.to_string(), true));
                 };
 
-                let target_desc = if !m.text.is_empty() {
-                    m.text.clone()
-                } else if !m.content_desc.is_empty() {
-                    m.content_desc.clone()
-                } else {
-                    m.resource_id.clone()
-                };
-
                 // A match by id or a bare row has no label of its own.
                 // Judge it by the tree it was found in.
                 let index = self.manager.bridge.dom_state.current_index().await;
@@ -2245,13 +2237,25 @@ impl DroidPathMcpServerCore {
                     return Ok(stop);
                 }
 
-                let mut act =
-                    AttributedUIAction::tap(target_desc, Some(m.center_x), Some(m.center_y));
-                act.selector_resource_id =
-                    (!m.resource_id.is_empty()).then(|| m.resource_id.clone());
-                act.selector_text = (!m.text.is_empty()).then(|| m.text.clone());
-                act.selector_content_desc =
-                    (!m.content_desc.is_empty()).then(|| m.content_desc.clone());
+                let act = AttributedUIAction::tap_element(
+                    &m.text,
+                    &m.content_desc,
+                    &m.resource_id,
+                    m.center_x,
+                    m.center_y,
+                );
+                // What a text field shows may have been typed.
+                let is_text_field = is_text_field_class(&m.class_name)
+                    || index.as_ref().is_some_and(|i| {
+                        i.ordered_nodes.iter().any(|n| {
+                            n.is_text_field() && n.index == m.index && n.bounds == m.bounds
+                        })
+                    });
+                let act = if is_text_field {
+                    act.without_field_text()
+                } else {
+                    act
+                };
                 self.manager.record_action(act).await;
 
                 let (x, y) = self
@@ -2567,7 +2571,8 @@ impl DroidPathMcpServerCore {
                     }
                 }
                 if self.protected_field_has_focus().await {
-                    // The saved graph keeps typed text: never a password.
+                    // The graph saves no typed text. For a password it does not
+                    // even keep that something was typed.
                     self.manager
                         .bridge
                         .graph_engine
@@ -3507,6 +3512,17 @@ impl DroidPathMcpServerCore {
                 obj.insert("hazard_reason".to_string(), json!(req.hazard_reason));
                 obj.insert("blocked_action".to_string(), json!(req.action_signature));
                 obj.insert("blocked_step_index".to_string(), json!(req.step_index));
+            }
+            PathDeviationError::TextRequired {
+                step_index,
+                total_steps,
+                press_enter,
+            } => {
+                obj.insert("status".to_string(), json!("needs_text"));
+                obj.insert("error_type".to_string(), json!("text_required"));
+                obj.insert("step_index".to_string(), json!(step_index));
+                obj.insert("total_steps".to_string(), json!(total_steps));
+                obj.insert("press_enter".to_string(), json!(press_enter));
             }
             PathDeviationError::SecureScreenTimeout {
                 reason,

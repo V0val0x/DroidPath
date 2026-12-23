@@ -317,12 +317,13 @@ impl MacroExecutionEngine {
             // action_signature and never create duplicate edges.
             if edge.is_seed {
                 if let Some(ref node) = matched_node {
-                    if !node.text.is_empty() {
-                        resolved_action.selector_text = Some(node.text.clone());
-                        resolved_action.target_description = node.text.clone();
-                    } else if !node.content_desc.is_empty() {
-                        resolved_action.selector_content_desc = Some(node.content_desc.clone());
-                        resolved_action.target_description = node.content_desc.clone();
+                    let (text, desc) = (node.storable_text(), node.storable_content_desc());
+                    if !text.is_empty() {
+                        resolved_action.selector_text = Some(text.to_string());
+                        resolved_action.target_description = text.to_string();
+                    } else if !desc.is_empty() {
+                        resolved_action.selector_content_desc = Some(desc.to_string());
+                        resolved_action.target_description = desc.to_string();
                     }
                     if !node.resource_id.is_empty() {
                         resolved_action.selector_resource_id = Some(node.resource_id.clone());
@@ -423,6 +424,15 @@ impl MacroExecutionEngine {
                     request: req.clone(),
                 });
                 return Err(PathDeviationError::RequiresConfirmation(req));
+            }
+
+            // Typed text is never saved, so a person or an agent has to give it again.
+            if resolved_action.needs_text() {
+                return Err(PathDeviationError::TextRequired {
+                    step_index,
+                    total_steps: path.len(),
+                    press_enter: resolved_action.press_enter == Some(true),
+                });
             }
 
             // Reflexive push-notification banner swipe-up (#3)
@@ -545,12 +555,13 @@ impl MacroExecutionEngine {
                     let settled_fp = self.hasher.fingerprint(&live_settled_idx);
                     let mut hydrated_action = resolved_action.clone();
                     if let Some(ref node) = matched_node {
-                        if !node.text.is_empty() {
-                            hydrated_action.selector_text = Some(node.text.clone());
-                            hydrated_action.target_description = node.text.clone();
-                        } else if !node.content_desc.is_empty() {
-                            hydrated_action.selector_content_desc = Some(node.content_desc.clone());
-                            hydrated_action.target_description = node.content_desc.clone();
+                        let (text, desc) = (node.storable_text(), node.storable_content_desc());
+                        if !text.is_empty() {
+                            hydrated_action.selector_text = Some(text.to_string());
+                            hydrated_action.target_description = text.to_string();
+                        } else if !desc.is_empty() {
+                            hydrated_action.selector_content_desc = Some(desc.to_string());
+                            hydrated_action.target_description = desc.to_string();
                         }
                         if !node.resource_id.is_empty() {
                             hydrated_action.selector_resource_id = Some(node.resource_id.clone());

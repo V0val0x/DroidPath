@@ -15,6 +15,7 @@ use super::models::{
     AttributedUIAction, RankedVertexMatch, ScreenStateVertex, ScreenTransitionEdge,
     SpatialGraphSnapshot,
 };
+use super::privacy::scrub_typed_text;
 use super::seed::{SeedGraphCatalog, SeedMergeReport};
 
 pub type TopologyChangedHandler =
@@ -1276,13 +1277,16 @@ impl SpatialGraphEngine {
         }
     }
 
-    pub async fn import_graph_json(&self, data: &[u8]) -> Result<(), serde_json::Error> {
+    /// Returns whether `data` held typed text, which is dropped on import: the
+    /// caller should then replace the file it came from.
+    pub async fn import_graph_json(&self, data: &[u8]) -> Result<bool, serde_json::Error> {
         let snap: SpatialGraphSnapshot = serde_json::from_slice(data)?;
-        self.import_snapshot(snap).await;
-        Ok(())
+        Ok(self.import_snapshot(snap).await)
     }
 
-    pub async fn import_snapshot(&self, snapshot: SpatialGraphSnapshot) {
+    /// Returns whether the snapshot held typed text, which is dropped.
+    pub async fn import_snapshot(&self, mut snapshot: SpatialGraphSnapshot) -> bool {
+        let held_typed_text = scrub_typed_text(&mut snapshot);
         let mut g = self.inner.lock().await;
         Self::reset_inner(&mut g);
 
@@ -1623,6 +1627,7 @@ impl SpatialGraphEngine {
                 });
             }
         }
+        held_typed_text
     }
 
     fn has_valid_spanning_tree(

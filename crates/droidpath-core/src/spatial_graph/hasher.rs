@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 use fancy_regex::Regex;
 use serde::{Deserialize, Serialize};
 
-use crate::protocol::ShadowUINode;
+use crate::protocol::{is_text_field_class, ShadowUINode};
 use crate::shadow_dom::ShadowTreeIndex;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -217,6 +217,34 @@ impl Default for ScreenLayoutHasher {
 }
 
 impl ScreenLayoutHasher {
+    /// Stands for whatever a text field holds.
+    pub const TEXT_FIELD_TOKEN: &'static str = "<FIELD>";
+
+    /// An open keyboard, as opposed to its own settings page.
+    fn is_keyboard(package_name: &str, active_package: &str) -> bool {
+        package_name.contains("inputmethod") && package_name != active_package
+    }
+
+    /// Longer than one key: the keyboard suggests words from what is typed.
+    fn is_word(label: &str) -> bool {
+        label.chars().count() > 1
+    }
+
+    /// Whether the label of a saved token may be typed text.
+    pub(super) fn token_holds_typed_text(token: &str, active_package: &str) -> bool {
+        let mut parts = token.splitn(3, '|');
+        let (Some(class_name), Some(resource_id), Some(label)) =
+            (parts.next(), parts.next(), parts.next())
+        else {
+            return false;
+        };
+        label != Self::TEXT_FIELD_TOKEN
+            && (is_text_field_class(class_name)
+                || (Self::is_word(label)
+                    && Self::resource_package(resource_id)
+                        .is_some_and(|package| Self::is_keyboard(package, active_package))))
+    }
+
     pub fn new(ignored_packages: HashSet<String>) -> Self {
         Self { ignored_packages }
     }
@@ -252,6 +280,9 @@ impl ScreenLayoutHasher {
             };
             let temporal_kind = Self::temporal_kind_for_node(node, &effective_active_package);
             let normalized_label = Self::normalize_label(raw_label);
+            let holds_typed_text = node.is_text_field()
+                || (Self::is_keyboard(&node.package_name, &effective_active_package)
+                    && Self::is_word(&normalized_label));
             let is_interactive = node.clickable || node.scrollable || node.editable;
 
             let has_identity =
@@ -260,7 +291,11 @@ impl ScreenLayoutHasher {
                 continue;
             }
 
-            let token_label: &str = if let Some(kind) = temporal_kind {
+            let token_label: &str = if holds_typed_text {
+                // What a field holds may have been typed: neither the saved
+                // graph nor the hash may depend on it.
+                Self::TEXT_FIELD_TOKEN
+            } else if let Some(kind) = temporal_kind {
                 if !normalized_label.is_empty() {
                     kind.token()
                 } else {
@@ -278,6 +313,13 @@ impl ScreenLayoutHasher {
             let token = format!("{}|{}|{}", node.class_name, node.resource_id, token_label);
             token_set.insert(token);
 
+            let raw_label = if Self::is_keyboard(&node.package_name, &effective_active_package) {
+                ""
+            } else if holds_typed_text {
+                node.storable_content_desc()
+            } else {
+                raw_label.as_str()
+            };
             if !raw_label.is_empty() && (is_interactive || !node.resource_id.is_empty()) {
                 let safe_label = Self::redact_pii(raw_label);
                 let compact_label: String = safe_label.chars().take(40).collect();
@@ -513,6 +555,12 @@ impl ScreenLayoutHasher {
         else {
             return token.to_string();
         };
+        if label == Self::TEXT_FIELD_TOKEN {
+            return token.to_string();
+        }
+        if Self::token_holds_typed_text(token, active_package) {
+            return format!("{class_name}|{resource_id}|{}", Self::TEXT_FIELD_TOKEN);
+        }
         if label.is_empty()
             || matches!(
                 label,

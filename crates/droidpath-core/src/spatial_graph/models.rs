@@ -140,6 +140,10 @@ impl UIActionKind {
     }
 }
 
+/// Stands for the text of a `typeText` action wherever the action is described
+/// or saved. It says nothing about the text, not even its length.
+pub const TYPED_TEXT: &str = "<TYPED_TEXT>";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AttributedUIAction {
@@ -236,9 +240,26 @@ impl AttributedUIAction {
         }
     }
 
+    /// A tap on a resolved element. Pass the storable label of the element,
+    /// see [`crate::protocol::ShadowUINode::storable_text`].
+    pub fn tap_element(text: &str, content_desc: &str, resource_id: &str, x: i32, y: i32) -> Self {
+        let label = [text, content_desc, resource_id]
+            .into_iter()
+            .find(|label| !label.is_empty())
+            .map_or_else(|| format!("({x},{y})"), str::to_string);
+        let selector = |s: &str| (!s.is_empty()).then(|| s.to_string());
+        let mut action = Self::tap(label, Some(x), Some(y));
+        action.selector_text = selector(text);
+        action.selector_content_desc = selector(content_desc);
+        action.selector_resource_id = selector(resource_id);
+        action
+    }
+
+    /// Types `text`. The text is only in `text_input`: it is not part of the
+    /// description or the signature, and it is dropped before the action is saved.
     pub fn type_text(text: impl Into<String>, press_enter: bool) -> Self {
         let raw = text.into();
-        let desc: String = raw.chars().take(32).collect();
+        let desc = if raw.is_empty() { "" } else { TYPED_TEXT }.to_string();
         Self {
             kind: UIActionKind::TypeText,
             target_description: desc,
@@ -286,21 +307,56 @@ impl AttributedUIAction {
         self.kind.as_str().to_string()
     }
 
+    /// Whether this is a saved typing step, whose text has to be given again.
+    pub fn needs_text(&self) -> bool {
+        self.kind == UIActionKind::TypeText && self.text_input.is_none()
+    }
+
+    /// The same tap without the text its target showed, for a text field.
+    pub fn without_field_text(&self) -> Self {
+        let text = self.selector_text.as_deref().unwrap_or("").trim();
+        let content_desc = self
+            .selector_content_desc
+            .as_deref()
+            .filter(|desc| text.is_empty() || !desc.contains(text))
+            .unwrap_or("");
+        let resource_id = self.selector_resource_id.as_deref().unwrap_or("");
+        let named = [content_desc, resource_id]
+            .into_iter()
+            .find(|label| !label.is_empty())
+            .map(str::to_string);
+        Self {
+            target_description: named.unwrap_or_else(|| match (self.x, self.y) {
+                (Some(x), Some(y)) => format!("({x},{y})"),
+                _ => String::new(),
+            }),
+            selector_text: None,
+            selector_content_desc: (!content_desc.is_empty()).then(|| content_desc.to_string()),
+            ..self.clone()
+        }
+    }
+
     /// Returns a PII-scrubbed copy safe to store in `SpatialGraphEngine` and serialize into `shadow_graph.json`.
+    /// Typed text is dropped, except the empty text that clears a field.
     pub fn redacted_for_storage(&self) -> Self {
         use super::hasher::ScreenLayoutHasher;
+        let is_typing = self.kind == UIActionKind::TypeText;
+        let clears_field = is_typing && self.text_input.as_deref() == Some("");
         Self {
             kind: self.kind,
-            target_description: ScreenLayoutHasher::redact_pii(&self.target_description),
+            target_description: if clears_field {
+                String::new()
+            } else if is_typing {
+                TYPED_TEXT.to_string()
+            } else {
+                ScreenLayoutHasher::redact_pii(&self.target_description)
+            },
             x: self.x,
             y: self.y,
             end_x: self.end_x,
             end_y: self.end_y,
             duration_ms: self.duration_ms,
-            text_input: self
-                .text_input
-                .as_deref()
-                .map(ScreenLayoutHasher::redact_pii),
+            text_input: clears_field.then(String::new),
             press_enter: self.press_enter,
             selector_resource_id: self.selector_resource_id.clone(),
             selector_text: self

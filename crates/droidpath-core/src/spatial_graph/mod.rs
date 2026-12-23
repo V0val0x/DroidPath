@@ -2,6 +2,7 @@ pub mod engine;
 pub mod hasher;
 pub mod hazard;
 pub mod models;
+pub mod privacy;
 pub mod seed;
 pub mod telemetry;
 
@@ -12,7 +13,7 @@ pub use hazard::{
 };
 pub use models::{
     AttributedUIAction, RankedVertexMatch, ScreenStateVertex, ScreenTransitionEdge,
-    SpatialGraphSnapshot, UIActionKind,
+    SpatialGraphSnapshot, UIActionKind, TYPED_TEXT,
 };
 pub use seed::{SeedGraphCatalog, SeedMergeReport};
 pub use telemetry::{

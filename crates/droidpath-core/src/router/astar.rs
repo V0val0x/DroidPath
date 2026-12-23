@@ -413,8 +413,18 @@ impl AStarPathfinder {
         } else {
             0.0
         };
-        let base_cost =
-            self.configuration.min_step_cost + latency_term + reliability_term + seed_penalty;
+        // The route stops there and asks for the text, so any other way is better.
+        let needs_text = edge.action.as_ref().is_some_and(|a| a.needs_text());
+        let text_penalty = if needs_text {
+            10.0 * self.configuration.min_step_cost
+        } else {
+            0.0
+        };
+        let base_cost = self.configuration.min_step_cost
+            + latency_term
+            + reliability_term
+            + seed_penalty
+            + text_penalty;
         let decay_multiplier = 1.0 + 0.75 * f64::from(edge.consecutive_failures.max(0));
         base_cost * decay_multiplier
     }

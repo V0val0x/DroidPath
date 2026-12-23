@@ -22,8 +22,9 @@ from .macros import (
     Macro,
     MacroRun,
     run_macro,
+    typed_parameters,
 )
-from .memory import AgentMemory, Episode, Fact, MemoryStep
+from .memory import AgentMemory, Episode, Fact, MemoryStep, redact_typed_text
 from .models import ToolResult
 
 #: Hard safety stops. Other statuses (needs_selection, path_deviation, ...) are
@@ -248,6 +249,7 @@ class DroidPathAgent:
             raise ValueError("goal must not be empty")
         started = time.perf_counter()
         history: List[AgentStep] = []
+        typed: List[str] = []  # by macros; memory must not keep it
         episodes = self._memory.recall(goal, limit=5) if self._memory else []
         facts = self._memory.recall_facts(goal, limit=5) if self._memory else []
         tool_schemas = self._tool_schemas()
@@ -299,6 +301,12 @@ class DroidPathAgent:
 
             assert decision.macro is not None
             macro_started = time.perf_counter()
+            typed_names = typed_parameters(decision.macro)
+            typed += [
+                str(value)
+                for name, value in decision.macro_parameters.items()
+                if name in typed_names
+            ]
             macro_run: MacroRun = run_macro(
                 self._client,
                 decision.macro,
@@ -309,7 +317,10 @@ class DroidPathAgent:
                 index=index,
                 kind="macro",
                 tool=f"macro:{decision.macro.name}",
-                arguments=dict(decision.macro_parameters),
+                arguments={
+                    name: "***" if name in typed_names else value
+                    for name, value in decision.macro_parameters.items()
+                },
                 status=macro_run.outcomes[-1].status if macro_run.outcomes else None,
                 is_error=not macro_run.success,
                 detail=macro_run.stopped_reason or f"macro {decision.macro.name} completed",
@@ -327,7 +338,7 @@ class DroidPathAgent:
             episode = self._memory.record_episode(
                 goal,
                 outcome,
-                [step.to_memory() for step in history],
+                redact_typed_text([step.to_memory() for step in history], typed),
                 tags=("agent", outcome),
                 metadata={"summary": summary, "finished": finished},
             )

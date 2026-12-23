@@ -18,6 +18,10 @@ data class SnapshotNode(
     /** Best human label: visible text, then content description. */
     val label: String get() = text.ifEmpty { contentDesc }
 
+    /** The label of a text field may be what someone typed, so it is never saved. */
+    val isTextField: Boolean
+        get() = editable || TEXT_FIELD_CLASSES.any { it in className.substringAfterLast('.') }
+
     /** Wire-shaped JSON used by the JNI screen hasher. */
     fun toHashJson(): Map<String, Any?> = mapOf(
         "index" to index,
@@ -36,6 +40,8 @@ data class SnapshotNode(
     )
 
     companion object {
+        private val TEXT_FIELD_CLASSES = listOf("EditText", "AutoComplete", "TextField")
+
         fun from(frame: Map<String, Any?>): SnapshotNode? {
             val bounds = frame["bounds"] as? String ?: return null
             return SnapshotNode(

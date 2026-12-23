@@ -1201,7 +1201,7 @@ async fn the_search_waits_for_a_list_that_scrolls_late() {
 }
 
 #[tokio::test]
-async fn a_typed_password_never_reaches_the_saved_graph() {
+async fn typed_text_never_reaches_the_saved_graph() {
     let screen = |label: &str| {
         nodes_json(
             &[row_json(label, "[100,200][900,300]", true, "app:id/field")
@@ -1213,8 +1213,8 @@ async fn a_typed_password_never_reaches_the_saved_graph() {
         row_json("Welcome", "[100,200][900,300]", true, "app:id/welcome"),
         row_json("Inbox", "[100,400][900,500]", true, "app:id/inbox"),
     ]);
-    // The ordinary field shows that the text would be found if it were kept.
-    for (label, kept) in [("Title", true), ("Password", false), ("Пароль", false)] {
+    // For an ordinary field the graph knows that text was typed, but not which.
+    for (label, step_kept) in [("Title", true), ("Password", false), ("Пароль", false)] {
         let daemon = spawn_fake_daemon(DaemonOptions {
             nodes: screen(label),
             after_touch: Some((Duration::ZERO, next.clone())),
@@ -1238,6 +1238,7 @@ async fn a_typed_password_never_reaches_the_saved_graph() {
         manager.flush_persisted_graph().await;
         let saved = std::fs::read_to_string(manager.storage_path()).unwrap_or_default();
         assert!(saved.contains("inbox"), "{label}: {saved}");
-        assert_eq!(saved.contains("correct horse"), kept, "{label}");
+        assert!(!saved.contains("correct horse"), "{label}: {saved}");
+        assert_eq!(saved.contains("<TYPED_TEXT>"), step_kept, "{label}");
     }
 }

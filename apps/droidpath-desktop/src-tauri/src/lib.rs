@@ -7,8 +7,8 @@ use droidpath_core::{
     AttributedUIAction, DroidPathAdbRunner, DroidPathDevice, DroidPathGraphStats,
     DroidPathHttpServer, DroidPathManager, DroidPathMcpServerCore, DroidPathPersistenceCoordinator,
     HazardousConfirmationRequest, MacroExecutionEvent, ScrcpyBridge, ScrcpySessionInfo,
-    ScrcpyStartConfig, ScreenLayoutHasher, ShadowCompactNode, ShadowNavigationOutcome,
-    SpatialGraphSnapshot,
+    ScrcpyStartConfig, ShadowCompactNode, ShadowNavigationOutcome, SpatialGraphSnapshot,
+    TYPED_TEXT,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -671,6 +671,21 @@ async fn inject_keyevent(
     Ok(())
 }
 
+/// What the graph and the HUD log learn from typing: that text was typed, never
+/// which. The text may be a password, and the mirror cannot always tell.
+fn typed_text_record(press_enter: bool) -> (AttributedUIAction, PassiveLearningEvent) {
+    let action = AttributedUIAction::type_text(TYPED_TEXT, press_enter).redacted_for_storage();
+    let event = PassiveLearningEvent {
+        kind: "typeText".to_string(),
+        label: "text".to_string(),
+        x: None,
+        y: None,
+        selector_text: None,
+        selector_resource_id: None,
+    };
+    (action, event)
+}
+
 #[tauri::command]
 async fn inject_text(
     app: AppHandle,
@@ -682,25 +697,9 @@ async fn inject_text(
         return Ok(());
     }
     let enter = press_enter.unwrap_or(false);
-    let safe_preview: String = ScreenLayoutHasher::redact_pii(&text)
-        .chars()
-        .take(24)
-        .collect();
-    state
-        .manager
-        .record_action(AttributedUIAction::type_text(text.clone(), enter))
-        .await;
-    let _ = app.emit(
-        "passive-learning",
-        &PassiveLearningEvent {
-            kind: "typeText".to_string(),
-            label: safe_preview,
-            x: None,
-            y: None,
-            selector_text: None,
-            selector_resource_id: None,
-        },
-    );
+    let (recorded, event) = typed_text_record(enter);
+    state.manager.record_action(recorded).await;
+    let _ = app.emit("passive-learning", &event);
 
     if state.scrcpy.send_text(&text).await.is_ok() {
         if enter {
@@ -1143,5 +1142,23 @@ mod tests {
         )
         .await;
         assert!(state.pending_hitl.lock().await.is_none());
+    }
+
+    #[test]
+    fn typed_text_reaches_neither_the_graph_nor_the_hud() {
+        for press_enter in [false, true] {
+            let (action, event) = typed_text_record(press_enter);
+            assert_eq!(action.text_input, None);
+            assert_eq!(action.target_description, TYPED_TEXT);
+            assert_eq!(action.press_enter, Some(press_enter));
+            assert_eq!(event.label, "text");
+        }
+        // The command that types must record through `typed_text_record` only.
+        let source = include_str!("lib.rs");
+        let start = source.find("async fn inject_text(").unwrap();
+        let body = &source[start..start + source[start..].find("\n}\n").unwrap()];
+        assert!(body.contains("typed_text_record(enter)"));
+        assert_eq!(body.matches("record_action").count(), 1);
+        assert_eq!(body.matches("app.emit").count(), 1);
     }
 }

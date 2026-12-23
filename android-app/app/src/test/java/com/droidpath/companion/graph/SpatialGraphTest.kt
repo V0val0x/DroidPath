@@ -68,4 +68,19 @@ class SpatialGraphTest {
         assertEquals(2, edge.traversalCount)
         assertEquals(200.0, edge.averageTransitionMs)
     }
+
+    @Test
+    fun dropsFilesThatMayHoldTypedText() {
+        val dir = Files.createTempDirectory("droidpath-graph").toFile()
+        val file = File(dir, "shadow_graph.json")
+        file.writeText(
+            """{"vertices":[{"layoutHash":1,"activePackage":"a","sampleInteractiveLabels":["my secret"]}],"edges":[]}""",
+        )
+        val store = SpatialGraphStore(file)
+        assertTrue(store.load().vertices.isEmpty())
+        assertTrue(!file.exists())
+
+        store.update { it.observeVertex(ScreenFingerprint(2uL, "a", listOf("Display"))) }
+        assertEquals(1, store.load().vertices.size)
+    }
 }

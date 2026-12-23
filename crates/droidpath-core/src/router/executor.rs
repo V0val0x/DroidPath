@@ -53,6 +53,12 @@ pub enum PathDeviationError {
     },
     #[error("Human confirmation required before executing '{}' at step {}/{}: {}.", .0.action_signature, .0.step_index + 1, .0.total_steps, .0.hazard_reason)]
     RequiresConfirmation(HazardousConfirmationRequest),
+    #[error("Step {step}/{total_steps} types text, and typed text is never saved. Type it with android_type_text{enter}, then repeat this call to go on.", step = step_index + 1, enter = if *press_enter { " and press_enter: true" } else { "" })]
+    TextRequired {
+        step_index: usize,
+        total_steps: usize,
+        press_enter: bool,
+    },
     #[error("Secure/biometric screen ({reason} in {active_package}) remained locked past {timeout_seconds}s handoff timeout.")]
     SecureScreenTimeout {
         reason: String,

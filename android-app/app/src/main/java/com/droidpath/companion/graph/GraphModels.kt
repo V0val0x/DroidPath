@@ -158,6 +158,7 @@ class SpatialGraph(
     /** Serializes to the `SpatialGraphSnapshot` shape expected by the Rust core. */
     fun toSnapshotJson(): String = JsonOutput.encode(
         mapOf(
+            FIELD_TEXT_EXCLUDED to true,
             "vertices" to vertices.values.map { vertex ->
                 mapOf(
                     "layoutHash" to JsonOutput.Raw(vertex.layoutHash.toString()),
@@ -190,6 +191,9 @@ class SpatialGraph(
     )
 
     companion object {
+        /** Marks files that never held the text of text fields. */
+        const val FIELD_TEXT_EXCLUDED = "fieldTextExcluded"
+
         fun fromSnapshotJson(raw: String): SpatialGraph {
             val graph = SpatialGraph()
             val root = DaemonJson.parseObject(raw)

@@ -281,7 +281,7 @@ class AppController(context: Context, private val scope: CoroutineScope) {
             }
             state = state.copy(notice = if (ok) appContext.getString(R.string.notice_tapped, node.label) else appContext.getString(R.string.notice_tap_failed))
             if (ok && state.recording) {
-                val step = if (node.label.isNotEmpty()) {
+                val step = if (node.label.isNotEmpty() && !node.isTextField) {
                     RecipeStep(RecipeStep.Action.TAP_TEXT, target = node.label)
                 } else {
                     RecipeStep(RecipeStep.Action.TAP_XY, x = node.centerX, y = node.centerY)

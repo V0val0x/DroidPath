@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 2026-12-08
+Last updated: 2026-12-23
 
 This policy covers the DroidPath Companion Android app, the `droidpath-mcp`
 server and CLI, the Python SDK, the desktop HUD and the self-hosted
@@ -34,7 +34,7 @@ uninstall the app.
 | --- | --- |
 | `recipes.json` | Recipes you saved: step labels and coordinates |
 | `schedules.json` | The daily times you set for recipes |
-| `shadow_graph.json` | Screen hashes and the labels of tapped elements, used to route faster |
+| `shadow_graph.json` | Screen hashes, up to 8 labels per screen and the labels of tapped elements, used to route faster. The contents of text fields are left out |
 | `audit.jsonl` | A log of recipe runs, capped at 400 entries |
 | `developer` preferences | Your opt-in choice for external automation and its token |
 | `relay` preferences | The relay URL and tokens you entered |
@@ -43,6 +43,9 @@ uninstall the app.
 `android:allowBackup` is enabled, so these files are included in the Android
 system backup of the device. Disable backup in system settings if you do not
 want that.
+
+A `shadow_graph.json` written before text fields were left out is deleted the
+next time the app loads it, and the routes are learned again.
 
 ### What can leave the phone
 
@@ -98,6 +101,42 @@ computer and connect to the phone over adb or a relay. They do not send data to
 the DroidPath project. Screen content that an MCP client receives goes to
 whichever model provider that client is configured to use, under that
 provider's own policy.
+
+### What they save on your computer
+
+| File | Contents |
+| --- | --- |
+| `~/.droidpath/shadow_graph.json` | The navigation graph of the server and the desktop HUD: package names, screen hashes, the labels and resource IDs of the elements on each screen, and the taps, swipes and keys that led from one screen to the next. On macOS and Linux only your user can read it |
+| `~/.droidpath/memory.db` | Only if you use `AgentMemory` in the SDK: goals, tool calls, their results shortened to 500 characters, and facts you store |
+| `~/.droidpath/macros/` | Only if you record macros with the SDK: tool calls and their arguments |
+| Trace files | Only if you turn on `--trace`; see the guide |
+
+**Typed text is not saved in these files.** This covers the text sent with
+`android_type_text`, the text you type in the desktop HUD, and what text fields
+and keyboard suggestions show:
+
+- The graph records that text was typed, not which text and not its length. A
+  saved route stops at such a step with `needs_text` and asks for the text
+  again. For a field that looks like a password field, not even the step is
+  recorded.
+- A recorded macro gets a required parameter (`text_1`, `text_2`, ...) in place
+  of the text. Recipes compiled from traces work the same way.
+- Agent memory and traces store `***`.
+- Text saved by older versions is removed when the graph or the memory database
+  is opened, and the file is rewritten.
+
+Limits you should know:
+
+- An app can show typed text again as ordinary content, for example a sent
+  message or a new contact. The graph stores such labels like any other label
+  on the screen. Card numbers and one-time codes are replaced first.
+- Agent memory and traces also remove typed text from later results, but only
+  text of three characters or more. A trace keeps the number of characters.
+- Macro files recorded by older versions are not changed, because a fixed text
+  in a macro can be intended. Look through them and delete those that hold
+  something private.
+- A goal, a fact or a macro parameter default that you write yourself is stored
+  as you wrote it.
 
 ## DroidPath relay
 

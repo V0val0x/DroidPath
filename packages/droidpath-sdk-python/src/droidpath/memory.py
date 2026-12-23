@@ -21,7 +21,7 @@ import re
 import sqlite3
 import threading
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -164,6 +164,45 @@ class Fact:
         }
 
 
+_REDACTED = "***"
+_TYPE_TEXT = "android_type_text"
+
+
+def _scrub(value: Any, typed: Sequence[str]) -> Any:
+    if isinstance(value, str):
+        for text in typed:
+            value = value.replace(text, _REDACTED)
+        return value
+    if isinstance(value, Mapping):
+        return {key: _scrub(item, typed) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_scrub(item, typed) for item in value]
+    return value
+
+
+def redact_typed_text(
+    steps: Sequence[MemoryStep], typed: Sequence[str] = ()
+) -> Tuple[MemoryStep, ...]:
+    """Remove what ``android_type_text`` typed, plus the strings in *typed*.
+
+    The typed argument becomes ``"***"``. Typed text of three characters or
+    more is also removed from the other arguments and summaries, because a later
+    screen can show it again. An empty text only clears a field and stays.
+    """
+    found = set(typed)
+    for step in steps:
+        if step.tool == _TYPE_TEXT and isinstance(step.arguments.get("text"), str):
+            found.add(step.arguments["text"])
+    known = sorted((text for text in found if len(text) >= 3 and text != _REDACTED), key=len)[::-1]
+    clean = []
+    for step in steps:
+        arguments = _scrub(step.arguments, known)
+        if step.tool == _TYPE_TEXT and arguments.get("text"):
+            arguments["text"] = _REDACTED
+        clean.append(replace(step, arguments=arguments, summary=_scrub(step.summary, known)))
+    return tuple(clean)
+
+
 class AgentMemory:
     """SQLite-backed episodic and factual memory."""
 
@@ -232,6 +271,39 @@ class AgentMemory:
             "INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)",
             (str(MEMORY_SCHEMA_VERSION),),
         )
+        self._drop_saved_typed_text()
+
+    def _drop_saved_typed_text(self) -> None:
+        """Clean episodes of older versions, which kept what was typed."""
+        connection = self._require_connection()
+        connection.execute("PRAGMA secure_delete=ON")
+        rows = connection.execute(
+            "SELECT episode_id, arguments FROM steps WHERE tool = ?", (_TYPE_TEXT,)
+        ).fetchall()
+        episodes = {
+            row["episode_id"]
+            for row in rows
+            if isinstance(arguments := _loads(row["arguments"], {}), dict)
+            and arguments.get("text") not in (None, "", _REDACTED)
+        }
+        if not episodes:
+            return
+        connection.execute("BEGIN")
+        try:
+            for episode_id in episodes:
+                steps = redact_typed_text(self._steps(episode_id))
+                connection.executemany(
+                    "UPDATE steps SET arguments = ?, summary = ? WHERE episode_id = ? AND idx = ?",
+                    [
+                        (_dumps(step.arguments), step.summary, episode_id, index)
+                        for index, step in enumerate(steps)
+                    ],
+                )
+            connection.execute("COMMIT")
+        except Exception:
+            connection.execute("ROLLBACK")
+            raise
+        connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
     def __enter__(self) -> AgentMemory:
         return self
@@ -261,6 +333,7 @@ class AgentMemory:
         tags: Sequence[str] = (),
         metadata: Optional[Mapping[str, Any]] = None,
     ) -> Episode:
+        """Store an episode. Typed text is not kept, see :func:`redact_typed_text`."""
         goal = goal.strip()
         if not goal:
             raise DroidPathMemoryError("episode goal must not be empty")
@@ -270,7 +343,7 @@ class AgentMemory:
             episode_id=str(uuid.uuid4()),
             goal=goal,
             outcome=outcome.strip(),
-            steps=tuple(steps),
+            steps=redact_typed_text(steps),
             tags=tuple(tags),
             metadata=dict(metadata or {}),
         )
@@ -318,14 +391,14 @@ class AgentMemory:
                 )
             )
 
-    def _hydrate(self, row: sqlite3.Row) -> Episode:
+    def _steps(self, episode_id: str) -> Tuple[MemoryStep, ...]:
         with self._lock:
             step_rows = list(
                 self._require_connection().execute(
-                    "SELECT * FROM steps WHERE episode_id = ? ORDER BY idx", (row["episode_id"],)
+                    "SELECT * FROM steps WHERE episode_id = ? ORDER BY idx", (episode_id,)
                 )
             )
-        steps = tuple(
+        return tuple(
             MemoryStep(
                 tool=step["tool"],
                 arguments=_loads(step["arguments"], {}),
@@ -335,11 +408,13 @@ class AgentMemory:
             )
             for step in step_rows
         )
+
+    def _hydrate(self, row: sqlite3.Row) -> Episode:
         return Episode(
             episode_id=row["episode_id"],
             goal=row["goal"],
             outcome=row["outcome"],
-            steps=steps,
+            steps=self._steps(row["episode_id"]),
             tags=tuple(_loads(row["tags"], [])),
             metadata=_loads(row["metadata"], {}),
             created_at=row["created_at"],

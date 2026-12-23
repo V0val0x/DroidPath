@@ -49,6 +49,7 @@ class Navigator(
         private var nodes: List<SnapshotNode> = emptyList()
         private var current: ScreenFingerprint? = null
         private var graph: SpatialGraph = SpatialGraph()
+        private val tappedFields = mutableSetOf<Pair<ULong, String>>()
 
         fun execute(): Result {
             try {
@@ -168,7 +169,8 @@ class Navigator(
                     node.centerY > 0 &&
                     !HazardClassifier.isHazardous(node.label) &&
                     node.packageName != "com.android.systemui" &&
-                    "tap:${node.label}" !in tried
+                    "tap:${node.label}" !in tried &&
+                    (start.layoutHash to node.bounds) !in tappedFields
             }
             // Prefer labels that lead to a known screen, then anything new.
             return candidates.firstOrNull { node ->
@@ -184,6 +186,12 @@ class Navigator(
             val elapsed = System.currentTimeMillis() - started
             if (!refresh()) return false
             val after = current ?: return false
+            if (node.isTextField) {
+                // Its label may be typed text, so the tap is not saved.
+                tappedFields += before.layoutHash to node.bounds
+                steps += Step("tap on a text field", true, "not recorded")
+                return true
+            }
             store.update {
                 it.recordTransition(
                     before, after, "tap:${node.label}", node.label, elapsed,
