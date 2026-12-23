@@ -89,6 +89,8 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("recipe", type=Path, help="recipe JSON file; a plain macro is unverified")
     run.add_argument("-p", "--param", action="append", default=[], metavar="NAME=VALUE")
     run.add_argument("--serial")
+    run.add_argument("--daemon-port", type=int, help="local port, needed with several devices")
+    run.add_argument("--deploy", action="store_true", help="start the on-device daemon first")
     run.add_argument(
         "--on-failure",
         choices=CLEANUP_ACTIONS,
@@ -156,7 +158,9 @@ def _run(options: argparse.Namespace) -> int:
             detail = anchor.describe() if anchor else json.dumps(step.arguments, ensure_ascii=False)
             print(f"{index} {step.tool} {detail}")
         return 0
-    with DroidPathClient(serial=options.serial) as client:
+    with DroidPathClient(
+        serial=options.serial, daemon_port=options.daemon_port, deploy=options.deploy
+    ) as client:
         result = run_recipe(
             client,
             recipe,

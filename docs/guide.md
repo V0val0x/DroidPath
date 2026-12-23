@@ -110,6 +110,7 @@ with DroidPathClient() as client:
 - **Health Checks (`check_health`, `ensure_healthy`):** Probe the live screen once, or retry with backoff and restart a dead server between long jobs.
 - **Model-Free Test Export (`export_test`, `npx droidpath export-test`):** Turn a recorded macro into a standalone pytest file; the npm command needs Python and the `droidpath` package.
 - **Ready-Made Recipes (`recipes/`):** Six versioned macros for common flows, including two human-in-the-loop recipes that stop at a hazardous step.
+- **Verified Recipes (`compile-recipe`, `run-recipe`):** Turn a successful trace into a replay that needs no model and checks its result; see [recipes-benchmark.md](recipes-benchmark.md) for measured repeats on an emulator.
 
 See [packages/droidpath-sdk-python/README.md](../packages/droidpath-sdk-python/README.md) for the full SDK guide.
 

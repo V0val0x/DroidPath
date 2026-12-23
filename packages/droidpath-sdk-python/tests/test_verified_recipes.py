@@ -433,6 +433,18 @@ def test_blind_coordinates_and_false_checks_are_refused(tmp_path: Path) -> None:
         recipe_from_trace(write_trace(tmp_path, unseen), "w", "g")
 
 
+def test_each_redacted_text_gets_its_own_parameter(tmp_path: Path) -> None:
+    typed = [event(n, "android_type_text", {"text": "***"}) for n in (1, 2)]
+    path = write_trace(tmp_path, typed)
+    recipe = recipe_from_trace(path, "w", "g", {"first": "***", "last": "***"})
+    planned = recipe.macro.plan({"first": "Ada", "last": "Miller"})
+    assert [step.arguments["text"] for step in planned] == ["Ada", "Miller"]
+    with pytest.raises(RecipeError, match="one for each typed text"):
+        recipe_from_trace(path, "w", "g", {"name": "***"})
+    with pytest.raises(RecipeError, match="no typed text in the trace for phone"):
+        recipe_from_trace(path, "w", "g", {"first": "***", "last": "***", "phone": "***"})
+
+
 def test_only_a_package_is_not_a_derived_check(tmp_path: Path) -> None:
     launched = json.dumps({"status": "launched", "screen": HOME})
     events = [event(1, "android_launch_app", {"package": "com.set"}, launched)]
@@ -471,7 +483,7 @@ def test_cli_compiles_runs_and_exports(
     clients: List[ScreenClient] = []
 
     class Session(ScreenClient):
-        def __init__(self, serial: Optional[str] = None) -> None:
+        def __init__(self, **options: Any) -> None:
             super().__init__(*script)
             clients.append(self)
 

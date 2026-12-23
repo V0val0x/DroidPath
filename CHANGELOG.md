@@ -11,7 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - **Clearing a field:** `android_type_text` with an empty `text` empties the focused field. It needs the on-device daemon; without it the tool returns an error, because adb can only insert.
-- **Verified recipes (Python SDK prototype):** `recipe_from_trace`, `run_recipe`, `Recipe` and `Postcondition` compile a successful trace into a model-free replay with postconditions, a one-shot fallback and an audit list. Traces with a confirmation or secure-screen stop are refused, and `confirmed` is never stored or sent. Not validated on a real device.
+- **Verified recipes (Python SDK):** `recipe_from_trace`, `run_recipe`, `Recipe` and `Postcondition` compile a successful trace into a model-free replay with postconditions, a one-shot fallback and an audit list. Traces with a confirmation or secure-screen stop are refused, and `confirmed` is never stored or sent.
+- **Verified recipes, replay:** recorded coordinates become elements that are looked up on the live screen; a missing or ambiguous element stops the run with the step number and a hint to record again. New checks for the app in front and for a switch state, checks derived from the last screen, and an optional BACK or HOME after a failure.
+- **`compile-recipe` and `run-recipe`:** new commands of `python -m droidpath`, also forwarded by `npx droidpath`. `export-test` accepts recipe files.
+- **`recipes/verified/`:** six recipes compiled from recorded agent runs, with a repeat benchmark in `benchmarks/recipes/` and results in `docs/recipes-benchmark.md` (one emulator, no physical phone).
 - **`include_screen` on acting tools:** the result carries the new screen, so an agent needs no separate `android_get_ui_tree` call after each action.
 - **`format: "compact"` on `android_get_ui_tree`:** one text line per element instead of JSON, about 8 times smaller on 14 measured app screens. Text inside a pressable row is joined to the row, and field, switch and focus states are shown.
 - **`append` on `android_type_text`:** keeps the text in the field and adds to its end. The result says whether the old text was replaced, kept, or the text went in at the cursor.

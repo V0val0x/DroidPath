@@ -77,9 +77,59 @@ python -m droidpath export-test recipes/browser_open_and_find.json \
 needs a device, reads parameters from `DROIDPATH_PARAM_<NAME>` environment
 variables, and fails instead of confirming a gated step.
 
+## Verified recipes
+
+`verified/` holds six recipes that were compiled from the tool calls of successful
+agent runs. Unlike the macros above they check their own result, look for each
+recorded element on the live screen instead of tapping a fixed point, and stop at
+the first step that does not fit.
+
+| File | Goal | Check at the end |
+|---|---|---|
+| `verified/wifi_off.json` | Turn Wi-Fi off | The Wi-Fi switch is off |
+| `verified/bluetooth_off.json` | Turn Bluetooth off | The Bluetooth switch is off |
+| `verified/brightness_min.json` | Set the brightness to the minimum | The Display page shows 0% |
+| `verified/timer_16m35s.json` | Enter a timer without starting it | The timer shows 00h 16m 35s |
+| `verified/stopwatch_start.json` | Start the stopwatch | Pause and Reset are on screen |
+| `verified/contact_add.json` | Create a contact (`first_name`, `last_name`, `phone`) | The contact page shows the name |
+
+```bash
+python -m droidpath run-recipe recipes/verified/contact_add.json --serial emulator-5554 \
+  -p first_name=Ada -p last_name=Miller -p phone=+15550100 --on-failure home
+```
+
+Add `--deploy` when the on-device daemon is not running yet, and `--daemon-port`
+with a free port when more than one device is connected.
+
+Exit code 0 means passed, 1 failed and 3 stopped because a person has to decide.
+On a failure the command names the step and suggests recording the task again.
+`--on-failure back` or `home` presses that key once; it does not undo steps that
+are already done. A gated action or a protected screen always stops the recipe,
+and nothing is confirmed or pressed after that.
+
+`run-recipe` also takes the macros above with `--allow-unverified`, because they
+have no check. `export-test` takes both kinds.
+
+To make your own, start the server with `--trace <dir>`, let every action return
+its screen (`include_screen: true`), read the screen with
+`android_get_ui_tree(format: "compact")` after typing, do the task once, then:
+
+```bash
+python -m droidpath compile-recipe trace.jsonl -o my_recipe.json \
+  --name my_recipe --goal "What it does" --check "label_present=Done"
+```
+
+Traces redact typed text, so make each text a parameter, in typing order:
+`-p first='***' -p last='***'`. Use
+`--drop <seq>` to leave out a slip and its repair.
+
+The six recipes were recorded on one emulator image (Android 13, English, stock
+Google apps) and work only where the same labels exist. The measurement and its
+limits are in [docs/recipes-benchmark.md](../docs/recipes-benchmark.md).
+
 ## First run on a real device
 
-These recipes have not been run on a device as part of this repository. Labels
+The six macros in this folder have not been run on a device as part of this repository. Labels
 differ per device, Android version, app version and language, so a first run
 usually needs checking: if a step returns `needs_selection` or
 `target_not_found`, read the current screen with `android_get_ui_tree` and pass

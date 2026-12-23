@@ -304,6 +304,8 @@ def _anchor_at(x: Any, y: Any, elements: Sequence[_Element]) -> Optional[Anchor]
         return None
     hit = hits[0]
     row = "" if hit.label else _row_title(hit, elements)
+    if _REDACTED in hit.title + row:  # the trace hides what the element was called
+        return None
     if not (hit.label or hit.resource_id or row):
         return None
     return Anchor(hit.class_name, hit.title, hit.resource_id, row, hit.state)
@@ -550,7 +552,7 @@ def _parameterize(value: Any, literals: Mapping[str, Any]) -> Any:
             if isinstance(literal, str) and literal:
                 if value == literal:
                     return "${" + name + "}"
-                if literal != _REDACTED and literal in value:
+                if literal in value:
                     value = value.replace(literal, "${" + name + "}")
         return value
     if isinstance(value, dict):
@@ -616,8 +618,8 @@ def recipe_from_trace(
 
     ``parameters`` maps a parameter name to the literal value seen in the trace;
     every occurrence of that literal in step arguments becomes ``${name}``.
-    Typed text is redacted to ``"***"`` in traces, so a ``type_text`` step must
-    be covered by a parameter whose literal is ``"***"``.
+    Typed text is redacted to ``"***"`` in traces, so each ``type_text`` step
+    needs a parameter of its own whose literal is ``"***"``, in typing order.
 
     Raises :class:`RecipeError` if the trace contains an unconfirmed stop
     (``requires_confirmation`` / ``secure_screen_active``), a ``confirmed``
@@ -625,7 +627,10 @@ def recipe_from_trace(
     nothing recognisable, or a postcondition that the recorded end does not meet.
     """
     events = _read_trace(path)
-    literals = dict(parameters or {})
+    values = dict(parameters or {})
+    typed = [name for name, literal in values.items() if literal == _REDACTED]
+    literals = {name: literal for name, literal in values.items() if literal != _REDACTED}
+    typed_steps = 0
     steps: List[MacroStep] = []
     anchors: Dict[int, Anchor] = {}
     dropped = set(drop)
@@ -665,10 +670,15 @@ def recipe_from_trace(
             key: value for key, value in arguments.items() if key not in ("device_serial", "serial")
         }
         cleaned = {key: _parameterize(value, literals) for key, value in cleaned.items()}
+        if tool == "android_type_text" and cleaned.get("text") == _REDACTED:
+            if typed_steps < len(typed):
+                cleaned["text"] = "${" + typed[typed_steps] + "}"
+            typed_steps += 1
         if _has_redacted(cleaned):
             raise RecipeError(
                 f"trace step {seq} ({tool}) has a redacted value; "
-                'pass parameters={"name": "***"} to make it a parameter'
+                'pass parameters={"name": "***"} to make it a parameter, '
+                "one for each typed text, in the order they were typed"
             )
         if tool in _POINT_TOOLS and "x" in arguments:
             anchor = _anchor_at(arguments["x"], arguments.get("y"), _elements(before or ""))
@@ -693,13 +703,13 @@ def recipe_from_trace(
         steps.append(MacroStep(tool=tool, arguments=cleaned))
     if not steps:
         raise RecipeError("trace has no successful state-changing steps")
+    if len(typed) > typed_steps:
+        raise RecipeError(f"no typed text in the trace for {', '.join(typed[typed_steps:])}")
     checks = list(postconditions)
     if screen is not None:
         for check in checks:
             check.validate()
-            unknown = any(
-                literals.get(name, _REDACTED) == _REDACTED for name in _names(check.value)
-            )
+            unknown = any(name not in literals for name in _names(check.value))
             if not unknown and not evaluate_check(check, screen, literals):
                 raise RecipeError(
                     f"postcondition {check.kind} {check.value!r} does not hold on the last "
@@ -717,7 +727,7 @@ def recipe_from_trace(
             example=None if literal == _REDACTED else literal,
             description="value to substitute at replay time",
         )
-        for param, literal in literals.items()
+        for param, literal in values.items()
     )
     macro = Macro(
         name=name,
@@ -778,7 +788,7 @@ def derive_postconditions(
             if element.title
             and element.title not in old
             and len(element.title) <= 40
-            and not re.search(r"\d|\$\{", element.title)
+            and not re.search(r"\d|\$\{|\*\*\*", element.title)
         ]
         checks.extend(label_present(title) for title in list(dict.fromkeys(fresh))[:2])
     package = _package(screen)

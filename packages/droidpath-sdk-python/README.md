@@ -168,7 +168,8 @@ python -m droidpath export-test recipes/browser_open_and_find.json \
 ```
 
 `npx droidpath export-test` forwards the same arguments from the npm CLI and
-needs Python and the `droidpath` package installed.
+needs Python and the `droidpath` package installed. A verified recipe file works
+too: the test then also checks the recipe's postconditions.
 
 ## Recipes
 
@@ -189,25 +190,59 @@ with DroidPathClient() as client:
     print(run.success, run.stopped_reason)
 ```
 
-## Verified recipes (prototype)
+## Verified recipes
 
-`droidpath.recipes` compiles a successful JSONL trace (`droidpath-mcp --trace <dir>`) into a recipe: the state-changing calls as a macro, plus postconditions checked on the final screen. Replay needs no model; a `fallback(goal, screen)` callable runs once if a step or check fails.
+A verified recipe is a successful trace turned into a replay that needs no model
+and checks its own result. Record with `droidpath-mcp --trace <dir>` and
+`include_screen: true` on each action, and call
+`android_get_ui_tree(format: "compact")` after typing, because a trace hides the
+result of typed text. Then compile and run:
+
+```bash
+python -m droidpath compile-recipe trace.jsonl -o wifi_off.json --name wifi_off --goal "Turn Wi-Fi off"
+python -m droidpath run-recipe wifi_off.json --serial emulator-5554 --on-failure home
+```
+
+`npx droidpath compile-recipe` and `npx droidpath run-recipe` forward the same
+arguments. `run-recipe` exits with 0 when it passed, 1 when it failed and 3 when
+it stopped for a person. `--dry-run` prints the steps, `--json` the full result.
 
 ```python
-from droidpath import recipe_from_trace, run_recipe
+from droidpath import DroidPathClient, Recipe, recipe_from_trace, run_recipe
 from droidpath.recipes import label_present
 
 recipe = recipe_from_trace(
-    "trace-20261222.jsonl", "battery", "Open Battery",
-    parameters={"query": "***"},          # "***" is how traces redact typed text
-    postconditions=[label_present("Battery")],
+    "trace.jsonl", "contact", "Create a contact",
+    parameters={"name": "***"},           # traces redact typed text; one per text, in order
+    postconditions=[label_present("${name}")],
+    derive=True,                          # add checks read from the last screen
 )
-recipe.save("battery.recipe.json")
-result = run_recipe(client, recipe, {"query": "..."}, fallback=my_agent)
-print(result.success, result.used_fallback, result.audit)
+recipe.save("contact.json")
+with DroidPathClient(serial="emulator-5554") as client:
+    result = run_recipe(client, recipe, {"name": "Ada"}, on_failure="home")
+print(result.success, result.failed_step, result.stopped_reason, result.hint)
 ```
 
-Compilation refuses traces with a `requires_confirmation` or `secure_screen_active` stop, or any `confirmed` argument. Replay stops at once on those statuses, never sends `confirmed`, and skips the fallback. A recipe with no postcondition is `unverified` and runs only with `allow_unverified=True`. Placeholders use the macro syntax `${name}`. It is untested on a real device and does not raise first-run success.
+- **Checks:** `label_present`, `label_absent`, `text_contains`, `package_is` and
+  `element_state` (a switch is on or off). A check that does not hold on the last
+  screen of the trace is refused. Read the derived checks before you trust them.
+- **Taps:** a recorded coordinate is replaced by the element that was there. The
+  replay looks for that element on the live screen and taps it where it is now.
+  When it is missing or there twice, the run stops, names the step and says that
+  the task should be recorded again. A switch that already has the recorded end
+  state is left alone.
+- **Failure:** nothing is sent after the first failed step. `on_failure="back"` or
+  `"home"` presses that key once to leave the screen. Finished steps are not undone.
+- **Gated actions:** traces with a `requires_confirmation` or
+  `secure_screen_active` stop, or with `confirmed`, are refused. A replay stops at
+  once on those statuses, never sends `confirmed`, presses nothing and skips the
+  fallback.
+- **Fallback:** a `fallback(goal, screen)` callable, for example your agent, runs
+  once after a failed step or check. The checks then decide about success.
+- A recipe with no check is `unverified` and needs `allow_unverified=True`.
+
+Six recipes and their measured replay numbers are in `recipes/verified/` and
+`docs/recipes-benchmark.md`. A recipe does not raise the success rate of a first run.
 
 ## Agent memory and macro-aware agent
 
