@@ -400,7 +400,8 @@ impl DroidPathAdbRunner {
             return None;
         }
         if trimmed.chars().all(|c| c.is_ascii_digit()) {
-            return Some(trimmed.to_string());
+            // "066" is ENTER for Android, so it must be "66" for the safety checks.
+            return trimmed.parse::<u32>().ok().map(|code| code.to_string());
         }
         let mapped = match trimmed {
             "BACK" => "4",
@@ -414,6 +415,19 @@ impl DroidPathAdbRunner {
             "WAKEUP" => "224",
             "NOTIFICATION" => "83",
             "PASTE" => "279",
+            "TAB" => "61",
+            "SPACE" => "62",
+            "ESCAPE" => "111",
+            "MENU" => "82",
+            "DPAD_UP" => "19",
+            "DPAD_DOWN" => "20",
+            "DPAD_LEFT" => "21",
+            "DPAD_RIGHT" => "22",
+            "DPAD_CENTER" => "23",
+            "PAGE_UP" => "92",
+            "PAGE_DOWN" => "93",
+            "MOVE_HOME" => "122",
+            "MOVE_END" => "123",
             _ => return None,
         };
         Some(mapped.to_string())

@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Free benchmark metadata:** the result JSON carries `device_model`, `android_version` and `adb_version` (null when adb cannot supply them).
 - **`check_claims.py --json`:** prints a list of `{path, line, message}` objects.
 - **Desktop HUD:** pressing F fits the whole graph in the viewport.
+- **More key names in `android_keyevent`:** TAB, SPACE, ESCAPE, MENU, DPAD_UP/DOWN/LEFT/RIGHT/CENTER, PAGE_UP, PAGE_DOWN, MOVE_HOME and MOVE_END; an unknown name gets an error that lists examples.
 
 ### Fixed
 - **`android_launch_app` under an open notification shade:** the shade is closed after the start, so the app is in front. Before, the result said `launched` while the shade still covered the app.
@@ -47,6 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Dependencies:** `serde_json` 1.0.157 and `url` 2.5.9 fix four RustSec advisories (RUSTSEC-2026-0650, -0649, -0659, -0592). Seven `cargo audit` warnings remain; see `docs/security-audit.md`.
 - **Relay token errors:** a rejected device or client token closes with a message that names the token kind and the fix, and the comparison no longer returns early on a length mismatch. The close code is unchanged.
 - **More hazardous targets stop for confirmation:** unlabelled icons with ids such as `delete`, `btnDelete`, `pay`, `checkout`, `sendButton`; "Clear data", "Clear storage", "Empty trash", "Format SD card", "Очистить данные", "Очистить корзину", "Форматировать", "Заплатить"; and controls that say it only in their description.
+- **`android_keyevent` with leading zeros:** `066` is ENTER for Android and now stops for confirmation like `66` when a hazardous button is on screen.
 
 ## [2.6.0] - 2026-12-14
 

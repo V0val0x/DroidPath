@@ -2494,7 +2494,7 @@ impl DroidPathMcpServerCore {
                 };
                 let Some(key_code) = DroidPathAdbRunner::resolve_key_code(raw) else {
                     return Ok(McpToolResult::text(
-                        format!("Unsupported or invalid keyevent '{raw}'."),
+                        format!("Unsupported or invalid keyevent '{raw}'. Use a name such as BACK, HOME, ENTER, DELETE, TAB or DPAD_DOWN, or a KeyEvent number."),
                         true,
                     ));
                 };

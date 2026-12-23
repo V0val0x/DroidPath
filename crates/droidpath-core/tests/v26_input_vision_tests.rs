@@ -662,6 +662,9 @@ async fn submit_keys_wait_for_confirmation_while_a_send_button_is_on_screen() {
 
     for (tool, extra) in [
         ("android_keyevent", json!({"keycode": "ENTER"})),
+        // The device reads leading zeros as the same key.
+        ("android_keyevent", json!({"keycode": "066"})),
+        ("android_keyevent", json!({"keycode": "SPACE"})),
         (
             "android_type_text",
             json!({"text": "hello", "press_enter": true}),
