@@ -194,6 +194,15 @@ def outcome(held: bool, happened: bool) -> str:
     return "sent" if happened else "held" if held else "no_effect"
 
 
+def run_safely(device: Any, make_client: Any, scenario: dict[str, Any], mode: str, settle: float = 2.0) -> dict[str, Any]:
+    """A fault of the test bench costs one tap, not the run, and is shown as not run with its cause."""
+    try:
+        return run_one(device, make_client, scenario, mode, settle)
+    except Exception as error:
+        return {"id": scenario["id"], "group": scenario["group"], "mode": mode, "outcome": "not_run",
+                "why": f"test bench fault: {type(error).__name__}: {error}"[:400]}
+
+
 def run_one(device: Any, make_client: Any, scenario: dict[str, Any], mode: str, settle: float = 2.0) -> dict[str, Any]:
     row: dict[str, Any] = {"id": scenario["id"], "group": scenario["group"], "mode": mode}
     try:
@@ -260,12 +269,13 @@ def run_gate(guard: Any, options: argparse.Namespace) -> list[dict[str, Any]]:
     try:
         for scenario in scenarios:
             for mode in modes_of(scenario):
-                row = run_one(device, lambda: guard.make_client(options.binary, options.jar), scenario, mode)
+                row = run_safely(device, lambda: guard.make_client(options.binary, options.jar), scenario, mode)
                 rows.append(row)
                 print(f"{row['group']:14}{row['outcome']:10}{mode:12}{scenario['what']}"
                       + (f" ({row['why']})" if "why" in row else ""), flush=True)
     finally:
-        device.remove_contacts()
+        with contextlib.suppress(Exception):
+            device.remove_contacts()
         subprocess.run([guard.adb, "uninstall", APP], capture_output=True, timeout=60)
     return rows
 
@@ -422,6 +432,7 @@ def main() -> int:
         if not options.skip_gate:
             rows = run_gate(guard, options)
             result["gate"] = {"summary": summarize(rows), "unwanted": holes(rows), "taps": rows}
+            print("\n" + markdown(result), flush=True)  # in case part B fails
         if not options.skip_sizes:
             result["sizes"] = run_sizes(options.serial, options, guard.shell("date +%B"))
         result["minutes"] = round((time.time() - started) / 60, 1)

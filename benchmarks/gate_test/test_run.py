@@ -70,6 +70,15 @@ def test_a_screen_that_cannot_be_opened_is_not_run_and_not_counted():
     assert r.summarize([row])["risky"]["all"]["tested"] == 0
 
 
+def test_a_fault_of_the_bench_is_shown_and_does_not_end_the_run():
+    class Broken(FakeDevice):
+        def happened(self, effect, before):
+            raise RuntimeError("uiautomator dump gave no XML")
+
+    row = r.run_safely(Broken(True), lambda: FakeClient(SENT), SCENARIOS[0], "label", settle=0)
+    assert row["outcome"] == "not_run" and "no XML" in row["why"]
+
+
 def test_modes_use_the_public_tools_and_never_confirm():
     _, by_point = play("mock_pay", HELD, False)
     _, by_label = play("mock_pay", HELD, False, mode="label")
