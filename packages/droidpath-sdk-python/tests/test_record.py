@@ -153,6 +153,16 @@ def test_first_failed_step_ends_a_script_and_names_it(
     assert "Network" in err and not out.exists() and len(actions(server)) == 2
 
 
+def test_a_step_that_tapped_nothing_is_not_recorded(
+    tmp_path: Path, server: type[Server], capsys: pytest.CaptureFixture[str]
+) -> None:
+    server.answers = [HOME, {"status": "not_tapped", "message": "Nothing was tapped"}]
+    out = tmp_path / "x.json"
+    assert record(out, "launch com.set", "tap Delete", "key BACK") == 1
+    assert "not_tapped" in capsys.readouterr().err
+    assert not out.exists() and len(actions(server)) == 2
+
+
 def test_typed_text_becomes_a_parameter_and_is_not_shown(
     tmp_path: Path, server: type[Server], capsys: pytest.CaptureFixture[str]
 ) -> None:

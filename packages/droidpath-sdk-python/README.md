@@ -77,7 +77,7 @@ image.save("screen.jpg")     # decode base64 and write
 ```
 
 `navigate_to_node`, `explore_and_click` and the direct input methods return
-structured statuses (`arrived`, `needs_selection`, `requires_confirmation`,
+structured statuses (`arrived`, `needs_selection`, `not_tapped`, `requires_confirmation`,
 `secure_screen_active`, `no_route`, ...) instead of raising, so agent loops can
 branch on them:
 

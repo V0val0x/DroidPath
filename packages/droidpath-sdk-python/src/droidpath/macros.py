@@ -54,6 +54,8 @@ STOP_STATUSES = frozenset(
         "requires_confirmation",
         "secure_screen_active",
         "needs_selection",
+        # android_explore_and_click found the label or the screen but sent no tap.
+        "not_tapped",
         "no_route",
         "target_not_found",
         "path_deviation",

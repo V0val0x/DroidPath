@@ -15,6 +15,7 @@ FAILED_STATUSES = {
     "no_route",
     "target_not_found",
     "needs_selection",
+    "not_tapped",
     "path_deviation",
     "needs_text",
     "secure_screen_active",

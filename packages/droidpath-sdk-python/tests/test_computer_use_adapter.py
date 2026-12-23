@@ -325,6 +325,15 @@ def test_needs_selection_is_a_normal_refinement(client: FakeClient) -> None:
     assert isinstance(result.payload, dict)
 
 
+def test_not_tapped_is_not_a_success(client: FakeClient) -> None:
+    client.tap_result = _result({"status": "not_tapped", "reason": "not_clickable"})
+    adapter = ComputerUseAdapter(client)
+    adapter.screen_state()
+    result = adapter.execute_action({"action": "left_click", "coordinate": [10, 10]})
+    assert not result.ok
+    assert not result.blocked
+
+
 def test_unknown_action_and_tool_use_envelope(adapter: ComputerUseAdapter) -> None:
     assert not adapter.execute_action({"action": "teleport"}).ok
     envelope = adapter.execute_tool_use({"id": "x", "name": "other", "input": {}})

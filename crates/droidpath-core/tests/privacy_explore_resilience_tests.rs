@@ -2609,3 +2609,59 @@ fn test_redact_pii_edge_cases_cards_and_otp() {
     assert_eq!(r(""), "");
     assert_eq!(r("no digits"), "no digits");
 }
+
+#[tokio::test]
+async fn a_label_that_cannot_be_tapped_is_never_reported_as_arrival() {
+    let pkg = "com.example.contacts";
+    let row = |id, text: &str, bounds: &str| {
+        mk_node(
+            id,
+            None,
+            id as i32,
+            pkg,
+            "TextView",
+            "com.example.contacts:id/title",
+            text,
+            "",
+            bounds,
+            false,
+            false,
+            false,
+        )
+    };
+    let bridge = ShadowGraphBridge::with_default_config();
+    // Reading the screen puts its labels into the graph, as in a real session.
+    seed_screen_into_graph(
+        &bridge,
+        1,
+        pkg,
+        vec![
+            row(1, "Delete", "[500,100][1000,200]"),
+            row(2, "Share", "[500,200][1000,300]"),
+        ],
+    )
+    .await;
+    let executor = Arc::new(ScriptedExecutor::new(|_| async {}));
+    let outcome = bridge
+        .explore_and_click(
+            "Delete",
+            "SER1",
+            Arc::clone(&executor) as Arc<dyn MacroActionExecutor>,
+            ExploreOptions::default(),
+        )
+        .await
+        .expect("explore");
+    assert!(executor.log.lock().await.is_empty());
+    let ExploreOutcome::NotTapped { ref candidates, .. } = outcome else {
+        panic!("expected NotTapped, got {outcome:?}");
+    };
+    assert_eq!(candidates.len(), 1);
+    assert_eq!((candidates[0].center_x, candidates[0].center_y), (750, 150));
+
+    let result = DroidPathMcpServerCore::format_explore_outcome(&outcome);
+    let payload: Value = serde_json::from_str(&result.text).unwrap();
+    assert_eq!(payload["status"], json!("not_tapped"));
+    assert_eq!(payload["reason"], json!("not_clickable"));
+    assert!(!result.text.contains("arrived"), "{}", result.text);
+    assert!(!result.text.contains("already_at_target"));
+}

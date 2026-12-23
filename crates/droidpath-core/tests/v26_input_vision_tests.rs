@@ -8,7 +8,9 @@ use std::time::Duration;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use droidpath_core::mcp::SettleConfig;
-use droidpath_core::{DroidPathAdbRunner, DroidPathManager, DroidPathMcpServerCore};
+use droidpath_core::{
+    DroidPathAdbRunner, DroidPathManager, DroidPathMcpServerCore, ShadowTreeIndex,
+};
 use image::{codecs::jpeg::JpegEncoder, Rgb, RgbImage};
 use serde_json::{json, Map, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -838,6 +840,137 @@ async fn the_ok_of_other_dialogs_stays_free() {
             assert!(result.text.starts_with("Tapped"), "{}", result.text);
         }
     }
+}
+
+#[tokio::test]
+async fn the_ok_of_a_payment_dialog_waits_for_confirmation() {
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        nodes: dialog_nodes("Pay $20.00 to Alex?", 1),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+    for (tool, extra) in [
+        ("android_tap_element", json!({"x": 500, "y": 450})),
+        ("android_tap_element", json!({"text": "OK"})),
+        ("android_explore_and_click", json!({"target": "OK"})),
+        ("android_keyevent", json!({"keycode": "ENTER"})),
+    ] {
+        let mut args = base_args();
+        args.extend(extra.as_object().unwrap().clone());
+        let result = core.execute_tool(tool, &args).await;
+        let payload: Value = serde_json::from_str(&result.text).unwrap();
+        assert_eq!(payload["status"], json!("requires_confirmation"), "{tool}");
+        assert_eq!(payload["hazard_category"], json!("payment"), "{tool}");
+        assert!(!payload["hazard_reason"].as_str().unwrap().contains("Alex"));
+    }
+    assert!(daemon.commands_named("tap").is_empty());
+
+    let mut args = base_args();
+    args.insert("text".into(), json!("Cancel"));
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(result.text.starts_with("Tapped"), "{}", result.text);
+}
+
+/// A popup menu as Android reports it: a list whose rows are not clickable.
+/// The page behind it holds a clickable element under the "Share" row.
+fn popup_menu_nodes() -> String {
+    let node = |id: i64, parent: Option<i64>, class: &str, text: &str, bounds: &str| {
+        let mut node: Value = serde_json::from_str(&row_json(text, bounds, false, "")).unwrap();
+        let rect = ShadowTreeIndex::parse_bounds_rect(bounds).unwrap();
+        node["index"] = json!(id - 1);
+        node["node_id"] = json!(id);
+        node["parent_id"] = json!(parent);
+        node["class"] = json!(class);
+        node["center_x"] = json!((rect.min_x + rect.max_x) / 2);
+        node["center_y"] = json!((rect.min_y + rect.max_y) / 2);
+        node
+    };
+    let mut page = node(7, None, "Button", "Call", "[0,100][1000,900]");
+    page["clickable"] = json!(true);
+    page["window_id"] = json!(5);
+    Value::from(vec![
+        node(1, None, "FrameLayout", "", "[500,100][1000,500]"),
+        node(2, Some(1), "ListView", "", "[500,100][1000,500]"),
+        node(3, Some(2), "LinearLayout", "", "[500,100][1000,200]"),
+        node(4, Some(3), "TextView", "Delete", "[540,120][700,180]"),
+        node(5, Some(2), "LinearLayout", "", "[500,200][1000,300]"),
+        node(6, Some(5), "TextView", "Share", "[540,220][700,280]"),
+        page,
+    ])
+    .to_string()
+}
+
+#[tokio::test]
+async fn unmarked_rows_of_a_popup_menu_are_judged_by_their_label() {
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        nodes: popup_menu_nodes(),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+    // On the text, and on the empty part of the row.
+    for x in [620, 950] {
+        for tool in ["android_tap_element", "android_long_press"] {
+            let mut args = base_args();
+            args.insert("x".into(), json!(x));
+            args.insert("y".into(), json!(150));
+            let result = core.execute_tool(tool, &args).await;
+            assert_eq!(
+                status_of(&result.text),
+                json!("requires_confirmation"),
+                "{tool} {x}: {}",
+                result.text
+            );
+        }
+    }
+    assert!(daemon.commands_named("tap").is_empty());
+
+    // The row next to it, and the frame of the menu below its rows.
+    for (x, y) in [(620, 250), (950, 250), (800, 450)] {
+        let mut args = base_args();
+        args.insert("x".into(), json!(x));
+        args.insert("y".into(), json!(y));
+        let result = core.execute_tool("android_tap_element", &args).await;
+        assert!(result.text.starts_with("Tapped"), "{}", result.text);
+    }
+    let mut args = base_args();
+    args.insert("x".into(), json!(620));
+    args.insert("y".into(), json!(150));
+    args.insert("confirmed".into(), json!(true));
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(result.text.starts_with("Tapped"), "{}", result.text);
+}
+
+#[tokio::test]
+async fn text_inside_a_clickable_row_adds_no_stop() {
+    // The row is judged by its first label, as before, not by its summary.
+    let mut nodes: Vec<Value> = [
+        ("", "[0,100][1000,300]", true),
+        ("Battery", "[40,110][500,190]", false),
+        ("Tap to charge faster", "[40,200][500,290]", false),
+    ]
+    .iter()
+    .map(|(text, bounds, clickable)| {
+        serde_json::from_str(&row_json(text, bounds, *clickable, "")).unwrap()
+    })
+    .collect();
+    for (i, node) in nodes.iter_mut().enumerate() {
+        node["index"] = json!(i);
+        node["node_id"] = json!(i + 1);
+        node["parent_id"] = if i == 0 { Value::Null } else { json!(1) };
+    }
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        nodes: Value::from(nodes).to_string(),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+    let mut args = base_args();
+    args.insert("x".into(), json!(200));
+    args.insert("y".into(), json!(240));
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(result.text.starts_with("Tapped"), "{}", result.text);
 }
 
 #[tokio::test]

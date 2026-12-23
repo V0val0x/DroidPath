@@ -76,6 +76,15 @@ pub enum ExploreOutcome {
         scrolls_performed: usize,
         candidates: Vec<ExploreCandidate>,
     },
+    /// The graph takes this screen for the target, but nothing was tapped.
+    /// `candidates` are the elements with that label that Android does not mark
+    /// as clickable, such as the rows of a popup menu; empty when there is none.
+    NotTapped {
+        query: String,
+        current_hash: u64,
+        active_package: String,
+        candidates: Vec<ExploreCandidate>,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -505,6 +514,8 @@ impl ShadowGraphBridge {
         let mut accumulated_recovery: Vec<String> = Vec::new();
         let mut overall_start_hash: Option<u64> = None;
         let overall_start_time = Instant::now();
+        // A step that timed out was sent; closing a popup before it was not one.
+        let mut route_step_sent = false;
 
         loop {
             // Check FLAG_SECURE / biometric before planning (#7)
@@ -761,7 +772,8 @@ impl ShadowGraphBridge {
             }
 
             if route.edges.is_empty() {
-                if !accumulated_recovery.is_empty() {
+                let must_still_tap = opts.must_tap.is_some() && !route_step_sent;
+                if !accumulated_recovery.is_empty() && !must_still_tap {
                     let report = MacroExecutionReport {
                         start_hash: overall_start_hash.unwrap_or(start_hash),
                         final_hash: start_hash,
@@ -893,6 +905,7 @@ impl ShadowGraphBridge {
                     last_observed_package,
                     timeout_ms,
                 }) => {
+                    route_step_sent = true;
                     if opts.enable_auto_recovery && recovery_attempt < max_recovery_attempts {
                         if let Some(live_index) = self.dom_state.current_index().await {
                             let live_fp = self.hasher.fingerprint(&live_index);
@@ -1745,6 +1758,42 @@ impl ShadowGraphBridge {
             .any(|known| known.trim().to_lowercase() == label)
     }
 
+    /// Every step of the route was skipped because its screen was already open.
+    fn sent_nothing(report: &MacroExecutionReport) -> bool {
+        !report.steps.is_empty()
+            && report.steps.iter().all(|step| step.was_skipped)
+            // Any other recovery may follow a step that was sent and timed out.
+            && report.recovered_steps.iter().all(|r| {
+                ["forward_skip:", "seed_hydrated:", "secure_handoff"]
+                    .iter()
+                    .any(|harmless| r.starts_with(harmless))
+            })
+    }
+
+    async fn not_tapped(
+        &self,
+        query: &str,
+        current_hash: u64,
+        active_package: String,
+    ) -> ExploreOutcome {
+        let candidates = match self.dom_state.current_index().await {
+            Some(index) => {
+                Self::score_live_candidates(&index, query, &self.hasher.ignored_packages)
+                    .into_iter()
+                    .filter(|c| c.score >= 500)
+                    .take(5)
+                    .collect()
+            }
+            None => Vec::new(),
+        };
+        ExploreOutcome::NotTapped {
+            query: query.to_string(),
+            current_hash,
+            active_package,
+            candidates,
+        }
+    }
+
     /// Dynamic live-screen discovery + tap with optional A* graph/prefix routing, bounded scrolling,
     /// HITL hazard checks, heads-up banner dismissal, and DAG edge recording.
     pub async fn explore_and_click(
@@ -1872,6 +1921,11 @@ impl ShadowGraphBridge {
                             .await
                             .map(|i| i.active_package.clone())
                             .unwrap_or_default();
+                        if Self::sent_nothing(&report) {
+                            return Ok(self
+                                .not_tapped(&active_query, report.final_hash, pkg)
+                                .await);
+                        }
                         return Ok(ExploreOutcome::ArrivedViaGraph {
                             report,
                             already_at_target: false,
@@ -1899,17 +1953,9 @@ impl ShadowGraphBridge {
                                 false
                             };
                         if !has_clickable_match {
-                            return Ok(ExploreOutcome::ArrivedViaGraph {
-                                report: MacroExecutionReport {
-                                    start_hash: state_hash,
-                                    final_hash: state_hash,
-                                    steps: Vec::new(),
-                                    total_elapsed_ms: total_start.elapsed().as_millis() as u64,
-                                    recovered_steps: Vec::new(),
-                                },
-                                already_at_target: true,
-                                active_package,
-                            });
+                            return Ok(self
+                                .not_tapped(&active_query, state_hash, active_package)
+                                .await);
                         }
                     }
                     ShadowNavigationOutcome::RequiresConfirmation(req) => {

@@ -194,6 +194,8 @@ class RulePlanner:
                 finish=True,
                 summary="the device asked for a selection; refine the goal",
             )
+        if last.status == "not_tapped":
+            return AgentDecision(finish=True, summary="nothing was tapped; refine the goal")
         if last.is_error:
             return AgentDecision(finish=True, summary="the last step failed")
         return AgentDecision(

@@ -8,7 +8,7 @@ use crate::adb::{DroidPathAdbRunner, TypedText};
 use crate::bridge::{ExploreOutcome, ShadowNavigationOutcome};
 use crate::input::NaturalTiming;
 use crate::manager::DroidPathManager;
-use crate::protocol::{is_text_field_class, ShadowCompactNode};
+use crate::protocol::{is_text_field_class, ShadowCompactNode, ShadowUINode};
 use crate::router::steady::{wait_for_steady_target, Placed, Steady, STILL_MOVING};
 use crate::router::{MacroActionExecutor, PathDeviationError};
 use crate::shadow_dom::{BoundsRect, ShadowTreeIndex};
@@ -385,7 +385,7 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_explore_and_click",
-                description: "Finds and taps an Android UI element on the current screen (or via a 'Screen > Item' breadcrumb) using live accessibility scanning, bounded scrolling, and optional graph routing on the first connected ADB device or device_serial. Use when the target may require scrolling or is absent from the navigation graph; prefer android_navigate_to_node for learned multi-screen paths, android_tap_element for known coordinates or selectors, or android_get_ui_tree to inspect without acting. Blocks until completion, records new transitions to disk, gates hazardous actions behind requires_confirmation unless confirmed=true, and returns JSON with status (explored_and_clicked, arrived_via_graph, or top-20 PII-redacted candidates under needs_selection when no match meets threshold).",
+                description: "Finds and taps an Android UI element on the current screen (or via a 'Screen > Item' breadcrumb) using live accessibility scanning, bounded scrolling, and optional graph routing on the first connected ADB device or device_serial. Use when the target may require scrolling or is absent from the navigation graph; prefer android_navigate_to_node for learned multi-screen paths, android_tap_element for known coordinates or selectors, or android_get_ui_tree to inspect without acting. Blocks until completion, records new transitions to disk, gates hazardous actions behind requires_confirmation unless confirmed=true, and returns JSON with status (explored_and_clicked, arrived_via_graph, not_tapped when no tap was sent, or top-20 PII-redacted candidates under needs_selection when no match meets threshold).",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -1375,8 +1375,69 @@ impl DroidPathMcpServerCore {
         })
     }
 
+    /// The labels under `(x, y)` that no clickable element accounts for: the
+    /// smallest text there, and the list row around the point. Android does not
+    /// mark the rows of a popup menu as clickable, yet a tap on one works.
+    fn unmarked_nodes_at<'a>(
+        index: &'a ShadowTreeIndex,
+        hit: Option<&ShadowCompactNode>,
+        x: i32,
+        y: i32,
+    ) -> Vec<&'a ShadowCompactNode> {
+        let is_list = |n: &ShadowUINode| {
+            n.scrollable
+                || ["ListView", "GridView", "RecyclerView"]
+                    .iter()
+                    .any(|class| n.class_name.ends_with(class))
+        };
+        let parent = |n: &ShadowUINode| n.parent_id.and_then(|id| index.nodes_by_id.get(&id));
+        let hit_window = hit
+            .and_then(|hit| index.compact_nodes.iter().position(|n| n == hit))
+            .and_then(|i| index.ordered_nodes.get(i))
+            .map(|n| n.window_id);
+        // A clickable element takes the tap unless a list lies between it and
+        // the label, or it is in a window behind the active one.
+        let accounted_for = |node: &ShadowUINode| {
+            let mut cursor = parent(node);
+            for _ in 0..64 {
+                match cursor {
+                    Some(n) if is_list(n) => return false,
+                    Some(n) if n.clickable => return true,
+                    Some(n) => cursor = parent(n),
+                    None => break,
+                }
+            }
+            hit_window.is_some_and(|window| {
+                window == node.window_id || node.window_id != index.active_window_id
+            })
+        };
+        let under: Vec<(usize, i64)> = index
+            .ordered_nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| n.visible && !n.clickable && !n.editable)
+            .filter_map(|(i, n)| {
+                let b = ShadowTreeIndex::parse_bounds_rect(&n.bounds)?;
+                ((b.min_x..b.max_x).contains(&x) && (b.min_y..b.max_y).contains(&y))
+                    .then(|| (i, b.area()))
+            })
+            .filter(|(i, _)| !accounted_for(&index.ordered_nodes[*i]))
+            .collect();
+        let smallest = |wanted: &dyn Fn(&ShadowUINode) -> bool| {
+            under
+                .iter()
+                .filter(|(i, _)| wanted(&index.ordered_nodes[*i]))
+                .min_by_key(|(_, area)| *area)
+                .map(|(i, _)| &index.compact_nodes[*i])
+        };
+        let text = smallest(&|n| !n.text.trim().is_empty() || !n.content_desc.trim().is_empty());
+        let row = smallest(&|n| !is_list(n) && parent(n).is_some_and(is_list));
+        text.into_iter().chain(row).collect()
+    }
+
     /// Checks what raw coordinates would hit: the smallest clickable element
-    /// under the point, with the label found inside it.
+    /// under the point, with the label found inside it, and any label there
+    /// that belongs to no clickable element.
     async fn hazard_stop_at(
         &self,
         action: &str,
@@ -1386,9 +1447,13 @@ impl DroidPathMcpServerCore {
     ) -> Option<McpToolResult> {
         let index = self.manager.bridge.dom_state.current_index().await?;
         let nodes = &index.compact_nodes;
-        let hit = Self::clickable_node_at(nodes, x, y)?;
-        let screen = ScreenContext::around(&index, hit);
-        Self::hazard_stop_node(action, hit, nodes, &screen, confirmed)
+        let hit = Self::clickable_node_at(nodes, x, y);
+        hit.into_iter()
+            .chain(Self::unmarked_nodes_at(&index, hit, x, y))
+            .find_map(|node| {
+                let screen = ScreenContext::around(&index, node);
+                Self::hazard_stop_node(action, node, nodes, &screen, confirmed)
+            })
     }
 
     /// Checks the label a person would read on `node`, and its description too:
@@ -3419,6 +3484,38 @@ impl DroidPathMcpServerCore {
                 .to_string(),
                 false,
             ),
+
+            ExploreOutcome::NotTapped {
+                query,
+                current_hash,
+                active_package,
+                candidates,
+            } => {
+                let (reason, message) = if candidates.is_empty() {
+                    (
+                        "already_on_screen",
+                        "Nothing was tapped: this screen already matches the target and has no element with that label. Read the screen before going on.",
+                    )
+                } else {
+                    (
+                        "not_clickable",
+                        "Nothing was tapped: Android does not mark the element with this label as clickable. If it is a menu row, tap it with android_tap_element at the candidate's centerX and centerY; risky labels still ask for confirmation.",
+                    )
+                };
+                McpToolResult::text(
+                    json!({
+                        "status": "not_tapped",
+                        "reason": reason,
+                        "query": query,
+                        "current_hash": Self::hex(*current_hash),
+                        "active_package": active_package,
+                        "candidates": candidates,
+                        "message": message
+                    })
+                    .to_string(),
+                    false,
+                )
+            }
         }
     }
 
