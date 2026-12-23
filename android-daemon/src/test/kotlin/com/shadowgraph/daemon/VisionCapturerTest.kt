@@ -1,5 +1,6 @@
 package com.shadowgraph.daemon
 
+import android.graphics.Bitmap
 import com.shadowgraph.daemon.config.DaemonConfig
 import com.shadowgraph.daemon.transport.ByteArrayBuffer
 import com.shadowgraph.daemon.transport.CommandParser
@@ -12,9 +13,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class VisionCapturerTest {
+    @Test
+    fun `hardware screenshots are copied before pixels are read`() {
+        val software = Bitmap(Bitmap.Config.ARGB_8888)
+
+        assertEquals(Bitmap.Config.ARGB_8888, VisionCapturer.toReadableBitmap(Bitmap(Bitmap.Config.HARDWARE))?.config)
+        assertSame(software, VisionCapturer.toReadableBitmap(software))
+    }
+
 
     @Test
     fun `checkSecurityGuard strictly blocks on FLAG_SECURE and permits non-secure screens`() {

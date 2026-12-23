@@ -25,6 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Desktop HUD:** pressing F fits the whole graph in the viewport.
 
 ### Fixed
+- **Taps that lists ignored:** injected touches now carry the finger tool type. Before it was "unknown", and lists that choose their touch handler by tool type dropped every tap without an error: in the system file manager no file or folder could be opened.
+- **`include_vision` on recent Android versions:** the daemon copies the hardware screenshot before it reads pixels. Before, the image was missing and the result held `unable to getPixel()` (seen on Android 13).
 - **`android_launch_app` under an open notification shade:** the shade is closed after the start, so the app is in front. Before, the result said `launched` while the shade still covered the app.
 - **`android_set_slider` by `content_desc`:** a slider that exposes its label as text (the brightness slider does) is found too.
 - **`state_after` read too early:** actions wait until the screen has reacted and is quiet (5 s at most), so `tree_hash_changed` is no longer `false` for a screen that opens a second later. Results arrive later than before: a tap on a settings row answers in about 1.5 to 2.8 s on the test emulator.

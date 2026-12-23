@@ -84,6 +84,14 @@ object VisionCapturer {
         return true
     }
 
+    /**
+     * `UiAutomation.takeScreenshot()` returns a `HARDWARE` bitmap on recent Android versions, and
+     * `getPixel()` throws on it. Returns a software copy then, [bitmap] itself otherwise, and null
+     * when the copy fails.
+     */
+    internal fun toReadableBitmap(bitmap: Bitmap): Bitmap? =
+        if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
+
     private fun samplePixels(bitmap: Bitmap, samples: Int = 24): IntArray {
         val stepX = max(1, bitmap.width / samples)
         val stepY = max(1, bitmap.height / samples)
@@ -134,6 +142,20 @@ object VisionCapturer {
                     error = "screenshot_blocked_or_unavailable",
                     elapsedMs = max(0L, SystemClock.uptimeMillis() - startMs)
                 )
+            }
+
+            val readable = toReadableBitmap(rawBitmap)
+            if (readable == null) {
+                return VisionCaptureResult(
+                    ok = false,
+                    quality = clampedQuality,
+                    error = "screenshot_copy_failed",
+                    elapsedMs = max(0L, SystemClock.uptimeMillis() - startMs)
+                )
+            }
+            if (readable !== rawBitmap) {
+                rawBitmap.recycle()
+                rawBitmap = readable
             }
 
             if (isUniformlyBlackPixels(samplePixels(rawBitmap))) {

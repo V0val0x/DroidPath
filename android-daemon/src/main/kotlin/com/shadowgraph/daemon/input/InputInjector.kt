@@ -659,6 +659,45 @@ object InputInjector {
         else -> MotionEvent.ACTION_MOVE
     }
 
+    /**
+     * A one-finger touchscreen event. The tool type must be `FINGER`: the short `MotionEvent.obtain`
+     * overloads leave it `UNKNOWN`, and lists built on `androidx.recyclerview.selection` (the system
+     * file manager, for example) pick their touch handler by tool type and drop such taps silently.
+     */
+    internal fun obtainTouchEvent(
+        downTime: Long,
+        eventTime: Long,
+        action: Int,
+        x: Float,
+        y: Float,
+        pressure: Float
+    ): MotionEvent {
+        val properties = MotionEvent.PointerProperties()
+        properties.id = 0
+        properties.toolType = MotionEvent.TOOL_TYPE_FINGER
+        val coords = MotionEvent.PointerCoords()
+        coords.x = x
+        coords.y = y
+        coords.pressure = pressure
+        coords.size = 1.0f
+        return MotionEvent.obtain(
+            downTime,
+            eventTime,
+            action,
+            1,
+            arrayOf(properties),
+            arrayOf(coords),
+            0,
+            0,
+            1.0f,
+            1.0f,
+            0,
+            0,
+            InputDevice.SOURCE_TOUCHSCREEN,
+            0
+        )
+    }
+
     private fun injectTouchEvent(
         uia: UiAutomation,
         downTime: Long,
@@ -669,22 +708,8 @@ object InputInjector {
         pressure: Float,
         sync: Boolean
     ): Boolean {
-        val event = MotionEvent.obtain(
-            downTime,
-            eventTime,
-            action,
-            x,
-            y,
-            pressure,
-            1.0f,
-            0,
-            1.0f,
-            1.0f,
-            0,
-            0
-        )
+        val event = obtainTouchEvent(downTime, eventTime, action, x, y, pressure)
         return try {
-            event.source = InputDevice.SOURCE_TOUCHSCREEN
             uia.injectInputEvent(event, sync)
         } finally {
             event.recycle()
