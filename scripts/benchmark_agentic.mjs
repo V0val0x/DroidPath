@@ -647,6 +647,7 @@ async function runLiveDeviceProbe(device, mcpBin) {
         coldBody = JSON.parse(coldResp?.result?.content?.[0]?.text ?? "{}");
       } catch {}
       const coldStatus = coldBody.status ?? (coldResp?.result?.isError ? "error" : "unknown");
+      // "not_tapped" (no tap was sent) is deliberately not in this list: it is not a success.
       const coldOk = !coldResp?.result?.isError && ["explored_and_clicked", "arrived", "arrived_via_graph", "already_at_target"].includes(coldStatus);
 
       // Now reset back to Settings root and run Warm A* replay

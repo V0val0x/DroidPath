@@ -151,12 +151,27 @@ def bluetooth(on):
     return run
 
 
+CLICK_OK = ("explored_and_clicked", "arrived_via_graph")
+
+
+def require_clicked(found, label):
+    """Fail the step unless a tap was really sent.
+
+    `not_tapped` (nothing was sent: the element is not clickable or the target was already on screen) is not a
+    success, and neither is any other status outside CLICK_OK.
+    """
+    if found.status not in CLICK_OK:
+        reason = ""
+        if found.status == "not_tapped":
+            reason = f" ({getattr(found, 'data', {}).get('reason', 'no tap was sent')})"
+        raise StepFailed(f"{label}: {found.status}{reason}")
+
+
 def brightness(fraction):
     def run(p, t):
         open_settings(p)
         found = p.call("android_explore_and_click", target="Display")  # below the fold: needs scrolling
-        if found.status not in ("explored_and_clicked", "arrived_via_graph"):
-            raise StepFailed(f"Display: {found.status}")
+        require_clicked(found, "Display")
         p.tap(text="Brightness level")
         time.sleep(1)
         result = p.call("android_set_slider", resource_id="com.android.systemui:id/slider", fraction=fraction)
@@ -263,8 +278,7 @@ def file_move(p, t):
 
 def open_folder(p, name):
     found = p.call("android_explore_and_click", target=name)
-    if found.status not in ("explored_and_clicked", "arrived_via_graph"):
-        raise StepFailed(f"{name}: {found.status}")
+    require_clicked(found, name)
     if p.find(text=f"Files in {name}") is None:
         raise StepFailed(f"the tap did not open {name}")
 
