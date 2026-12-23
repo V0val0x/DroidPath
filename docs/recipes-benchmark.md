@@ -2,7 +2,7 @@
 
 Six recipes, 20 runs each, on one Android emulator, 2026-12-23. No model was called. **120 of 120 runs reached the goal**, and a second check over adb confirmed each one. The median replay took 6.5 s.
 
-This measures how cheap and how repeatable a replay is. It is not a success rate for an agent, for other apps or for other phones.
+This measures how cheap and how repeatable a replay is. It is not a success rate for an agent, for other apps or for other phones. A separate run on one real phone is [below](#physical-phone-pixel-10a).
 
 | Task | Passed | 95% interval (Wilson) | Median time | p95 time | Tool calls | Model tokens |
 |---|---|---|---|---|---|---|
@@ -91,4 +91,36 @@ The two model rows are estimates from token counts, not bills, and are averages 
 
 In these cases the recipe is meant to stop, name the step and suggest a new recording. It does not repair itself, and it does not undo steps that are already done. A weak final check can still let a wrong result pass, so read the checks of a recipe before you rely on it.
 
-Not tested: a physical phone, third-party apps, app updates, long recipes, and recipes recorded by users.
+Not tested: third-party apps, app updates, long recipes, and recipes recorded by users. On a physical phone only the five harmless tasks below were tested.
+
+## Physical phone (Pixel 10a)
+
+Five other recipes, 20 runs each, on one Pixel 10a with Android 17 in English, connected over USB, 2026-12-23. No model was called. **100 of 100 runs reached the goal** and an independent check agreed each time. Do not add these numbers to the emulator table: the tasks, the recordings and the checks are different.
+
+| Task | Passed | 95% interval (Wilson) | Median time | p95 time | Tool calls | Model tokens |
+|---|---|---|---|---|---|---|
+| Open Settings > Display and touch | 20 of 20 | 84 to 100% | 2.3 s | 2.4 s | 3 | 0 |
+| Open Settings > Battery | 20 of 20 | 84 to 100% | 2.3 s | 2.4 s | 3 | 0 |
+| Calculator: enter 12 x 12, read 144 | 20 of 20 | 84 to 100% | 7.4 s | 7.5 s | 7 | 0 |
+| Clock: enter 16 min 35 s, do not start | 20 of 20 | 84 to 100% | 5.2 s | 5.9 s | 8 | 0 |
+| Clock: start, stop and reset the stopwatch | 20 of 20 | 84 to 100% | 3.3 s | 3.3 s | 6 | 0 |
+
+Raw data: [benchmarks/recipes/results/phone_repeats_2026-12-23.json](../benchmarks/recipes/results/phone_repeats_2026-12-23.json).
+
+**The emulator recipes were not reused.** An earlier try to replay the emulator's timer recipe on this phone stopped safely at step 1, because Clock looks different there. The five recipes were recorded again on the phone.
+
+**The recordings are scripted.** `benchmarks/recipes/run_phone_repeats.py --record` taps through each task in a fixed order and compiles the trace. No agent found the way, and the labels and checks were written by hand. It took several attempts before all five compiled:
+
+- `android_explore_and_click` right after opening Settings sometimes read the rows while the opening animation still moved them, and opened Storage instead of Battery. The final check caught it. The recipes use an anchored tap instead, which reads the settled screen first. The problem in `android_explore_and_click` is not fixed.
+- Two labels were wrong at first ("Pause" is "Stop" in this version of Clock, and the timer label has a comma).
+- A long list of saved timers cut the trace short before the tab bar, so the stopwatch is recorded from another tab.
+
+The 100 runs started after these changes. None was left out or repeated.
+
+**Independent checks.** For Settings, `dumpsys activity` must name the page's own fragment. For Calculator and Clock, a screenshot over adb is read by macOS text recognition. For the stopwatch a second screenshot right after Start must show a time above zero; the time for taking it is not counted.
+
+**Start state.** Before each run Settings was on its first page, the calculator empty and Clock on another tab. The Clock recipes stop if their tab is already open, and the Settings recipes stop if the row is scrolled away.
+
+**What changed on the phone.** Nothing was installed, deployed or deleted, and no setting was changed. The run used the DroidPath daemon that was already running, a build older than the server. Calculator's first-use tip was closed, and a search page left open in Settings was closed. Calculator shows 144 without pressing equals, so its history has no new entry. Saved timers were not touched. Afterwards the calculator was empty, the stopwatch at zero and the launcher in front.
+
+**Limits.** One device, one Android version, English, stock Google apps, USB, short harmless tasks, all within 20 minutes. Repeats of one task on one phone are alike, so the intervals say nothing about other tasks or phones.

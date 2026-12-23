@@ -1,0 +1,125 @@
+{
+  "anchors": [
+    {
+      "class_name": "FrameLayout",
+      "label": "Stopwatch",
+      "resource_id": "tab_menu_stopwatch",
+      "row": "",
+      "state": null,
+      "step": 1
+    },
+    {
+      "class_name": "Button",
+      "label": "Start",
+      "resource_id": "start_stop_button",
+      "row": "",
+      "state": null,
+      "step": 2
+    },
+    {
+      "class_name": "Button",
+      "label": "Stop",
+      "resource_id": "start_stop_button",
+      "row": "",
+      "state": null,
+      "step": 3
+    },
+    {
+      "class_name": "Button",
+      "label": "Reset",
+      "resource_id": "reset_button",
+      "row": "",
+      "state": null,
+      "step": 4
+    }
+  ],
+  "goal": "Start the stopwatch, stop it and reset it",
+  "macro": {
+    "created_at": "2026-12-23T00:00:00+00:00",
+    "description": "Start the stopwatch, stop it and reset it",
+    "id": "recipe-verified-phone_stopwatch_start_reset",
+    "metadata": {
+      "source": "trace",
+      "trace_events": 9
+    },
+    "name": "phone_stopwatch_start_reset",
+    "parameters": [],
+    "schema_version": 1,
+    "steps": [
+      {
+        "arguments": {
+          "include_screen": true,
+          "package": "com.google.android.deskclock"
+        },
+        "note": "",
+        "tool": "android_launch_app"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 756,
+          "y": 2277
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 540,
+          "y": 1391
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 540,
+          "y": 1391
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 540,
+          "y": 1696
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      }
+    ],
+    "tags": [
+      "recipe"
+    ]
+  },
+  "metadata": {
+    "dropped_by_hand": [],
+    "kept_steps": 5,
+    "source_trace": "deleted after compiling, it can hold personal data",
+    "trace_origin": "scripted recording on a phone, see docs/recipes-benchmark.md"
+  },
+  "name": "phone_stopwatch_start_reset",
+  "postconditions": [
+    {
+      "kind": "label_present",
+      "value": "00:00.00"
+    },
+    {
+      "kind": "label_present",
+      "value": "Start"
+    },
+    {
+      "kind": "label_absent",
+      "value": "Reset"
+    },
+    {
+      "kind": "package",
+      "value": "com.google.android.deskclock"
+    }
+  ],
+  "recipe_schema_version": 1,
+  "verified": true
+}

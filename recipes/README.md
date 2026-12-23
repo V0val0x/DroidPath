@@ -79,8 +79,8 @@ variables, and fails instead of confirming a gated step.
 
 ## Verified recipes
 
-`verified/` holds six recipes that were compiled from the tool calls of successful
-agent runs. Unlike the macros above they check their own result, look for each
+`verified/` holds eleven recipes. Six were compiled from the tool calls of successful
+agent runs on an emulator, five (`phone_*`) from scripted recordings on a Pixel 10a. Unlike the macros above they check their own result, look for each
 recorded element on the live screen instead of tapping a fixed point, and stop at
 the first step that does not fit.
 
@@ -92,6 +92,11 @@ the first step that does not fit.
 | `verified/timer_16m35s.json` | Enter a timer without starting it | The timer shows 00h 16m 35s |
 | `verified/stopwatch_start.json` | Start the stopwatch | Pause and Reset are on screen |
 | `verified/contact_add.json` | Create a contact (`first_name`, `last_name`, `phone`) | The contact page shows the name |
+| `verified/phone_display_open.json` | Open the Display and touch page | The page shows "Brightness level" |
+| `verified/phone_battery_open.json` | Open the Battery page | The page shows "Battery usage" |
+| `verified/phone_calculator_12x12.json` | Enter 12 x 12 without pressing equals | The preview shows 144 |
+| `verified/phone_timer_16m35s.json` | Enter a timer without starting it | "Timer for 16 minutes, 35 seconds" |
+| `verified/phone_stopwatch_start_reset.json` | Start, stop and reset the stopwatch | 00:00.00 and no Reset button |
 
 ```bash
 python -m droidpath run-recipe recipes/verified/contact_add.json --serial emulator-5554 \
@@ -123,8 +128,11 @@ Traces redact typed text, so make each text a parameter, in typing order:
 `-p first='***' -p last='***'`. Use
 `--drop <seq>` to leave out a slip and its repair.
 
-The six recipes were recorded on one emulator image (Android 13, English, stock
-Google apps) and work only where the same labels exist. The measurement and its
+The first six were recorded on one emulator image (Android 13, English, stock
+Google apps), the `phone_*` ones on one Pixel 10a (Android 17, English). They work
+only where the same labels exist. The Clock recipes for the phone also need another
+Clock tab to be open at the start, and the Settings recipes need the row to be on
+screen, because a recorded tap does not scroll. The measurement and its
 limits are in [docs/recipes-benchmark.md](../docs/recipes-benchmark.md).
 
 ## First run on a real device

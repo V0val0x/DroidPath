@@ -1,0 +1,70 @@
+{
+  "anchors": [
+    {
+      "class_name": "LinearLayout",
+      "label": "Display and touch",
+      "resource_id": "",
+      "row": "",
+      "state": null,
+      "step": 1
+    }
+  ],
+  "goal": "Open the Display and touch page and read it",
+  "macro": {
+    "created_at": "2026-12-23T00:00:00+00:00",
+    "description": "Open the Display and touch page and read it",
+    "id": "recipe-verified-phone_display_open",
+    "metadata": {
+      "source": "trace",
+      "trace_events": 3
+    },
+    "name": "phone_display_open",
+    "parameters": [],
+    "schema_version": 1,
+    "steps": [
+      {
+        "arguments": {
+          "include_screen": true,
+          "package": "com.android.settings"
+        },
+        "note": "",
+        "tool": "android_launch_app"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 540,
+          "y": 990
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      }
+    ],
+    "tags": [
+      "recipe"
+    ]
+  },
+  "metadata": {
+    "dropped_by_hand": [],
+    "kept_steps": 2,
+    "source_trace": "deleted after compiling, it can hold personal data",
+    "trace_origin": "scripted recording on a phone, see docs/recipes-benchmark.md"
+  },
+  "name": "phone_display_open",
+  "postconditions": [
+    {
+      "kind": "label_present",
+      "value": "Display and touch"
+    },
+    {
+      "kind": "label_present",
+      "value": "Brightness level"
+    },
+    {
+      "kind": "package",
+      "value": "com.android.settings"
+    }
+  ],
+  "recipe_schema_version": 1,
+  "verified": true
+}

@@ -1,0 +1,151 @@
+{
+  "anchors": [
+    {
+      "class_name": "FrameLayout",
+      "label": "Timers",
+      "resource_id": "tab_menu_timer",
+      "row": "",
+      "state": null,
+      "step": 1
+    },
+    {
+      "class_name": "Button",
+      "label": "Add timer",
+      "resource_id": "fab",
+      "row": "",
+      "state": null,
+      "step": 2
+    },
+    {
+      "class_name": "Button",
+      "label": "1",
+      "resource_id": "timer_setup_digit_1",
+      "row": "",
+      "state": null,
+      "step": 3
+    },
+    {
+      "class_name": "Button",
+      "label": "6",
+      "resource_id": "timer_setup_digit_6",
+      "row": "",
+      "state": null,
+      "step": 4
+    },
+    {
+      "class_name": "Button",
+      "label": "3",
+      "resource_id": "timer_setup_digit_3",
+      "row": "",
+      "state": null,
+      "step": 5
+    },
+    {
+      "class_name": "Button",
+      "label": "5",
+      "resource_id": "timer_setup_digit_5",
+      "row": "",
+      "state": null,
+      "step": 6
+    }
+  ],
+  "goal": "Enter a timer of 16 minutes 35 seconds without starting it",
+  "macro": {
+    "created_at": "2026-12-23T00:00:00+00:00",
+    "description": "Enter a timer of 16 minutes 35 seconds without starting it",
+    "id": "recipe-verified-phone_timer_16m35s",
+    "metadata": {
+      "source": "trace",
+      "trace_events": 13
+    },
+    "name": "phone_timer_16m35s",
+    "parameters": [],
+    "schema_version": 1,
+    "steps": [
+      {
+        "arguments": {
+          "include_screen": true,
+          "package": "com.google.android.deskclock"
+        },
+        "note": "",
+        "tool": "android_launch_app"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 540,
+          "y": 2277
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 933,
+          "y": 2046
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 208,
+          "y": 1540
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 871,
+          "y": 1718
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 871,
+          "y": 1540
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 540,
+          "y": 1718
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      }
+    ],
+    "tags": [
+      "recipe"
+    ]
+  },
+  "metadata": {
+    "dropped_by_hand": [],
+    "kept_steps": 7,
+    "source_trace": "deleted after compiling, it can hold personal data",
+    "trace_origin": "scripted recording on a phone, see docs/recipes-benchmark.md"
+  },
+  "name": "phone_timer_16m35s",
+  "postconditions": [
+    {
+      "kind": "label_present",
+      "value": "Timer for 16 minutes, 35 seconds"
+    },
+    {
+      "kind": "package",
+      "value": "com.google.android.deskclock"
+    }
+  ],
+  "recipe_schema_version": 1,
+  "verified": true
+}

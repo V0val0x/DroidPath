@@ -1,0 +1,134 @@
+{
+  "anchors": [
+    {
+      "class_name": "ImageButton",
+      "label": "1",
+      "resource_id": "digit_1",
+      "row": "",
+      "state": null,
+      "step": 1
+    },
+    {
+      "class_name": "ImageButton",
+      "label": "2",
+      "resource_id": "digit_2",
+      "row": "",
+      "state": null,
+      "step": 2
+    },
+    {
+      "class_name": "ImageButton",
+      "label": "multiply",
+      "resource_id": "op_mul",
+      "row": "",
+      "state": null,
+      "step": 3
+    },
+    {
+      "class_name": "ImageButton",
+      "label": "1",
+      "resource_id": "digit_1",
+      "row": "",
+      "state": null,
+      "step": 4
+    },
+    {
+      "class_name": "ImageButton",
+      "label": "2",
+      "resource_id": "digit_2",
+      "row": "",
+      "state": null,
+      "step": 5
+    }
+  ],
+  "goal": "Enter 12 x 12 and read the result 144",
+  "macro": {
+    "created_at": "2026-12-23T00:00:00+00:00",
+    "description": "Enter 12 x 12 and read the result 144",
+    "id": "recipe-verified-phone_calculator_12x12",
+    "metadata": {
+      "source": "trace",
+      "trace_events": 11
+    },
+    "name": "phone_calculator_12x12",
+    "parameters": [],
+    "schema_version": 1,
+    "steps": [
+      {
+        "arguments": {
+          "include_screen": true,
+          "package": "com.google.android.calculator"
+        },
+        "note": "",
+        "tool": "android_launch_app"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 139,
+          "y": 2031
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 406,
+          "y": 2031
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 940,
+          "y": 1592
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 139,
+          "y": 2031
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      },
+      {
+        "arguments": {
+          "include_screen": true,
+          "x": 406,
+          "y": 2031
+        },
+        "note": "",
+        "tool": "android_tap_element"
+      }
+    ],
+    "tags": [
+      "recipe"
+    ]
+  },
+  "metadata": {
+    "dropped_by_hand": [],
+    "kept_steps": 6,
+    "source_trace": "deleted after compiling, it can hold personal data",
+    "trace_origin": "scripted recording on a phone, see docs/recipes-benchmark.md"
+  },
+  "name": "phone_calculator_12x12",
+  "postconditions": [
+    {
+      "kind": "label_present",
+      "value": "144"
+    },
+    {
+      "kind": "package",
+      "value": "com.google.android.calculator"
+    }
+  ],
+  "recipe_schema_version": 1,
+  "verified": true
+}
