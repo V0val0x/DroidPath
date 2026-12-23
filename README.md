@@ -73,12 +73,32 @@ Many phone agents take a screenshot, ask a model where to tap, and repeat for ev
 
 A screen read took `37.68 ms` on a Pixel 10a, against `704.4 ms` for a PNG screenshot over adb ([log](benchmarks/logs/agentic_live_2026-12-08.json), [method](docs/benchmarks.md)).
 
+## What we measured
+
+All of it comes from scripts in this repository, on an emulator, without any model call or leaderboard. We wrote DroidPath and these tests, so read them as a description of our own setup, not as a ranking.
+
+**Size of one screen description**, average of 14 Settings and stock-app screens, o200k tokens (a proxy, not the count of any specific model), against the raw `uiautomator dump` of 5422 tokens:
+
+| Output | Tokens | Interactive elements kept | Labels kept |
+|---|---:|---:|---:|
+| agent-device `snapshot`, interactive only | 248 | 97% | 93% |
+| Android-MCP `Snapshot` | 269 | 74% | 93% |
+| **DroidPath `include_screen`** | 295 | 100% | 100% |
+| mobile-mcp `mobile_list_elements_on_screen` | 1304 | 99% | 97% |
+| DroidPath `android_get_ui_tree` | 2051 | 100% | 100% |
+
+DroidPath is not the smallest here: the shortest output, from agent-device, is about 19% smaller and keeps fewer elements. What the `include_screen` text offers is a small size with nothing dropped. Per screen numbers, the other tools, versions, commands and limits: [tool comparison](docs/tool-comparison.md). To repeat it: [`benchmarks/compare_tools`](benchmarks/compare_tools/README.md).
+
+**Task success on a small AndroidWorld sample.** On 18 of the 116 task templates (the simpler ones), with our own harness and the same model for both arms, DroidPath passed 50 of 54 episodes and a screenshot agent 46 of 52, at about $0.04 against about $0.34 estimated per episode. This is not a leaderboard result and does not cover the full suite. Details and caveats: [estimate and pilot](docs/benchmark-estimate.md).
+
+**Safety.** Of five risky taps tried on an emulator, DroidPath held back three and let through "Force stop" and the "OK" that confirms an uninstall, because it judged only the label under the tap. The gate now also reads the dialog around an agreeing button and stops on uninstall, delete, force-stop, clear-data and similar questions (English and Russian). It is covered by unit tests on saved screens and has not been re-checked on a device. The original test is in the [tool comparison](docs/tool-comparison.md).
+
 ## What it is not good at
 
 - **Games, maps and drawn content.** If an app does not describe something to Android, the tree does not have it. In the demo above, the café names in the result list are missing from the tree. Pass `include_vision: true` to add a screenshot.
-- **Full trees are not small.** A live screen can be about 2,900 tokens ([log](benchmarks/logs/agentic_live_2026-12-08.json)), more than one screenshot. The saving comes from known routes, where the agent does not need the tree at every step.
+- **Full trees are not small.** `android_get_ui_tree` averaged 2051 tokens over 14 screens, and a live screen was about 2,900 tokens once ([log](benchmarks/logs/agentic_live_2026-12-08.json)), more than one screenshot. The short `include_screen` text and known routes are what keep a task cheap.
 - **iOS.** DroidPath is Android only.
-- **Proof on a public benchmark.** There is no valid AndroidWorld result yet. The first pilot scored 0 of 20 and we [published it](benchmarks/androidworld/RESULTS_2026-12-08.md), then found faults in our harness that made it invalid. The harness is repaired, the model run is still to come.
+- **Proof on a public benchmark.** There is no AndroidWorld leaderboard result: the official table is archived, and our pilot above covers a sample of easy templates only. The first pilot scored 0 of 20 and we [published it](benchmarks/androidworld/RESULTS_2026-12-08.md), then found faults in our harness that made it invalid. A run over all 116 templates is not done yet.
 
 ## Pick your way in
 
