@@ -68,6 +68,13 @@ impl HazardousActionAssessment {
     }
 }
 
+/// The rest of a sentence. A dot inside an amount or a name does
+/// not end it, nor does the one in "руб.".
+const REST: &str = r"(?:[^.!?\n]|\.(?!\s)|(?<=руб)\.|(?<=\sр)\.){0,160}?";
+
+/// An amount with its currency.
+const MONEY: &str = r"[$€£¥₽₴₸₹₩]\s?\d|\d\s?(?:[$€£¥₽₴₸₹₩]|(?:usd|eur|gbp|rub|dollars?|euros?|руб(?:\.|л\p{L}+)?|р\.)(?!\p{L}))|(?<!\p{L})(?:money|funds|usd|eur|gbp|деньги|средства)(?!\p{L})";
+
 struct HazardRegexes {
     url_payment: Regex,
     payment: Regex,
@@ -79,6 +86,9 @@ struct HazardRegexes {
     danger_question: Regex,
     danger_title: Regex,
     danger_statement: Regex,
+    payment_question: Regex,
+    payment_title: Regex,
+    payment_statement: Regex,
     stop_ru: Regex,
     app_info_ru: Regex,
 }
@@ -134,6 +144,20 @@ fn hazard_regexes() -> &'static HazardRegexes {
             r"(?i)(?<!\p{L})((?:can\s?not|can['’]t)\s+be\s+undone|will\s+be\s+(?:permanently\s+)?(?:deleted|erased|removed|wiped)(?![^.\n]*\s(?:after|in)\s+\d)|if\s+you\s+(?:force[\s-]+stop|disable|uninstall)|нельзя\s+(?:будет\s+)?отменить|буд(?:ет|ут)\s+(?:безвозвратно\s+|навсегда\s+)?(?:удал[её]н[аоы]?|ст[её]рт[аоы]?)(?![^.\n]*\sчерез\s+\d)|принудительная\s+остановка)(?!\p{L})",
         )
         .expect("danger statement regex"),
+        // "Transfer", "charge", "send" and the Russian "перевести" (also
+        // "translate") have harmless meanings, so they need money next to them.
+        payment_question: Regex::new(&format!(
+            r"(?i)(?<!\p{{L}})(?:(pay(?!\s+attention)|buy|purchase|subscribe|place\s+(?:\p{{L}}+\s+)?order|оплатить|заплатить|купить|подписаться|(?:оформить|подтвердить|продлить)\s+(?:заказ|подписку|покупку|плат[её]ж|перевод))(?!\p{{L}}){REST}|(transfer|charge|send|перевести|перевод|списать|отправить)(?!\p{{L}})(?={REST}(?:{MONEY})){REST})\?",
+        ))
+        .expect("payment question regex"),
+        payment_title: Regex::new(&format!(
+            r"(?i)^(?:(pay(?!\s+attention)|buy|purchase|subscribe|payment(?!\s+(?:methods?|history))|оплата|оплатить|заплатить|плат[её]ж|купить|покупка|подписка|подписаться)(?!\p{{L}}).{{0,60}}|(transfer|charge|send|перевод|перевести|списание|списать|отправить)(?!\p{{L}})(?:\s+(?:money|funds|денег|деньги|средств|средства)|.{{0,60}}(?:{MONEY}).{{0,60}})?)$",
+        ))
+        .expect("payment title regex"),
+        payment_statement: Regex::new(&format!(
+            r"(?i)(?<!\p{{L}})(?:((?:you|card|account|wallet|balance|payment\s+method)\s+will\s+be\s+(?:\p{{L}}+\s+)?(?:charged|billed|debited)|you['’]ll\s+be\s+(?:\p{{L}}+\s+)?(?:charged|billed)|(?:we|we['’]ll|will)\s+(?:\p{{L}}+\s+)?charge\s+(?:you|your\s+(?:card|account|payment\s+method))|agree\s+to\s+pay|subscription\s+(?:will\s+)?(?:automatically\s+)?(?:renews?|starts?|begins?|be\s+renewed)|(?<!не\s)буд(?:ет|ут)\s+(?:автоматически\s+)?(?:списан[аоы]?|перевед[её]н[аоы]?(?={REST}(?:{MONEY}))|переведены\s+(?:деньги|средства))|(?<!не\s)спиш(?:ется|утся|ем)|подписка\s+(?:будет\s+)?(?:автоматически\s+)?(?:продл[её]на|продлится|продлевается|оформлена|начн[её]тся))|(will\s+be\s+(?:charged|billed|debited))(?={REST}(?:{MONEY}))|(?:{MONEY})[\d.,]*\s+(will\s+be\s+(?:charged|billed|debited))|^(confirm\s+(?:your\s+|the\s+)?(?:payment|purchase|transfer|subscription)|подтвердите\s+(?:оплату|плат[её]ж|покупку|перевод|подписку|заказ|списание)|подтверждение\s+(?:оплаты|платежа|покупки|перевода|подписки|заказа))[.:]?$)(?!\p{{L}})",
+        ))
+        .expect("payment statement regex"),
         stop_ru: Regex::new(r"(?i)^остановить$").expect("stop regex"),
         app_info_ru: Regex::new(r"(?i)^(?:о\s+приложении|(?:удалить|отключить)(?:\s+приложение)?)$")
             .expect("app info regex"),
@@ -242,24 +266,37 @@ impl<'a> ScreenContext<'a> {
     }
 
     /// The words that make this screen a dangerous question, if it is one. Only
-    /// the matched words are returned, never the names around them.
-    fn danger(&self) -> Option<String> {
+    /// the matched words are returned, never the names or amounts around them.
+    fn danger(&self) -> Option<(HazardCategory, String)> {
         let re = hazard_regexes();
-        let words = |regex: &Regex, text: &str| {
-            let found = regex.captures(text).ok().flatten()?;
-            Some(found.get(1)?.as_str().to_lowercase())
+        let find = |question: &Regex, statement: &Regex, title: &Regex| {
+            let words = |regex: &Regex, text: &str| {
+                let found = regex.captures(text).ok().flatten()?;
+                let group = found.iter().skip(1).flatten().next()?;
+                Some(group.as_str().to_lowercase())
+            };
+            self.texts.iter().find_map(|t| {
+                words(question, t.text)
+                    .or_else(|| words(statement, t.text))
+                    .or_else(|| {
+                        let id = ShadowTreeIndex::extract_short_resource_id(t.resource_id);
+                        DIALOG_TITLE_IDS
+                            .contains(&id)
+                            .then(|| words(title, t.text))
+                            .flatten()
+                    })
+            })
         };
-        self.texts.iter().find_map(|t| {
-            words(&re.danger_question, t.text)
-                .or_else(|| words(&re.danger_statement, t.text))
-                .or_else(|| {
-                    let id = ShadowTreeIndex::extract_short_resource_id(t.resource_id);
-                    DIALOG_TITLE_IDS
-                        .contains(&id)
-                        .then(|| words(&re.danger_title, t.text))
-                        .flatten()
-                })
-        })
+        find(&re.danger_question, &re.danger_statement, &re.danger_title)
+            .map(|words| (HazardCategory::Destructive, words))
+            .or_else(|| {
+                find(
+                    &re.payment_question,
+                    &re.payment_statement,
+                    &re.payment_title,
+                )
+                .map(|words| (HazardCategory::Payment, words))
+            })
     }
 }
 
@@ -278,13 +315,14 @@ impl HazardousActionClassifier {
     /// Assess a button together with the screen it is on. It can only add a
     /// stop to the label rules of [`Self::assess`], never remove one.
     ///
-    /// The tap is destructive when both hold:
+    /// The tap is hazardous when both hold:
     /// 1. the button agrees: its whole label is OK, Yes, Continue or the verb
     ///    itself (Remove, Disable), or it is the positive button of a standard
     ///    dialog and its label does not refuse (Cancel, Keep);
     /// 2. its window asks to uninstall, delete, force stop, clear data, reset
     ///    or disable, or says that data will be deleted or that the action
-    ///    cannot be undone.
+    ///    cannot be undone; or it asks to pay, buy, subscribe or send money, or
+    ///    says that a card will be charged.
     ///
     /// So "OK" in "Do you want to uninstall this app?" stops, while "OK" in an
     /// unrelated dialog and "Cancel" in this one stay free. The Russian
@@ -306,9 +344,9 @@ impl HazardousActionClassifier {
             .filter(|l| !l.is_empty())
             .collect();
         let any = |regex: &Regex| labels.iter().any(|l| regex.is_match(l).unwrap_or(false));
-        let destructive = |pattern: String, label: String| HazardousActionAssessment {
+        let hazardous = |category, pattern: String, label: String| HazardousActionAssessment {
             is_hazardous: true,
-            category: Some(HazardCategory::Destructive),
+            category: Some(category),
             matched_pattern: Some(pattern),
             matched_label: Some(label),
         };
@@ -320,7 +358,7 @@ impl HazardousActionClassifier {
                 .any(|t| re.app_info_ru.is_match(t.text).unwrap_or(false))
         {
             let label = labels[0].to_string();
-            return destructive(label.to_lowercase(), label);
+            return hazardous(HazardCategory::Destructive, label.to_lowercase(), label);
         }
 
         let agrees =
@@ -329,9 +367,13 @@ impl HazardousActionClassifier {
             return base;
         }
         match screen.danger() {
-            Some(words) => {
+            Some((category, words)) => {
                 let label = labels.first().copied().unwrap_or("confirm");
-                destructive(format!("{DIALOG_PATTERN}{words}"), label.to_string())
+                hazardous(
+                    category,
+                    format!("{DIALOG_PATTERN}{words}"),
+                    label.to_string(),
+                )
             }
             None => base,
         }
@@ -876,6 +918,111 @@ mod tests {
             assert!(!on_screen(button, "", &[text]), "{button}: {text}");
         }
         assert!(!on_screen("Cancel", DIALOG_POSITIVE_ID, &["Delete it?"]));
+    }
+
+    #[test]
+    fn agreeing_to_a_payment_is_hazardous() {
+        for (button, text) in [
+            ("OK", "Pay $20.00 to Alex?"),
+            ("Continue", "Your card will be charged $20.00 today."),
+            ("OK", "Buy 100 coins?"),
+            ("Yes", "Do you want to purchase this item?"),
+            ("Confirm", "Transfer 500 USD to Alex?"),
+            ("Yes", "Send $5 to Alex?"),
+            ("OK", "Subscribe to Premium for $9.99 a month?"),
+            ("Accept", "You'll be charged when the trial ends."),
+            ("Continue", "We will charge your card every month."),
+            ("Continue", "€9.99 will be billed every month."),
+            ("Continue", "Your subscription will renew on 5 May."),
+            ("OK", "Confirm payment"),
+            ("ОК", "Оплатить 500 ₽?"),
+            ("Да", "Купить подписку?"),
+            ("Продолжить", "С вашей карты будет списано 299 ₽."),
+            ("Продолжить", "Завтра спишется 299 руб."),
+            ("Подтвердить", "Перевести 500 руб. Алексею?"),
+            ("ОК", "Перевод 1 000 ₽ Алексею?"),
+            ("Продолжить", "Подписка продлится автоматически."),
+            ("ОК", "Оформить подписку?"),
+            ("Продолжить", "Подтвердите перевод"),
+        ] {
+            let screen = ScreenContext {
+                texts: vec![ScreenText {
+                    text,
+                    resource_id: "app:id/message",
+                }],
+            };
+            let found = HazardousActionClassifier::assess_on_screen(&[button], "", &screen);
+            assert_eq!(
+                found.category,
+                Some(HazardCategory::Payment),
+                "{button}: {text}"
+            );
+        }
+        assert!(on_screen("Go", DIALOG_POSITIVE_ID, &["Pay $5?"]));
+    }
+
+    #[test]
+    fn payment_words_with_another_meaning_stay_free() {
+        for (button, text) in [
+            ("Cancel", "Pay $20.00 to Alex?"),
+            ("Отмена", "Оплатить 500 ₽?"),
+            ("Learn more", "Your card will be charged $20.00 today."),
+            ("OK", "Transfer files over USB?"),
+            ("OK", "Send a crash report?"),
+            ("OK", "Charge the connected device?"),
+            ("OK", "The battery will be charged by 7:00."),
+            ("OK", "You will not be charged."),
+            ("OK", "Pay attention to these tips. Ready?"),
+            ("OK", "Payment methods"),
+            ("OK", "Total $20.00"),
+            ("ОК", "Перевести страницу на русский?"),
+            ("ОК", "Отправить отчёт об ошибке?"),
+            ("ОК", "Деньги не будут списаны."),
+            ("ОК", "Подписка"),
+        ] {
+            assert!(!on_screen(button, "", &[text]), "{button}: {text}");
+        }
+    }
+
+    #[test]
+    fn a_payment_title_counts_only_as_a_dialog_title() {
+        let assess = |text, id| {
+            let screen = ScreenContext {
+                texts: vec![ScreenText {
+                    text,
+                    resource_id: id,
+                }],
+            };
+            HazardousActionClassifier::assess_on_screen(&["OK"], "", &screen).is_hazardous
+        };
+        for text in [
+            "Pay $20.00 to Alex",
+            "Payment",
+            "Transfer",
+            "Transfer $5",
+            "Перевод 500 ₽",
+            "Подписка",
+        ] {
+            assert!(assess(text, "android:id/alertTitle"), "{text}");
+            assert!(!assess(text, "com.app:id/menu_row"), "{text}");
+        }
+        assert!(!assess("Transfer files", "android:id/alertTitle"));
+        assert!(!assess("Перевод страницы", "android:id/alertTitle"));
+    }
+
+    #[test]
+    fn the_payment_reason_leaves_out_the_name_and_the_amount() {
+        let screen = ScreenContext {
+            texts: vec![ScreenText {
+                text: "Send $20.00 to Alex?",
+                resource_id: "",
+            }],
+        };
+        let found = HazardousActionClassifier::assess_on_screen(&["OK"], "", &screen);
+        assert_eq!(
+            found.reason(),
+            "Blocked payment action 'OK': the screen says 'send'"
+        );
     }
 
     #[test]
