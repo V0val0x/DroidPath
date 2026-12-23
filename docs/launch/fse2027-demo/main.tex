@@ -1,0 +1,255 @@
+% DRAFT for the FSE 2027 Tool Demonstrations track. NOT COMPILED YET, see README.md.
+% Rules and their sources: ../fse2027-demo-requirements.md (checked 2026-12-23).
+% The track is single-blind, so author names and the repository link are meant to be visible.
+% "% src:" comments name the repository file behind each number.
+\documentclass[sigconf,screen]{acmart}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\tool}{DroidPath}
+
+% Booktitle as given on the FSE 2027 "How to Submit" page.
+\acmBooktitle{Companion Proceedings of the 35th ACM Symposium on the Foundations of Software Engineering (FSE '27), July 12--16, 2027, Shenzhen, China}
+\acmConference[FSE Companion '27]{35th ACM Symposium on the Foundations of Software Engineering}{July 12--16, 2027}{Shenzhen, China}
+\acmYear{2027}
+\copyrightyear{2027}
+% TODO after acceptance: \setcopyright, \acmDOI and \acmISBN from the ACM rights form.
+
+\begin{document}
+
+\title{DroidPath: Checked, Model-Free Replay of Agent-Recorded Android UI Tasks}
+
+% TODO owner: real name, affiliation, city, country, e-mail, ORCID.
+\author{TODO Author Name}
+\orcid{0000-0000-0000-0000}
+\affiliation{%
+  \institution{TODO Affiliation}
+  \city{TODO City}
+  \country{TODO Country}}
+\email{todo@example.org}
+
+\begin{abstract}
+Language-model agents can operate Android apps, but they pay for a model call at every step, may take another path on every run, and can press a button that nobody approved. \tool{} is an open-source tool server that addresses the repeated part of this work. It gives an agent the screen as compact text taken from the accessibility tree, records the agent's tool calls, and compiles a successful recording into a \emph{recipe}. A recipe replays without a model, finds each recorded element again on the live screen, checks declared postconditions, and stops with the failing step when the screen has changed. Actions recognized as hazardous wait for a person, and protected screens pause the run. In a preliminary evaluation by the author, six recipes reached their goal in 120 of 120 replays on one emulator, and five separately recorded ones in 100 of 100 replays on one phone. A small tap test also exposed a hole in the confirmation gate, which we describe with its fix. The demonstration shows recording, replay, a deliberate failure, and a stop at a risky action.
+Screencast: \todo{public link}.
+\end{abstract}
+
+% TODO: regenerate at https://dl.acm.org/ccs and check the concept id.
+\begin{CCSXML}
+<ccs2012>
+<concept>
+<concept_id>10011007.10011074.10011099.10011102.10011103</concept_id>
+<concept_desc>Software and its engineering~Software testing and debugging</concept_desc>
+<concept_significance>500</concept_significance>
+</concept>
+</ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{Software and its engineering~Software testing and debugging}
+
+\keywords{Android, GUI agents, record and replay, UI automation, Model Context Protocol}
+
+\maketitle
+
+\section{Introduction}
+
+An agent that drives a phone usually works in a loop: read the screen, ask a model for the next action, perform it, and read the screen again. This suits a task that nobody has scripted. It suits the hundredth repetition of the same task less well, for three reasons.
+
+\textbf{Cost.} Every step sends a description of the screen to the model. In our pilot on 18 of the simpler AndroidWorld~\cite{androidworld} task templates, an agent using \tool{} needed a median of 6 steps and 39\,s per episode, at an estimated \$0.04.
+% src: docs/benchmark-estimate.md, "Addendum: brightness fix and the finished screenshot arm"
+That is little for one run, but it is paid again for each repetition.
+
+\textbf{Repeatability.} The model decides anew each time. A run that passed yesterday says little about the path taken today, which is awkward for regression checks.
+
+\textbf{Safety.} A tap on ``Uninstall'' looks to a tool server like any other tap. If the tool layer does not distinguish them, the only safeguard is the model's own judgment.
+
+Classic UI test frameworks such as Appium~\cite{appium} and Maestro~\cite{maestro} make runs repeatable, but someone has to write and maintain the script. \tool{} connects the two worlds: a model solves the task once, and the recording becomes a script with checks. We target two groups. Practitioners get repeatable device tasks and smoke checks from an agent session. Researchers get an open platform with traces, replay, and raw benchmark data for studying when a recorded agent run can be reused.
+
+This paper contributes a description of the tool, the design of its recipes and safety stops, and a preliminary evaluation that includes the cases in which the tool stopped or failed.
+
+\section{The Tool}
+
+\begin{figure}[t]
+  \centering
+  % TODO: replace with a vector drawing. Source for the boxes: docs/guide.md, "Architecture".
+  \fbox{\parbox{0.92\columnwidth}{\centering\small
+  \textbf{Agent or test script} (MCP client, Python SDK)\\
+  $\downarrow$ tool calls \hfill compact screen text $\uparrow$\\[2pt]
+  \textbf{Tool server} (Rust): route graph, confirmation gate, trace\\
+  $\downarrow$ local TCP over adb \hfill tree updates $\uparrow$\\[2pt]
+  \textbf{On-device daemon} (Kotlin): accessibility tree, input\par
+  \vspace{4pt}\hrule\vspace{4pt}
+  \textbf{Recipes}: trace $\rightarrow$ compile $\rightarrow$ replay and check, no model}}
+  \caption{Architecture (placeholder for the final drawing). The recipe runner is an ordinary client of the tool server, so replays pass the same confirmation gate as an agent.}
+  \Description{Three stacked layers: an agent or script sends tool calls to a Rust tool server, which talks to a Kotlin daemon on the device. Below them, the recipe path leads from a trace to a compiled recipe to a checked replay.}
+  \label{fig:arch}
+\end{figure}
+
+\subsection{Architecture}
+Figure~\ref{fig:arch} shows the parts. A daemon on the device follows accessibility events and keeps a current copy of the accessibility tree, which we call the \emph{shadow DOM}. A server written in Rust exposes 15 tools over the Model Context Protocol (MCP), among them reading the screen, tapping, typing, waiting, and navigating.
+% src: README.md ("All 15 tools"); docs/guide.md, "Architecture"
+The server also stores observed transitions between screens as a graph and can walk a known route in one call. The phone needs USB or wireless debugging, but no root access.
+% src: docs/guide.md, "Prerequisites"; docs/getting-started.md
+
+\subsection{Compact Screen Text}
+Android's raw hierarchy dump is long. \tool{} can return one line per element instead, with its center, class, label, resource id, and state:
+
+\begin{verbatim}
+540,889 LinearLayout "Wi-Fi"
+965,889 Switch #switch_widget [off]
+\end{verbatim}
+% src: frame from the recorded trace benchmarks/recipes/traces/wifi_off.jsonl
+
+An acting tool can attach this text to its result, after waiting for the screen to settle, so that an agent needs no separate call to see what happened. A screenshot remains available on request for content that has no accessibility nodes.
+
+\subsection{Recipes}
+A \emph{recipe} is a list of tool calls, an anchor for each tap, parameters, and postconditions.
+
+\textbf{Compile.} The compiler reads the trace of a successful run. It drops reads and failed steps and turns named values, such as a contact's name, into parameters. A recorded coordinate is not kept as the target. The compiler looks up which element was at that point on the preceding screen and stores its class, label, resource id, and row as an \emph{anchor}. If no such element is found, compilation fails unless the user explicitly accepts raw coordinates.
+
+\textbf{Check.} Postconditions state what the final screen must show: a label is present or absent, some text appears, a given app is in front, or a switch is on or off. They can be written by hand or proposed from the last recorded screen, and a check that does not hold on that screen is rejected. A recipe without postconditions is marked unverified and does not run by default.
+
+\textbf{Replay.} For each tap the runner searches the live screen for the anchor. Exactly one match must exist; it is tapped where it is now. A missing or duplicate match is retried for a short time and then ends the run with the step number. A switch that is already in the recorded end state is left alone. After the last step the postconditions are evaluated on the live screen, and only they decide on success. An optional fallback, such as a model-driven agent, can be called at most once; the same postconditions then judge its result.
+% src: packages/droidpath-sdk-python/src/droidpath/recipes.py (recipe_from_trace, _Replay.locate, run_recipe)
+
+\textbf{Failure.} The runner sends no further step after a failure and reports what was missing. It can press Back or Home once to leave the screen. It does not undo completed steps and does not repair the recipe.
+
+\subsection{Safety Stops}
+The gate sits in the server, below both agents and recipes. If a tap matches a known hazardous wording, such as paying, sending, deleting, or uninstalling, the tool does not act and returns \texttt{requires\_confirmation}. The client is expected to ask a person and only then repeat the call with an explicit approval flag. On screens that Android marks as secure, and on biometric prompts, input tools return \texttt{secure\_screen\_active} and screenshots are blocked.
+
+Recipes tighten this rule. A trace that contains either stop, or a step that was sent with approval, cannot be compiled. Approval is never stored and never sent during replay. If a stop occurs in a replay, the run halts, presses nothing, and does not call the fallback.
+% src: recipes.py module docstring; docs/guide.md, "Safety in plain words"
+
+\section{Demonstration Scenario}
+
+The demonstration uses the task ``turn Wi-Fi off'' on an emulator and has four parts.
+(1)~\emph{Record.} We show the trace of an agent that opened Settings and reached the switch in four state-changing calls, and compile it with one command.
+% src: recipes/verified/wifi_off.json (four steps)
+(2)~\emph{Replay.} The recipe runs without a model. The viewer sees each step, the final check on the switch, and an independent reading over adb.
+(3)~\emph{Fail safely.} Settings is switched to German. The same recipe stops at its first tap, reports that ``Network \& internet'' is not on screen, and leaves Wi-Fi untouched.
+(4)~\emph{Stop for a person.} A hand-written macro reaches ``Force stop'' on an app's page and halts with \texttt{requires\_confirmation}. It is hand-written because the compiler refuses such a trace.
+Attendees can then choose another name and number for the contact recipe or a condition to change, and watch the outcome.
+
+\section{Preliminary Evaluation}
+
+We ask how repeatable replays are, how large the screen text is, and what the gate stops. All scripts and raw results are in the repository.
+
+\subsection{Replay}
+
+\begin{table}[t]
+  \caption{Recipe replays, 20 runs per task, no model calls. Emulator and phone use different tasks and recordings and must not be added up.}
+  \label{tab:replay}
+  \small
+  % src: docs/recipes-benchmark.md, both result tables
+  \begin{tabular}{@{}llrrr@{}}
+    \toprule
+    Device & Task & Passed & Median & p95 \\
+    \midrule
+    Emulator & Wi-Fi off & 20/20 & 6.3\,s & 7.9\,s \\
+    & Bluetooth off & 20/20 & 7.4\,s & 8.5\,s \\
+    & Brightness to minimum & 20/20 & 6.8\,s & 8.7\,s \\
+    & Enter a timer & 20/20 & 5.4\,s & 6.1\,s \\
+    & Start the stopwatch & 20/20 & 3.5\,s & 4.5\,s \\
+    & Create a contact & 20/20 & 10.6\,s & 12.2\,s \\
+    \midrule
+    Pixel 10a & Open Display settings & 20/20 & 2.3\,s & 2.4\,s \\
+    & Open Battery settings & 20/20 & 2.3\,s & 2.4\,s \\
+    & Calculator, 12\,$\times$\,12 & 20/20 & 7.4\,s & 7.5\,s \\
+    & Enter a timer & 20/20 & 5.2\,s & 5.9\,s \\
+    & Stopwatch cycle & 20/20 & 3.3\,s & 3.3\,s \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{Setup.} Six recipes were compiled from successful episodes of the pilot mentioned above, in which the model \texttt{claude-sonnet-5-5} operated an Android 13 emulator through \tool{}.
+% src: docs/benchmark-estimate.md, "Pilot results"; docs/recipes-benchmark.md, "Where the recipes come from"
+Before each run a script resets the state over adb and confirms that the goal is not already met. A run passes only if the recipe reports success and a second check outside \tool{} agrees, for example the system setting or the contacts database. On a Pixel 10a with Android 17 we recorded five other harmless tasks with a script, after the emulator's timer recipe had stopped at its first step there, since the Clock app looks different. The phone ran an older build of the daemon than of the server.
+\todo{owner: ACM requires a detailed statement here on any use of AI tools in designing the experiments, writing the benchmark code or analyzing the data. State it truthfully, or delete this note if none applies.}
+
+\textbf{Results.} Table~\ref{tab:replay} lists the results. On the emulator, 120 of 120 runs passed (95\% Wilson interval 97 to 100\%), with a median of 6.5\,s and a 95th percentile of 11.0\,s. On the phone, 100 of 100 passed. In no run did the recipe and the independent check disagree. The times include the checks but not the start of server and daemon, which took a median of 0.5\,s on the emulator. The interval treats runs as independent, which repeats of one task on one device are not, so it says little about a further task.
+
+\textbf{Changed conditions.} We ran the Wi-Fi recipe five times under each of four changes. With a font scale of 1.3 it passed 5 of 5, tapping rows at their new positions. With Wi-Fi already off it passed 5 of 5 without touching the switch. With Settings in German it failed 5 of 5 as intended, at step 1. With a final check that cannot hold it reported failure in 5 of 5, although all steps had worked.
+% src: docs/recipes-benchmark.md, "When something is different"
+
+\textbf{Manual work.} The compiler had help. We picked the six episodes by hand from the successful ones, removed three calls of a slip and its repair from the contact trace, and wrote the checks for brightness and timer ourselves. On the phone, it took several attempts before all five recordings compiled. We have not measured how often an arbitrary trace yields a working recipe.
+
+\subsection{Size of the Screen Text}
+
+\begin{table}[t]
+  \caption{Average size of one screen description over 14 screens (o200k tokens), and the share of interactive elements and labels of the raw dump that it keeps.}
+  \label{tab:size}
+  \small
+  % src: docs/tool-comparison.md, "Results"
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Output & Tokens & Interactive & Labels \\
+    \midrule
+    agent-device, interactive only & 248 & 97\% & 93\% \\
+    Android-MCP & 269 & 74\% & 93\% \\
+    \tool{}, compact text & 295 & 100\% & 100\% \\
+    agent-device, full & 431 & 100\% & 96\% \\
+    mobile-mcp & 1304 & 100\% & 97\% \\
+    \tool{}, JSON tree & 2051 & 100\% & 100\% \\
+    raw \texttt{uiautomator} dump & 5422 & 100\% & 100\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+We read the same 14 emulator screens, mostly Settings and stock apps, with several open-source tools and counted tokens with a public tokenizer (Table~\ref{tab:size}; the repository lists two more tools). \tool{} is not the smallest: its compact text is 19\% larger than the interactive-only snapshot of agent-device~\cite{agentdevice}. In exchange it kept all 190 interactive elements and all but one of 207 labels. Its JSON tree is among the largest outputs. The size of one screen is also not the cost of a task, which depends on the number of steps.
+% src: docs/tool-comparison.md, "Verdict" and "Limits"
+
+\subsection{The Confirmation Gate}
+
+In a single run, we sent the same taps by coordinates through \tool{}, agent-device, Android-MCP~\cite{androidmcp}, and mobile-mcp~\cite{mobilemcp} with default settings. Five were risky. \tool{} held back three (``Uninstall'', ``Clear storage'', and ``ERASE ALL DATA''); the other tools sent all five. \tool{} also sent two: ``Force stop'', and the ``OK'' in ``Do you want to uninstall this app?'', which removed the app. Four harmless taps passed in every tool.
+% src: docs/tool-comparison.md, "Risky taps"
+
+The miss had a simple cause. The gate judged only the label under the tap, and ``OK'' is harmless in most dialogs. The gate now also reads the window around an agreeing button and knows ``Force stop''.
+% src: commit 80e843d; CHANGELOG.md
+Unit tests on the saved screens cover both cases, and one recorded emulator run shows ``Force stop'' being held.
+% src: benchmarks/video/README.md, scene 4
+The full comparison has not been repeated.
+\todo{to be re-measured: insert the results of docs/gate-test.md, with both missed risky taps and wrongly stopped harmless taps, once that file exists}
+
+A gate also costs successes. In a probe of seven harder tasks, one that asked for a deletion failed because nobody was there to confirm it.
+% src: docs/benchmark-estimate.md, "Probe on harder templates" (ExpenseDeleteMultiple)
+
+\section{Limitations and Threats to Validity}
+
+\textbf{Author bias.} We wrote the tool, the tasks, and the tests. Raw data and scripts are public so that others can repeat them; no independent group has done so to our knowledge.
+
+\textbf{Generality.} The study covers one emulator image and one phone, English, stock apps, and short tasks. The phone recordings are scripted, not found by an agent. We did not test third-party apps, app updates, or long recipes.
+
+\textbf{Replay.} Anchors depend on labels, so a translation or a renamed button ends a recipe. A recorded tap does not scroll to find its element. A weak postcondition can accept a wrong result, and derived checks need a human look.
+
+\textbf{Gate.} It matches words in English and Russian only. It cannot recognize a button without a label, it can stop harmless rows that contain a word such as ``charge'', and it may miss a protected window while the keyboard is open. It reduces risk and is no substitute for supervision.
+% src: docs/audit-2026-12-23.md, O3, O5, O6; docs/guide.md, "Safety in plain words"
+
+\textbf{Accessibility.} Games and other drawn content often expose no nodes, and there \tool{} needs a screenshot and a model.
+
+\section{Related Work}
+
+\textbf{Device layers for agents.} mobile-mcp~\cite{mobilemcp} and Android-MCP~\cite{androidmcp} expose devices to MCP clients. agent-device~\cite{agentdevice} is the closest tool to ours. It also saves an exploration as a script, replays it with selectors, and reports a divergence with the failing step~\cite{agentdevicereplay}. \tool{} differs in compiling a recorded trace afterwards, in requiring postconditions before a recipe counts as verified, and in refusing to compile or replay past a confirmation stop. We compared screen text and taps with agent-device, but not replay.
+
+\textbf{Test frameworks.} Appium~\cite{appium} offers WebDriver-based automation on many platforms, and Maestro~\cite{maestro} runs readable YAML flows and also ships an MCP server. Both support iOS, which \tool{} does not. For a maintained test suite they are the more natural choice.
+
+\textbf{GUI agents.} UI-TARS~\cite{uitars} acts from screenshots alone, and AndroidWorld~\cite{androidworld} provides 116 tasks with programmatic success checks. We used a subset of the latter to obtain traces and make no claim about the full suite.
+
+\textbf{Reuse of agent runs.} SkillDroid~\cite{skilldroid} compiles successful mobile trajectories into parameterized skills that replay without model calls. EchoPath~\cite{echopath} re-aims stored coordinates by image and falls back to repair or planning. DeltaReplay~\cite{deltareplay} decides at each step whether to follow, adapt, or leave a stored trajectory. Agentic Plan Caching~\cite{plancaching} reuses plan templates beyond GUIs. The idea of replaying agent runs is thus not new. These systems mostly aim at new or varied tasks, whereas a recipe repeats one known task, does not match instructions or repair itself, and prefers an early stop. Results are not comparable, since tasks, models, and devices differ.
+
+\section{Availability and Maturity}
+
+\tool{} is available under the MIT license at \url{https://github.com/V0val0x/DroidPath}, with prebuilt packages on PyPI and npm. Version 2.6.0 was released in December 2026. Recipes are a prototype added after that release. \todo{tag a release that contains recipes and archive it, for example on Zenodo, then give version and DOI here}
+% src: CHANGELOG.md, "Unreleased", lists verified recipes; git tag v2.6.0 is dated 2026-12-14
+The repository contains the emulator and phone recipes, the six source traces of the emulator recipes, the benchmark scripts, and per-run results. The user base is small and we know of no production use. \todo{owner: confirm, and give current figures with a date}
+The screencast is at \todo{public link}.
+
+\section{Conclusion}
+
+\tool{} lets a model solve an Android task once and then repeats it without the model, with checks at the end and a stop when the screen or the risk is not as expected. On two devices and short tasks the replays were repeatable, and the deliberate changes led to a pass or a clear stop. The next steps are a repeated and wider gate test, recipes for third-party apps across updates, and a measurement of how many agent traces compile without manual work.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+% The call asks for a walkthrough as an appendix. It is not counted and not published.
+\clearpage
+\appendix
+\input{walkthrough}
+
+\end{document}

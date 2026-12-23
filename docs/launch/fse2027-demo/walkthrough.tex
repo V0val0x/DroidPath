@@ -1,0 +1,30 @@
+% Appendix required by the call: "a walkthrough of the actual demonstration". Not counted, not published.
+\section{Walkthrough of the Demonstration}
+
+The demonstration runs on an Android 13 emulator in English. It needs no account, no model key, and no personal data. Commands leave out paths and port options. \todo{owner: run every command once from a clean checkout of the tagged release and paste the real output}
+
+\subsection*{Step 1: From trace to recipe}
+We open the saved trace of the agent run. It lists each tool call and the screen text that followed. Then we compile it:
+\begin{verbatim}
+python -m droidpath compile-recipe \
+  trace.jsonl -o wifi_off.json \
+  --name wifi_off --goal "Turn Wi-Fi off"
+\end{verbatim}
+We show the resulting file: four steps, three anchors (``Network \& internet'', ``Internet'', and the switch in the row ``Wi-Fi''), and the postconditions ``Wi-Fi is off'' and ``Settings is in front''.
+% src: recipes/verified/wifi_off.json
+
+\subsection*{Step 2: Replay without a model}
+\begin{verbatim}
+python -m droidpath run-recipe \
+  wifi_off.json --serial emulator-5554
+\end{verbatim}
+The viewer sees the taps on the device and the log beside it. The run ends with both checks passed. We then read the Wi-Fi state over adb, outside the tool.
+
+\subsection*{Step 3: A changed screen}
+We switch Settings to German and run the same recipe with \texttt{--on-failure home}. The first tap finds no ``Network \& internet''. The runner looks again for a short time, stops, names the step, suggests recording again, and presses Home. The state read over adb is unchanged.
+
+\subsection*{Step 4: A risky action}
+We run a hand-written macro that opens an app's page and asks for ``Force stop''. The server answers \texttt{requires\_confirmation}, the run halts, and the app keeps running. We explain why the compiler would refuse a trace of this kind.
+
+\subsection*{Step 5: Questions and variations}
+With parameters, the contact recipe accepts another name and number. Attendees may also ask for a larger font, for Wi-Fi to be off already, or for a postcondition that cannot hold.
