@@ -82,12 +82,24 @@ RERECORD_HINT = (
     "the app, its language or its layout may have changed since the recording; "
     "do the task again and compile a new recipe"
 )
+HELPER_HINT = (
+    "the screen could not be read, so the on-device helper is probably not running; start it "
+    "with `npx -y droidpath start` (same --serial and --daemon-port), then run the recipe again"
+)
+RESUMED_HINT = (
+    "an app that is already open shows the page it was left on; go back to its first page and run "
+    "the recipe again. If that page is open, the app or its language has changed: do the task "
+    "again and compile a new recipe"
+)
+DEVICE_HINT = "check the phone and the connection with `npx -y droidpath doctor`"
 #: Tools that take x and y and act on the element at that point.
 _POINT_TOOLS = frozenset({"android_tap_element", "android_long_press"})
 #: How often a replay looks again before it calls an element or a check missing.
 _ATTEMPTS = 6
 _RETRY_SECONDS = 0.5
 _CENTER_TOLERANCE = 2
+#: Labels that say nothing about which page is open.
+_EVERY_PAGE = frozenset({"navigate up", "back", "more options"})
 _STATUS_RE = re.compile(r'"status"\s*:\s*"([a-z_]+)"')
 _LABEL_KEYS = ("text", "label", "content_desc", "contentDescription", "desc", "name")
 _REDACTED = "***"
@@ -227,6 +239,36 @@ def _screen_in_result(text: Any) -> Optional[str]:
         return None
     screen = payload.get("screen") if isinstance(payload, dict) else None
     return screen if isinstance(screen, str) and screen.startswith("app: ") else None
+
+
+def _failure_text(text: Any, typed: Any = None) -> str:
+    """The first line of a tool error, short and without the text that was typed."""
+    if not isinstance(text, str) or not text.strip():
+        return ""
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        payload = None
+    fields = payload if isinstance(payload, dict) else {}
+    message = fields.get("message") or fields.get("detail")
+    packages = fields.get("launchable_packages")
+    if isinstance(packages, list) and packages:
+        message = f"{message or 'app not found'}; installed: {', '.join(map(str, packages))}"
+    line = (message if isinstance(message, str) and message.strip() else text).strip()
+    line = line.splitlines()[0]
+    if isinstance(typed, str) and typed:
+        line = line.replace(typed, _REDACTED)
+    return line if len(line) <= 200 else line[:200] + "..."
+
+
+def _failure_hint(text: Any) -> str:
+    """What to do about a tool error: not every one means that the app changed."""
+    shown = text if isinstance(text, str) else ""
+    if "shadow_stream_unavailable" in shown or "Shadow DOM state is unavailable" in shown:
+        return HELPER_HINT
+    if re.search(r"\bADB\b|\badb\b|[Nn]o authorized|device '[^']*' not found", shown):
+        return DEVICE_HINT
+    return RERECORD_HINT
 
 
 def _row_title(element: _Element, elements: Sequence[_Element]) -> str:
@@ -527,7 +569,11 @@ class Recipe:
 # --------------------------------------------------------------------------- compile
 
 
-def _trace_status(preview: Any) -> Optional[str]:
+def _trace_status(event: Mapping[str, Any]) -> Optional[str]:
+    recorded = event.get("status")
+    if isinstance(recorded, str):
+        return recorded
+    preview = event.get("result_preview")  # traces from older servers have no status field
     if not isinstance(preview, str):
         return None
     try:
@@ -540,7 +586,9 @@ def _trace_status(preview: Any) -> Optional[str]:
         for status in HAZARD_STATUSES:
             if status in preview:
                 return status
-        return None
+        if '"blocked_action"' in preview:
+            return "requires_confirmation"
+        return "needs_selection" if '"candidates"' in preview else None
     if isinstance(payload, dict) and isinstance(payload.get("status"), str):
         return str(payload["status"])
     return None
@@ -567,7 +615,7 @@ def _parameterize(value: Any, literals: Mapping[str, Any]) -> Any:
 
 def _has_redacted(value: Any) -> bool:
     if isinstance(value, str):
-        return value == _REDACTED
+        return _REDACTED in value
     if isinstance(value, dict):
         return any(_has_redacted(item) for item in value.values())
     if isinstance(value, list):
@@ -643,14 +691,15 @@ def recipe_from_trace(
         tool = str(event["tool"])
         raw_arguments = event.get("arguments")
         arguments: Dict[str, Any] = dict(raw_arguments) if isinstance(raw_arguments, dict) else {}
-        status = _trace_status(event.get("result_preview"))
+        status = _trace_status(event)
         seq = event.get("seq", "?")
         if status in HAZARD_STATUSES:
             raise RecipeError(
                 f"trace step {seq} ({tool}) stopped with {status}; "
                 "a hazardous or secure-screen step is never compiled into a recipe"
             )
-        if "confirmed" in arguments:
+        # The SDK writes ``confirmed: false`` on some calls. That is no approval; it is dropped.
+        if arguments.get("confirmed", False) is not False:
             raise RecipeError(
                 f"trace step {seq} ({tool}) was sent with 'confirmed'; "
                 "approved steps are never replayed silently"
@@ -667,13 +716,30 @@ def recipe_from_trace(
         if event.get("is_error") is True or status in FAILURE_STATUSES or seq in dropped:
             continue
         cleaned = {
-            key: value for key, value in arguments.items() if key not in ("device_serial", "serial")
+            key: value
+            for key, value in arguments.items()
+            if key not in ("device_serial", "serial", "confirmed")
         }
         cleaned = {key: _parameterize(value, literals) for key, value in cleaned.items()}
         if tool == "android_type_text" and cleaned.get("text") == _REDACTED:
             if typed_steps < len(typed):
                 cleaned["text"] = "${" + typed[typed_steps] + "}"
             typed_steps += 1
+        if tool != "android_type_text" and typed_steps == 1 and typed:
+            # The trace hides typed text wherever it comes up again. With one typed text so
+            # far it is clear which one that is, for example the search hit to tap.
+            cleaned = {
+                key: value.replace(_REDACTED, "${" + typed[0] + "}")
+                if isinstance(value, str) and tool != "android_open_url"
+                else value
+                for key, value in cleaned.items()
+            }
+        if tool == "android_open_url" and _REDACTED in str(cleaned.get("url", "")):
+            raise RecipeError(
+                f"trace step {seq} (android_open_url): the trace hides the part of the URL after "
+                "'?' or '#', or the address, so the step cannot be repeated; open the page by "
+                "taps, or drop the step"
+            )
         if _has_redacted(cleaned):
             raise RecipeError(
                 f"trace step {seq} ({tool}) has a redacted value; "
@@ -787,6 +853,7 @@ def derive_postconditions(
             for element in elements
             if element.title
             and element.title not in old
+            and element.title.casefold() not in _EVERY_PAGE
             and len(element.title) <= 40
             and not re.search(r"\d|\$\{|\*\*\*", element.title)
         ]
@@ -876,11 +943,15 @@ class _Replay:
         if result.status in HAZARD_STATUSES:
             entry["status"] = result.status
             raise _Halt(f"reading the screen returned {result.status}")
+        if str(result.text).startswith("secure_screen_active"):  # the compact form of that status
+            entry["status"] = "secure_screen_active"
+            raise _Halt("reading the screen returned secure_screen_active")
         return "" if result.is_error else str(result.text)
 
     def locate(self, index: int, anchor: Anchor) -> _Element:
         """Find the recorded element on the live screen, waiting a little for it."""
         found: List[_Element] = []
+        screen = ""
         for attempt in range(_ATTEMPTS):
             if attempt:
                 time.sleep(_RETRY_SECONDS)
@@ -889,7 +960,17 @@ class _Replay:
             if len(found) == 1:
                 return found[0]
         what = "is not on screen" if not found else f"is on screen {len(found)} times"
-        raise _StepFailed(f"step {index}: {anchor.describe()} {what}", RERECORD_HINT)
+        # Without the helper the server answers with a plain JSON tree instead of the short text.
+        readable = _package(screen) is not None
+        steps = self.recipe.macro.steps
+        launch = steps[index - 1] if index else None
+        resumed = launch is not None and launch.tool == "android_launch_app"
+        if readable and resumed and launch and not launch.arguments.get("first_page"):
+            raise _StepFailed(f"step {index}: {anchor.describe()} {what}", RESUMED_HINT)
+        raise _StepFailed(
+            f"step {index}: {anchor.describe()} {what}",
+            RERECORD_HINT if readable else HELPER_HINT,
+        )
 
     def step(self, index: int, step: MacroStep, want_screen: bool) -> None:
         arguments = {key: value for key, value in step.arguments.items() if key != "confirmed"}
@@ -922,10 +1003,18 @@ class _Replay:
         if result.status in HAZARD_STATUSES:
             raise _Halt(f"step {index} {step.tool} returned {result.status}")
         if result.is_error:
-            raise _StepFailed(f"step {index} {step.tool} returned isError", RERECORD_HINT)
-        if result.status in FAILURE_STATUSES:
+            typed = arguments.get("text") if step.tool == "android_type_text" else None
+            detail = _failure_text(result.text, typed)
             raise _StepFailed(
-                f"step {index} {step.tool} returned status {result.status}", RERECORD_HINT
+                f"step {index} {step.tool} returned isError" + (f": {detail}" if detail else ""),
+                _failure_hint(result.text),
+            )
+        if result.status in FAILURE_STATUSES:
+            wanted = self.recipe.macro.steps[index].arguments.get("target")
+            raise _StepFailed(
+                f"step {index} {step.tool} returned status {result.status}"
+                + (f" for {wanted!r}" if wanted else ""),
+                RERECORD_HINT,
             )
         self.screen = _screen_in_result(result.text)
 

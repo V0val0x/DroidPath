@@ -70,6 +70,15 @@ def _flag(name: str, value: bool) -> Optional[bool]:
     return _require_bool(name, value) or None
 
 
+def _port_from_env() -> Optional[int]:
+    raw = os.environ.get("DROIDPATH_DAEMON_PORT", "").strip()
+    if not raw:
+        return None
+    if not raw.isdigit() or int(raw) > 65535:
+        raise ValueError(f"DROIDPATH_DAEMON_PORT must be a port number, got {raw!r}")
+    return int(raw)
+
+
 def _timing_arguments(natural_timing: bool, timing_seed: Optional[int]) -> Dict[str, Any]:
     """Arguments of the optional QA input variation. Empty when it is off."""
     if not _require_bool("natural_timing", natural_timing):
@@ -96,6 +105,10 @@ class DroidPathClient:
             client.deploy()
             result = client.navigate_to_node("Night Light", auto_explore=True)
             print(result.status, result.data)
+
+    ``trace_dir`` records every call to a JSONL file in that directory, the input
+    of ``compile-recipe``. Without ``daemon_port`` the ``DROIDPATH_DAEMON_PORT``
+    variable is used, then the default port of the server.
     """
 
     def __init__(
@@ -106,6 +119,7 @@ class DroidPathClient:
         daemon_port: Optional[int] = None,
         graph_path: Optional[str] = None,
         daemon_jar: Optional[str] = None,
+        trace_dir: Optional[str] = None,
         serial: Optional[str] = None,
         relay_url: Optional[str] = None,
         relay_token: Optional[str] = None,
@@ -122,6 +136,8 @@ class DroidPathClient:
             raise ValueError("timeout must be > 0")
         if start_timeout <= 0:
             raise ValueError("start_timeout must be > 0")
+        if daemon_port is None:
+            daemon_port = _port_from_env()
         if daemon_port is not None:
             _require_int("daemon_port", daemon_port, 0, 65535)
         if relay_url is not None:
@@ -138,6 +154,7 @@ class DroidPathClient:
         self._daemon_port = daemon_port
         self._graph_path = graph_path
         self._daemon_jar = daemon_jar
+        self._trace_dir = trace_dir
         self._serial = serial
         self._relay_url = relay_url
         self._relay_token = relay_token
@@ -334,10 +351,13 @@ class DroidPathClient:
             cwd=self._cwd,
         )
         if completed.returncode != 0:
-            raise DroidPathToolError(
-                "deploy",
-                (completed.stderr or completed.stdout or "deploy failed").strip(),
-            )
+            detail = (completed.stderr or completed.stdout or "deploy failed").strip()
+            if "android-daemon.jar not found" in detail:
+                detail += (
+                    "\nRun `npx -y droidpath start` once: it carries the helper file and copies "
+                    "it to the phone. Or pass daemon_jar=/path/to/android-daemon.jar."
+                )
+            raise DroidPathToolError("deploy", detail)
         try:
             parsed = json.loads(completed.stdout)
         except ValueError:
@@ -877,11 +897,16 @@ class DroidPathClient:
         self,
         package: str,
         *,
+        first_page: bool = False,
         confirmed: bool = False,
         device_serial: Optional[str] = None,
         timeout: Optional[float] = None,
     ) -> ToolResult:
-        """Open an installed app by package name and wait for the window change."""
+        """Open an installed app by package name and wait for the window change.
+
+        An app that is already open shows the page it was left on. ``first_page``
+        closes its open pages first; unsaved input there is lost.
+        """
         _require_text("package", package)
         _require_bool("confirmed", confirmed)
         return self.call_tool(
@@ -889,6 +914,7 @@ class DroidPathClient:
             _drop_none(
                 {
                     "package": package,
+                    "first_page": _flag("first_page", first_page),
                     "confirmed": confirmed,
                     "device_serial": device_serial,
                 }
@@ -981,6 +1007,8 @@ class DroidPathClient:
             command.extend(["--graph-path", self._graph_path])
         if self._daemon_jar is not None:
             command.extend(["--daemon-jar", self._daemon_jar])
+        if self._trace_dir is not None:
+            command.extend(["--trace", self._trace_dir])
         return command
 
     def _resolve_binary(self) -> str:
@@ -994,9 +1022,15 @@ class DroidPathClient:
         if found:
             candidates.append(found)
         executable = "droidpath-mcp.exe" if sys.platform == "win32" else "droidpath-mcp"
-        repo_root = Path(__file__).resolve().parents[4]
-        for profile in ("release", "debug"):
-            candidates.append(str(repo_root / "target" / profile / executable))
+        parents = Path(__file__).resolve().parents
+        if len(parents) > 4:
+            for profile in ("release", "debug"):
+                candidates.append(str(parents[4] / "target" / profile / executable))
+        # Where the install scripts and the npm command put it, without a PATH entry.
+        home = os.environ.get("DROIDPATH_HOME")
+        if home:
+            candidates.append(str(Path(home) / "bin" / executable))
+        candidates.append(str(Path.home() / ".droidpath" / "bin" / executable))
         for candidate in candidates:
             if os.path.sep in candidate or (os.path.altsep and os.path.altsep in candidate):
                 if Path(candidate).is_file():
@@ -1004,9 +1038,10 @@ class DroidPathClient:
             elif shutil.which(candidate):
                 return candidate
         raise DroidPathConfigurationError(
-            "droidpath-mcp binary not found. Install it from "
-            "https://github.com/V0val0x/DroidPath/releases, add it to PATH, or pass "
-            "binary=/path/to/droidpath-mcp."
+            "droidpath-mcp binary not found. `pip install droidpath` does not contain it. "
+            "Run `npx -y droidpath quickstart` (needs Node.js 18+) to download and check it, or "
+            "get it from https://github.com/V0val0x/DroidPath/releases and set "
+            "DROIDPATH_MCP_BIN=/path/to/droidpath-mcp."
         )
 
     @staticmethod

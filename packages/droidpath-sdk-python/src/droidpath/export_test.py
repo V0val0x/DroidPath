@@ -21,6 +21,8 @@ Run with a device attached:
 
     ANDROID_SERIAL=<serial> pytest {filename}
 
+Add DROIDPATH_DAEMON_PORT=<port> when `droidpath quickstart` chose a port of its own.
+
 Parameters can be overridden with DROIDPATH_PARAM_<NAME> variables. The test
 fails, and never confirms anything, if a step needs confirmation or the screen
 is protected.

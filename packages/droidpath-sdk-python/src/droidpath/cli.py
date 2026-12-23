@@ -1,7 +1,7 @@
 """Command line for the Python SDK: ``python -m droidpath`` or ``droidpath-py``.
 
 The npm package owns the ``droidpath`` command and forwards ``export-test``,
-``compile-recipe`` and ``run-recipe`` here, so installing both packages does not
+``record``, ``compile-recipe`` and ``run-recipe`` here, so installing both packages does not
 make them fight over one name.
 """
 
@@ -9,12 +9,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shlex
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from .client import DroidPathClient
-from .errors import DroidPathError
+from .errors import DroidPathConfigurationError, DroidPathError
 from .export_test import FORMATS, export_test, macro_slug
 from .macros import Macro, MacroStore
 from .media import cleanup_media, push_media
@@ -26,9 +30,20 @@ from .recipes import (
     recipe_from_trace,
     run_recipe,
 )
+from .record import STEP_HELP, NeedsPerson, Recorder, record_steps
 
 #: ``run-recipe`` stopped at a gated action or a protected screen.
 EXIT_NEEDS_PERSON = 3
+
+
+def _device_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--serial", help="device from `adb devices`; default: ANDROID_SERIAL")
+    parser.add_argument(
+        "--daemon-port",
+        type=int,
+        help="local port, needed with several devices; default: DROIDPATH_DAEMON_PORT or 27189",
+    )
+    parser.add_argument("--deploy", action="store_true", help="start the on-device daemon first")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -51,8 +66,28 @@ def _parser() -> argparse.ArgumentParser:
     export.add_argument("--expect-text", help="label that must be on screen at the end")
     export.add_argument("--force", action="store_true", help="overwrite an existing file")
 
+    record = commands.add_parser(
+        "record",
+        help="do a task once, step by step, and save it as a checked recipe",
+        description="Without --do or --steps it asks for one step at a time. "
+        "Exit code: 0 saved, 1 failed, 3 stopped for a person.",
+        epilog="steps:\n" + STEP_HELP,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    record.add_argument("out", type=Path, help="recipe file to write, for example battery.json")
+    record.add_argument("--goal", required=True, help="what the task does, in one sentence")
+    record.add_argument("--name", help="recipe name; default: the file name")
+    source = record.add_mutually_exclusive_group()
+    source.add_argument(
+        "--do", action="append", metavar="STEP", help="one step, for example 'tap Battery'"
+    )
+    source.add_argument("--steps", type=Path, help="text file with one step per line")
+    record.add_argument("--trace-dir", type=Path, help="keep the trace in this directory")
+    record.add_argument("--force", action="store_true", help="overwrite an existing file")
+    _device_options(record)
+
     build = commands.add_parser(
-        "compile-recipe", help="turn a recorded trace (droidpath-mcp --trace) into a recipe"
+        "compile-recipe", help="turn a trace (droidpath-mcp --trace, trace_dir=) into a recipe"
     )
     build.add_argument("trace", type=Path)
     build.add_argument("-o", "--out", type=Path, required=True)
@@ -88,9 +123,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     run.add_argument("recipe", type=Path, help="recipe JSON file; a plain macro is unverified")
     run.add_argument("-p", "--param", action="append", default=[], metavar="NAME=VALUE")
-    run.add_argument("--serial")
-    run.add_argument("--daemon-port", type=int, help="local port, needed with several devices")
-    run.add_argument("--deploy", action="store_true", help="start the on-device daemon first")
+    _device_options(run)
     run.add_argument(
         "--on-failure",
         choices=CLEANUP_ACTIONS,
@@ -141,12 +174,144 @@ def _compile(options: argparse.Namespace) -> int:
     if options.out.exists() and not options.force:
         raise ValueError(f"{options.out} already exists; pass --force to overwrite it")
     recipe.save(options.out)
-    print(f"wrote {options.out}: {len(recipe.macro.steps)} steps")
-    for check in recipe.postconditions:
-        print(f"  check {check.kind}: {check.value}")
+    _print_recipe(options.out, recipe)
     if recipe.unverified:
         print("warning: no postcondition found; add one with --check", file=sys.stderr)
     return 0
+
+
+def _choose_serial(client: Any, requested: Optional[str]) -> str:
+    """The device to use. With several attached the caller has to name one."""
+    if requested:
+        return requested
+    result = client.call_tool("android_list_devices", {})
+    devices = result.data if isinstance(result.data, list) else []
+    serials = [str(d["serial"]) for d in devices if isinstance(d, dict) and d.get("serial")]
+    if len(serials) > 1:
+        raise DroidPathConfigurationError(
+            f"several devices are attached ({', '.join(serials)}); pass --serial to name one, and "
+            "a --daemon-port of its own"
+        )
+    if not serials:
+        raise DroidPathConfigurationError(
+            "no device is ready; connect a phone or start an emulator, accept the USB debugging "
+            "prompt, and check with `npx -y droidpath doctor`"
+        )
+    return serials[0]
+
+
+def _check_server(client: Any) -> None:
+    """An older server ignores ``format`` and ``include_screen``; nothing would be found."""
+    for tool in client.list_tools():
+        if tool.name == "android_get_ui_tree":
+            if "format" in tool.input_schema.get("properties", {}):
+                return
+            break
+    info = client.server_info
+    raise DroidPathConfigurationError(
+        f"this droidpath-mcp ({info.version if info else 'unknown version'}) is too old for "
+        "recipes. Install a newer release from https://github.com/V0val0x/DroidPath/releases or "
+        "set DROIDPATH_MCP_BIN to a newer build"
+    )
+
+
+def _python_command() -> str:
+    return "py -m droidpath" if sys.platform == "win32" else "python3 -m droidpath"
+
+
+def _join(arguments: Sequence[str]) -> str:
+    if sys.platform == "win32":
+        return subprocess.list2cmdline(arguments)
+    return " ".join(shlex.quote(argument) for argument in arguments)
+
+
+def _record_lines(options: argparse.Namespace) -> Iterator[Tuple[str, str]]:
+    if options.do is not None:
+        for number, line in enumerate(options.do, start=1):
+            yield f"step {number}", line
+        return
+    if options.steps is not None:
+        lines = options.steps.read_text(encoding="utf-8").splitlines()
+        for number, line in enumerate(lines, start=1):
+            yield f"{options.steps}:{number}", line
+        return
+    print(f"Do the task one step at a time:\n{STEP_HELP}")
+    while True:
+        try:
+            line = input("step> ")
+        except EOFError:
+            print()
+            return
+        yield "prompt", line
+
+
+def _record(options: argparse.Namespace) -> int:
+    if options.out.exists() and not options.force:
+        raise ValueError(f"{options.out} already exists; pass --force to overwrite it")
+    if options.steps is not None and not options.steps.is_file():
+        raise ValueError(f"no steps file at {options.steps}")
+    with tempfile.TemporaryDirectory(prefix="droidpath-record-") as scratch:
+        traces = Path(options.trace_dir or scratch).resolve()
+        before = set(traces.glob("*.jsonl")) if traces.is_dir() else set()
+        with DroidPathClient(daemon_port=options.daemon_port, trace_dir=str(traces)) as client:
+            device = _device(client, options)
+            recorder = Recorder(device)
+            prompt = options.do is None and options.steps is None
+            if not record_steps(recorder, _record_lines(options), keep_going=prompt):
+                print("nothing saved")
+                return 0
+        written = sorted(set(traces.glob("*.jsonl")) - before)
+        if not recorder.steps or not written:
+            raise ValueError("no step was recorded; nothing saved")
+        recipe = recipe_from_trace(
+            written[-1],
+            options.name or options.out.stem,
+            options.goal,
+            recorder.parameters,
+            recorder.checks,
+            derive=True,
+        )
+    recipe.save(options.out)
+    _print_recipe(options.out, recipe)
+    if recipe.verified and not recorder.checks:
+        print("these checks were guessed from the last screen; a `check LABEL` step sets your own")
+    if options.trace_dir:
+        print(f"trace: {written[-1]}")
+    command = ["run-recipe", str(options.out), "--serial", device.serial]
+    if options.daemon_port is not None:
+        command += ["--daemon-port", str(options.daemon_port)]
+    for name in recorder.parameters:
+        command += ["-p", f"{name}=VALUE"]
+    if recipe.unverified:
+        print("add a `check LABEL` step so that a run can tell success from failure")
+        command.append("--allow-unverified")
+    print(f"run it: {_python_command()} {_join(command)}")
+    return 0
+
+
+class _OnDevice:
+    """Addresses every call to the one chosen device."""
+
+    def __init__(self, client: Any, serial: str) -> None:
+        self._client, self.serial = client, serial
+
+    def call_tool(self, name: str, arguments: Dict[str, Any]) -> Any:
+        return self._client.call_tool(name, {**arguments, "device_serial": self.serial})
+
+
+def _device(client: Any, options: argparse.Namespace) -> _OnDevice:
+    """Check the server, choose the device, and only then touch it."""
+    _check_server(client)
+    serial = _choose_serial(client, options.serial or os.environ.get("ANDROID_SERIAL"))
+    if options.deploy:
+        client.deploy(serial=serial)
+    return _OnDevice(client, serial)
+
+
+def _print_recipe(path: Path, recipe: Recipe) -> None:
+    print(f"wrote {path}: {len(recipe.macro.steps)} steps")
+    for check in recipe.postconditions:
+        print(f"  check {check.kind}: {check.value}")
 
 
 def _run(options: argparse.Namespace) -> int:
@@ -158,11 +323,9 @@ def _run(options: argparse.Namespace) -> int:
             detail = anchor.describe() if anchor else json.dumps(step.arguments, ensure_ascii=False)
             print(f"{index} {step.tool} {detail}")
         return 0
-    with DroidPathClient(
-        serial=options.serial, daemon_port=options.daemon_port, deploy=options.deploy
-    ) as client:
+    with DroidPathClient(daemon_port=options.daemon_port) as client:
         result = run_recipe(
-            client,
+            _device(client, options),
             recipe,
             values,
             allow_unverified=options.allow_unverified,
@@ -229,6 +392,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         if options.command == "export-test":
             return _export(options)
+        if options.command == "record":
+            return _record(options)
         if options.command == "compile-recipe":
             return _compile(options)
         if options.command == "run-recipe":
@@ -242,6 +407,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         removed = cleanup_media(options.remote_path, serial=options.serial)
         print("removed" if removed else "already gone")
         return 0
+    except KeyboardInterrupt:
+        print("\ninterrupted", file=sys.stderr)
+        return 130
+    except NeedsPerson as error:
+        print(error, file=sys.stderr)
+        return EXIT_NEEDS_PERSON
+    except FileNotFoundError as error:
+        print(f"error: no file at {error.filename}", file=sys.stderr)
+        return 1
     except (DroidPathError, ValueError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

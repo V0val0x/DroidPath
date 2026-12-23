@@ -11,6 +11,7 @@ import pytest
 from droidpath import (
     Recipe,
     RecipeError,
+    ToolInfo,
     ToolResult,
     cli,
     recipe_from_trace,
@@ -38,6 +39,10 @@ def event(
         "state_after": "bbbb",
         "top_labels": [],
     }
+
+
+def recipe_server_tool() -> ToolInfo:
+    return ToolInfo("android_get_ui_tree", "", {"properties": {"format": {}}})
 
 
 def write_trace(tmp_path: Path, events: Sequence[Dict[str, Any]]) -> Path:
@@ -114,6 +119,77 @@ def test_refuses_confirmed_argument(tmp_path: Path) -> None:
     events = [event(1, "android_tap_element", {"x": 1, "confirmed": True})]
     with pytest.raises(RecipeError, match="confirmed"):
         recipe_from_trace(write_trace(tmp_path, events), "x", "y")
+
+
+@pytest.mark.parametrize("value", [None, "false", 0, 1])
+def test_only_a_plain_false_counts_as_not_confirmed(tmp_path: Path, value: Any) -> None:
+    events = [event(1, "android_launch_app", {"package": "com.x", "confirmed": value})]
+    with pytest.raises(RecipeError, match="confirmed"):
+        recipe_from_trace(write_trace(tmp_path, events), "x", "y")
+
+
+def test_trace_from_the_sdk_compiles_without_its_confirmed_false(tmp_path: Path) -> None:
+    events = [event(1, "android_launch_app", {"package": "com.x", "confirmed": False})]
+    recipe = recipe_from_trace(write_trace(tmp_path, events), "x", "y")
+    assert recipe.macro.steps[0].arguments == {"package": "com.x"}
+
+
+@pytest.mark.parametrize(
+    "stop",
+    [
+        {"preview": '{"blocked_action":"Pay","screen":"app: com.x\\n1,2 Te'},
+        {"preview": '{"screen":"app: com.x', "status": "requires_confirmation"},
+        {"preview": '{"screen":"app: com.x', "status": "secure_screen_active"},
+    ],
+)
+def test_refuses_a_stop_whose_status_was_cut_off(tmp_path: Path, stop: Dict[str, str]) -> None:
+    last = event(7, "android_explore_and_click", {"target": "Pay"}, stop["preview"])
+    if "status" in stop:
+        last["status"] = stop["status"]
+    with pytest.raises(RecipeError, match="hazardous or secure"):
+        recipe_from_trace(write_trace(tmp_path, [*good_events(), last]), "x", "y")
+
+
+def test_failed_step_whose_status_was_cut_off_is_left_out(tmp_path: Path) -> None:
+    old = event(7, "android_explore_and_click", {"target": "Nope"}, '{"candidates":[{"lab')
+    new = event(8, "android_explore_and_click", {"target": "Nope"}, '{"screen":"app: c')
+    new["status"] = "target_not_found"
+    recipe = recipe_from_trace(write_trace(tmp_path, [*good_events(), old, new]), "x", "y")
+    assert len(recipe.macro.steps) == 2
+
+
+def test_link_that_the_trace_shortened_is_refused(tmp_path: Path) -> None:
+    events = [event(1, "android_open_url", {"url": "https://example.com/q?***"})]
+    with pytest.raises(RecipeError, match="hides the part of the URL"):
+        recipe_from_trace(write_trace(tmp_path, events), "x", "y")
+
+
+def test_typed_text_in_a_later_label_becomes_its_parameter(tmp_path: Path) -> None:
+    events = [
+        event(1, "android_type_text", {"text": "***"}),
+        event(2, "android_explore_and_click", {"target": "*** size"}),
+    ]
+    recipe = recipe_from_trace(write_trace(tmp_path, events), "x", "y", {"query": "***"})
+    assert recipe.macro.steps[1].arguments["target"] == "${query} size"
+    second = event(3, "android_type_text", {"text": "***"})
+    path = write_trace(tmp_path, [events[0], second, events[1]])
+    with pytest.raises(RecipeError, match="redacted"):  # two texts: not clear which one
+        recipe_from_trace(path, "x", "y", {"a": "***", "b": "***"})
+
+
+def test_tool_error_is_shown_without_typed_text(tmp_path: Path) -> None:
+    events = [event(1, "android_type_text", {"text": "***"})]
+    path = write_trace(tmp_path, events)
+    recipe = recipe_from_trace(path, "x", "y", {"pin": "***"}, [text_contains("ok")])
+
+    class Broken(FakeClient):
+        def call_tool(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> ToolResult:
+            text = "ADB failed: cannot type hunter2\nmore"
+            return ToolResult(name, text, ({"type": "text", "text": text},), True, 0.0)
+
+    result = run_recipe(Broken(), recipe, {"pin": "hunter2"})
+    assert (result.stopped_reason or "").endswith("isError: ADB failed: cannot type ***")
+    assert "droidpath doctor" in (result.hint or "")
 
 
 def test_refuses_unknown_tool_and_empty_trace(tmp_path: Path) -> None:
@@ -370,6 +446,7 @@ def test_missing_element_stops_with_step_hint_and_cleanup(tmp_path: Path) -> Non
     assert not result.success and not result.halted
     assert result.failed_step == 1 and "not on screen" in (result.stopped_reason or "")
     assert "compile a new recipe" in (result.hint or "")
+    assert "page it was left on" in (result.hint or "")  # right after a plain launch
     assert result.cleanup == "home"
     assert [name for name, _ in client.actions()] == ["android_launch_app", "android_keyevent"]
 
@@ -405,6 +482,20 @@ def test_protected_screen_found_while_reading_halts(tmp_path: Path) -> None:
     client.screen = '{"status":"secure_screen_active"}'
     result = run_recipe(client, wifi_recipe(tmp_path), on_failure="home")
     assert result.halted and len(client.actions()) == 1
+
+
+def test_compact_protected_screen_halts(tmp_path: Path) -> None:
+    client = ScreenClient({"status": "launched"})
+    client.screen = "secure_screen_active: unlock the phone"
+    result = run_recipe(client, wifi_recipe(tmp_path), on_failure="home")
+    assert result.halted and len(client.actions()) == 1
+
+
+def test_unreadable_screen_points_to_the_helper_not_to_the_app(tmp_path: Path) -> None:
+    client = ScreenClient({"status": "launched"})
+    client.screen = '[{"text":"Network"}]'
+    result = run_recipe(client, wifi_recipe(tmp_path))
+    assert "droidpath start" in (result.hint or "")
 
 
 def test_failed_check_reports_and_cleans_up(tmp_path: Path) -> None:
@@ -487,6 +578,9 @@ def test_cli_compiles_runs_and_exports(
             super().__init__(*script)
             clients.append(self)
 
+        def list_tools(self) -> List[ToolInfo]:
+            return [recipe_server_tool()]
+
         def __enter__(self) -> Session:
             return self
 
@@ -495,6 +589,7 @@ def test_cli_compiles_runs_and_exports(
 
     monkeypatch.setattr(cli, "DroidPathClient", Session)
     script: List[Any] = [HOME, wifi_page("on"), wifi_page("off")]
+    monkeypatch.setenv("ANDROID_SERIAL", "emulator-5554")
     assert cli.main(["run-recipe", str(out), "--dry-run"]) == 0 and clients == []
     assert cli.main(["run-recipe", str(out)]) == 0
     capsys.readouterr()

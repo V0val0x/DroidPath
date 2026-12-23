@@ -49,6 +49,9 @@ def test_launch_app_forwards_the_serial() -> None:
     recorder = Recorder()
     recorder.launch_app("com.android.settings", device_serial="emulator-5554")
     assert recorder.calls[-1][1]["device_serial"] == "emulator-5554"
+    assert "first_page" not in recorder.calls[-1][1]
+    recorder.launch_app("com.android.settings", first_page=True)
+    assert recorder.calls[-1][1]["first_page"] is True
 
 
 @pytest.mark.parametrize("timeout_ms", [-1, 0, 99, 15_001])
