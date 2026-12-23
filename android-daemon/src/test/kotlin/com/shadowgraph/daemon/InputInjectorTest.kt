@@ -9,6 +9,16 @@ import kotlin.test.assertTrue
 
 class InputInjectorTest {
     @Test
+    fun `touch events carry the finger tool type`() {
+        val event = InputInjector.obtainTouchEvent(10L, 20L, 0, 12f, 34f, 1.0f)
+
+        assertEquals(1, event.properties.single().toolType) // MotionEvent.TOOL_TYPE_FINGER
+        assertEquals(0x1002, event.source) // InputDevice.SOURCE_TOUCHSCREEN
+        assertEquals(12f, event.coords.single().x)
+        assertEquals(34f, event.coords.single().y)
+    }
+
+    @Test
     fun `plans zero-fling ease-out 120Hz swipe with terminal hold pause`() {
         val steps = InputInjector.planSwipeSteps(
             x1 = 540f,

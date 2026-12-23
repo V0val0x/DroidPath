@@ -42,6 +42,8 @@ pub enum DroidPathAdbError {
     TimedOut { seconds: f64 },
     #[error("The phone did not confirm the input in time, and it may still have happened. Read the screen before you repeat it.")]
     Unconfirmed,
+    #[error("The field was not cleared: the on-device daemon is not connected, is too old, or the field refused it.")]
+    ClearTextUnavailable,
     #[error("IO error executing ADB: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -651,8 +653,8 @@ impl DroidPathActionExecutor {
     ///
     /// Prefers the on-device daemon (`ACTION_SET_TEXT`, needs no shell and
     /// survives relay mode); falls back to adb on a USB-connected host.
-    /// Types into the focused field. The daemon replaces the field's text, or adds to
-    /// its end with `append`; adb can only insert at the cursor, which the result tells.
+    /// Types into the focused field. The daemon replaces the field's text (an empty
+    /// `text` clears it), or adds to its end with `append`; adb can only insert at the cursor, which the result tells.
     pub async fn dispatch_type_text(
         &self,
         serial: &str,
@@ -671,6 +673,9 @@ impl DroidPathActionExecutor {
                     TypedText::Replaced
                 });
             }
+        }
+        if text.is_empty() {
+            return Err(DroidPathAdbError::ClearTextUnavailable); // adb can only insert
         }
         self.adb_type_text(serial, text).await?;
         if press_enter {
@@ -896,7 +901,8 @@ impl MacroActionExecutor for DroidPathActionExecutor {
                     .text_input
                     .as_deref()
                     .unwrap_or(action.target_description.as_str());
-                if text.is_empty() {
+                // A recorded empty text clears the field.
+                if text.is_empty() && action.text_input.is_none() {
                     return Err(PathDeviationError::ActionDispatchFailed {
                         step_index: -1,
                         action_signature: sig,

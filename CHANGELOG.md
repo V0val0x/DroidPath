@@ -7,9 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Changed
-- **Benchmark agent loop (AndroidWorld harness):** each step shows "Step k of N" with a warning for the last three, the last step hands the state to the checker (`forced_finish` in the trace), one `task_complete` per episode is sent back if it came in the same turn as an unobserved change, and the prompt explains that a blocked step cannot be confirmed in benchmark mode. The safety gate defaults are unchanged. Not yet measured with a model.
+- **Benchmark agent loop (AndroidWorld harness):** each step shows "Step k of N" with a warning for the last three, the last step hands the state to the checker (`forced_finish` in the trace), one `task_complete` per episode is sent back if it came in the same turn as an unobserved change, and the prompt explains that a blocked step cannot be confirmed in benchmark mode: such an episode ends as `needs_confirmation`, is counted separately and is still a failure. A tap whose target moved earlier in the same turn is not sent. The safety gate defaults are unchanged. Not yet measured with a model.
 
 ### Added
+- **Clearing a field:** `android_type_text` with an empty `text` empties the focused field. It needs the on-device daemon; without it the tool returns an error, because adb can only insert.
 - **Verified recipes (Python SDK prototype):** `recipe_from_trace`, `run_recipe`, `Recipe` and `Postcondition` compile a successful trace into a model-free replay with postconditions, a one-shot fallback and an audit list. Traces with a confirmation or secure-screen stop are refused, and `confirmed` is never stored or sent. Not validated on a real device.
 - **`include_screen` on acting tools:** the result carries the new screen, so an agent needs no separate `android_get_ui_tree` call after each action.
 - **`format: "compact"` on `android_get_ui_tree`:** one text line per element instead of JSON, about 8 times smaller on 14 measured app screens. Text inside a pressable row is joined to the row, and field, switch and focus states are shown.
@@ -27,8 +28,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`check_claims.py --json`:** prints a list of `{path, line, message}` objects.
 - **Desktop HUD:** pressing F fits the whole graph in the viewport.
 - **More key names in `android_keyevent`:** TAB, SPACE, ESCAPE, MENU, DPAD_UP/DOWN/LEFT/RIGHT/CENTER, PAGE_UP, PAGE_DOWN, MOVE_HOME and MOVE_END; an unknown name gets an error that lists examples.
+- **AndroidWorld harness, app preparation:** `prepare_apps.py` checks and repairs the app snapshots that AndroidWorld restores before each episode, and `run_eval.py` stops before the first model call when one is missing. `monkey` launches work on emulator images without hardware keys, so VLC gets its database.
 
 ### Fixed
+- **Taps that lists ignored:** injected touches now carry the finger tool type. Before it was "unknown", and lists that choose their touch handler by tool type dropped every tap without an error: in the system file manager no file or folder could be opened.
+- **`include_vision` on recent Android versions:** the daemon copies the hardware screenshot before it reads pixels. Before, the image was missing and the result held `unable to getPixel()` (seen on Android 13).
 - **`android_launch_app` under an open notification shade:** the shade is closed after the start, so the app is in front. Before, the result said `launched` while the shade still covered the app.
 - **`android_set_slider` by `content_desc`:** a slider that exposes its label as text (the brightness slider does) is found too.
 - **`state_after` read too early:** actions wait until the screen has reacted and is quiet (5 s at most), so `tree_hash_changed` is no longer `false` for a screen that opens a second later. Results arrive later than before: a tap on a settings row answers in about 1.5 to 2.8 s on the test emulator.
@@ -47,7 +51,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`requires_confirmation` without an instruction:** blocked `android_long_press` by label, `android_open_url` and `android_launch_app` now say to ask the user and repeat the call with `confirmed: true`, like the other tools.
 - **Input sent twice:** when the daemon does not confirm a tap, swipe, key or text in time, the call returns an error that asks to read the screen. Before, the same input was sent again through adb, which could tap or type twice.
 - **`android_set_slider` when nothing matches:** the error lists what is on the screen, like the other tools, instead of one bare sentence.
-- **Touches without a tool type:** the daemon marks its touches as a finger, as `adb shell input` does. File rows in the Android Files app ignored the old ones in a recorded run. Takes effect with the next daemon build; not yet checked on a device.
 
 ### Security
 - **Saved routes never repeat a publish tap:** `Post`, `Post now`, `Publish` and similar whole labels stop a route with `requires_confirmation`, including routes saved earlier. Direct taps keep their rules.

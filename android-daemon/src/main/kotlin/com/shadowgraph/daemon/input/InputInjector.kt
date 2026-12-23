@@ -486,7 +486,7 @@ object InputInjector {
 
     /**
      * Types [text] into the focused editable node with `ACTION_SET_TEXT`, which replaces
-     * what the field holds. With [append] the old text is kept in front of the new one.
+     * what the field holds; an empty [text] clears it. With [append] the old text is kept in front of the new one.
      *
      * This needs no shell and no adb: the daemon already holds a
      * [UiAutomation] connection. The text is never echoed in errors or logs.
@@ -498,7 +498,7 @@ object InputInjector {
         append: Boolean = false
     ): InputExecutionResult {
         val startNs = System.nanoTime()
-        if (text.isEmpty()) {
+        if (text.isEmpty() && append) {
             return InputExecutionResult(ok = false, error = "empty_text", elapsedMs = elapsedMs(startNs))
         }
         // A cached tree can still report the field that had the focus before the last tap.
@@ -659,35 +659,33 @@ object InputInjector {
         else -> MotionEvent.ACTION_MOVE
     }
 
-    private fun injectTouchEvent(
-        uia: UiAutomation,
+    /**
+     * A one-finger touchscreen event. The tool type must be `FINGER`: the short `MotionEvent.obtain`
+     * overloads leave it `UNKNOWN`, and lists built on `androidx.recyclerview.selection` (the system
+     * file manager, for example) pick their touch handler by tool type and drop such taps silently.
+     */
+    internal fun obtainTouchEvent(
         downTime: Long,
         eventTime: Long,
         action: Int,
         x: Float,
         y: Float,
-        pressure: Float,
-        sync: Boolean
-    ): Boolean {
-        // The short obtain() leaves the tool type unknown. Lists with item selection
-        // (the Files app) handle a touch by its tool type, and `adb shell input`
-        // sends a finger as well.
-        val pointer = MotionEvent.PointerProperties().apply {
-            id = 0
-            toolType = MotionEvent.TOOL_TYPE_FINGER
-        }
-        val coords = MotionEvent.PointerCoords().apply {
-            this.x = x
-            this.y = y
-            this.pressure = pressure
-            size = 1.0f
-        }
-        val event = MotionEvent.obtain(
+        pressure: Float
+    ): MotionEvent {
+        val properties = MotionEvent.PointerProperties()
+        properties.id = 0
+        properties.toolType = MotionEvent.TOOL_TYPE_FINGER
+        val coords = MotionEvent.PointerCoords()
+        coords.x = x
+        coords.y = y
+        coords.pressure = pressure
+        coords.size = 1.0f
+        return MotionEvent.obtain(
             downTime,
             eventTime,
             action,
             1,
-            arrayOf(pointer),
+            arrayOf(properties),
             arrayOf(coords),
             0,
             0,
@@ -698,6 +696,19 @@ object InputInjector {
             InputDevice.SOURCE_TOUCHSCREEN,
             0
         )
+    }
+
+    private fun injectTouchEvent(
+        uia: UiAutomation,
+        downTime: Long,
+        eventTime: Long,
+        action: Int,
+        x: Float,
+        y: Float,
+        pressure: Float,
+        sync: Boolean
+    ): Boolean {
+        val event = obtainTouchEvent(downTime, eventTime, action, x, y, pressure)
         return try {
             uia.injectInputEvent(event, sync)
         } finally {

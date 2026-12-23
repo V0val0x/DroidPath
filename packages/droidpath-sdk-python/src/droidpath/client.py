@@ -737,14 +737,14 @@ class DroidPathClient:
         """Type ASCII or Unicode text into the focused input field.
 
         The text replaces what the field holds; ``append`` keeps it and adds to
-        its end.
+        its end. An empty text clears the field.
         ``natural_timing`` inserts the text character by character with pauses,
         so that text watchers run between keystrokes. With ``press_enter`` a
         hazardous button (Send, Pay) on screen stops it with
         ``requires_confirmation`` unless ``confirmed`` is true; nothing is typed
         then. Set it only after the user approved that submit.
         """
-        _require_text("text", text)
+        _require_text("text", text, allow_empty=not append)
         _require_bool("press_enter", press_enter)
         _require_bool("append", append)
         _require_bool("confirmed", confirmed)

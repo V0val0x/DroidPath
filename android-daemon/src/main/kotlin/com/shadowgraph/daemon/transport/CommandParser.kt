@@ -161,9 +161,6 @@ object CommandParser {
         val replyId = if (fields.containsKey("id") && fields["id"] != null) id else null
         val text = fields["text"] as? String
             ?: return InboundCommand.Unknown(line, "missing_or_invalid_text", id = replyId, cmd = "type_text")
-        if (text.isEmpty()) {
-            return InboundCommand.Unknown(line, "empty_text", id = replyId, cmd = "type_text")
-        }
         if (text.length > MAX_TEXT_LENGTH) {
             return InboundCommand.Unknown(line, "text_too_long", id = replyId, cmd = "type_text")
         }
@@ -176,6 +173,10 @@ object CommandParser {
             null -> false
             is Boolean -> raw
             else -> return InboundCommand.Unknown(line, "invalid_append", id = replyId, cmd = "type_text")
+        }
+        // An empty text clears the field; there is nothing to append.
+        if (text.isEmpty() && append) {
+            return InboundCommand.Unknown(line, "empty_text", id = replyId, cmd = "type_text")
         }
         return InboundCommand.TypeText(id = id, text = text, pressEnter = pressEnter, append = append)
     }

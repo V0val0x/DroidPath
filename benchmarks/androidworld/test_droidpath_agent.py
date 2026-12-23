@@ -125,3 +125,23 @@ def test_last_step_hands_the_state_to_the_checker_and_is_marked():
     last = agent.step("g")
     assert not first.done and not first.data["forced_finish"]
     assert last.done and last.data["forced_finish"]  # AndroidWorld scores 0 when done is False at the limit
+
+
+def test_a_gate_stop_is_recorded_and_not_submitted_as_an_answer(tmp_path):
+    agent, _ = make_agent([tool_use(1, "task_complete", status="needs_confirmation", answer="please confirm")], trace_dir=str(tmp_path))
+    agent.reset()
+    result = agent.step("Delete it")
+    agent.end_episode()
+    assert result.done and result.data["final_status"] == "needs_confirmation" and agent.env.interaction_cache == ""
+    trace = json.loads((tmp_path / "episode_001.json").read_text())
+    assert trace["steps"] == 1 and trace["last_results"][0]["type"] == "tool_result"
+
+
+def test_summary_counts_failures_after_a_gate_stop():
+    import summarize
+
+    def episode(success, *statuses):
+        return {"is_successful": success, "episode_data": {"statuses": [list(s) for s in statuses]}}
+
+    made = summarize.summarise([episode(0.0, ["ok"], ["requires_confirmation"]), episode(0.0, ["ok"]), episode(1.0, ["requires_confirmation"])], 0, 0)
+    assert made["failed_at_gate"] == 1

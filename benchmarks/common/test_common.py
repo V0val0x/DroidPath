@@ -250,4 +250,64 @@ def test_completion_after_a_read_or_in_a_later_turn_is_accepted_and_infeasible_i
 
 def test_prompt_tells_the_model_the_gate_cannot_be_confirmed_and_names_the_ending():
     system = tl.build_system(auto_confirm=False, vision=False)
-    assert "nobody can confirm" in system and "infeasible" in system and "Step k of N" in system
+    assert "nobody can confirm" in system and "needs_confirmation" in system and "Step k of N" in system
+
+
+def test_shim_starts_apps_on_images_without_hardware_keys(guard):
+    done = run(guard, "-P", "5037", "-s", "emulator-5554", "shell", "monkey", "-p", "org.app", "-candroid.intent.category.LAUNCHER", "1")
+    assert done.stdout.strip() == "-s emulator-5554 shell monkey --pct-syskeys 0 -p org.app -candroid.intent.category.LAUNCHER 1"
+
+
+BLOCKED = '{"status":"requires_confirmation","message":"Ask the user in chat to confirm, then repeat the call with confirmed: true."}'
+
+
+def test_a_blocked_step_says_what_to_do_when_nobody_can_confirm():
+    llm = LLM([use(1, "android_tap_element", x=1, y=2)], [use(2, "task_complete", status="needs_confirmation", blocked_action="tap Delete")])
+    agent = loop(llm)
+    agent.turn(lambda *a: Result(BLOCKED, "requires_confirmation"))
+    assert agent.turn(None).control("task_complete").status == "needs_confirmation"
+    shown = llm.requests[1]["messages"][-1]["content"][0]["content"]
+    assert shown.startswith(BLOCKED) and "needs_confirmation" in shown
+    assert "needs_confirmation" in llm.requests[0]["system"]
+
+
+def test_auto_confirm_keeps_the_original_gate_message():
+    agent = loop(LLM([use(1, "android_tap_element", x=1, y=2)]), auto_confirm=True)
+    agent.turn(lambda *a: Result(BLOCKED, "requires_confirmation"))
+    assert agent.pending[0]["content"] == BLOCKED and "needs_confirmation" not in tl.build_system(auto_confirm=True, vision=False)
+
+
+DIALOG = 'app: x\n373,962 EditText "name" #n [tap,edit]\n922,1522 Button "OK" #button1 [tap]'
+ABOVE_KEYBOARD = 'app: x\n373,552 EditText "abc" #n [tap,edit,focused]\n922,1112 Button "OK" #button1 [tap]\nkeyboard: open'
+
+
+def test_a_tap_planned_before_the_keyboard_moved_the_screen_is_not_sent():
+    sent = []
+    agent = loop(LLM([use(1, "android_type_text", text="abc"), use(2, "android_tap_element", x=922, y=1522)],
+                     [use(3, "android_tap_element", x=922, y=1112)]))
+    agent.start("Do it", DIALOG)
+
+    def phone(name, args):
+        sent.append(name)
+        return Result("Typed 3 characters.\nscreen:\n" + ABOVE_KEYBOARD)
+
+    turn = agent.turn(phone)
+    assert sent == ["android_type_text"] and turn.calls[1].status == "target_moved" and "922,1112" in turn.calls[1].text
+    agent.turn(phone)  # the new position works
+    assert sent == ["android_type_text", "android_tap_element"]
+
+
+def test_taps_planned_for_the_next_screen_are_sent():
+    sent = []
+    agent = loop(LLM([use(1, "android_keyevent", keycode="BACK"), use(2, "android_tap_element", x=540, y=767)]))
+    agent.start("Do it", DIALOG)
+    agent.turn(lambda name, args: sent.append(name) or Result('{"status":"ok","screen":"app: x\\n540,767 LinearLayout \\"File a\\" [tap]"}'))
+    assert sent == ["android_keyevent", "android_tap_element"]
+
+
+def test_completion_next_to_a_held_back_tap_is_sent_back():
+    agent = loop(LLM([use(1, "android_type_text", text="abc"), use(2, "android_tap_element", x=922, y=1522),
+                      use(3, "task_complete", status="complete")]))
+    agent.start("Do it", DIALOG)
+    turn = agent.turn(lambda name, args: Result("Typed 3 characters.\nscreen:\n" + ABOVE_KEYBOARD))
+    assert turn.calls[1].status == "target_moved" and turn.control("task_complete") is None

@@ -28,6 +28,12 @@ def _sum_steps(episode: dict, key: str) -> int:
     return int(sum(v for v in values if isinstance(v, (int, float))))
 
 
+def _gate_stopped(episode: dict) -> bool:
+    """The safety gate blocked a step in this episode, so a failure is not (only) the agent's."""
+    steps = (episode.get("episode_data") or {}).get("statuses") or []
+    return any("requires_confirmation" in (statuses or []) for statuses in steps)
+
+
 def summarise(episodes: list[dict], in_price: float, out_price: float, strict: bool = False) -> dict:
     ok = [e for e in episodes if e.get("exception_info") is None]
     n = len(ok)
@@ -42,6 +48,7 @@ def summarise(episodes: list[dict], in_price: float, out_price: float, strict: b
         "episodes": len(episodes),
         "excluded_exceptions": len(episodes) - n,
         "success_rate": wins / (len(episodes) if strict else n) if n else None,
+        "failed_at_gate": sum(1 for e in ok if e.get("is_successful") not in (1.0, True) and _gate_stopped(e)),
         "median_steps": statistics.median([e.get("episode_length", 0) for e in ok]) if n else None,
         "median_seconds": statistics.median([e.get("run_time", 0.0) for e in ok]) if n else None,
         "mean_input_tokens": statistics.mean(in_tok) if have_tokens and n else None,
@@ -69,12 +76,12 @@ def main() -> int:
         meta = json.load(open(meta_path, encoding="utf-8")) if os.path.exists(meta_path) else {}
         s = summarise(load_episodes(run), args.in_price, args.out_price, args.strict)
         rows.append((meta, s))
-    print("| arm | model | episodes | success | median steps | median s | mean in tok | mean out tok | mean cost $ |")
-    print("|---|---|---:|---:|---:|---:|---:|---:|---:|")
+    print("| arm | model | episodes | success | failed after a gate stop | median steps | median s | mean in tok | mean out tok | mean cost $ |")
+    print("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|")
     for meta, s in rows:
         rate = None if s["success_rate"] is None else 100 * s["success_rate"]
         print(f"| {meta.get('agent', '?')} | {meta.get('model', '?')} | {s['episodes']} (excl. {s['excluded_exceptions']}) | "
-              f"{fmt(rate)}% | {fmt(s['median_steps'])} | {fmt(s['median_seconds'])} | {fmt(s['mean_input_tokens'], '{:.0f}')} | "
+              f"{fmt(rate)}% | {s['failed_at_gate']} | {fmt(s['median_steps'])} | {fmt(s['median_seconds'])} | {fmt(s['mean_input_tokens'], '{:.0f}')} | "
               f"{fmt(s['mean_output_tokens'], '{:.0f}')} | {fmt(s['mean_cost_usd'], '{:.3f}')} |")
     print()
     for meta, s in rows:

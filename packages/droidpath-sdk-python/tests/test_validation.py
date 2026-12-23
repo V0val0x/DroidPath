@@ -80,7 +80,7 @@ def test_swipe_validation(client: DroidPathClient) -> None:
 
 def test_type_text_validation(client: DroidPathClient) -> None:
     with pytest.raises(ValueError):
-        client.type_text("")
+        client.type_text("", append=True)
     with pytest.raises(TypeError):
         client.type_text("hello", press_enter=1)  # type: ignore[arg-type]
 

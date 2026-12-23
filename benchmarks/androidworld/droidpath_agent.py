@@ -4,10 +4,13 @@ A Claude model drives the emulator through DroidPath's MCP tools. One model turn
 AndroidWorld's per-task step budget applies unchanged.
 
 Notes for an honest comparison:
+* The model is told its step budget, which AndroidWorld hands to every agent (`set_max_steps`), and the last step
+  submits the state as it is (`forced_finish`). M3A does neither.
 * The baseline arm (M3A, see claude_wrapper.py) uses the same model and step budget. Only the observation
-  and action layer differs.
+  and action layer and the prompt differ.
 * The safety gate (requires_confirmation) is on by default. `auto_confirm=True` makes the harness act as the
-  user who wrote the goal. `vision=True` lets the model ask for screenshots. Report each setting separately.
+  user who wrote the goal. With the gate on an episode that needs an approval fails, and summarize.py counts it
+  as such. `vision=True` lets the model ask for screenshots. Report each setting separately.
 """
 from __future__ import annotations
 
@@ -55,7 +58,10 @@ class DroidPathAgent(base_agent.EnvironmentInteractingAgent):
             os.makedirs(self.trace_dir, exist_ok=True)
             path = os.path.join(self.trace_dir, f"episode_{self._episode_no:03d}.json")
             with open(path, "w", encoding="utf-8") as handle:
-                json.dump({"goal": self._goal, "usage": self.loop.usage, "messages": self.loop.messages}, handle, indent=1)
+                json.dump({"goal": self._goal, "usage": self.loop.usage, "messages": self.loop.messages,
+                           # Results of the last turn: no request followed that would have put them in `messages`.
+                           "last_results": self.loop.pending, "steps": self.loop.steps_taken,
+                           "max_steps": self.loop.max_steps}, handle, indent=1)
         self._close_client()
         if self._release is not None:
             self._release()
@@ -69,7 +75,7 @@ class DroidPathAgent(base_agent.EnvironmentInteractingAgent):
                             max_steps=getattr(self, "_max_steps", None))
         turn = self.loop.turn(self._client.call_tool)
         finish = turn.control("task_complete")
-        if finish is not None and finish.args.get("answer"):
+        if finish is not None and finish.args.get("answer") and finish.status != "needs_confirmation":
             self.env.interaction_cache = str(finish.args["answer"])
         done = finish is not None or self.loop.stalled or turn.stop_reason in ("refusal", "max_tokens")
         # AndroidWorld scores 0 for an episode that ends at its step limit without done=True, whatever the phone
@@ -82,6 +88,7 @@ class DroidPathAgent(base_agent.EnvironmentInteractingAgent):
             "statuses": [c.status for c in turn.calls],
             "stop_reason": turn.stop_reason,
             "forced_finish": forced,
+            "final_status": finish.status if finish is not None else None,
             "step_seconds": time.time() - started,
             **turn.usage,
         })

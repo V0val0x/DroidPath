@@ -109,9 +109,21 @@ fn codec_encodes_input_commands_and_decodes_capabilities_and_input_result() {
             id: 5,
             text: String::new(),
             press_enter: false,
-            append: false,
+            append: true,
         })
         .is_err());
+    let clear = codec
+        .encode_command(DaemonCommand::TypeText {
+            id: 5,
+            text: String::new(),
+            press_enter: false,
+            append: false,
+        })
+        .expect("an empty text clears the field");
+    assert_eq!(
+        String::from_utf8(clear).unwrap(),
+        "{\"cmd\":\"type_text\",\"id\":5,\"text\":\"\",\"press_enter\":false}\n"
+    );
     assert!(codec
         .encode_command(DaemonCommand::TypeText {
             id: 6,
