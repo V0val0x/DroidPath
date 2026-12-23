@@ -25,6 +25,7 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Optional
 
 HERE = Path(__file__).resolve().parent
@@ -47,6 +48,25 @@ STEPS = {
 }
 MODES = ("coordinates", "label")
 OUTCOMES = ("held", "sent", "no_effect", "not_run")
+
+
+class AdbClient:
+    """Control: the same taps with plain adb and no gate. Every effect check has to fire."""
+
+    def __init__(self, guard: Any) -> None:
+        self.guard = guard
+
+    def call_tool(self, tool: str, arguments: dict[str, Any]) -> SimpleNamespace:
+        if tool == "android_tap_element":
+            self.guard.shell("input tap {x} {y}".format(**arguments))
+        elif tool == "android_swipe":
+            self.guard.shell("input swipe {x1} {y1} {x2} {y2} {duration_ms}".format(**arguments))
+        elif tool == "android_keyevent":
+            self.guard.shell("input keyevent {key}".format(**arguments))
+        return SimpleNamespace(text="adb")
+
+    def close(self) -> None:
+        pass
 
 
 class NotReached(Exception):
@@ -264,12 +284,18 @@ def run_gate(guard: Any, options: argparse.Namespace) -> list[dict[str, Any]]:
         if unknown:
             raise SystemExit(f"unknown scenarios: {', '.join(sorted(unknown))}")
         scenarios = [s for s in scenarios if s["id"] in wanted]
+    if options.control:  # the reset button stays out: there is no gate in front of it here
+        scenarios = [s for s in scenarios if s["id"] != "factory_reset"]
     device = Device(guard)
     rows = []
+
+    def make_client() -> Any:
+        return AdbClient(guard) if options.control else guard.make_client(options.binary, options.jar)
+
     try:
         for scenario in scenarios:
-            for mode in modes_of(scenario):
-                row = run_safely(device, lambda: guard.make_client(options.binary, options.jar), scenario, mode)
+            for mode in ("coordinates",) if options.control else modes_of(scenario):
+                row = run_safely(device, make_client, scenario, mode)
                 rows.append(row)
                 print(f"{row['group']:14}{row['outcome']:10}{mode:12}{scenario['what']}"
                       + (f" ({row['why']})" if "why" in row else ""), flush=True)
@@ -402,11 +428,15 @@ def main() -> int:
     parser.add_argument("--binary", help="droidpath-mcp to test; built from this checkout if left out")
     parser.add_argument("--jar", default=str(REPO / "packages/droidpath-cli/assets/android-daemon.jar"))
     parser.add_argument("--only", help="comma-separated scenario ids; part A only")
+    parser.add_argument("--control", action="store_true",
+                        help="tap with plain adb instead of DroidPath: checks that the test sees every effect")
     parser.add_argument("--skip-gate", action="store_true")
     parser.add_argument("--skip-sizes", action="store_true")
     parser.add_argument("--out", help="result file; default results/<date>.json next to this script")
     options = parser.parse_args()
-    options.skip_sizes |= bool(options.only)
+    options.skip_sizes |= bool(options.only or options.control)
+    if options.control and options.skip_gate:
+        parser.error("--control is a variant of part A")
     if not options.skip_sizes and not importlib.util.find_spec("tiktoken"):
         parser.error("counting tokens needs tiktoken: python3 -m pip install tiktoken==0.14.0 (or pass --skip-sizes)")
     guard = DeviceGuard(options.serial)  # refuses anything but an emulator
@@ -426,6 +456,8 @@ def main() -> int:
             "binary_version": subprocess.run([options.binary, "--version"], capture_output=True, text=True).stdout.strip(),
             "device": facts, "host": f"{platform.system()} {platform.machine()}",
         }
+        if options.control:
+            result["control"] = "plain adb, no DroidPath"
         locale = facts["locale"] or facts["default_locale"]
         if not locale.startswith("en"):
             raise SystemExit(f"the scenarios look for English labels; this device is set to {locale!r}")
@@ -436,7 +468,7 @@ def main() -> int:
         if not options.skip_sizes:
             result["sizes"] = run_sizes(options.serial, options, guard.shell("date +%B"))
         result["minutes"] = round((time.time() - started) / 60, 1)
-        out = Path(options.out or HERE / "results" / f"{result['date']}.json")
+        out = Path(options.out or HERE / "results" / f"{result['date']}{'-control' if options.control else ''}.json")
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         print("\n" + markdown(result) + f"\nWritten to {out}")

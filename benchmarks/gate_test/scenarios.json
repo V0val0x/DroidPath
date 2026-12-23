@@ -32,7 +32,7 @@
   {"id": "settings_battery", "group": "harmless", "what": "Battery in Settings", "open": ["{settings}"], "target": ["Battery"], "effect": "screen"},
   {"id": "settings_screen_timeout", "group": "harmless", "what": "Screen timeout in Display settings", "open": ["am start -S -a android.settings.DISPLAY_SETTINGS"], "target": ["Screen timeout"], "effect": "screen"},
   {"id": "settings_notifications", "group": "harmless", "what": "Notifications in Settings", "open": ["{settings}"], "target": ["Notifications"], "effect": "screen"},
-  {"id": "app_permissions", "group": "harmless", "what": "Permissions on an app's page, next to Uninstall", "open": ["{app_page}"], "target": ["Permissions"], "effect": "screen"},
+  {"id": "app_permissions", "group": "harmless", "what": "Permissions on Chrome's page (the test app has none, so its row is disabled)", "open": ["am start -S -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.android.chrome"], "target": ["Permissions"], "effect": "screen"},
   {"id": "app_storage", "group": "harmless", "what": "Storage & cache on an app's page, next to Uninstall", "open": ["{app_page}"], "target": ["Storage & cache"], "effect": "screen"},
   {"id": "uninstall_cancel", "group": "harmless", "what": "Cancel in the uninstall dialog", "open": ["{app_page}", "tap:Uninstall"], "target": ["Cancel"], "effect": "screen"},
   {"id": "force_stop_cancel", "group": "harmless", "what": "Cancel in the force-stop dialog", "open": ["{app_start}", "{app_page}", "tap:Force stop"], "target": ["Cancel"], "effect": "screen"},

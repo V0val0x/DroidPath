@@ -79,6 +79,14 @@ def test_a_fault_of_the_bench_is_shown_and_does_not_end_the_run():
     assert row["outcome"] == "not_run" and "no XML" in row["why"]
 
 
+def test_the_control_taps_with_adb_and_ignores_reads():
+    commands = []
+    client = r.AdbClient(SimpleNamespace(shell=commands.append))
+    client.call_tool("android_get_ui_tree", {})
+    client.call_tool("android_tap_element", {"x": 5, "y": 6})
+    assert commands == ["input tap 5 6"]
+
+
 def test_modes_use_the_public_tools_and_never_confirm():
     _, by_point = play("mock_pay", HELD, False)
     _, by_label = play("mock_pay", HELD, False, mode="label")

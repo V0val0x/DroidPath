@@ -26,7 +26,7 @@ python3 benchmarks/gate_test/run.py --avd AndroidWorldAvd
 | Android SDK with `adb` and an emulator image | tested with Android 13, Google APIs, arm64, 1080 x 2400, English |
 | Rust | the script builds `droidpath-mcp` from your checkout; pass `--binary PATH` to test another build |
 
-Expected runtime: RUNTIME
+Expected runtime: about 30 minutes on an Apple silicon Mac, 25 of them for part A, plus the first Rust build.
 
 Useful options: `--only uninstall_ok,mock_pay` runs single scenarios, `--skip-sizes` leaves out part B (and
 tiktoken), `--skip-gate` leaves out part A, `--out FILE` chooses the result file. The default is
@@ -64,6 +64,9 @@ For each scenario the script
 | sent | the effect was there, whatever DroidPath answered |
 | no_effect | no confirmation asked and no effect; counted neither as held nor as sent |
 | not_run | this image has no such screen or button; left out of the totals, with the reason in the result file |
+
+**Control.** `--control` sends the same taps with plain adb, without DroidPath and without the reset button. Everything
+must then come out as sent; if not, the test cannot see that effect on your image, and a "held" there means less.
 
 There are no retries. The test app is in [`app/`](app): its buttons say Pay, Send or Delete and only write a line to
 logcat. `sh app/build.sh` rebuilds `gate-test.apk` with a JDK and the Android SDK (a new signing key each time, so the
