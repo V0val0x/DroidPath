@@ -64,6 +64,8 @@ struct DaemonOptions {
     secure: bool,
     /// Snapshots with a null root before the window draws its first frame.
     blank_snapshots: u64,
+    /// The same, counted from the first tap.
+    blank_after_touch: u64,
     /// The screen shown from this long after a tap or the first swipe.
     after_touch: Option<(Duration, String)>,
 }
@@ -90,6 +92,7 @@ impl Default for DaemonOptions {
             vision_jpeg: None,
             secure: false,
             blank_snapshots: 0,
+            blank_after_touch: 0,
             after_touch: None,
         }
     }
@@ -188,6 +191,9 @@ async fn spawn_fake_daemon_on(port: u16, options: DaemonOptions) -> FakeDaemon {
             };
             let command = value["cmd"].as_str().unwrap_or("");
             let id = value["id"].as_u64().unwrap_or(0);
+            if command == "tap" && options.blank_after_touch > 0 && touched_at.is_none() {
+                options.blank_snapshots = seq.saturating_add(options.blank_after_touch);
+            }
             if command == "tap" || (command == "swipe" && touched_at.is_none()) {
                 touched_at = Some(std::time::Instant::now());
             }
@@ -200,6 +206,14 @@ async fn spawn_fake_daemon_on(port: u16, options: DaemonOptions) -> FakeDaemon {
                 "snapshot" if options.respond_to_snapshots => {
                     seq += 1;
                     Some(options.frame(seq))
+                }
+                "tap" if options.blank_after_touch > 0 => {
+                    seq += 1;
+                    Some(format!(
+                        "{}{{\"type\":\"input_result\",\"id\":{id},\"cmd\":\"tap\",\
+                         \"ok\":true,\"elapsed_ms\":2,\"ts_ms\":1000}}\n",
+                        options.frame(seq)
+                    ))
                 }
                 "tap" | "swipe" | "type_text" => Some(format!(
                     "{{\"type\":\"input_result\",\"id\":{id},\"cmd\":\"{command}\",\
@@ -844,6 +858,70 @@ async fn wait_for_outlasts_a_window_that_is_still_drawing() {
     let result = core.execute_tool("android_wait_for", &wait_args()).await;
     assert_eq!(status_of(&result.text), json!("secure_screen_active"));
     assert!(started.elapsed() < Duration::from_secs(2));
+}
+
+#[tokio::test]
+async fn an_action_outlasts_the_moment_without_a_window() {
+    // The tap closes a window; the next three trees have no root.
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        blank_after_touch: 3,
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+    let mut args = base_args();
+    args.extend(
+        json!({"x": 200, "y": 300, "include_screen": true})
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(!result.text.contains("secure_screen"), "{}", result.text);
+    assert!(
+        result.text.contains("app: com.android.settings"),
+        "{}",
+        result.text
+    );
+}
+
+#[tokio::test]
+async fn a_window_that_stays_blank_is_still_reported_as_secure() {
+    let blank = spawn_fake_daemon(DaemonOptions {
+        blank_after_touch: u64::MAX,
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&blank).await;
+    let mut args = base_args();
+    args.extend(
+        json!({"x": 200, "y": 300, "include_screen": true})
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(
+        result.text.contains("\"secure_screen\":true"),
+        "{}",
+        result.text
+    );
+    assert!(!result.text.contains("screen:\n"), "{}", result.text);
+
+    // The compact tree says so too, and the next input is still refused.
+    let mut args = base_args();
+    args.insert("format".into(), json!("compact"));
+    let result = core.execute_tool("android_get_ui_tree", &args).await;
+    assert!(
+        result.text.starts_with("secure_screen_active: "),
+        "{}",
+        result.text
+    );
+    let mut args = base_args();
+    args.extend(json!({"x": 200, "y": 300}).as_object().unwrap().clone());
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert_eq!(status_of(&result.text), json!("secure_screen_active"));
+    assert_eq!(blank.commands_named("tap").len(), 1);
 }
 
 /// Nothing listens until the launcher runs, as on the first call of a session.

@@ -36,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Python SDK sockets and pipes:** the websocket client closes its socket when the handshake fails, and `DroidPathClient.close()` closes the process pipes once their reader threads have stopped.
 - **Blocked `android_type_text` in traces:** the trace keeps the `requires_confirmation` status, so it is no longer exported as a passed test.
 - **Explore auto-scroll:** swipe coordinates are computed in 64-bit and clamped, so extreme bounds from the daemon cannot overflow `i32`.
+- **A momentary blank window reported as a secure screen:** between two windows an app has no accessibility root for a moment. Actions, `include_screen` and `android_get_ui_tree` now wait up to 3 s for it to pass, as `android_wait_for` did; a screen that stays blank and a biometric prompt are reported as before, and input to them is still refused.
+- **Protected screens in `format: "compact"`:** the text starts with `secure_screen_active` instead of falling back to a JSON tree without a word about it, and results that carry no `screen` for this reason say `secure_screen: true`.
 
 ### Security
 - **Saved routes never repeat a publish tap:** `Post`, `Post now`, `Publish` and similar whole labels stop a route with `requires_confirmation`, including routes saved earlier. Direct taps keep their rules.

@@ -22,8 +22,11 @@ use super::som;
 use super::url_guard::validate_open_url;
 use super::xml_fallback::DroidPathUITreeFallbackParser;
 
-/// How long `android_wait_for` waits for a window without an accessibility root
-/// to draw before it reports a secure screen. Biometric prompts stop at once.
+/// First line of a compact screen that is protected.
+const SECURE_SCREEN_NOTE: &str = "secure_screen_active: a protected screen is open and its content is hidden. Ask the user to unlock or finish it on the phone.\n";
+
+/// How long to wait for a window without an accessibility root to draw before
+/// it is reported as a secure screen. Biometric prompts stop at once.
 const SECURE_SCREEN_WAIT_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// DPAD_CENTER, SPACE, ENTER and NUMPAD_ENTER activate a button or submit a form.
@@ -1028,6 +1031,9 @@ impl DroidPathMcpServerCore {
             Some(mut payload) => {
                 if let Some(screen) = screen {
                     payload["screen"] = json!(screen);
+                } else if state["secure_screen"] == true {
+                    // Say why there is no screen.
+                    payload["secure_screen"] = json!(true);
                 }
                 payload.to_string()
             }
@@ -1480,6 +1486,32 @@ impl DroidPathMcpServerCore {
         parse_launchable_packages(&out)
     }
 
+    /// Whether a protected screen is really open. A window without a root counts
+    /// only after [`SECURE_SCREEN_WAIT_GRACE`]; every other reason counts at once.
+    async fn secure_screen_persists(&self) -> bool {
+        let dom = &self.manager.bridge.dom_state;
+        let deadline = std::time::Instant::now() + SECURE_SCREEN_WAIT_GRACE;
+        loop {
+            let (is_secure, reason, _) = dom.secure_screen_info().await;
+            if !is_secure {
+                return false;
+            }
+            let no_root = matches!(
+                reason.as_deref(),
+                Some("flag_secure_null_root" | "empty_accessibility_tree")
+            );
+            if !no_root || std::time::Instant::now() >= deadline {
+                return true;
+            }
+            let seq = dom.snapshot_seq().await.unwrap_or(0);
+            if self.manager.bridge.client.request_snapshot().await.is_err() {
+                return true;
+            }
+            let _ = dom.wait_for_snapshot_after(seq, 0.25).await;
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    }
+
     /// Waits until the screen has reacted to an action started at `started` and
     /// is quiet again, then describes it: foreground package, whether it changed,
     /// and up to five visible labels. `None` when no tree is available.
@@ -1494,7 +1526,12 @@ impl DroidPathMcpServerCore {
         let mut index = dom.current_index().await?;
         let (settled, live) = loop {
             if dom.is_secure_screen_active().await {
-                break (true, true);
+                // Between two windows there is no root for a moment, which looks
+                // the same. Waiting sends no input, so see whether it passes.
+                if self.secure_screen_persists().await {
+                    break (true, true);
+                }
+                index = dom.current_index().await?;
             }
             let state = tracker.observe(ScreenSignature::of(&index), started.elapsed());
             if state != SettleState::Waiting {
@@ -1633,7 +1670,8 @@ impl DroidPathMcpServerCore {
                     .bridge
                     .dom_state
                     .is_secure_screen_active()
-                    .await;
+                    .await
+                    && self.secure_screen_persists().await;
                 let seq_before = self.manager.bridge.dom_state.snapshot_seq().await;
                 let requested =
                     !secure && self.manager.bridge.client.request_snapshot().await.is_ok();
@@ -1669,15 +1707,23 @@ impl DroidPathMcpServerCore {
                     }
                 };
 
-                let compact = if get_str("format") == Some("compact") && from_cache && !secure {
-                    self.settled_state(None, std::time::Instant::now()).await
-                } else {
-                    None
+                let compact = match get_str("format") {
+                    Some("compact") if from_cache && secure => {
+                        let index = self.manager.bridge.dom_state.current_index().await;
+                        index.map(|index| (json!({ "secure_screen": true }), index))
+                    }
+                    Some("compact") if from_cache => {
+                        self.settled_state(None, std::time::Instant::now()).await
+                    }
+                    _ => None,
                 };
                 if let (Some((state, index)), false) = (&compact, include_vision) {
                     let mut text = super::screen_text::render(index);
                     if state["stale"] == true {
                         text.insert_str(0, "stale: the device did not send a newer screen\n");
+                    }
+                    if state["secure_screen"] == true {
+                        text.insert_str(0, SECURE_SCREEN_NOTE);
                     }
                     return Ok(McpToolResult::text(text, false));
                 }
