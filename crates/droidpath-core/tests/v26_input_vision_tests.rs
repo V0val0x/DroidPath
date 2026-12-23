@@ -608,6 +608,7 @@ async fn direct_taps_on_hazardous_targets_wait_for_confirmation() {
         ("android_tap_element", json!({"text": "Pay now"})),
         ("android_tap_element", json!({"resource_id": "app:id/row"})),
         ("android_long_press", json!({"x": 110, "y": 210})),
+        ("android_long_press", json!({"label": "Pay now"})),
         (
             "android_set_slider",
             json!({"text": "Pay now", "fraction": 1.0}),
@@ -622,6 +623,7 @@ async fn direct_taps_on_hazardous_targets_wait_for_confirmation() {
             "{tool} {selector}: {}",
             result.text
         );
+        assert!(result.text.contains("confirmed: true"), "{}", result.text);
         assert!(daemon.commands_named("tap").is_empty(), "{tool}");
         assert!(daemon.commands_named("swipe").is_empty(), "{tool}");
     }

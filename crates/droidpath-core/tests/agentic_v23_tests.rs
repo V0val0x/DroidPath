@@ -863,6 +863,7 @@ async fn test_open_url_gates_on_path_or_query_keywords_not_on_host_alone() {
         assert!(!r.is_error, "{url}: {}", r.text);
         let payload: Value = serde_json::from_str(&r.text).unwrap();
         assert_eq!(payload["status"], json!("requires_confirmation"), "{url}");
+        assert!(payload["message"].is_string(), "{url}");
     }
     // Not gated: reaches the disabled adb runner instead of the confirmation gate.
     // Behaviour chosen: only path and query are inspected by the new rule, a host

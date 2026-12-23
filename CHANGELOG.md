@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Protected screens in `format: "compact"`:** the text starts with `secure_screen_active` instead of falling back to a JSON tree without a word about it, and results that carry no `screen` for this reason say `secure_screen: true`.
 - **Screen read while the next page is still loading:** a keyboard or a bare status bar no longer counts as a loaded page, so the longer quiet period applies.
 - **Compact screen text:** the status bar is left out while a dialog is open too, and a settings page of the keyboard app is shown instead of `keyboard: open`.
+- **`requires_confirmation` without an instruction:** blocked `android_long_press` by label, `android_open_url` and `android_launch_app` now say to ask the user and repeat the call with `confirmed: true`, like the other tools.
 
 ### Security
 - **Saved routes never repeat a publish tap:** `Post`, `Post now`, `Publish` and similar whole labels stop a route with `requires_confirmation`, including routes saved earlier. Direct taps keep their rules.

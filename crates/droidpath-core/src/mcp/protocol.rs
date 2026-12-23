@@ -13,7 +13,7 @@ use crate::router::{MacroActionExecutor, PathDeviationError};
 use crate::shadow_dom::{BoundsRect, ShadowTreeIndex};
 use crate::spatial_graph::{
     AgenticFeedback, AgenticFeedbackBuilder, AttributedUIAction, HazardCategory,
-    HazardousActionClassifier, ScreenLayoutHasher,
+    HazardousActionAssessment, HazardousActionClassifier, ScreenLayoutHasher,
 };
 
 use super::screen_info::{parse_rotation, parse_wm_density, parse_wm_size, ScreenInfo};
@@ -1325,6 +1325,15 @@ impl DroidPathMcpServerCore {
         confirmed: bool,
     ) -> Option<McpToolResult> {
         let hazard = HazardousActionClassifier::assess(None, "", Some(label), Some(resource_id));
+        Self::confirmation_stop(&hazard, &format!("{action} {label}"), confirmed)
+    }
+
+    /// The one shape of a blocked direct call, with what the caller must do.
+    fn confirmation_stop(
+        hazard: &HazardousActionAssessment,
+        blocked_action: &str,
+        confirmed: bool,
+    ) -> Option<McpToolResult> {
         (hazard.is_hazardous && !confirmed).then(|| {
             McpToolResult::text(
                 json!({
@@ -1335,7 +1344,7 @@ impl DroidPathMcpServerCore {
                         .unwrap_or(HazardCategory::Destructive)
                         .as_str(),
                     "hazard_reason": hazard.reason(),
-                    "blocked_action": format!("{action} {label}"),
+                    "blocked_action": blocked_action,
                     "message": "Irreversible action blocked pending human approval. Ask the user in chat to confirm, then repeat the call with confirmed: true."
                 })
                 .to_string(),
@@ -2224,21 +2233,12 @@ impl DroidPathMcpServerCore {
                         ));
                     };
                     let hazard = HazardousActionClassifier::assess_node(&node);
-                    if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
-                        return Ok(McpToolResult::text(
-                            json!({
-                                "status": "requires_confirmation",
-                                "is_hazardous": true,
-                                "hazard_category": hazard
-                                    .category
-                                    .unwrap_or(HazardCategory::Destructive)
-                                    .as_str(),
-                                "hazard_reason": hazard.reason(),
-                                "blocked_action": format!("long_press {label}"),
-                            })
-                            .to_string(),
-                            false,
-                        ));
+                    if let Some(stop) = Self::confirmation_stop(
+                        &hazard,
+                        &format!("long_press {label}"),
+                        get_bool("confirmed").unwrap_or(false),
+                    ) {
+                        return Ok(stop);
                     }
                     (node.center_x, node.center_y)
                 } else {
@@ -2281,21 +2281,12 @@ impl DroidPathMcpServerCore {
                     Err(reason) => return Ok(McpToolResult::text(reason, true)),
                 };
                 let hazard = HazardousActionClassifier::assess_url(&url);
-                if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
-                    return Ok(McpToolResult::text(
-                        json!({
-                            "status": "requires_confirmation",
-                            "is_hazardous": true,
-                            "hazard_category": hazard
-                                .category
-                                .unwrap_or(HazardCategory::Destructive)
-                                .as_str(),
-                            "hazard_reason": hazard.reason(),
-                            "blocked_action": format!("open {url}"),
-                        })
-                        .to_string(),
-                        false,
-                    ));
+                if let Some(stop) = Self::confirmation_stop(
+                    &hazard,
+                    &format!("open {url}"),
+                    get_bool("confirmed").unwrap_or(false),
+                ) {
+                    return Ok(stop);
                 }
                 let serial = self.resolve_serial(get_serial()).await?;
                 let am_output = self
@@ -2568,21 +2559,12 @@ impl DroidPathMcpServerCore {
                     Some(package),
                     None,
                 );
-                if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
-                    return Ok(McpToolResult::text(
-                        json!({
-                            "status": "requires_confirmation",
-                            "is_hazardous": true,
-                            "hazard_category": hazard
-                                .category
-                                .unwrap_or(HazardCategory::Destructive)
-                                .as_str(),
-                            "hazard_reason": hazard.reason(),
-                            "blocked_action": format!("launch {package}"),
-                        })
-                        .to_string(),
-                        false,
-                    ));
+                if let Some(stop) = Self::confirmation_stop(
+                    &hazard,
+                    &format!("launch {package}"),
+                    get_bool("confirmed").unwrap_or(false),
+                ) {
+                    return Ok(stop);
                 }
                 let serial = self.resolve_serial(get_serial()).await?;
                 let resolved = self
