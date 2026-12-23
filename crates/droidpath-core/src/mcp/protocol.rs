@@ -2816,8 +2816,17 @@ impl DroidPathMcpServerCore {
                     }
                 };
                 let Some(node) = node else {
+                    let query = text_q.or(id_q).or(desc_q);
+                    let fb = self
+                        .build_live_feedback("element_not_found", query, None)
+                        .await;
                     return Ok(McpToolResult::text(
-                        "Slider element not found on the current screen.",
+                        json!({
+                            "status": "element_not_found",
+                            "message": "Slider element not found on the current screen.",
+                            "feedback": fb
+                        })
+                        .to_string(),
                         true,
                     ));
                 };
