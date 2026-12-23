@@ -53,6 +53,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`android_set_slider` when nothing matches:** the error lists what is on the screen, like the other tools, instead of one bare sentence.
 
 ### Security
+- **The "OK" of a dangerous dialog stops for confirmation:** the gate now also reads the window around a button. OK, Yes, Continue, Remove and similar labels, and the positive button of a standard dialog, return `requires_confirmation` when that window asks to uninstall, delete, force stop, clear data, reset or disable, or says that data will be deleted. This covers taps, long presses, explore, saved routes, ENTER-like keys and automatic popup closing, in English and Russian. "Cancel" and the "OK" of other dialogs stay free. Before, the "OK" of an uninstall dialog removed the app.
+- **"Force stop" stops for confirmation**, and so does "Остановить" on an app's page.
 - **Saved routes never repeat a publish tap:** `Post`, `Post now`, `Publish` and similar whole labels stop a route with `requires_confirmation`, including routes saved earlier. Direct taps keep their rules.
 - **Dependencies:** `serde_json` 1.0.157 and `url` 2.5.9 fix four RustSec advisories (RUSTSEC-2026-0650, -0649, -0659, -0592). Seven `cargo audit` warnings remain; see `docs/security-audit.md`.
 - **Relay token errors:** a rejected device or client token closes with a message that names the token kind and the fix, and the comparison no longer returns early on a length mismatch. The close code is unchanged.

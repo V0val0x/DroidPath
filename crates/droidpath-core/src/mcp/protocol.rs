@@ -13,7 +13,7 @@ use crate::router::{MacroActionExecutor, PathDeviationError};
 use crate::shadow_dom::{BoundsRect, ShadowTreeIndex};
 use crate::spatial_graph::{
     AgenticFeedback, AgenticFeedbackBuilder, AttributedUIAction, HazardCategory,
-    HazardousActionAssessment, HazardousActionClassifier, ScreenLayoutHasher,
+    HazardousActionAssessment, HazardousActionClassifier, ScreenContext, ScreenLayoutHasher,
 };
 
 use super::screen_info::{parse_rotation, parse_wm_density, parse_wm_size, ScreenInfo};
@@ -1380,20 +1380,31 @@ impl DroidPathMcpServerCore {
         let index = self.manager.bridge.dom_state.current_index().await?;
         let nodes = &index.compact_nodes;
         let hit = Self::clickable_node_at(nodes, x, y)?;
-        Self::hazard_stop_node(action, hit, nodes, confirmed)
+        let screen = ScreenContext::around(&index, hit);
+        Self::hazard_stop_node(action, hit, nodes, &screen, confirmed)
     }
 
     /// Checks the label a person would read on `node`, and its description too:
     /// an icon font shows a symbol as text and says "Delete" in the description.
+    /// `screen` is the window around it: "OK" may confirm an uninstall.
     fn hazard_stop_node(
         action: &str,
         node: &ShadowCompactNode,
         nodes: &[ShadowCompactNode],
+        screen: &ScreenContext,
         confirmed: bool,
     ) -> Option<McpToolResult> {
         let label = som::label_of(node, nodes);
         Self::hazard_stop(action, &label, &node.resource_id, confirmed)
             .or_else(|| Self::hazard_stop(action, &node.content_desc, "", confirmed))
+            .or_else(|| {
+                let hazard = HazardousActionClassifier::assess_on_screen(
+                    &[&label, &node.text, &node.content_desc],
+                    &node.resource_id,
+                    screen,
+                );
+                Self::confirmation_stop(&hazard, &format!("{action} {label}"), confirmed)
+            })
     }
 
     /// Whether the focused field takes a password, a PIN or a card code. The
@@ -1416,12 +1427,21 @@ impl DroidPathMcpServerCore {
     }
 
     /// ENTER and its kin can press the default button of a form or a chat, so
-    /// they stop while a hazardous button (Send, Pay) is on screen.
+    /// they stop while a hazardous button (Send, Pay, the OK of an uninstall
+    /// dialog) is on screen.
     async fn submit_key_stop(&self, action: &str, confirmed: bool) -> Option<McpToolResult> {
         let index = self.manager.bridge.dom_state.current_index().await?;
         let nodes = &index.compact_nodes;
         nodes.iter().filter(|n| n.clickable).find_map(|n| {
-            Self::hazard_stop(action, &som::label_of(n, nodes), &n.resource_id, confirmed)
+            let label = som::label_of(n, nodes);
+            Self::hazard_stop(action, &label, &n.resource_id, confirmed).or_else(|| {
+                let hazard = HazardousActionClassifier::assess_on_screen(
+                    &[&label],
+                    &n.resource_id,
+                    &ScreenContext::around(&index, n),
+                );
+                Self::confirmation_stop(&hazard, &format!("{action} {label}"), confirmed)
+            })
         })
     }
 
@@ -2127,6 +2147,7 @@ impl DroidPathMcpServerCore {
                     return Ok(stop);
                 }
                 let mut resolved: Option<ShadowCompactNode> = None;
+                let mut fallback_nodes: Option<Vec<ShadowCompactNode>> = None;
 
                 if let (Some(t), None, None) = (text_q, id_q, desc_q) {
                     if let Some(n) = self.manager.find_node_by_text(t, true).await {
@@ -2153,6 +2174,7 @@ impl DroidPathMcpServerCore {
                     let xml = self.fetch_fallback_ui_xml(&serial).await?;
                     let nodes = DroidPathUITreeFallbackParser::parse(&xml);
                     resolved = Self::find_matching_compact(&nodes, text_q, id_q, desc_q);
+                    fallback_nodes = Some(nodes);
                 }
 
                 let Some(m) = resolved else {
@@ -2177,10 +2199,15 @@ impl DroidPathMcpServerCore {
                 };
 
                 // A match by id or a bare row has no label of its own.
+                // Judge it by the tree it was found in.
                 let index = self.manager.bridge.dom_state.current_index().await;
-                let nodes = index.as_ref().map_or(&[][..], |i| &i.compact_nodes);
+                let (nodes, screen) = match (&fallback_nodes, &index) {
+                    (Some(nodes), _) => (&nodes[..], ScreenContext::from_compact(nodes)),
+                    (None, Some(i)) => (&i.compact_nodes[..], ScreenContext::around(i, &m)),
+                    (None, None) => (&[][..], ScreenContext::from_compact(&[])),
+                };
                 let confirmed = get_bool("confirmed").unwrap_or(false);
-                if let Some(stop) = Self::hazard_stop_node("tap", &m, nodes, confirmed) {
+                if let Some(stop) = Self::hazard_stop_node("tap", &m, nodes, &screen, confirmed) {
                     return Ok(stop);
                 }
 
@@ -2268,7 +2295,16 @@ impl DroidPathMcpServerCore {
                             true,
                         ));
                     };
-                    let hazard = HazardousActionClassifier::assess_node(&node);
+                    let mut hazard = HazardousActionClassifier::assess_node(&node);
+                    if !hazard.is_hazardous {
+                        if let Some(index) = self.manager.bridge.dom_state.current_index().await {
+                            hazard = HazardousActionClassifier::assess_on_screen(
+                                &[&node.text, &node.content_desc],
+                                &node.resource_id,
+                                &ScreenContext::from_index(&index, Some(node.window_id)),
+                            );
+                        }
+                    }
                     if let Some(stop) = Self::confirmation_stop(
                         &hazard,
                         &format!("long_press {label}"),

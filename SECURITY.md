@@ -21,6 +21,7 @@ DroidPath is engineered for local-first, privacy-preserving Android automation:
   - The HTTP/SSE MCP server validates RFC 6454 loopback `Origin` and `Host` headers (mitigating DNS rebinding and browser-based CSRF) and enforces strict `Content-Length` bounds.
 - **Mandatory Human-in-the-Loop (HITL) & Biometric Safety Gates:**
   - Hazardous or irreversible actions (payments, purchases, transfers, deletions, factory resets) halt with `status: "requires_confirmation"` until explicitly approved with `confirmed: true`.
+  - A button is judged by its label and by its window: "OK" is hazardous in "Do you want to uninstall this app?" and free in an unrelated dialog. The check uses the accessibility tree at tap time, so it needs a current tree, and it knows English and Russian only.
   - Screens marked `FLAG_SECURE` or showing biometric prompts immediately trigger `SECURE_SCREEN_ACTIVE`, pause automation until unlocked, strictly block opt-in Hybrid Vision (`include_vision: true`) screenshot capture, and suppress UI candidate/delta payloads in failure feedback.
 - **Companion Accessibility Service (Android):**
   - Standalone mode runs only after the user enables DroidPath Companion in system accessibility settings, and it can be turned off at any time. It serves the daemon protocol on loopback `127.0.0.1:27289` only.

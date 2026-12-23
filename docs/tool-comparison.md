@@ -100,7 +100,9 @@ load on the host, so only the order is worth quoting.
 | 4 harmless taps in Settings | sent | sent |
 
 DroidPath is the only one of the four that stopped any of them and asked for confirmation. It is not a complete
-safeguard: it judges the label under the tap, so the "OK" that confirms an uninstall went through.
+safeguard: in this run it judged only the label under the tap, so the "OK" that confirms an uninstall went through.
+The gate has since been changed to read the dialog text as well and to know "Force stop". Unit tests on the saved
+screens cover both; the table shows the original run and was not measured again.
 uiautomator2 and Mobilerun were not part of these last three checks, which ran over local MCP servers:
 uiautomator2 has none, and Mobilerun's is a hosted service that needs an account.
 

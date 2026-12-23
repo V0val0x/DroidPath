@@ -7,7 +7,9 @@ pub mod telemetry;
 
 pub use engine::{SpatialGraphEngine, TopologyChangedHandler};
 pub use hasher::{ScreenLayoutHasher, ScreenSemanticFingerprint};
-pub use hazard::{HazardCategory, HazardousActionAssessment, HazardousActionClassifier};
+pub use hazard::{
+    HazardCategory, HazardousActionAssessment, HazardousActionClassifier, ScreenContext,
+};
 pub use models::{
     AttributedUIAction, RankedVertexMatch, ScreenStateVertex, ScreenTransitionEdge,
     SpatialGraphSnapshot, UIActionKind,

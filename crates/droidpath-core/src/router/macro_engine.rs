@@ -9,9 +9,9 @@ use tokio::sync::broadcast;
 use crate::protocol::{ShadowUINode, WireSecureScreenPayload};
 use crate::shadow_dom::{BoundsRect, ShadowDOMUpdate, ShadowDomState, ShadowTreeIndex};
 use crate::spatial_graph::{
-    AttributedUIAction, HazardCategory, HazardousActionClassifier, ScreenLayoutHasher,
-    ScreenSemanticFingerprint, ScreenStateVertex, ScreenTransitionEdge, SeedGraphCatalog,
-    SpatialGraphEngine, UIActionKind,
+    AttributedUIAction, HazardCategory, HazardousActionClassifier, ScreenContext,
+    ScreenLayoutHasher, ScreenSemanticFingerprint, ScreenStateVertex, ScreenTransitionEdge,
+    SeedGraphCatalog, SpatialGraphEngine, UIActionKind,
 };
 
 use super::executor::{
@@ -336,12 +336,42 @@ impl MacroExecutionEngine {
                     n.content_desc.as_str()
                 }
             });
-            let live_assessment = HazardousActionClassifier::assess_route_step(
+            let mut live_assessment = HazardousActionClassifier::assess_route_step(
                 Some(&resolved_action),
                 &resolved_action.signature(),
                 live_label,
                 matched_node.as_ref().map(|n| n.resource_id.as_str()),
             );
+            // The saved step knows only its label. The live screen tells whether
+            // an "OK" confirms something destructive.
+            if !live_assessment.is_hazardous && resolved_action.kind == UIActionKind::Tap {
+                if let Some(index) = self.dom_state.current_index().await {
+                    let screen = ScreenContext::from_index(
+                        &index,
+                        matched_node.as_ref().map(|n| n.window_id),
+                    );
+                    live_assessment = HazardousActionClassifier::assess_on_screen(
+                        &[
+                            live_label.unwrap_or(""),
+                            matched_node
+                                .as_ref()
+                                .map_or("", |n| n.content_desc.as_str()),
+                            resolved_action.selector_text.as_deref().unwrap_or(""),
+                            &resolved_action.target_description,
+                        ],
+                        matched_node.as_ref().map_or_else(
+                            || {
+                                resolved_action
+                                    .selector_resource_id
+                                    .as_deref()
+                                    .unwrap_or("")
+                            },
+                            |n| n.resource_id.as_str(),
+                        ),
+                        &screen,
+                    );
+                }
+            }
             let edge_assessment = HazardousActionClassifier::assess_route_step(
                 edge.action.as_ref(),
                 &edge.action_signature,

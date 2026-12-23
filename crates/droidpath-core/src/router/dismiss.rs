@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use crate::protocol::ShadowUINode;
 use crate::shadow_dom::ShadowTreeIndex;
-use crate::spatial_graph::HazardousActionClassifier;
+use crate::spatial_graph::{HazardousActionClassifier, ScreenContext};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DismissCandidate {
@@ -112,6 +112,16 @@ impl UniversalDismissDetector {
             let Some((score, label, reason)) = Self::match_score(node, resolved_target) else {
                 continue;
             };
+            let screen = ScreenContext::from_index(index, Some(resolved_target.window_id));
+            if HazardousActionClassifier::assess_on_screen(
+                &[&label, &resolved_target.text, &resolved_target.content_desc],
+                &resolved_target.resource_id,
+                &screen,
+            )
+            .is_hazardous
+            {
+                continue;
+            }
 
             let candidate = DismissCandidate {
                 node_id: resolved_target.node_id,

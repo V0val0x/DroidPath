@@ -19,9 +19,9 @@ use crate::router::{
 };
 use crate::shadow_dom::{ShadowDOMUpdate, ShadowDomState, ShadowTreeIndex};
 use crate::spatial_graph::{
-    AttributedUIAction, HazardCategory, HazardousActionClassifier, ScreenLayoutHasher,
-    ScreenSemanticFingerprint, ScreenStateVertex, ScreenTransitionEdge, SeedGraphCatalog,
-    SpatialGraphEngine, SpatialGraphSnapshot, UIActionKind,
+    AttributedUIAction, HazardCategory, HazardousActionClassifier, ScreenContext,
+    ScreenLayoutHasher, ScreenSemanticFingerprint, ScreenStateVertex, ScreenTransitionEdge,
+    SeedGraphCatalog, SpatialGraphEngine, SpatialGraphSnapshot, UIActionKind,
 };
 use crate::transport::{
     BeforeReconnectHook, DaemonConnectionState, DaemonEndpointConfiguration, DaemonTcpClient,
@@ -2402,12 +2402,23 @@ impl ShadowGraphBridge {
                 }
             })
             .unwrap_or(candidate.label.as_str());
-        let hazard = HazardousActionClassifier::assess(
+        let mut hazard = HazardousActionClassifier::assess(
             Some(&action),
             &action.signature(),
             Some(raw_label_ref),
             Some(candidate.resource_id.as_str()),
         );
+        if !hazard.is_hazardous {
+            hazard = HazardousActionClassifier::assess_on_screen(
+                &[
+                    raw_label_ref,
+                    &candidate.label,
+                    raw_node.as_ref().map_or("", |n| n.content_desc.as_str()),
+                ],
+                &candidate.resource_id,
+                &ScreenContext::from_index(&live_index, raw_node.as_ref().map(|n| n.window_id)),
+            );
+        }
         if hazard.is_hazardous && !opts.confirmed {
             let current_hash = self.hasher.fingerprint(&live_index).layout_hash;
             let req = HazardousConfirmationRequest {
@@ -2510,12 +2521,26 @@ impl ShadowGraphBridge {
                                 }
                             })
                             .unwrap_or(candidate.label.as_str());
-                        let post_hazard = HazardousActionClassifier::assess(
+                        let mut post_hazard = HazardousActionClassifier::assess(
                             Some(&action),
                             &action.signature(),
                             Some(post_raw_label),
                             Some(candidate.resource_id.as_str()),
                         );
+                        if !post_hazard.is_hazardous {
+                            post_hazard = HazardousActionClassifier::assess_on_screen(
+                                &[
+                                    post_raw_label,
+                                    &candidate.label,
+                                    raw_node.as_ref().map_or("", |n| n.content_desc.as_str()),
+                                ],
+                                &candidate.resource_id,
+                                &ScreenContext::from_index(
+                                    &live_index,
+                                    raw_node.as_ref().map(|n| n.window_id),
+                                ),
+                            );
+                        }
                         if post_hazard.is_hazardous {
                             let current_hash = self.hasher.fingerprint(&live_index).layout_hash;
                             let req = HazardousConfirmationRequest {

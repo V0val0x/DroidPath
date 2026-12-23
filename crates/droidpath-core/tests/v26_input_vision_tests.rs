@@ -755,6 +755,91 @@ async fn submit_keys_wait_for_confirmation_while_a_send_button_is_on_screen() {
     );
 }
 
+fn dialog_nodes(question: &str, question_window: i32) -> String {
+    let mut text: Value = serde_json::from_str(&row_json(
+        question,
+        "[100,200][900,300]",
+        false,
+        "app:id/message",
+    ))
+    .unwrap();
+    text["window_id"] = json!(question_window);
+    let mut nodes = vec![text];
+    for (index, label, bounds, x) in [
+        (1, "Cancel", "[100,400][300,500]", 200),
+        (2, "OK", "[400,400][600,500]", 500),
+    ] {
+        let mut node: Value = serde_json::from_str(&node_json(label, bounds, x, 450)).unwrap();
+        node["index"] = json!(index);
+        node["node_id"] = json!(index + 1);
+        nodes.push(node);
+    }
+    Value::from(nodes).to_string()
+}
+
+#[tokio::test]
+async fn the_ok_of_an_uninstall_dialog_waits_for_confirmation() {
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        nodes: dialog_nodes("Do you want to uninstall this app?", 1),
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+    for (tool, extra) in [
+        ("android_tap_element", json!({"x": 500, "y": 450})),
+        ("android_tap_element", json!({"text": "OK"})),
+        ("android_long_press", json!({"x": 500, "y": 450})),
+        ("android_long_press", json!({"label": "OK"})),
+        ("android_explore_and_click", json!({"target": "OK"})),
+        ("android_keyevent", json!({"keycode": "ENTER"})),
+    ] {
+        let mut args = base_args();
+        args.extend(extra.as_object().unwrap().clone());
+        let result = core.execute_tool(tool, &args).await;
+        assert_eq!(
+            status_of(&result.text),
+            json!("requires_confirmation"),
+            "{tool} {extra}: {}",
+            result.text
+        );
+        for command in ["tap", "swipe", "keyevent"] {
+            assert!(daemon.commands_named(command).is_empty(), "{tool}");
+        }
+    }
+
+    for extra in [
+        json!({"text": "Cancel"}),
+        json!({"text": "OK", "confirmed": true}),
+    ] {
+        let mut args = base_args();
+        args.extend(extra.as_object().unwrap().clone());
+        let result = core.execute_tool("android_tap_element", &args).await;
+        assert!(result.text.starts_with("Tapped"), "{}", result.text);
+    }
+}
+
+#[tokio::test]
+async fn the_ok_of_other_dialogs_stays_free() {
+    // A harmless question, then a dangerous one that belongs to another window.
+    for (question, window) in [
+        ("Turn on location?", 1),
+        ("Do you want to uninstall this app?", 7),
+    ] {
+        let daemon = spawn_fake_daemon(DaemonOptions {
+            nodes: dialog_nodes(question, window),
+            ..DaemonOptions::default()
+        })
+        .await;
+        let (_manager, core) = setup(&daemon).await;
+        for extra in [json!({"x": 500, "y": 450}), json!({"text": "OK"})] {
+            let mut args = base_args();
+            args.extend(extra.as_object().unwrap().clone());
+            let result = core.execute_tool("android_tap_element", &args).await;
+            assert!(result.text.starts_with("Tapped"), "{}", result.text);
+        }
+    }
+}
+
 #[tokio::test]
 async fn sideways_slides_from_a_hazardous_label_wait_for_confirmation() {
     let daemon = spawn_fake_daemon(DaemonOptions {

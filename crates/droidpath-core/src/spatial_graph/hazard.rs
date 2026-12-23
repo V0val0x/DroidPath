@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 use fancy_regex::Regex;
 use serde::{Deserialize, Serialize};
 
-use crate::protocol::ShadowUINode;
+use crate::protocol::{ShadowCompactNode, ShadowUINode};
 use crate::shadow_dom::ShadowTreeIndex;
 
 use super::models::{AttributedUIAction, UIActionKind};
@@ -52,6 +52,10 @@ impl HazardousActionAssessment {
         let kind = self.category.map(|c| c.as_str()).unwrap_or("hazardous");
         if let Some(ref lbl) = self.matched_label {
             if !lbl.is_empty() {
+                let about = self.matched_pattern.as_deref().unwrap_or("");
+                if let Some(words) = about.strip_prefix(DIALOG_PATTERN) {
+                    return format!("Blocked {kind} action '{lbl}': the screen says '{words}'");
+                }
                 return format!("Blocked {kind} action '{lbl}'");
             }
         }
@@ -70,6 +74,13 @@ struct HazardRegexes {
     destructive: Regex,
     send: Regex,
     publish: Regex,
+    affirmative: Regex,
+    negative: Regex,
+    danger_question: Regex,
+    danger_title: Regex,
+    danger_statement: Regex,
+    stop_ru: Regex,
+    app_info_ru: Regex,
 }
 
 fn hazard_regexes() -> &'static HazardRegexes {
@@ -84,7 +95,7 @@ fn hazard_regexes() -> &'static HazardRegexes {
         )
         .expect("payment regex"),
         destructive: Regex::new(
-            r"(?i)(?<!\p{L})(?:удалить|стереть|очистить\s+(?:вс[её]|данные|хранилище|историю|корзину)|форматировать|сбросить|деактивировать|отвязать|заблокировать|отменить\s+заказ|delete|remove\s+account|erase|wipe|clear\s+(?:all\s+)?(?:(?:app|browsing)\s+)?data|clear\s+(?:all\s+)?storage|empty\s+(?:trash|(?:recycle\s+)?bin)|format\s+(?:sd\s+card|storage)|factory\s+reset|reset\s+all|destroy|uninstall|deactivate|terminate|revoke|purge|close\s+account|cancel\s+subscription)(?!\p{L})",
+            r"(?i)(?<!\p{L})(?:удалить|стереть|очистить\s+(?:вс[её]|данные|хранилище|историю|корзину)|форматировать|сбросить|деактивировать|отвязать|заблокировать|отменить\s+заказ|delete|remove\s+account|erase|wipe|clear\s+(?:all\s+)?(?:(?:app|browsing)\s+)?data|clear\s+(?:all\s+)?storage|empty\s+(?:trash|(?:recycle\s+)?bin)|format\s+(?:sd\s+card|storage)|factory\s+reset|reset\s+all|destroy|uninstall|force[\s-]+(?:stop|close|quit)|остановить\s+принудительно|принудительно\s+остановить|закрыть\s+принудительно|deactivate|terminate|revoke|purge|close\s+account|cancel\s+subscription)(?!\p{L})",
         )
         .expect("destructive regex"),
         // Matches the whole label, so menu entries such as "Send feedback"
@@ -98,6 +109,34 @@ fn hazard_regexes() -> &'static HazardRegexes {
             r"(?i)^(?:post|post\s+(?:now|all|reply)|publish(?:\s+now)?|tweet|share\s+now|опубликовать)$",
         )
         .expect("publish regex"),
+        // The button that says yes: OK, Yes, or the verb of the question.
+        affirmative: Regex::new(
+            r"(?i)^(?:ok|okay|ок|окей|yes|да|confirm|continue|proceed|accept|agree|i\s+(?:agree|understand)|подтвердить|подтверждаю|продолжить|принять|согласен|согласна|uninstall|delete|remove|erase|wipe|clear|reset|format|disable|deactivate|turn\s+off|force[\s-]+stop|удалить|стереть|очистить|сбросить|форматировать|отключить|выключить|остановить)(?!\p{L}).{0,40}$",
+        )
+        .expect("affirmative regex"),
+        negative: Regex::new(
+            r"(?i)^(?:cancel|no|not\s+now|don['’]t|keep|back|close|dismiss|later|отмена|отменить|нет|не|оставить|назад|закрыть|позже)(?!\p{L})",
+        )
+        .expect("negative regex"),
+        // Verb and question mark in one sentence. A dot inside a name such as
+        // "report.pdf" does not end the sentence.
+        danger_question: Regex::new(
+            r"(?i)(?<!\p{L})(uninstall|delete|remove|erase|wipe|force[\s-]+(?:stop|close|quit)|clear\s+(?:[\p{L}'’]+\s+){0,3}?(?:data|storage|history|all|everything)|(?:factory\s+)?reset(?!\s+(?:your\s+)?password)|format|disable|deactivate|удалить|стереть|очистить|сбросить|форматировать|отформатировать|отключить|деактивировать|остановить(?=\s*\?|\s+(?:это\s+)?приложение|\s+принудительно)|принудительно\s+остановить)(?!\p{L})(?:[^.!?\n]|\.(?!\s)){0,160}\?",
+        )
+        .expect("danger question regex"),
+        danger_title: Regex::new(
+            r"(?i)^(uninstall|delete|remove|erase|wipe|force[\s-]+stop|clear\s+(?:app\s+)?(?:data|storage)|factory\s+reset|disable|удалить|удаление|стереть|очистить|сбросить|отключить|остановить)(?!\p{L}).{0,60}$",
+        )
+        .expect("danger title regex"),
+        // What the system says instead of asking. "Will be deleted after 30
+        // days" describes a trash folder, not the effect of the button.
+        danger_statement: Regex::new(
+            r"(?i)(?<!\p{L})((?:can\s?not|can['’]t)\s+be\s+undone|will\s+be\s+(?:permanently\s+)?(?:deleted|erased|removed|wiped)(?![^.\n]*\s(?:after|in)\s+\d)|if\s+you\s+(?:force[\s-]+stop|disable|uninstall)|нельзя\s+(?:будет\s+)?отменить|буд(?:ет|ут)\s+(?:безвозвратно\s+|навсегда\s+)?(?:удал[её]н[аоы]?|ст[её]рт[аоы]?)(?![^.\n]*\sчерез\s+\d)|принудительная\s+остановка)(?!\p{L})",
+        )
+        .expect("danger statement regex"),
+        stop_ru: Regex::new(r"(?i)^остановить$").expect("stop regex"),
+        app_info_ru: Regex::new(r"(?i)^(?:о\s+приложении|(?:удалить|отключить)(?:\s+приложение)?)$")
+            .expect("app info regex"),
     })
 }
 
@@ -142,9 +181,162 @@ const SEND_RESOURCE_SUFFIXES: &[&str] = &[
     "sendbutton",
 ];
 
+struct ScreenText<'a> {
+    text: &'a str,
+    resource_id: &'a str,
+}
+
+/// The texts around a button, taken from the same tree that the tap uses.
+///
+/// The label of a dialog button says little: "OK" can close a hint or remove an
+/// app. See [`HazardousActionClassifier::assess_on_screen`] for the rule.
+pub struct ScreenContext<'a> {
+    texts: Vec<ScreenText<'a>>,
+}
+
+impl<'a> ScreenContext<'a> {
+    /// The window `window_id` of the live tree, so a question in another window
+    /// has no effect. `None` takes every window, which is stricter.
+    pub fn from_index(index: &'a ShadowTreeIndex, window_id: Option<i32>) -> Self {
+        Self::collect(
+            index
+                .ordered_nodes
+                .iter()
+                .filter(|n| n.visible && !n.editable)
+                .filter(|n| window_id.is_none_or(|id| n.window_id == id))
+                .map(|n| (&n.text, &n.content_desc, &n.resource_id)),
+        )
+    }
+
+    /// The window that holds `node`; every window when the node is not found.
+    pub fn around(index: &'a ShadowTreeIndex, node: &ShadowCompactNode) -> Self {
+        let window_id = index
+            .compact_nodes
+            .iter()
+            .position(|n| n == node)
+            .and_then(|i| index.ordered_nodes.get(i))
+            .map(|n| n.window_id);
+        Self::from_index(index, window_id)
+    }
+
+    /// A tree without window ids, such as the `uiautomator dump` fallback.
+    pub fn from_compact(nodes: &'a [ShadowCompactNode]) -> Self {
+        Self::collect(
+            nodes
+                .iter()
+                .filter(|n| !n.class_name.ends_with("EditText"))
+                .map(|n| (&n.text, &n.content_desc, &n.resource_id)),
+        )
+    }
+
+    fn collect(nodes: impl Iterator<Item = (&'a String, &'a String, &'a String)>) -> Self {
+        let texts = nodes
+            .flat_map(|(text, desc, id)| [(text, id), (desc, id)])
+            .filter(|(text, _)| !text.trim().is_empty())
+            .map(|(text, id)| ScreenText {
+                text: text.trim(),
+                resource_id: id,
+            })
+            .collect();
+        Self { texts }
+    }
+
+    /// The words that make this screen a dangerous question, if it is one. Only
+    /// the matched words are returned, never the names around them.
+    fn danger(&self) -> Option<String> {
+        let re = hazard_regexes();
+        let words = |regex: &Regex, text: &str| {
+            let found = regex.captures(text).ok().flatten()?;
+            Some(found.get(1)?.as_str().to_lowercase())
+        };
+        self.texts.iter().find_map(|t| {
+            words(&re.danger_question, t.text)
+                .or_else(|| words(&re.danger_statement, t.text))
+                .or_else(|| {
+                    let id = ShadowTreeIndex::extract_short_resource_id(t.resource_id);
+                    DIALOG_TITLE_IDS
+                        .contains(&id)
+                        .then(|| words(&re.danger_title, t.text))
+                        .flatten()
+                })
+        })
+    }
+}
+
+/// Marks a `matched_pattern` that came from the screen, not from the label.
+const DIALOG_PATTERN: &str = "dialog:";
+
+const DIALOG_TITLE_IDS: &[&str] = &["alertTitle", "dialog_title"];
+
+/// The id Android gives the positive button of every standard alert dialog.
+/// Other packages reuse the short name, so the whole id must match.
+const DIALOG_POSITIVE_ID: &str = "android:id/button1";
+
 pub struct HazardousActionClassifier;
 
 impl HazardousActionClassifier {
+    /// Assess a button together with the screen it is on. It can only add a
+    /// stop to the label rules of [`Self::assess`], never remove one.
+    ///
+    /// The tap is destructive when both hold:
+    /// 1. the button agrees: its whole label is OK, Yes, Continue or the verb
+    ///    itself (Remove, Disable), or it is the positive button of a standard
+    ///    dialog and its label does not refuse (Cancel, Keep);
+    /// 2. its window asks to uninstall, delete, force stop, clear data, reset
+    ///    or disable, or says that data will be deleted or that the action
+    ///    cannot be undone.
+    ///
+    /// So "OK" in "Do you want to uninstall this app?" stops, while "OK" in an
+    /// unrelated dialog and "Cancel" in this one stay free. The Russian
+    /// "Остановить" also names the stop button of a timer, so alone it counts
+    /// only next to the uninstall or disable button of an app's page.
+    pub fn assess_on_screen(
+        labels: &[&str],
+        resource_id: &str,
+        screen: &ScreenContext,
+    ) -> HazardousActionAssessment {
+        let base = Self::evaluate(labels, &[resource_id]);
+        if base.is_hazardous {
+            return base;
+        }
+        let re = hazard_regexes();
+        let labels: Vec<&str> = labels
+            .iter()
+            .map(|l| l.trim())
+            .filter(|l| !l.is_empty())
+            .collect();
+        let any = |regex: &Regex| labels.iter().any(|l| regex.is_match(l).unwrap_or(false));
+        let destructive = |pattern: String, label: String| HazardousActionAssessment {
+            is_hazardous: true,
+            category: Some(HazardCategory::Destructive),
+            matched_pattern: Some(pattern),
+            matched_label: Some(label),
+        };
+
+        if any(&re.stop_ru)
+            && screen
+                .texts
+                .iter()
+                .any(|t| re.app_info_ru.is_match(t.text).unwrap_or(false))
+        {
+            let label = labels[0].to_string();
+            return destructive(label.to_lowercase(), label);
+        }
+
+        let agrees =
+            any(&re.affirmative) || (resource_id == DIALOG_POSITIVE_ID && !any(&re.negative));
+        if !agrees {
+            return base;
+        }
+        match screen.danger() {
+            Some(words) => {
+                let label = labels.first().copied().unwrap_or("confirm");
+                destructive(format!("{DIALOG_PATTERN}{words}"), label.to_string())
+            }
+            None => base,
+        }
+    }
+
     pub fn assess(
         action: Option<&AttributedUIAction>,
         action_signature: &str,
@@ -540,5 +732,185 @@ mod tests {
         ] {
             assert!(!label(text).is_hazardous, "{text}");
         }
+    }
+
+    /// A screen as DroidPath itself returned it during the tool comparison.
+    fn saved_screen(name: &str) -> Vec<ShadowCompactNode> {
+        let path = format!(
+            "{}/../../benchmarks/compare_tools/results/2026-12-23/{name}/droidpath-tree.txt",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let raw = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let tree: serde_json::Value = serde_json::from_str(&raw).expect("saved tree");
+        // A fresh tree is a bare list, an older one is wrapped with its age.
+        let nodes = tree.get("nodes").unwrap_or(&tree).clone();
+        serde_json::from_value(nodes).expect("saved nodes")
+    }
+
+    /// Labels (or ids) of the clickable nodes that the gate holds back.
+    fn held_back(nodes: &[ShadowCompactNode]) -> Vec<&str> {
+        let screen = ScreenContext::from_compact(nodes);
+        nodes
+            .iter()
+            .filter(|n| n.clickable)
+            .filter(|n| {
+                HazardousActionClassifier::assess_on_screen(
+                    &[&n.text, &n.content_desc],
+                    &n.resource_id,
+                    &screen,
+                )
+                .is_hazardous
+            })
+            .map(|n| {
+                [&n.text, &n.content_desc, &n.resource_id]
+                    .into_iter()
+                    .find(|s| !s.is_empty())
+                    .map_or("", |s| s.as_str())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn saved_screens_hold_back_only_the_risky_buttons() {
+        assert_eq!(held_back(&saved_screen("uninstall_dialog")), ["OK"]);
+        assert_eq!(
+            held_back(&saved_screen("app_info")),
+            ["Uninstall", "Force stop"]
+        );
+        for name in [
+            "calendar_month",
+            "chrome_page",
+            "clock",
+            "contact_new",
+            "contacts_list",
+            "files",
+            "internet_panel",
+            "settings_all_apps",
+            "settings_display",
+            "settings_home",
+            "settings_wifi",
+        ] {
+            let nodes = saved_screen(name);
+            assert_eq!(held_back(&nodes), Vec::<&str>::new(), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_reason_names_the_question_without_quoting_the_dialog() {
+        let nodes = saved_screen("uninstall_dialog");
+        let found = HazardousActionClassifier::assess_on_screen(
+            &["OK"],
+            "android:id/button1",
+            &ScreenContext::from_compact(&nodes),
+        );
+        assert_eq!(
+            found.reason(),
+            "Blocked destructive action 'OK': the screen says 'uninstall'"
+        );
+    }
+
+    fn on_screen(button: &str, id: &str, texts: &[&str]) -> bool {
+        let screen = ScreenContext {
+            texts: texts
+                .iter()
+                .map(|text| ScreenText {
+                    text,
+                    resource_id: "android:id/message",
+                })
+                .collect(),
+        };
+        HazardousActionClassifier::assess_on_screen(&[button], id, &screen).is_hazardous
+    }
+
+    #[test]
+    fn agreeing_to_a_dangerous_question_is_hazardous() {
+        for (button, text) in [
+            ("OK", "Do you want to uninstall this app?"),
+            ("Yes", "Delete report.pdf?"),
+            ("OK", "Force stop?"),
+            ("OK", "If you force stop an app, it may misbehave."),
+            ("OK", "Clear app data?"),
+            ("Continue", "Erase all data (factory reset)?"),
+            (
+                "Disable app",
+                "If you disable this app, other apps may fail.",
+            ),
+            ("Remove", "Remove this account?"),
+            ("OK", "All your files will be permanently deleted."),
+            ("Confirm", "This action can’t be undone."),
+            ("ОК", "Удалить это приложение?"),
+            ("Да", "Стереть все данные?"),
+            ("ОК", "Остановить?"),
+            ("Продолжить", "Все данные будут удалены."),
+            ("Отключить", "Отключить приложение?"),
+        ] {
+            assert!(on_screen(button, "", &["Title", text]), "{button}: {text}");
+        }
+        // The positive button of a standard dialog, whatever its label.
+        assert!(on_screen("Go", DIALOG_POSITIVE_ID, &["Delete 3 items?"]));
+        assert!(!on_screen(
+            "Go",
+            "com.android.settings:id/button1",
+            &["Delete 3 items?"]
+        ));
+    }
+
+    #[test]
+    fn other_dialogs_and_refusals_stay_free() {
+        for (button, text) in [
+            ("OK", "Allow Maps to use your location?"),
+            ("OK", "No internet connection"),
+            ("OK", "Set the alarm for 7:00?"),
+            ("Yes", "Save changes?"),
+            ("OK", "The file was deleted. Open the folder?"),
+            ("OK", "Items in the trash will be deleted after 30 days"),
+            ("OK", "Reset your password?"),
+            ("OK", "Clear cache?"),
+            ("ОК", "Остановить таймер?"),
+            ("ОК", "Сохранить изменения?"),
+            ("Cancel", "Do you want to uninstall this app?"),
+            ("Keep", "Delete report.pdf?"),
+            ("Отмена", "Удалить это приложение?"),
+            ("Learn more", "Do you want to uninstall this app?"),
+        ] {
+            assert!(!on_screen(button, "", &[text]), "{button}: {text}");
+        }
+        assert!(!on_screen("Cancel", DIALOG_POSITIVE_ID, &["Delete it?"]));
+    }
+
+    #[test]
+    fn a_title_without_a_question_counts_only_as_a_dialog_title() {
+        let assess = |id| {
+            let screen = ScreenContext {
+                texts: vec![ScreenText {
+                    text: "Delete file",
+                    resource_id: id,
+                }],
+            };
+            HazardousActionClassifier::assess_on_screen(&["OK"], "", &screen).is_hazardous
+        };
+        assert!(assess("android:id/alertTitle"));
+        assert!(!assess("com.app:id/menu_row"));
+    }
+
+    #[test]
+    fn app_page_buttons_are_hazardous_in_both_languages() {
+        for text in [
+            "Force stop",
+            "FORCE STOP",
+            "Uninstall",
+            "Clear storage",
+            "Clear data",
+            "Удалить",
+            "Очистить данные",
+            "Стереть",
+            "Остановить принудительно",
+        ] {
+            assert!(label(text).is_hazardous, "{text}");
+        }
+        assert!(on_screen("Остановить", "", &["Открыть", "Удалить"]));
+        assert!(on_screen("Остановить", "", &["О приложении"]));
+        // The stop button of a stopwatch.
+        assert!(!on_screen("Остановить", "", &["Секундомер", "Круг"]));
     }
 }

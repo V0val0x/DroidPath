@@ -486,6 +486,88 @@ async fn test_reflexive_swipe_dismisses_occluding_banner_without_poisoning_graph
         .any(|s| s.starts_with("dismiss_notification_overlay")));
 }
 
+fn uninstall_dialog(button: &str) -> Vec<ShadowUINode> {
+    let pkg = "com.android.packageinstaller";
+    let question = "Do you want to uninstall this app?";
+    vec![
+        make_node(20, 0, pkg, "TextView", "", question, 500, 1000, false),
+        make_node(21, 1, pkg, "Button", "", button, 800, 1300, true),
+    ]
+}
+
+#[tokio::test]
+async fn a_saved_route_stops_at_the_ok_of_an_uninstall_dialog() {
+    struct NoTaps;
+    #[async_trait]
+    impl MacroActionExecutor for NoTaps {
+        async fn execute(
+            &self,
+            action: &AttributedUIAction,
+            _serial: &str,
+        ) -> Result<(), PathDeviationError> {
+            panic!("the route must not act: {}", action.signature());
+        }
+    }
+
+    let pkg = "com.android.packageinstaller";
+    let bridge = Arc::new(ShadowGraphBridge::with_default_config());
+    let done = vec![make_node(
+        30, 0, pkg, "TextView", "", "Finished", 500, 300, false,
+    )];
+    let done_hash = ScreenLayoutHasher::default()
+        .fingerprint(&ShadowTreeIndex::new(2, 200, pkg, 1, done.clone()))
+        .layout_hash;
+    bridge
+        .graph_engine
+        .process(&make_update(1, pkg, uninstall_dialog("OK")))
+        .await;
+    let mut ok = AttributedUIAction::tap("OK", Some(800), Some(1300));
+    ok.selector_text = Some("OK".into());
+    bridge.graph_engine.record_pending_action(ok).await;
+    bridge
+        .graph_engine
+        .process(&make_update(2, pkg, done))
+        .await;
+    bridge
+        .dom_state
+        .handle_message(make_snapshot_msg(10, pkg, uninstall_dialog("OK")))
+        .await;
+
+    let outcome = bridge
+        .route_and_execute(
+            "00000TEST00000",
+            Arc::new(NoTaps),
+            RouteExecuteOptions {
+                target_hash: Some(done_hash),
+                step_timeout_ms: 500,
+                post_settle_quiescence_ms: 0,
+                confirmed: false,
+                ..Default::default()
+            },
+        )
+        .await;
+    assert!(
+        matches!(outcome, Ok(ShadowNavigationOutcome::RequiresConfirmation(ref r))
+            if r.hazard_category == HazardCategory::Destructive),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn recovery_never_closes_a_dangerous_dialog_through_its_positive_button() {
+    let find = |nodes| {
+        UniversalDismissDetector::find_dismiss_candidate(
+            &ShadowTreeIndex::new(1, 100, "com.android.packageinstaller", 1, nodes),
+            &std::collections::HashSet::new(),
+            &ScreenLayoutHasher::default().ignored_packages,
+        )
+    };
+    let mut nodes = uninstall_dialog("Got it");
+    assert!(find(nodes.clone()).is_some());
+    nodes[1].resource_id = "android:id/button1".into();
+    assert!(find(nodes).is_none());
+}
+
 #[tokio::test]
 async fn test_universal_dismiss_closes_promo_popup_and_refuses_hazardous_buttons() {
     let danger_idx = ShadowTreeIndex::new(
