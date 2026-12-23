@@ -199,6 +199,8 @@ async fn set_slider_rejects_bad_arguments_without_touching_the_screen() {
         .await;
     assert!(missing.is_error, "{}", missing.text);
     assert!(missing.text.contains("not found"), "{}", missing.text);
+    // What is on screen instead, so that the next call can be right.
+    assert!(missing.text.contains("Brightness"), "{}", missing.text);
     assert!(fake.named("swipe").is_empty());
 }
 

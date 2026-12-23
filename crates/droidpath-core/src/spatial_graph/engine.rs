@@ -146,6 +146,11 @@ impl SpatialGraphEngine {
         self.inner.lock().await.pending_action = Some(action.redacted_for_storage());
     }
 
+    /// Forgets the last action, so that the next screen is not linked to it.
+    pub async fn discard_pending_action(&self) {
+        self.inner.lock().await.pending_action = None;
+    }
+
     /// Resets `consecutive_failures` to `0` when an edge is traversed cleanly.
     pub async fn record_edge_success(&self, edge_id: Uuid) {
         let notify_handler = {

@@ -13,7 +13,7 @@ use crate::router::{MacroActionExecutor, PathDeviationError};
 use crate::shadow_dom::{BoundsRect, ShadowTreeIndex};
 use crate::spatial_graph::{
     AgenticFeedback, AgenticFeedbackBuilder, AttributedUIAction, HazardCategory,
-    HazardousActionClassifier, ScreenLayoutHasher,
+    HazardousActionAssessment, HazardousActionClassifier, ScreenLayoutHasher,
 };
 
 use super::screen_info::{parse_rotation, parse_wm_density, parse_wm_size, ScreenInfo};
@@ -22,9 +22,28 @@ use super::som;
 use super::url_guard::validate_open_url;
 use super::xml_fallback::DroidPathUITreeFallbackParser;
 
-/// How long `android_wait_for` waits for a window without an accessibility root
-/// to draw before it reports a secure screen. Biometric prompts stop at once.
+/// First line of a compact screen that is protected.
+const SECURE_SCREEN_NOTE: &str = "secure_screen_active: a protected screen is open and its content is hidden. Ask the user to unlock or finish it on the phone.\n";
+
+/// How long to wait for a window without an accessibility root to draw before
+/// it is reported as a secure screen. Biometric prompts stop at once.
 const SECURE_SCREEN_WAIT_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Words that name a field whose content must not be kept.
+const PROTECTED_FIELD_MARKERS: [&str; 12] = [
+    "password",
+    "passwd",
+    "passcode",
+    "pin_input",
+    "pininput",
+    "pin code",
+    "cvv",
+    "cvc",
+    "security_code",
+    "security code",
+    "парол",
+    "пин-код",
+];
 
 /// DPAD_CENTER, SPACE, ENTER and NUMPAD_ENTER activate a button or submit a form.
 const SUBMIT_KEYS: [&str; 4] = ["23", "62", "66", "160"];
@@ -1028,6 +1047,9 @@ impl DroidPathMcpServerCore {
             Some(mut payload) => {
                 if let Some(screen) = screen {
                     payload["screen"] = json!(screen);
+                } else if state["secure_screen"] == true {
+                    // Say why there is no screen.
+                    payload["secure_screen"] = json!(true);
                 }
                 payload.to_string()
             }
@@ -1319,6 +1341,15 @@ impl DroidPathMcpServerCore {
         confirmed: bool,
     ) -> Option<McpToolResult> {
         let hazard = HazardousActionClassifier::assess(None, "", Some(label), Some(resource_id));
+        Self::confirmation_stop(&hazard, &format!("{action} {label}"), confirmed)
+    }
+
+    /// The one shape of a blocked direct call, with what the caller must do.
+    fn confirmation_stop(
+        hazard: &HazardousActionAssessment,
+        blocked_action: &str,
+        confirmed: bool,
+    ) -> Option<McpToolResult> {
         (hazard.is_hazardous && !confirmed).then(|| {
             McpToolResult::text(
                 json!({
@@ -1329,7 +1360,7 @@ impl DroidPathMcpServerCore {
                         .unwrap_or(HazardCategory::Destructive)
                         .as_str(),
                     "hazard_reason": hazard.reason(),
-                    "blocked_action": format!("{action} {label}"),
+                    "blocked_action": blocked_action,
                     "message": "Irreversible action blocked pending human approval. Ask the user in chat to confirm, then repeat the call with confirmed: true."
                 })
                 .to_string(),
@@ -1350,12 +1381,39 @@ impl DroidPathMcpServerCore {
         let index = self.manager.bridge.dom_state.current_index().await?;
         let nodes = &index.compact_nodes;
         let hit = Self::clickable_node_at(nodes, x, y)?;
-        Self::hazard_stop(
-            action,
-            &som::label_of(hit, nodes),
-            &hit.resource_id,
-            confirmed,
-        )
+        Self::hazard_stop_node(action, hit, nodes, confirmed)
+    }
+
+    /// Checks the label a person would read on `node`, and its description too:
+    /// an icon font shows a symbol as text and says "Delete" in the description.
+    fn hazard_stop_node(
+        action: &str,
+        node: &ShadowCompactNode,
+        nodes: &[ShadowCompactNode],
+        confirmed: bool,
+    ) -> Option<McpToolResult> {
+        let label = som::label_of(node, nodes);
+        Self::hazard_stop(action, &label, &node.resource_id, confirmed)
+            .or_else(|| Self::hazard_stop(action, &node.content_desc, "", confirmed))
+    }
+
+    /// Whether the focused field takes a password, a PIN or a card code. The
+    /// daemon masks entered text as `***`; an empty field still shows its hint.
+    async fn protected_field_has_focus(&self) -> bool {
+        let Some(index) = self.manager.bridge.dom_state.current_index().await else {
+            return false;
+        };
+        index
+            .ordered_nodes
+            .iter()
+            .filter(|n| n.focused && n.editable)
+            .any(|n| {
+                let named = [&n.resource_id, &n.text, &n.content_desc].map(|s| s.to_lowercase());
+                n.text == "***"
+                    || PROTECTED_FIELD_MARKERS
+                        .iter()
+                        .any(|marker| named.iter().any(|name| name.contains(marker)))
+            })
     }
 
     /// ENTER and its kin can press the default button of a form or a chat, so
@@ -1480,6 +1538,32 @@ impl DroidPathMcpServerCore {
         parse_launchable_packages(&out)
     }
 
+    /// Whether a protected screen is really open. A window without a root counts
+    /// only after [`SECURE_SCREEN_WAIT_GRACE`]; every other reason counts at once.
+    async fn secure_screen_persists(&self) -> bool {
+        let dom = &self.manager.bridge.dom_state;
+        let deadline = std::time::Instant::now() + SECURE_SCREEN_WAIT_GRACE;
+        loop {
+            let (is_secure, reason, _) = dom.secure_screen_info().await;
+            if !is_secure {
+                return false;
+            }
+            let no_root = matches!(
+                reason.as_deref(),
+                Some("flag_secure_null_root" | "empty_accessibility_tree")
+            );
+            if !no_root || std::time::Instant::now() >= deadline {
+                return true;
+            }
+            let seq = dom.snapshot_seq().await.unwrap_or(0);
+            if self.manager.bridge.client.request_snapshot().await.is_err() {
+                return true;
+            }
+            let _ = dom.wait_for_snapshot_after(seq, 0.25).await;
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    }
+
     /// Waits until the screen has reacted to an action started at `started` and
     /// is quiet again, then describes it: foreground package, whether it changed,
     /// and up to five visible labels. `None` when no tree is available.
@@ -1494,7 +1578,12 @@ impl DroidPathMcpServerCore {
         let mut index = dom.current_index().await?;
         let (settled, live) = loop {
             if dom.is_secure_screen_active().await {
-                break (true, true);
+                // Between two windows there is no root for a moment, which looks
+                // the same. Waiting sends no input, so see whether it passes.
+                if self.secure_screen_persists().await {
+                    break (true, true);
+                }
+                index = dom.current_index().await?;
             }
             let state = tracker.observe(ScreenSignature::of(&index), started.elapsed());
             if state != SettleState::Waiting {
@@ -1633,7 +1722,8 @@ impl DroidPathMcpServerCore {
                     .bridge
                     .dom_state
                     .is_secure_screen_active()
-                    .await;
+                    .await
+                    && self.secure_screen_persists().await;
                 let seq_before = self.manager.bridge.dom_state.snapshot_seq().await;
                 let requested =
                     !secure && self.manager.bridge.client.request_snapshot().await.is_ok();
@@ -1669,15 +1759,23 @@ impl DroidPathMcpServerCore {
                     }
                 };
 
-                let compact = if get_str("format") == Some("compact") && from_cache && !secure {
-                    self.settled_state(None, std::time::Instant::now()).await
-                } else {
-                    None
+                let compact = match get_str("format") {
+                    Some("compact") if from_cache && secure => {
+                        let index = self.manager.bridge.dom_state.current_index().await;
+                        index.map(|index| (json!({ "secure_screen": true }), index))
+                    }
+                    Some("compact") if from_cache => {
+                        self.settled_state(None, std::time::Instant::now()).await
+                    }
+                    _ => None,
                 };
                 if let (Some((state, index)), false) = (&compact, include_vision) {
                     let mut text = super::screen_text::render(index);
                     if state["stale"] == true {
                         text.insert_str(0, "stale: the device did not send a newer screen\n");
+                    }
+                    if state["secure_screen"] == true {
+                        text.insert_str(0, SECURE_SCREEN_NOTE);
                     }
                     return Ok(McpToolResult::text(text, false));
                 }
@@ -2080,16 +2178,10 @@ impl DroidPathMcpServerCore {
                 };
 
                 // A match by id or a bare row has no label of its own.
-                let label = match self.manager.bridge.dom_state.current_index().await {
-                    Some(idx) => som::label_of(&m, &idx.compact_nodes),
-                    None => target_desc.clone(),
-                };
-                if let Some(stop) = Self::hazard_stop(
-                    "tap",
-                    &label,
-                    &m.resource_id,
-                    get_bool("confirmed").unwrap_or(false),
-                ) {
+                let index = self.manager.bridge.dom_state.current_index().await;
+                let nodes = index.as_ref().map_or(&[][..], |i| &i.compact_nodes);
+                let confirmed = get_bool("confirmed").unwrap_or(false);
+                if let Some(stop) = Self::hazard_stop_node("tap", &m, nodes, confirmed) {
                     return Ok(stop);
                 }
 
@@ -2178,21 +2270,12 @@ impl DroidPathMcpServerCore {
                         ));
                     };
                     let hazard = HazardousActionClassifier::assess_node(&node);
-                    if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
-                        return Ok(McpToolResult::text(
-                            json!({
-                                "status": "requires_confirmation",
-                                "is_hazardous": true,
-                                "hazard_category": hazard
-                                    .category
-                                    .unwrap_or(HazardCategory::Destructive)
-                                    .as_str(),
-                                "hazard_reason": hazard.reason(),
-                                "blocked_action": format!("long_press {label}"),
-                            })
-                            .to_string(),
-                            false,
-                        ));
+                    if let Some(stop) = Self::confirmation_stop(
+                        &hazard,
+                        &format!("long_press {label}"),
+                        get_bool("confirmed").unwrap_or(false),
+                    ) {
+                        return Ok(stop);
                     }
                     (node.center_x, node.center_y)
                 } else {
@@ -2235,21 +2318,12 @@ impl DroidPathMcpServerCore {
                     Err(reason) => return Ok(McpToolResult::text(reason, true)),
                 };
                 let hazard = HazardousActionClassifier::assess_url(&url);
-                if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
-                    return Ok(McpToolResult::text(
-                        json!({
-                            "status": "requires_confirmation",
-                            "is_hazardous": true,
-                            "hazard_category": hazard
-                                .category
-                                .unwrap_or(HazardCategory::Destructive)
-                                .as_str(),
-                            "hazard_reason": hazard.reason(),
-                            "blocked_action": format!("open {url}"),
-                        })
-                        .to_string(),
-                        false,
-                    ));
+                if let Some(stop) = Self::confirmation_stop(
+                    &hazard,
+                    &format!("open {url}"),
+                    get_bool("confirmed").unwrap_or(false),
+                ) {
+                    return Ok(stop);
                 }
                 let serial = self.resolve_serial(get_serial()).await?;
                 let am_output = self
@@ -2410,9 +2484,18 @@ impl DroidPathMcpServerCore {
                         return Ok(stop);
                     }
                 }
-                self.manager
-                    .record_action(AttributedUIAction::type_text(text, press_enter))
-                    .await;
+                if self.protected_field_has_focus().await {
+                    // The saved graph keeps typed text: never a password.
+                    self.manager
+                        .bridge
+                        .graph_engine
+                        .discard_pending_action()
+                        .await;
+                } else {
+                    self.manager
+                        .record_action(AttributedUIAction::type_text(text, press_enter))
+                        .await;
+                }
                 let append = get_bool("append").unwrap_or(false);
                 let executor = self.manager.action_executor();
                 let typed = match natural.as_mut() {
@@ -2455,7 +2538,7 @@ impl DroidPathMcpServerCore {
                 };
                 let Some(key_code) = DroidPathAdbRunner::resolve_key_code(raw) else {
                     return Ok(McpToolResult::text(
-                        format!("Unsupported or invalid keyevent '{raw}'."),
+                        format!("Unsupported or invalid keyevent '{raw}'. Use a name such as BACK, HOME, ENTER, DELETE, TAB or DPAD_DOWN, or a KeyEvent number."),
                         true,
                     ));
                 };
@@ -2522,21 +2605,12 @@ impl DroidPathMcpServerCore {
                     Some(package),
                     None,
                 );
-                if hazard.is_hazardous && !get_bool("confirmed").unwrap_or(false) {
-                    return Ok(McpToolResult::text(
-                        json!({
-                            "status": "requires_confirmation",
-                            "is_hazardous": true,
-                            "hazard_category": hazard
-                                .category
-                                .unwrap_or(HazardCategory::Destructive)
-                                .as_str(),
-                            "hazard_reason": hazard.reason(),
-                            "blocked_action": format!("launch {package}"),
-                        })
-                        .to_string(),
-                        false,
-                    ));
+                if let Some(stop) = Self::confirmation_stop(
+                    &hazard,
+                    &format!("launch {package}"),
+                    get_bool("confirmed").unwrap_or(false),
+                ) {
+                    return Ok(stop);
                 }
                 let serial = self.resolve_serial(get_serial()).await?;
                 let resolved = self
@@ -2786,8 +2860,17 @@ impl DroidPathMcpServerCore {
                     }
                 };
                 let Some(node) = node else {
+                    let query = text_q.or(id_q).or(desc_q);
+                    let fb = self
+                        .build_live_feedback("element_not_found", query, None)
+                        .await;
                     return Ok(McpToolResult::text(
-                        "Slider element not found on the current screen.",
+                        json!({
+                            "status": "element_not_found",
+                            "message": "Slider element not found on the current screen.",
+                            "feedback": fb
+                        })
+                        .to_string(),
                         true,
                     ));
                 };

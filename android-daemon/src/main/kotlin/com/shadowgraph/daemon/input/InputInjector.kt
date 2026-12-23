@@ -669,22 +669,36 @@ object InputInjector {
         pressure: Float,
         sync: Boolean
     ): Boolean {
+        // The short obtain() leaves the tool type unknown. Lists with item selection
+        // (the Files app) handle a touch by its tool type, and `adb shell input`
+        // sends a finger as well.
+        val pointer = MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = MotionEvent.TOOL_TYPE_FINGER
+        }
+        val coords = MotionEvent.PointerCoords().apply {
+            this.x = x
+            this.y = y
+            this.pressure = pressure
+            size = 1.0f
+        }
         val event = MotionEvent.obtain(
             downTime,
             eventTime,
             action,
-            x,
-            y,
-            pressure,
-            1.0f,
+            1,
+            arrayOf(pointer),
+            arrayOf(coords),
+            0,
             0,
             1.0f,
             1.0f,
             0,
+            0,
+            InputDevice.SOURCE_TOUCHSCREEN,
             0
         )
         return try {
-            event.source = InputDevice.SOURCE_TOUCHSCREEN
             uia.injectInputEvent(event, sync)
         } finally {
             event.recycle()

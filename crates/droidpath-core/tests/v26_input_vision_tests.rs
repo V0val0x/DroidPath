@@ -64,6 +64,8 @@ struct DaemonOptions {
     secure: bool,
     /// Snapshots with a null root before the window draws its first frame.
     blank_snapshots: u64,
+    /// The same, counted from the first tap.
+    blank_after_touch: u64,
     /// The screen shown from this long after a tap or the first swipe.
     after_touch: Option<(Duration, String)>,
 }
@@ -90,6 +92,7 @@ impl Default for DaemonOptions {
             vision_jpeg: None,
             secure: false,
             blank_snapshots: 0,
+            blank_after_touch: 0,
             after_touch: None,
         }
     }
@@ -188,6 +191,9 @@ async fn spawn_fake_daemon_on(port: u16, options: DaemonOptions) -> FakeDaemon {
             };
             let command = value["cmd"].as_str().unwrap_or("");
             let id = value["id"].as_u64().unwrap_or(0);
+            if command == "tap" && options.blank_after_touch > 0 && touched_at.is_none() {
+                options.blank_snapshots = seq.saturating_add(options.blank_after_touch);
+            }
             if command == "tap" || (command == "swipe" && touched_at.is_none()) {
                 touched_at = Some(std::time::Instant::now());
             }
@@ -200,6 +206,14 @@ async fn spawn_fake_daemon_on(port: u16, options: DaemonOptions) -> FakeDaemon {
                 "snapshot" if options.respond_to_snapshots => {
                     seq += 1;
                     Some(options.frame(seq))
+                }
+                "tap" if options.blank_after_touch > 0 => {
+                    seq += 1;
+                    Some(format!(
+                        "{}{{\"type\":\"input_result\",\"id\":{id},\"cmd\":\"tap\",\
+                         \"ok\":true,\"elapsed_ms\":2,\"ts_ms\":1000}}\n",
+                        options.frame(seq)
+                    ))
                 }
                 "tap" | "swipe" | "type_text" => Some(format!(
                     "{{\"type\":\"input_result\",\"id\":{id},\"cmd\":\"{command}\",\
@@ -583,6 +597,9 @@ async fn direct_taps_on_hazardous_targets_wait_for_confirmation() {
             row_json("", "[100,200][300,400]", true, "app:id/row"),
             row_json("Pay now", "[120,280][280,320]", false, "app:id/label"),
             row_json("Send feedback", "[100,500][300,600]", true, "app:id/fb"),
+            // An icon font: a symbol as text, the meaning in the description.
+            row_json("x", "[100,700][300,800]", true, "app:id/icon")
+                .replace("\"content_desc\":\"\"", "\"content_desc\":\"Delete\""),
         ]),
         ..DaemonOptions::default()
     })
@@ -590,10 +607,13 @@ async fn direct_taps_on_hazardous_targets_wait_for_confirmation() {
     let (_manager, core) = setup(&daemon).await;
 
     for (tool, selector) in [
+        ("android_tap_element", json!({"x": 200, "y": 750})),
+        ("android_tap_element", json!({"content_desc": "Delete"})),
         ("android_tap_element", json!({"x": 110, "y": 210})),
         ("android_tap_element", json!({"text": "Pay now"})),
         ("android_tap_element", json!({"resource_id": "app:id/row"})),
         ("android_long_press", json!({"x": 110, "y": 210})),
+        ("android_long_press", json!({"label": "Pay now"})),
         (
             "android_set_slider",
             json!({"text": "Pay now", "fraction": 1.0}),
@@ -608,6 +628,7 @@ async fn direct_taps_on_hazardous_targets_wait_for_confirmation() {
             "{tool} {selector}: {}",
             result.text
         );
+        assert!(result.text.contains("confirmed: true"), "{}", result.text);
         assert!(daemon.commands_named("tap").is_empty(), "{tool}");
         assert!(daemon.commands_named("swipe").is_empty(), "{tool}");
     }
@@ -641,6 +662,9 @@ async fn submit_keys_wait_for_confirmation_while_a_send_button_is_on_screen() {
 
     for (tool, extra) in [
         ("android_keyevent", json!({"keycode": "ENTER"})),
+        // The device reads leading zeros as the same key.
+        ("android_keyevent", json!({"keycode": "066"})),
+        ("android_keyevent", json!({"keycode": "SPACE"})),
         (
             "android_type_text",
             json!({"text": "hello", "press_enter": true}),
@@ -846,6 +870,70 @@ async fn wait_for_outlasts_a_window_that_is_still_drawing() {
     assert!(started.elapsed() < Duration::from_secs(2));
 }
 
+#[tokio::test]
+async fn an_action_outlasts_the_moment_without_a_window() {
+    // The tap closes a window; the next three trees have no root.
+    let daemon = spawn_fake_daemon(DaemonOptions {
+        blank_after_touch: 3,
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&daemon).await;
+    let mut args = base_args();
+    args.extend(
+        json!({"x": 200, "y": 300, "include_screen": true})
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(!result.text.contains("secure_screen"), "{}", result.text);
+    assert!(
+        result.text.contains("app: com.android.settings"),
+        "{}",
+        result.text
+    );
+}
+
+#[tokio::test]
+async fn a_window_that_stays_blank_is_still_reported_as_secure() {
+    let blank = spawn_fake_daemon(DaemonOptions {
+        blank_after_touch: u64::MAX,
+        ..DaemonOptions::default()
+    })
+    .await;
+    let (_manager, core) = setup(&blank).await;
+    let mut args = base_args();
+    args.extend(
+        json!({"x": 200, "y": 300, "include_screen": true})
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert!(
+        result.text.contains("\"secure_screen\":true"),
+        "{}",
+        result.text
+    );
+    assert!(!result.text.contains("screen:\n"), "{}", result.text);
+
+    // The compact tree says so too, and the next input is still refused.
+    let mut args = base_args();
+    args.insert("format".into(), json!("compact"));
+    let result = core.execute_tool("android_get_ui_tree", &args).await;
+    assert!(
+        result.text.starts_with("secure_screen_active: "),
+        "{}",
+        result.text
+    );
+    let mut args = base_args();
+    args.extend(json!({"x": 200, "y": 300}).as_object().unwrap().clone());
+    let result = core.execute_tool("android_tap_element", &args).await;
+    assert_eq!(status_of(&result.text), json!("secure_screen_active"));
+    assert_eq!(blank.commands_named("tap").len(), 1);
+}
+
 /// Nothing listens until the launcher runs, as on the first call of a session.
 async fn setup_unstarted(nodes: String) -> (DroidPathMcpServerCore, Arc<Mutex<Vec<FakeDaemon>>>) {
     let free = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
@@ -1002,4 +1090,46 @@ async fn the_search_waits_for_a_list_that_scrolls_late() {
         result.text
     );
     assert_eq!(daemon.commands_named("swipe").len(), 1);
+}
+
+#[tokio::test]
+async fn a_typed_password_never_reaches_the_saved_graph() {
+    let screen = |label: &str| {
+        nodes_json(
+            &[row_json(label, "[100,200][900,300]", true, "app:id/field")
+                .replace("\"editable\":false", "\"editable\":true")
+                .replace("\"focused\":false", "\"focused\":true")],
+        )
+    };
+    let next = nodes_json(&[
+        row_json("Welcome", "[100,200][900,300]", true, "app:id/welcome"),
+        row_json("Inbox", "[100,400][900,500]", true, "app:id/inbox"),
+    ]);
+    // The ordinary field shows that the text would be found if it were kept.
+    for (label, kept) in [("Title", true), ("Password", false), ("Пароль", false)] {
+        let daemon = spawn_fake_daemon(DaemonOptions {
+            nodes: screen(label),
+            after_touch: Some((Duration::ZERO, next.clone())),
+            ..DaemonOptions::default()
+        })
+        .await;
+        let (manager, core) = setup(&daemon).await;
+        let mut args = base_args();
+        args.insert("text".into(), json!("correct horse"));
+        let result = core.execute_tool("android_type_text", &args).await;
+        assert!(result.text.starts_with("Typed"), "{}", result.text);
+        // The next screen arrives; a direct swipe records no action of its own.
+        manager
+            .bridge
+            .client
+            .inject_swipe(500, 900, 500, 100, 100, 0)
+            .await
+            .unwrap();
+        manager.bridge.client.request_snapshot().await.unwrap();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        manager.flush_persisted_graph().await;
+        let saved = std::fs::read_to_string(manager.storage_path()).unwrap_or_default();
+        assert!(saved.contains("inbox"), "{label}: {saved}");
+        assert_eq!(saved.contains("correct horse"), kept, "{label}");
+    }
 }

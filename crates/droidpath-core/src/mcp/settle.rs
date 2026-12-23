@@ -54,13 +54,18 @@ impl ScreenSignature {
         index.active_package.hash(&mut shape);
         let own_ui = index.active_package == SYSTEM_UI;
         let mut count = 0;
+        let mut pressable = false;
         for node in &index.ordered_nodes {
             // Panels and dialogs of the system UI matter, its status bar does not:
             // only what can be pressed there is compared.
             if node.package_name == SYSTEM_UI && !own_ui && !node.clickable {
                 continue;
             }
-            count += 1;
+            // An open keyboard does not mean that the page behind it has loaded.
+            if !node.package_name.contains("inputmethod") {
+                count += 1;
+                pressable |= node.clickable;
+            }
             let rest = (
                 &node.resource_id,
                 &node.class_name,
@@ -80,7 +85,9 @@ impl ScreenSignature {
         Self {
             exact: exact.finish(),
             shape: shape.finish(),
-            sparse: count < SPARSE_NODES,
+            // The system UI in front with nothing to press is its status bar,
+            // seen while the next window is on its way.
+            sparse: count < SPARSE_NODES || (own_ui && !pressable),
         }
     }
 }
@@ -164,6 +171,7 @@ impl SettleTracker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::protocol::ShadowUINode;
 
     const OLD: ScreenSignature = ScreenSignature {
         exact: 1,
@@ -247,6 +255,51 @@ mod tests {
     #[test]
     fn without_a_before_screen_only_quiet_is_awaited() {
         assert_eq!(run(None, &[(0, OLD)]), (400, SettleState::Settled, None));
+    }
+
+    fn node(id: i64, package: &str, clickable: bool) -> ShadowUINode {
+        ShadowUINode {
+            index: id as i32,
+            text: format!("node {id}"),
+            resource_id: String::new(),
+            content_desc: String::new(),
+            class_name: "TextView".into(),
+            clickable,
+            scrollable: false,
+            bounds: "[0,0][10,10]".into(),
+            center_x: 5,
+            center_y: 5,
+            node_id: id,
+            parent_id: None,
+            window_id: 1,
+            child_index: 0,
+            depth: 1,
+            package_name: package.into(),
+            editable: false,
+            focused: false,
+            checked: false,
+            enabled: true,
+            visible: true,
+        }
+    }
+
+    fn sparse(active: &str, nodes: Vec<ShadowUINode>) -> bool {
+        ScreenSignature::of(&ShadowTreeIndex::new(1, 0, active, 1, nodes)).sparse
+    }
+
+    #[test]
+    fn a_status_bar_or_a_keyboard_alone_is_a_loading_page() {
+        let many = |package: &str, clickable: bool| -> Vec<ShadowUINode> {
+            (0..8).map(|id| node(id, package, clickable)).collect()
+        };
+        assert!(sparse(SYSTEM_UI, many(SYSTEM_UI, false)));
+        assert!(sparse(
+            "com.app",
+            many("com.google.android.inputmethod.latin", true)
+        ));
+        // An open shade can be pressed, and an app page counts as it is.
+        assert!(!sparse(SYSTEM_UI, many(SYSTEM_UI, true)));
+        assert!(!sparse("com.app", many("com.app", false)));
     }
 
     #[test]

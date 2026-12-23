@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Free benchmark metadata:** the result JSON carries `device_model`, `android_version` and `adb_version` (null when adb cannot supply them).
 - **`check_claims.py --json`:** prints a list of `{path, line, message}` objects.
 - **Desktop HUD:** pressing F fits the whole graph in the viewport.
+- **More key names in `android_keyevent`:** TAB, SPACE, ESCAPE, MENU, DPAD_UP/DOWN/LEFT/RIGHT/CENTER, PAGE_UP, PAGE_DOWN, MOVE_HOME and MOVE_END; an unknown name gets an error that lists examples.
 
 ### Fixed
 - **`android_launch_app` under an open notification shade:** the shade is closed after the start, so the app is in front. Before, the result said `launched` while the shade still covered the app.
@@ -39,11 +40,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Python SDK sockets and pipes:** the websocket client closes its socket when the handshake fails, and `DroidPathClient.close()` closes the process pipes once their reader threads have stopped.
 - **Blocked `android_type_text` in traces:** the trace keeps the `requires_confirmation` status, so it is no longer exported as a passed test.
 - **Explore auto-scroll:** swipe coordinates are computed in 64-bit and clamped, so extreme bounds from the daemon cannot overflow `i32`.
+- **A momentary blank window reported as a secure screen:** between two windows an app has no accessibility root for a moment. Actions, `include_screen` and `android_get_ui_tree` now wait up to 3 s for it to pass, as `android_wait_for` did; a screen that stays blank and a biometric prompt are reported as before, and input to them is still refused.
+- **Protected screens in `format: "compact"`:** the text starts with `secure_screen_active` instead of falling back to a JSON tree without a word about it, and results that carry no `screen` for this reason say `secure_screen: true`.
+- **Screen read while the next page is still loading:** a keyboard or a bare status bar no longer counts as a loaded page, so the longer quiet period applies.
+- **Compact screen text:** the status bar is left out while a dialog is open too, and a settings page of the keyboard app is shown instead of `keyboard: open`.
+- **`requires_confirmation` without an instruction:** blocked `android_long_press` by label, `android_open_url` and `android_launch_app` now say to ask the user and repeat the call with `confirmed: true`, like the other tools.
+- **Input sent twice:** when the daemon does not confirm a tap, swipe, key or text in time, the call returns an error that asks to read the screen. Before, the same input was sent again through adb, which could tap or type twice.
+- **`android_set_slider` when nothing matches:** the error lists what is on the screen, like the other tools, instead of one bare sentence.
+- **Touches without a tool type:** the daemon marks its touches as a finger, as `adb shell input` does. File rows in the Android Files app ignored the old ones in a recorded run. Takes effect with the next daemon build; not yet checked on a device.
 
 ### Security
 - **Saved routes never repeat a publish tap:** `Post`, `Post now`, `Publish` and similar whole labels stop a route with `requires_confirmation`, including routes saved earlier. Direct taps keep their rules.
 - **Dependencies:** `serde_json` 1.0.157 and `url` 2.5.9 fix four RustSec advisories (RUSTSEC-2026-0650, -0649, -0659, -0592). Seven `cargo audit` warnings remain; see `docs/security-audit.md`.
 - **Relay token errors:** a rejected device or client token closes with a message that names the token kind and the fix, and the comparison no longer returns early on a length mismatch. The close code is unchanged.
+- **More hazardous targets stop for confirmation:** unlabelled icons with ids such as `delete`, `btnDelete`, `pay`, `checkout`, `sendButton`; "Clear data", "Clear storage", "Empty trash", "Format SD card", "Очистить данные", "Очистить корзину", "Форматировать", "Заплатить"; and controls that say it only in their description.
+- **`android_keyevent` with leading zeros:** `066` is ENTER for Android and now stops for confirmation like `66` when a hazardous button is on screen.
+- **Passwords in the saved graph:** text that `android_type_text` puts into a password, PIN or card-code field is no longer recorded in `shadow_graph.json`. Before, only card and one-time-code numbers were removed from it. Text typed into other fields is still stored.
 
 ## [2.6.0] - 2026-12-14
 
