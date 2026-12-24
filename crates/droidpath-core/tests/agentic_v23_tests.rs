@@ -55,10 +55,10 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
     let oa_arr = openai.as_array().expect("openai array");
     let an_arr = anthropic.as_array().expect("anthropic array");
     let mcp_arr = mcp["tools"].as_array().expect("mcp tools array");
-    assert_eq!(oa_arr.len(), 15);
-    assert_eq!(an_arr.len(), 15);
-    assert_eq!(mcp_arr.len(), 15);
-    assert_eq!(all["tool_count"].as_u64(), Some(15));
+    assert_eq!(oa_arr.len(), 16);
+    assert_eq!(an_arr.len(), 16);
+    assert_eq!(mcp_arr.len(), 16);
+    assert_eq!(all["tool_count"].as_u64(), Some(16));
 
     for item in oa_arr {
         assert_eq!(item["type"], "function");
@@ -134,7 +134,7 @@ async fn test_standardized_tool_schemas_and_http_endpoints() {
     assert!(all_resp.starts_with("HTTP/1.1 200 OK"));
     let parsed_all: Value =
         serde_json::from_str(all_resp.split("\r\n\r\n").nth(1).unwrap()).unwrap();
-    assert_eq!(parsed_all["tool_count"], json!(15));
+    assert_eq!(parsed_all["tool_count"], json!(16));
 
     http.stop().await;
     assert!(http.bound_addr().await.is_none());
@@ -1004,4 +1004,143 @@ async fn test_launch_app_quotes_inner_class_activities_for_the_device_shell() {
         "{calls}"
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A core on a fake adb that logs each call and answers `settings get` with
+/// `answer`. Nothing here can reach a real adb or phone.
+#[cfg(unix)]
+fn settings_core(answer: &str) -> (DroidPathMcpServerCore, std::path::PathBuf) {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("droidpath_set_{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let adb = dir.join("adb");
+    std::fs::write(
+        &adb,
+        format!(
+            "#!/bin/sh\necho \"$*\" >> '{}'\ncase \"$*\" in\n  *'settings get'*) echo '{answer}';;\n  *devices*) printf 'List of devices attached\\nfake-1\\tdevice\\n';;\nesac\n",
+            dir.join("calls.log").display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&adb, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let runner = DroidPathAdbRunner::new(Some(adb));
+    let manager = DroidPathManager::new(0, dir.join("graph.json"), None, runner, None, None);
+    (DroidPathMcpServerCore::new(manager), dir)
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn test_get_setting_reads_the_stored_value_of_the_chosen_device() {
+    for (key, namespace, answer, value, on) in [
+        ("bluetooth_on", "global", "1", json!("1"), json!(true)),
+        ("wifi_on", "global", "0", json!("0"), json!(false)),
+        (
+            "airplane_mode_on",
+            "global",
+            "null",
+            json!(null),
+            json!(null),
+        ),
+        (
+            "screen_brightness",
+            "system",
+            "102",
+            json!("102"),
+            json!(null),
+        ),
+    ] {
+        let (core, dir) = settings_core(answer);
+        let mut args = Map::new();
+        args.insert("key".into(), json!(key));
+        args.insert("device_serial".into(), json!("fake-2"));
+        let r = core.execute_tool("android_get_setting", &args).await;
+        assert!(!r.is_error, "{key}: {}", r.text);
+        assert_eq!(
+            serde_json::from_str::<Value>(&r.text).unwrap(),
+            json!({"key": key, "value": value, "on": on, "device": "fake-2"})
+        );
+        // One adb call, a read, and no daemon was started for it.
+        let calls = std::fs::read_to_string(dir.join("calls.log")).unwrap();
+        assert_eq!(
+            calls,
+            format!("-s fake-2 shell settings get {namespace} {key}\n")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn test_get_setting_refuses_everything_outside_the_allow_list_before_adb() {
+    let (core, dir) = settings_core("private");
+    for key in [
+        json!("android_id"),
+        json!("bluetooth_on; settings put global wifi_on 0"),
+        json!("$(reboot)"),
+        json!("bluetooth_on 1"),
+        json!("BLUETOOTH_ON"),
+        json!(""),
+        json!(1),
+        json!(["bluetooth_on"]),
+        json!(null),
+    ] {
+        let mut args = Map::new();
+        args.insert("key".into(), key.clone());
+        // `confirmed` opens nothing here.
+        args.insert("confirmed".into(), json!(true));
+        let r = core.execute_tool("android_get_setting", &args).await;
+        assert!(r.is_error, "{key}: {}", r.text);
+        assert_eq!(
+            r.text,
+            "'key' must be one of: bluetooth_on, wifi_on, airplane_mode_on, screen_brightness."
+        );
+    }
+    let mut args = Map::new();
+    args.insert("key".into(), json!("wifi_on"));
+    args.insert("device_serial".into(), json!("a; reboot"));
+    let r = core.execute_tool("android_get_setting", &args).await;
+    assert!(r.is_error, "{}", r.text);
+    assert!(
+        !dir.join("calls.log").exists(),
+        "a refused call reached adb"
+    );
+
+    // Output that is no stored number is not passed on.
+    args.insert("device_serial".into(), json!("fake-1"));
+    let r = core.execute_tool("android_get_setting", &args).await;
+    assert!(r.is_error, "{}", r.text);
+    assert!(!r.text.contains("private"), "{}", r.text);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn test_get_setting_is_read_only_and_needs_local_adb() {
+    let defs = DroidPathMcpServerCore::tool_definitions();
+    let def = defs
+        .iter()
+        .find(|d| d.name == "android_get_setting")
+        .expect("tool is listed");
+    assert!(def.annotations.read_only_hint && !def.annotations.destructive_hint);
+    assert!(def.input_schema["properties"].get("confirmed").is_none());
+
+    let mut args = Map::new();
+    args.insert("key".into(), json!("wifi_on"));
+    let disabled = open_url_core()
+        .execute_tool("android_get_setting", &args)
+        .await;
+    assert!(disabled.is_error);
+    assert!(
+        disabled.text.contains("local adb dispatch is disabled"),
+        "{}",
+        disabled.text
+    );
+    let relay = open_url_core()
+        .with_relay_mode()
+        .execute_tool("android_get_setting", &args)
+        .await;
+    assert!(relay.is_error);
+    assert_eq!(
+        relay.text,
+        "android_get_setting needs a local adb connection"
+    );
 }

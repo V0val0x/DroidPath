@@ -23,7 +23,7 @@ HIDDEN_TOOLS = frozenset({"android_list_devices", "android_graph_stats"})
 VISION_ARGS = ("include_vision", "vision_max_width", "vision_quality", "auto_vision_fallback")
 # Set by the loop itself, so every action answers with the settled screen and costs one model turn, not two.
 LOOP_ARGS = ("include_screen", "format")
-READ_ONLY_TOOLS = frozenset({"android_get_ui_tree", "android_get_screen_info", "android_wait_for", "android_screenshot"})
+READ_ONLY_TOOLS = frozenset({"android_get_ui_tree", "android_get_screen_info", "android_get_setting", "android_wait_for", "android_screenshot"})
 WARN_STEPS = 3  # the last steps are announced; AndroidWorld ends an episode silently at its step limit
 
 SYSTEM_PROMPT = """You control an Android phone to complete the user's goal, using only the provided tools.

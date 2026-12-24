@@ -337,7 +337,7 @@ async fn test_mcp_server_initialize_tools_list_stats_and_persistence_roundtrip()
 
     let list_val: serde_json::Value = serde_json::from_str(&list_str).unwrap();
     let tools = list_val["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 15);
+    assert_eq!(tools.len(), 16);
     for tool in tools {
         let name = tool["name"].as_str().unwrap();
         let ann = tool["annotations"]
@@ -639,7 +639,7 @@ fn test_schema_files_expose_identical_tool_names() {
     let openai = schema_tool_names("openai-tools.json");
     let anthropic = schema_tool_names("anthropic-tools.json");
     let mcp = schema_tool_names("mcp-tools.json");
-    assert_eq!(mcp.len(), 15, "mcp-tools.json should expose 15 tools");
+    assert_eq!(mcp.len(), 16, "mcp-tools.json should expose 16 tools");
     for (name, set) in [
         ("openai-tools.json", &openai),
         ("anthropic-tools.json", &anthropic),

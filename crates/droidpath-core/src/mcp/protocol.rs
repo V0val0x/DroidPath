@@ -20,6 +20,7 @@ use crate::spatial_graph::{
 use super::screen_info::{parse_rotation, parse_wm_density, parse_wm_size, ScreenInfo};
 use super::settle::{ScreenSignature, SettleConfig, SettleState, SettleTracker};
 use super::som;
+use super::stored_settings::StoredSetting;
 use super::url_guard::validate_open_url;
 use super::xml_fallback::DroidPathUITreeFallbackParser;
 
@@ -918,6 +919,29 @@ impl DroidPathMcpServerCore {
                 }),
                 annotations: McpToolAnnotations {
                     title: "Get Android Screen Info",
+                    read_only_hint: true,
+                    destructive_hint: false,
+                    idempotent_hint: true,
+                    open_world_hint: false,
+                },
+            },
+            McpToolDefinition {
+                name: "android_get_setting",
+                description: "Reads one stored Android setting of the first connected ADB device (or device_serial): bluetooth_on, wifi_on, airplane_mode_on or screen_brightness. No other setting can be read and nothing is changed. Returns {key, value, on, device}: value is the stored text (null if never set), on is true or false for a switch and null when the value is not clearly on or off. Use it to confirm a Wi-Fi or Bluetooth change, because the switch on screen can read off for a while when Android restarts the service behind it. It goes through adb and does not need the on-device daemon; not available in relay mode.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "key": {
+                            "type": "string",
+                            "enum": super::stored_settings::ALLOWED.map(|s| s.key),
+                            "description": "The setting to read, e.g. 'bluetooth_on'."
+                        },
+                        "device_serial": serial_prop
+                    },
+                    "required": ["key"]
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Read a Stored Android Setting",
                     read_only_hint: true,
                     destructive_hint: false,
                     idempotent_hint: true,
@@ -2535,6 +2559,36 @@ impl DroidPathMcpServerCore {
                     payload["rotation_unknown"] = json!(true);
                 }
                 Ok(McpToolResult::text(payload.to_string(), false))
+            }
+
+            "android_get_setting" => {
+                if self.relay_mode {
+                    return Ok(McpToolResult::text(
+                        "android_get_setting needs a local adb connection".to_string(),
+                        true,
+                    ));
+                }
+                let setting = match StoredSetting::find(get_str("key").unwrap_or("")) {
+                    Ok(setting) => setting,
+                    Err(reason) => return Ok(McpToolResult::text(reason, true)),
+                };
+                let serial = self.resolve_serial(get_serial()).await?;
+                let output = self
+                    .manager
+                    .action_executor()
+                    .shell_query(
+                        &serial,
+                        &["settings", "get", setting.namespace, setting.key],
+                    )
+                    .await
+                    .map_err(|e| e.to_string())?;
+                let value = setting.parse(&output)?;
+                let on = value.as_deref().and_then(|v| setting.is_on(v));
+                Ok(McpToolResult::text(
+                    json!({"key": setting.key, "value": value, "on": on, "device": serial})
+                        .to_string(),
+                    false,
+                ))
             }
 
             "android_swipe" => {

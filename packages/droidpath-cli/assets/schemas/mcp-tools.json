@@ -693,6 +693,39 @@
         "type": "object"
       },
       "name": "android_get_screen_info"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Read a Stored Android Setting"
+      },
+      "description": "Reads one stored Android setting of the first connected ADB device (or device_serial): bluetooth_on, wifi_on, airplane_mode_on or screen_brightness. No other setting can be read and nothing is changed. Returns {key, value, on, device}: value is the stored text (null if never set), on is true or false for a switch and null when the value is not clearly on or off. Use it to confirm a Wi-Fi or Bluetooth change, because the switch on screen can read off for a while when Android restarts the service behind it. It goes through adb and does not need the on-device daemon; not available in relay mode.",
+      "inputSchema": {
+        "properties": {
+          "device_serial": {
+            "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
+            "type": "string"
+          },
+          "key": {
+            "description": "The setting to read, e.g. 'bluetooth_on'.",
+            "enum": [
+              "bluetooth_on",
+              "wifi_on",
+              "airplane_mode_on",
+              "screen_brightness"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "name": "android_get_setting"
     }
   ]
 }
