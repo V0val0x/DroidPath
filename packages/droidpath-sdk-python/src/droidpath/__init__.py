@@ -82,6 +82,7 @@ from .recipes import (
     recipe_from_trace,
     run_recipe,
 )
+from .repair import LocalModel, ModelRepair, save_proposal
 
 __version__ = "2.7.1"
 __all__ = [
@@ -113,6 +114,7 @@ __all__ = [
     "Fact",
     "Health",
     "ImageContent",
+    "LocalModel",
     "Macro",
     "MacroError",
     "MacroParameter",
@@ -124,6 +126,7 @@ __all__ = [
     "MacroValidationError",
     "MediaError",
     "MemoryStep",
+    "ModelRepair",
     "Planner",
     "Postcondition",
     "PushedMedia",
@@ -149,4 +152,5 @@ __all__ = [
     "recipe_from_trace",
     "run_macro",
     "run_recipe",
+    "save_proposal",
 ]

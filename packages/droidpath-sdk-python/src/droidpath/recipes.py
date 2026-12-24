@@ -27,6 +27,10 @@ overloaded phone a switch proves nothing, and the run stops and says so. A check
 switch can also name the stored setting behind it (:class:`SettingCheck`), which is read
 in addition to the screen.
 
+An optional ``repair`` callable (see :mod:`droidpath.repair`) may name another element for
+a step whose element is missing. It can change nothing else: not the checks, not the tool
+that taps, and it is never asked about a step that the safety gate stopped.
+
 A recipe lowers the cost of repeats, not the first-run success rate. Measured on
 a stock emulator only: see ``docs/recipes-benchmark.md``.
 """
@@ -1015,6 +1019,31 @@ class RecipeResult:
     tool_calls: int = 0
     slowest_call_seconds: float = 0.0
     notes: Tuple[str, ...] = ()  # checks that were left out, and why
+    repaired_steps: Tuple[int, ...] = ()  # steps that ran on an element ``repair`` named
+    #: The recipe as it ran, when a repaired run passed without the fallback. Not saved
+    #: anywhere: a person has to review it first.
+    repaired_recipe: Optional[Recipe] = None
+
+
+@dataclass(frozen=True)
+class RepairRequest:
+    """A step whose element is missing or ambiguous, and the screen that shows it."""
+
+    recipe: Recipe
+    index: int
+    reason: str
+    screen: str
+    values: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class Repair:
+    """The answer to a :class:`RepairRequest`: another element, or none and why."""
+
+    note: str
+    anchor: Optional[Anchor] = None
+    x: int = 0
+    y: int = 0
 
 
 def _audit_arguments(tool: str, arguments: Mapping[str, Any]) -> Dict[str, Any]:
@@ -1029,9 +1058,12 @@ class _Halt(Exception):
 
 
 class _StepFailed(Exception):
-    def __init__(self, reason: str, hint: Optional[str] = None) -> None:
+    def __init__(
+        self, reason: str, hint: Optional[str] = None, screen: Optional[str] = None
+    ) -> None:
         super().__init__(reason)
         self.hint = hint
+        self.screen = screen  # set only when another element could take the step
 
 
 class _Replay:
@@ -1055,6 +1087,7 @@ class _Replay:
         self.doubt = ""  # why a check that looked right was not accepted
         self.stale = False  # the last look returned an old screen
         self.notes: List[str] = []
+        self.repaired_steps: List[int] = []
 
     def timed(self, call: Callable[[], Any]) -> Any:
         began = _now()
@@ -1118,12 +1151,14 @@ class _Replay:
     def locate(self, index: int, anchor: Anchor) -> _Element:
         """Find the recorded element on the live screen, waiting a little for it."""
         what, hint = "was not looked for", RERECORD_HINT
+        changed: Optional[str] = None
         for screen, fresh in self.looks():
             found = anchor.matches(_elements(screen), self.values) if fresh else []
             if len(found) == 1 and not (anchor.state and found[0].switching):
                 return found[0]
             # Without the helper the server answers with a plain JSON tree, not the short text.
             hint = RERECORD_HINT if _package(screen) is not None else HELPER_HINT
+            changed = screen if fresh and len(found) != 1 and hint == RERECORD_HINT else None
             if not fresh:
                 what, hint = "cannot be looked for: the phone sends no new screen", SLOW_HINT
             elif len(found) == 1:
@@ -1135,7 +1170,7 @@ class _Replay:
         resumed = launch is not None and launch.tool == "android_launch_app"
         if hint == RERECORD_HINT and resumed and launch and not launch.arguments.get("first_page"):
             hint = RESUMED_HINT
-        raise _StepFailed(f"step {index}: {anchor.describe()} {what}", hint)
+        raise _StepFailed(f"step {index}: {anchor.describe()} {what}", hint, changed)
 
     def confirm_flipped(self, index: int, anchor: Anchor, wanted: str) -> Optional[_Element]:
         """Watch a switch that already shows *wanted* before its tap is left out.
@@ -1222,16 +1257,55 @@ class _Replay:
             )
         if result.status in FAILURE_STATUSES:
             wanted = self.recipe.macro.steps[index].arguments.get("target")
+            screen = None
+            if (
+                step.tool == "android_explore_and_click"
+                and result.status in ("needs_selection", "target_not_found")
+                and ">" not in str(wanted)  # a path of several taps
+            ):
+                shown = self.look()
+                screen = shown if _package(shown) is not None and not self.stale else None
             raise _StepFailed(
                 f"step {index} {step.tool} returned status {result.status}"
                 + (f" for {wanted!r}" if wanted else ""),
                 RERECORD_HINT,
+                screen,
             )
         head = str(result.text).partition("\nscreen:\n")[0]
         if not _UNSETTLED_RESULT_RE.search(head):
             self.screen = _screen_in_result(result.text)
         if step.tool not in _LONG_TOOLS and '"still_changing":true' not in head:
             self.slowest = max(self.slowest, self.took)
+
+    def repaired(
+        self, index: int, error: _StepFailed, repair: Callable[[RepairRequest], Repair]
+    ) -> MacroStep:
+        """Ask for another element and point the step at it, or raise *error* again.
+
+        Only the element changes. The step then runs like any other: the element is looked
+        up on a new screen and the server's gate judges the tap.
+        """
+        if error.screen is None:
+            raise error
+        answer = repair(RepairRequest(self.recipe, index, str(error), error.screen, self.values))
+        entry = {"phase": "repair", "index": index, "reason": str(error), "note": answer.note}
+        self.audit.append(entry)
+        self.notes.append(f"repair of step {index}: {answer.note}")
+        if answer.anchor is None:
+            raise error
+        steps = list(self.recipe.macro.steps)
+        old = steps[index]
+        tool = old.tool if old.tool in _POINT_TOOLS else "android_tap_element"
+        kept = old.arguments if old.tool in _POINT_TOOLS else {}
+        steps[index] = replace(old, tool=tool, arguments={**kept, "x": answer.x, "y": answer.y})
+        self.recipe = replace(
+            self.recipe,
+            macro=replace(self.recipe.macro, steps=tuple(steps)),
+            anchors={**self.recipe.anchors, index: answer.anchor},
+        ).validate()
+        self.repaired_steps.append(index)
+        self.screen = None  # the answer took time; look again
+        return self.recipe.macro.plan(self.values)[index]
 
     def checks(self) -> Tuple[CheckOutcome, ...]:
         """The checks on the screen and, once all of them hold, on the stored settings."""
@@ -1389,6 +1463,7 @@ def run_recipe(
     allow_unverified: bool = False,
     read_screen: Optional[Callable[[Any], str]] = None,
     on_failure: str = "none",
+    repair: Optional[Callable[[RepairRequest], Repair]] = None,
 ) -> RecipeResult:
     """Replay *recipe* through ``client.call_tool`` with no model.
 
@@ -1402,8 +1477,15 @@ def run_recipe(
     when the run has failed. It leaves the screen, it does not undo finished
     steps. After a hazard or secure-screen stop nothing is pressed, because the
     screen is waiting for a person.
+
+    ``repair`` is asked at most once per step, and only when the element of the step is
+    missing or ambiguous on a fresh screen. It names another element there; the step, the
+    gate and the postconditions work as before. A recipe without postconditions is refused,
+    because nothing could tell a good repair from a bad one.
     """
     recipe.validate()
+    if repair is not None and recipe.unverified:
+        raise RecipeError("repair needs a recipe with a postcondition")
     if on_failure not in CLEANUP_ACTIONS:
         raise RecipeError(f"on_failure must be one of {', '.join(CLEANUP_ACTIONS)}")
     if recipe.unverified and not allow_unverified:
@@ -1440,6 +1522,10 @@ def run_recipe(
             tool_calls=replay.tool_calls,
             slowest_call_seconds=round(replay.slowest, 2),
             notes=tuple(replay.notes),
+            repaired_steps=tuple(replay.repaired_steps),
+            repaired_recipe=(
+                replay.recipe if success and replay.repaired_steps and not used_fallback else None
+            ),
         )
 
     index = 0
@@ -1450,7 +1536,12 @@ def run_recipe(
                 want_screen = index + 1 in recipe.anchors or (
                     index + 1 == len(planned) and recipe.verified and read_screen is None
                 )
-                replay.step(index, step, want_screen)
+                try:
+                    replay.step(index, step, want_screen)
+                except _StepFailed as error:
+                    if repair is None:
+                        raise
+                    replay.step(index, replay.repaired(index, error, repair), want_screen)
             index = -1
             checks = replay.checks()
             if all(outcome.passed for outcome in checks):
