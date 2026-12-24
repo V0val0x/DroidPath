@@ -1,0 +1,94 @@
+{
+ "kind": "recipe replay with repair by a local model",
+ "condition": "larger_font",
+ "model": null,
+ "started": "2026-12-25T00:01:11",
+ "droidpath_commit": "71d4ab2",
+ "device": "google/sdk_gphone64_arm64/emu64a:13/TE1A.240213.009/12342917:userdebug/dev-keys",
+ "repeats": 3,
+ "summary": {
+  "contact_add": {
+   "runs": 3,
+   "infra_faults": 0,
+   "passed": 0,
+   "wilson_low": 0.0,
+   "wilson_high": 0.562,
+   "goal_over_adb": 0,
+   "false_success": 0,
+   "stopped_by_gate": 0,
+   "repair_questions": 0,
+   "outcomes": {},
+   "median_repair_seconds": null,
+   "max_repair_seconds": null,
+   "median_run_seconds": 16.1
+  },
+  "all": {
+   "runs": 3,
+   "infra_faults": 0,
+   "passed": 0,
+   "wilson_low": 0.0,
+   "wilson_high": 0.562,
+   "goal_over_adb": 0,
+   "false_success": 0,
+   "stopped_by_gate": 0,
+   "repair_questions": 0,
+   "outcomes": {},
+   "median_repair_seconds": null,
+   "max_repair_seconds": null,
+   "median_run_seconds": 16.1
+  }
+ },
+ "runs": [
+  {
+   "task": "contact_add",
+   "run": 0,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 6,
+   "cause": "step 6: EditText 'Phone' is not on screen",
+   "seconds": 16.18,
+   "tool_calls": 13,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  },
+  {
+   "task": "contact_add",
+   "run": 1,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 6,
+   "cause": "step 6: EditText 'Phone' is not on screen",
+   "seconds": 16.06,
+   "tool_calls": 13,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  },
+  {
+   "task": "contact_add",
+   "run": 2,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 6,
+   "cause": "step 6: EditText 'Phone' is not on screen",
+   "seconds": 15.34,
+   "tool_calls": 13,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  }
+ ],
+ "before": {
+  "font_scale": "1.0",
+  "app_locales": {
+   "com.google.android.contacts": "Locales for com.google.android.contacts for user 0 are [en-US]"
+  }
+ }
+}

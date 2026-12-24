@@ -123,6 +123,11 @@ The keys are `wifi_on`, `bluetooth_on` and `airplane_mode_on`. A server without
 `android_get_setting` (every release so far) or without adb leaves this part out,
 and the run prints a note.
 
+`--repair-with qwen3:8b` is an experiment and off by default: when an element is
+missing, a small model on this computer proposes another one, and a run that passes is
+saved as `<name>.proposed.json` for review. It failed often in our test, and in one setup it saved
+wrong data. Read [the limits](../docs/recipe-repair.md) first.
+
 `run-recipe` also takes the macros above with `--allow-unverified`, because they
 have no check. `export-test` takes both kinds.
 
