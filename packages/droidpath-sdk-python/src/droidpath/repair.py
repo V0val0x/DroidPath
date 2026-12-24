@@ -22,6 +22,7 @@ from __future__ import annotations
 import http.client
 import ipaddress
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -145,11 +146,25 @@ def _kind(state: Optional[str], class_name: str) -> str:
     return "text field" if class_name.endswith("EditText") else "button or row"
 
 
-def _candidates(elements: Sequence[_Element], kind: str) -> List[_Candidate]:
-    """Elements that can take the step: same kind, enabled, and recognisable on their own."""
+def _filled(element: _Element, values: Mapping[str, Any]) -> bool:
+    """A text field that shows a value of this run. Android may have formatted it."""
+    shown = re.sub(r"\W", "", element.title).casefold()
+    typed = (re.sub(r"\W", "", str(value)).casefold() for value in values.values())
+    return any(text and (text == shown or (len(text) > 2 and text in shown)) for text in typed)
+
+
+def _candidates(
+    elements: Sequence[_Element], kind: str, values: Mapping[str, Any]
+) -> List[_Candidate]:
+    """Elements that can take the step: same kind, enabled, and recognisable on their own.
+
+    A field that this run has filled is left out: the next text would go into it, too.
+    """
     found = []
     for element in elements:
         if "disabled" in element.flags or _kind(element.state, element.class_name) != kind:
+            continue
+        if kind == "text field" and _filled(element, values):
             continue
         anchor = _anchor_at(element.x, element.y, elements)
         if anchor is None or "${" in anchor.label + anchor.row + anchor.page:
@@ -248,7 +263,7 @@ class ModelRepair:
         recorded = request.recipe.anchors.get(request.index)
         kind = _kind(recorded.state, recorded.class_name) if recorded else _kind(None, "")
         elements = _elements(request.screen)
-        choices = _candidates(elements, kind)
+        choices = _candidates(elements, kind, request.values)
         chosen, reply, began = None, None, time.monotonic()
         if not choices:
             outcome, note = "no_candidates", f"the screen has no {kind} to choose from"

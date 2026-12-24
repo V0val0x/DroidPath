@@ -392,3 +392,18 @@ def test_typed_values_do_not_end_up_in_the_proposal(model: FakeModel) -> None:
     result = run_recipe(phone, Recipe.from_dict(payload), {"who": "Ada Miller"}, repair=repair)
     assert result.success and result.repaired_recipe is not None
     assert result.repaired_recipe.anchors[1].label == "Anruf ${who}"
+
+
+def test_a_field_that_this_run_has_filled_cannot_be_chosen(model: FakeModel) -> None:
+    payload = recipe().to_dict()
+    payload["macro"]["parameters"] = [{"name": "first"}, {"name": "phone"}]
+    payload["anchors"][0] = {"step": 1, "class_name": "EditText", "label": "Phone"}
+    fields = ["Ada", "+1 555-010-0002", "Firma"]
+    lines = [f'540,{900 + 200 * n} EditText "{name}" [edit]' for n, name in enumerate(fields)]
+    model.replies = [{"id": None}]
+    values = {"first": "Ada", "phone": "+15550100002"}
+    repair = ModelRepair(LocalModel("tiny", model.url))
+    phone = Phone(home="\n".join(["app: com.set", *lines]))
+    run_recipe(phone, Recipe.from_dict(payload), values, repair=repair)
+    assert '1: "Firma"' in model.question() and repair.attempts[0]["choices"] == 1
+    assert 'text: "Ada"' in model.question()
