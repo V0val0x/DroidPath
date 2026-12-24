@@ -82,7 +82,9 @@ def write_fake_adb(tmp_path: Path) -> Path:
     script.write_text(FAKE_ADB_SOURCE, encoding="utf-8")
     if sys.platform == "win32":
         wrapper = tmp_path / "adb.cmd"
-        wrapper.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
+        # -S skips the site import and -E the PYTHON* variables: the server gives adb calls a few
+        # seconds, and a plain interpreter start on a busy hosted Windows runner can exceed that.
+        wrapper.write_text(f'@"{sys.executable}" -S -E "{script}" %*\r\n', encoding="utf-8")
         return wrapper
     executable = tmp_path / "adb"
     shutil.copyfile(script, executable)
