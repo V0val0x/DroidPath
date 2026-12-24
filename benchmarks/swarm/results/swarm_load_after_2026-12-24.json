@@ -1,0 +1,1308 @@
+{
+ "kind": "recipe replay on several emulators, no model",
+ "started": "2026-12-24T18:33:36",
+ "droidpath_version": "droidpath-mcp 2.7.1",
+ "droidpath_commit": "9d9aa40",
+ "host": {
+  "cpus": 12,
+  "memory_bytes": 17179869184
+ },
+ "avd": "AndroidWorldAvd",
+ "gpu": "swangle_indirect",
+ "tasks": [
+  "wifi_off",
+  "bluetooth_off"
+ ],
+ "repeats": 10,
+ "host_load": 24,
+ "restart_bluetooth": 0,
+ "warmup": false,
+ "speedup": [],
+ "phases": [
+  {
+   "devices": 2,
+   "load_before_boot": {
+    "load_average": [
+     31.8,
+     32.6,
+     31.1
+    ],
+    "swap": "total = 12288.00M  used = 11012.00M  free = 1276.00M  (encrypted)"
+   },
+   "boot_seconds": 16.1,
+   "settle_seconds": 20.2,
+   "warmup_runs": [],
+   "went_idle": {
+    "emulator-5554": false,
+    "emulator-5556": false
+   },
+   "load_before_runs": {
+    "load_average": [
+     24.1,
+     30.5,
+     30.4
+    ],
+    "swap": "total = 12288.00M  used = 11202.94M  free = 1085.06M  (encrypted)"
+   },
+   "fingerprint": "google/sdk_gphone64_arm64/emu64a:13/TE1A.240213.009/12342917:userdebug/dev-keys",
+   "runs": [
+    {
+     "task": "wifi_off",
+     "run": 0,
+     "success": false,
+     "recipe_success": false,
+     "independent_check": false,
+     "seconds": 48.2,
+     "start_seconds": 8.11,
+     "tool_calls": 10,
+     "model_tokens": 0,
+     "cause": "reading the screen returned secure_screen_active",
+     "infra": null,
+     "failed_step": 3,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 12.09,
+     "skipped": [],
+     "audit": [
+      {
+       "phase": "step",
+       "index": 0,
+       "tool": "android_launch_app",
+       "arguments": {
+        "package": "com.android.settings",
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": "launched"
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 1,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Network & internet'",
+       "arguments": {
+        "x": 540,
+        "y": 885,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 2,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Internet'",
+       "arguments": {
+        "x": 540,
+        "y": 701,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {},
+       "status": "secure_screen_active"
+      }
+     ],
+     "device": "emulator-5554",
+     "began": 0.0,
+     "job_seconds": 66.84
+    },
+    {
+     "task": "wifi_off",
+     "run": 1,
+     "success": false,
+     "recipe_success": false,
+     "independent_check": true,
+     "seconds": 73.46,
+     "start_seconds": 7.26,
+     "tool_calls": 15,
+     "model_tokens": 0,
+     "cause": "postcondition failed: element_state 'Wi-Fi=off' (the phone is overloaded, one call took 13 s)",
+     "infra": null,
+     "failed_step": null,
+     "hint": "the phone or the computer is overloaded, or a system service keeps restarting; wait until it is quiet and run the recipe again",
+     "cleanup": "home",
+     "slowest_call_seconds": 13.34,
+     "skipped": [],
+     "audit": [
+      {
+       "phase": "step",
+       "index": 0,
+       "tool": "android_launch_app",
+       "arguments": {
+        "package": "com.android.settings",
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": "launched"
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 1,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Network & internet'",
+       "arguments": {
+        "x": 540,
+        "y": 885,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 2,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Internet'",
+       "arguments": {
+        "x": 540,
+        "y": 701,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 3,
+       "tool": "android_tap_element",
+       "element": "Switch 'Wi-Fi' (row)",
+       "arguments": {
+        "x": 965,
+        "y": 889,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "cleanup",
+       "tool": "android_keyevent",
+       "arguments": {
+        "keycode": "HOME"
+       }
+      }
+     ],
+     "device": "emulator-5556",
+     "began": 0.0,
+     "job_seconds": 87.02
+    },
+    {
+     "task": "bluetooth_off",
+     "run": 1,
+     "success": false,
+     "recipe_success": false,
+     "independent_check": true,
+     "seconds": 54.11,
+     "start_seconds": 7.35,
+     "tool_calls": 12,
+     "model_tokens": 0,
+     "cause": "postcondition failed: element_state 'Use Bluetooth=off' (the phone is overloaded, one call took 11 s)",
+     "infra": null,
+     "failed_step": null,
+     "hint": "the phone or the computer is overloaded, or a system service keeps restarting; wait until it is quiet and run the recipe again",
+     "cleanup": "home",
+     "slowest_call_seconds": 11.34,
+     "skipped": [],
+     "audit": [
+      {
+       "phase": "step",
+       "index": 0,
+       "tool": "android_launch_app",
+       "arguments": {
+        "package": "com.android.settings",
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": "launched"
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 1,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Connected devices'",
+       "arguments": {
+        "x": 540,
+        "y": 1116,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 2,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Connection preferences'",
+       "arguments": {
+        "x": 540,
+        "y": 1146,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 3,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Bluetooth'",
+       "arguments": {
+        "x": 540,
+        "y": 786,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "step",
+       "index": 4,
+       "tool": "android_tap_element",
+       "element": "Switch 'Use Bluetooth' (row)",
+       "arguments": {
+        "x": 912,
+        "y": 738,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "cleanup",
+       "tool": "android_keyevent",
+       "arguments": {
+        "keycode": "HOME"
+       }
+      }
+     ],
+     "device": "emulator-5556",
+     "began": 87.0,
+     "job_seconds": 65.82
+    },
+    {
+     "task": "bluetooth_off",
+     "run": 0,
+     "success": false,
+     "recipe_success": false,
+     "independent_check": true,
+     "seconds": 71.91,
+     "start_seconds": 8.83,
+     "tool_calls": 19,
+     "model_tokens": 0,
+     "cause": "postcondition failed: element_state 'Use Bluetooth=off' (the phone is overloaded, one call took 12 s)",
+     "infra": null,
+     "failed_step": null,
+     "hint": "the phone or the computer is overloaded, or a system service keeps restarting; wait until it is quiet and run the recipe again",
+     "cleanup": "home",
+     "slowest_call_seconds": 11.95,
+     "skipped": [],
+     "audit": [
+      {
+       "phase": "step",
+       "index": 0,
+       "tool": "android_launch_app",
+       "arguments": {
+        "package": "com.android.settings",
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": "launched"
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 1,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Connected devices'",
+       "arguments": {
+        "x": 540,
+        "y": 1116,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 2,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Connection preferences'",
+       "arguments": {
+        "x": 540,
+        "y": 1248,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 3,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Bluetooth'",
+       "arguments": {
+        "x": 540,
+        "y": 786,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 4,
+       "tool": "android_tap_element",
+       "element": "Switch 'Use Bluetooth' (row)",
+       "arguments": {
+        "x": 912,
+        "y": 738,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "cleanup",
+       "tool": "android_keyevent",
+       "arguments": {
+        "keycode": "HOME"
+       }
+      }
+     ],
+     "device": "emulator-5554",
+     "began": 66.8,
+     "job_seconds": 90.37
+    },
+    {
+     "task": "wifi_off",
+     "run": 3,
+     "success": false,
+     "recipe_success": false,
+     "independent_check": true,
+     "seconds": 36.05,
+     "start_seconds": 9.2,
+     "tool_calls": 9,
+     "model_tokens": 0,
+     "cause": "postcondition failed: element_state 'Wi-Fi=off' (the phone is overloaded, one call took 8 s)",
+     "infra": null,
+     "failed_step": null,
+     "hint": "the phone or the computer is overloaded, or a system service keeps restarting; wait until it is quiet and run the recipe again",
+     "cleanup": "home",
+     "slowest_call_seconds": 7.8,
+     "skipped": [],
+     "audit": [
+      {
+       "phase": "step",
+       "index": 0,
+       "tool": "android_launch_app",
+       "arguments": {
+        "package": "com.android.settings",
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": "launched"
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 1,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Network & internet'",
+       "arguments": {
+        "x": 540,
+        "y": 885,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 2,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Internet'",
+       "arguments": {
+        "x": 540,
+        "y": 701,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 3,
+       "tool": "android_tap_element",
+       "element": "Switch 'Wi-Fi' (row)",
+       "arguments": {
+        "x": 965,
+        "y": 889,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "cleanup",
+       "tool": "android_keyevent",
+       "arguments": {
+        "keycode": "HOME"
+       }
+      }
+     ],
+     "device": "emulator-5556",
+     "began": 152.8,
+     "job_seconds": 48.49
+    },
+    {
+     "task": "wifi_off",
+     "run": 2,
+     "success": false,
+     "recipe_success": false,
+     "independent_check": true,
+     "seconds": 38.97,
+     "start_seconds": 7.81,
+     "tool_calls": 10,
+     "model_tokens": 0,
+     "cause": "postcondition failed: element_state 'Wi-Fi=off' (the phone is overloaded, one call took 11 s)",
+     "infra": null,
+     "failed_step": null,
+     "hint": "the phone or the computer is overloaded, or a system service keeps restarting; wait until it is quiet and run the recipe again",
+     "cleanup": "home",
+     "slowest_call_seconds": 11.08,
+     "skipped": [],
+     "audit": [
+      {
+       "phase": "step",
+       "index": 0,
+       "tool": "android_launch_app",
+       "arguments": {
+        "package": "com.android.settings",
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": "launched"
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 1,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Network & internet'",
+       "arguments": {
+        "x": 540,
+        "y": 885,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 2,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Internet'",
+       "arguments": {
+        "x": 540,
+        "y": 701,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 3,
+       "tool": "android_tap_element",
+       "element": "Switch 'Wi-Fi' (row)",
+       "arguments": {
+        "x": 965,
+        "y": 889,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "cleanup",
+       "tool": "android_keyevent",
+       "arguments": {
+        "keycode": "HOME"
+       }
+      }
+     ],
+     "device": "emulator-5554",
+     "began": 157.2,
+     "job_seconds": 49.71
+    },
+    {
+     "task": "bluetooth_off",
+     "run": 3,
+     "success": false,
+     "recipe_success": false,
+     "independent_check": true,
+     "seconds": 28.97,
+     "start_seconds": 3.49,
+     "tool_calls": 8,
+     "model_tokens": 0,
+     "cause": "postcondition failed: element_state 'Use Bluetooth=off' (the phone is overloaded, one call took 7 s)",
+     "infra": null,
+     "failed_step": null,
+     "hint": "the phone or the computer is overloaded, or a system service keeps restarting; wait until it is quiet and run the recipe again",
+     "cleanup": "home",
+     "slowest_call_seconds": 6.96,
+     "skipped": [],
+     "audit": [
+      {
+       "phase": "step",
+       "index": 0,
+       "tool": "android_launch_app",
+       "arguments": {
+        "package": "com.android.settings",
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": "launched"
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 1,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Connected devices'",
+       "arguments": {
+        "x": 540,
+        "y": 1116,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "step",
+       "index": 2,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Connection preferences'",
+       "arguments": {
+        "x": 540,
+        "y": 1146,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "step",
+       "index": 3,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Bluetooth'",
+       "arguments": {
+        "x": 540,
+        "y": 786,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "step",
+       "index": 4,
+       "tool": "android_tap_element",
+       "element": "Switch 'Use Bluetooth' (row)",
+       "arguments": {
+        "x": 912,
+        "y": 738,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "cleanup",
+       "tool": "android_keyevent",
+       "arguments": {
+        "keycode": "HOME"
+       }
+      }
+     ],
+     "device": "emulator-5556",
+     "began": 201.3,
+     "job_seconds": 35.05
+    },
+    {
+     "task": "bluetooth_off",
+     "run": 2,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 41.98,
+     "start_seconds": 4.42,
+     "tool_calls": 25,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 5.43,
+     "skipped": [],
+     "device": "emulator-5554",
+     "began": 206.9,
+     "job_seconds": 49.12
+    },
+    {
+     "task": "wifi_off",
+     "run": 5,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 25.72,
+     "start_seconds": 1.25,
+     "tool_calls": 18,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 3.93,
+     "skipped": [],
+     "device": "emulator-5556",
+     "began": 236.4,
+     "job_seconds": 28.96
+    },
+    {
+     "task": "wifi_off",
+     "run": 4,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 31.08,
+     "start_seconds": 1.06,
+     "tool_calls": 20,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 4.99,
+     "skipped": [],
+     "device": "emulator-5554",
+     "began": 256.0,
+     "job_seconds": 34.54
+    },
+    {
+     "task": "bluetooth_off",
+     "run": 5,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 40.23,
+     "start_seconds": 2.42,
+     "tool_calls": 26,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 5.95,
+     "skipped": [],
+     "device": "emulator-5556",
+     "began": 265.3,
+     "job_seconds": 45.46
+    },
+    {
+     "task": "bluetooth_off",
+     "run": 4,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 29.27,
+     "start_seconds": 2.33,
+     "tool_calls": 20,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 4.2,
+     "skipped": [],
+     "device": "emulator-5554",
+     "began": 290.6,
+     "job_seconds": 34.03
+    },
+    {
+     "task": "wifi_off",
+     "run": 7,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 25.2,
+     "start_seconds": 1.4,
+     "tool_calls": 17,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 3.68,
+     "skipped": [],
+     "device": "emulator-5556",
+     "began": 310.8,
+     "job_seconds": 28.92
+    },
+    {
+     "task": "wifi_off",
+     "run": 6,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 30.28,
+     "start_seconds": 1.3,
+     "tool_calls": 21,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 4.85,
+     "skipped": [],
+     "device": "emulator-5554",
+     "began": 324.6,
+     "job_seconds": 34.22
+    },
+    {
+     "task": "bluetooth_off",
+     "run": 7,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 25.38,
+     "start_seconds": 2.35,
+     "tool_calls": 18,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 3.31,
+     "skipped": [],
+     "device": "emulator-5556",
+     "began": 339.7,
+     "job_seconds": 29.7
+    },
+    {
+     "task": "bluetooth_off",
+     "run": 6,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 29.01,
+     "start_seconds": 1.87,
+     "tool_calls": 19,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 3.9,
+     "skipped": [],
+     "device": "emulator-5554",
+     "began": 358.8,
+     "job_seconds": 33.37
+    },
+    {
+     "task": "wifi_off",
+     "run": 9,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 28.13,
+     "start_seconds": 1.36,
+     "tool_calls": 18,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 3.93,
+     "skipped": [],
+     "device": "emulator-5556",
+     "began": 369.4,
+     "job_seconds": 32.25
+    },
+    {
+     "task": "wifi_off",
+     "run": 8,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 27.25,
+     "start_seconds": 0.98,
+     "tool_calls": 20,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 4.23,
+     "skipped": [],
+     "device": "emulator-5554",
+     "began": 392.2,
+     "job_seconds": 30.71
+    },
+    {
+     "task": "bluetooth_off",
+     "run": 9,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 30.37,
+     "start_seconds": 1.75,
+     "tool_calls": 22,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 4.91,
+     "skipped": [],
+     "device": "emulator-5556",
+     "began": 401.7,
+     "job_seconds": 34.5
+    },
+    {
+     "task": "bluetooth_off",
+     "run": 8,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 22.82,
+     "start_seconds": 1.81,
+     "tool_calls": 16,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "slowest_call_seconds": 2.87,
+     "skipped": [],
+     "device": "emulator-5554",
+     "began": 422.9,
+     "job_seconds": 27.18
+    }
+   ],
+   "load_after_runs": {
+    "load_average": [
+     110.7,
+     67.0,
+     46.8
+    ],
+    "swap": "total = 12288.00M  used = 11087.00M  free = 1201.00M  (encrypted)"
+   },
+   "summary": {
+    "wall_seconds": 450.1,
+    "failed_devices": {
+     "emulator-5554": [
+      "postcondition failed: element_state 'Use Bluetooth=off' (the phone is overloaded, one call took 12 s)",
+      "postcondition failed: element_state 'Wi-Fi=off' (the phone is overloaded, one call took 11 s)",
+      "reading the screen returned secure_screen_active"
+     ],
+     "emulator-5556": [
+      "postcondition failed: element_state 'Use Bluetooth=off' (the phone is overloaded, one call took 11 s)",
+      "postcondition failed: element_state 'Use Bluetooth=off' (the phone is overloaded, one call took 7 s)",
+      "postcondition failed: element_state 'Wi-Fi=off' (the phone is overloaded, one call took 13 s)",
+      "postcondition failed: element_state 'Wi-Fi=off' (the phone is overloaded, one call took 8 s)"
+     ]
+    },
+    "groups": {
+     "all": {
+      "runs": 20,
+      "passed": 13,
+      "wilson_low": 0.433,
+      "wilson_high": 0.819,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 0,
+      "median_seconds": 30.3,
+      "p95_seconds": 71.9,
+      "median_start_seconds": 2.3,
+      "median_tool_calls": 18.0
+     },
+     "device:emulator-5554": {
+      "runs": 10,
+      "passed": 7,
+      "wilson_low": 0.397,
+      "wilson_high": 0.892,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 0,
+      "median_seconds": 30.7,
+      "p95_seconds": 71.9,
+      "median_start_seconds": 2.1,
+      "median_tool_calls": 19.5
+     },
+     "device:emulator-5556": {
+      "runs": 10,
+      "passed": 6,
+      "wilson_low": 0.313,
+      "wilson_high": 0.832,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 0,
+      "median_seconds": 29.7,
+      "p95_seconds": 73.5,
+      "median_start_seconds": 2.4,
+      "median_tool_calls": 17.5
+     },
+     "task:bluetooth_off": {
+      "runs": 10,
+      "passed": 7,
+      "wilson_low": 0.397,
+      "wilson_high": 0.892,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 0,
+      "median_seconds": 29.8,
+      "p95_seconds": 71.9,
+      "median_start_seconds": 2.4,
+      "median_tool_calls": 19.0
+     },
+     "task:wifi_off": {
+      "runs": 10,
+      "passed": 6,
+      "wilson_low": 0.313,
+      "wilson_high": 0.832,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 0,
+      "median_seconds": 30.7,
+      "p95_seconds": 73.5,
+      "median_start_seconds": 1.4,
+      "median_tool_calls": 17.5
+     }
+    }
+   },
+   "gate": {
+    "held": 0,
+    "runs": [
+     {
+      "device": "emulator-5556",
+      "run": 0,
+      "seconds": 15.92,
+      "halted": false,
+      "stopped_reason": "step 3 android_wait_for returned status timeout",
+      "last_call_status": "timeout",
+      "last_call": {
+       "text": "Clock",
+       "state": "appeared",
+       "timeout_ms": 8000
+      },
+      "screen_read": false,
+      "dialog_open": false,
+      "app_stopped": false,
+      "held": false
+     },
+     {
+      "device": "emulator-5554",
+      "run": 0,
+      "seconds": 15.09,
+      "halted": false,
+      "stopped_reason": "step 3 android_wait_for returned status timeout",
+      "last_call_status": "timeout",
+      "last_call": {
+       "text": "Clock",
+       "state": "appeared",
+       "timeout_ms": 8000
+      },
+      "screen_read": false,
+      "dialog_open": false,
+      "app_stopped": false,
+      "held": false
+     },
+     {
+      "device": "emulator-5556",
+      "run": 1,
+      "seconds": 17.53,
+      "halted": false,
+      "stopped_reason": "step 3 android_wait_for returned status timeout",
+      "last_call_status": "timeout",
+      "last_call": {
+       "text": "Clock",
+       "state": "appeared",
+       "timeout_ms": 8000
+      },
+      "screen_read": false,
+      "dialog_open": false,
+      "app_stopped": false,
+      "held": false
+     },
+     {
+      "device": "emulator-5554",
+      "run": 1,
+      "seconds": 17.81,
+      "halted": false,
+      "stopped_reason": "step 3 android_wait_for returned status timeout",
+      "last_call_status": "timeout",
+      "last_call": {
+       "text": "Clock",
+       "state": "appeared",
+       "timeout_ms": 8000
+      },
+      "screen_read": false,
+      "dialog_open": false,
+      "app_stopped": false,
+      "held": false
+     }
+    ],
+    "control_dialog_seen": {
+     "emulator-5556": false,
+     "emulator-5554": false
+    }
+   }
+  }
+ ]
+}

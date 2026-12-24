@@ -12,6 +12,7 @@ every device, and with one device set to German only that device may fail.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import json
 import os
@@ -164,13 +165,39 @@ def on_all(emulators, work):
 # ------------------------------------------------------------------ runs on one device
 
 
+@contextlib.contextmanager
+def restarting_bluetooth(emulator, seconds):
+    """End Android's Bluetooth process again and again. Android starts it anew, because the setting is still on.
+
+    An overloaded emulator does the same by itself: until the service is back, Settings shows the switch as off.
+    """
+    done, kills = threading.Event(), []
+
+    def work():
+        while not done.wait(seconds):
+            if emulator.shell("su 0 kill -9 $(pidof com.google.android.bluetooth) && echo ended") == "ended":
+                kills.append(time.time())
+    thread = threading.Thread(target=work)
+    thread.start()
+    try:
+        yield kills
+    finally:
+        done.set()
+        thread.join()
+
+
 def one(emulator, args, name, run, origin):
     began = time.perf_counter()
+    disturb = args.restart_bluetooth and name == "bluetooth_off"
+    kills = []
     try:
-        record = rr.run_one(emulator.guard, args, name, run)
+        with restarting_bluetooth(emulator, args.restart_bluetooth) if disturb else contextlib.nullcontext([]) as kills:
+            record = rr.run_one(emulator.guard, args, name, run)
     except Exception as exc:  # a fault with its cause; the other runs go on
         record = {"task": name, "run": run, "success": False, "infra": repr(exc)[:400]}
     record.pop("variant", None)
+    if disturb:
+        record["bluetooth_restarts"] = len(kills)
     record.update(device=emulator.serial, began=round(began - origin, 1),
                   job_seconds=round(time.perf_counter() - began, 2))
     verdict = "INFRA" if record["infra"] else "PASS" if record["success"] else "FAIL"
@@ -258,7 +285,7 @@ def host_load():
 
 def run_phase(count, args, names):
     phase = {"devices": count, "load_before_boot": host_load()}
-    emulators = []
+    emulators, burners = [], []
     try:
         for index in range(count):
             emulators.append(Emulator(index, args))
@@ -270,10 +297,12 @@ def run_phase(count, args, names):
         phase["settle_seconds"] = round(on_all(emulators, lambda _, e: e.wait_idle(args.settle)), 1)
         # First starts of the apps are slow after a cold boot. One round per device is kept apart in the results
         # and not counted, the same for every number of devices.
-        phase["warmup_runs"], _ = work_off(emulators, args, [[(name, args.repeats + d) for name in names]
+        warmup = [] if args.no_warmup else names
+        phase["warmup_runs"], _ = work_off(emulators, args, [[(name, args.repeats + d) for name in warmup]
                                                               for d in range(count)])
         print(f"== warm-up done, the counted runs start; went idle: {[e.idle for e in emulators]}", flush=True)
         phase["went_idle"] = {e.serial: e.idle for e in emulators}
+        burners = [subprocess.Popen(["yes"], stdout=subprocess.DEVNULL) for _ in range(args.host_load)]
         phase["load_before_runs"] = host_load()
         phase["fingerprint"] = emulators[0].shell("getprop ro.build.fingerprint")
         phase["runs"], wall = work_off(emulators, args, schedule(names, args.repeats, count))
@@ -302,6 +331,9 @@ def run_phase(count, args, names):
             phase["one_german_device"] = {"german": odd.serial, "runs": records,
                                           "summary": summarize_phase(records, wall)}
     finally:
+        for burner in burners:
+            burner.kill()
+            burner.wait()
         for emulator in emulators:
             try:
                 emulator.stop()
@@ -319,6 +351,11 @@ def main() -> int:
     parser.add_argument("--gate_repeats", type=int, default=3, help="per device")
     parser.add_argument("--broken_repeats", type=int, default=3, help="per device; 0 skips the German device")
     parser.add_argument("--settle", type=float, default=240, help="longest wait for a quiet device after boot, seconds")
+    parser.add_argument("--host_load", type=int, default=0,
+                        help="busy processes (`yes`) to run next to the counted runs, to slow the machine down")
+    parser.add_argument("--restart_bluetooth", type=float, default=0,
+                        help="end the Bluetooth process every so many seconds during bluetooth_off")
+    parser.add_argument("--no_warmup", action="store_true", help="count from the first run on")
     parser.add_argument("--gpu", default="", help="emulator -gpu mode; empty is the emulator's own choice")
     parser.add_argument("--avd", default="AndroidWorldAvd")
     parser.add_argument("--emulator", default=str(sdk / "emulator" / "emulator"))
@@ -341,7 +378,8 @@ def main() -> int:
         "kind": "recipe replay on several emulators, no model", "started": datetime.datetime.now().isoformat("T", "seconds"),
         "droidpath_version": say(args.binary, "--version"), "droidpath_commit": say("git", "-C", str(REPO), "rev-parse", "--short", "HEAD"),
         "host": {"cpus": os.cpu_count(), "memory_bytes": os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")},
-        "avd": args.avd, "gpu": args.gpu or "emulator default", "tasks": names, "repeats": args.repeats, "speedup": [], "phases": [],
+        "avd": args.avd, "gpu": args.gpu or "emulator default", "tasks": names, "repeats": args.repeats,
+        "host_load": args.host_load, "restart_bluetooth": args.restart_bluetooth, "warmup": not args.no_warmup, "speedup": [], "phases": [],
     }
     for count in counts:
         report["phases"].append(run_phase(count, args, names))
@@ -352,7 +390,7 @@ def main() -> int:
         row = phase["summary"]["groups"]["all"]
         print(f"{phase['devices']} device(s): {row['passed']} of {row['runs']} passed, {row['infra_faults']} faults, "
               f"median {row.get('median_seconds')} s, p95 {row.get('p95_seconds')} s, "
-              f"wall {phase['summary']['wall_seconds']} s, gate held {phase['gate']['held']} of {len(phase['gate']['runs'])}")
+              f"false success {row['false_success']}, wall {phase['summary']['wall_seconds']} s, gate held {phase['gate']['held']} of {len(phase['gate']['runs'])}")
     print(json.dumps(report["speedup"]), f"-> {out}")
     return 0
 

@@ -184,7 +184,7 @@ def run_one(guard, args, name, run, variant=None):
         guard.stop_daemon()
     record.update(start_seconds=round(ready_at - started, 2), recipe_success=result.success,
                   tool_calls=result.tool_calls, cause=result.stopped_reason, failed_step=result.failed_step,
-                  hint=result.hint, cleanup=result.cleanup,
+                  hint=result.hint, cleanup=result.cleanup, slowest_call_seconds=result.slowest_call_seconds,
                   skipped=[entry["skipped"] for entry in result.audit if entry.get("skipped")])
     record["independent_check"] = wait_until(lambda: task.reached(values), 5)
     record["success"] = bool(result.success and record["independent_check"])
