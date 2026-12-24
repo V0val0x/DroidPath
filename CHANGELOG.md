@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-24
+
 ### Changed
 - **Benchmark agent loop (AndroidWorld harness):** each step shows "Step k of N" with a warning for the last three, the last step hands the state to the checker (`forced_finish` in the trace), one `task_complete` per episode is sent back if it came in the same turn as an unobserved change, and the prompt explains that a blocked step cannot be confirmed in benchmark mode: such an episode ends as `needs_confirmation`, is counted separately and is still a failure. A tap whose target moved earlier in the same turn is not sent. The safety gate defaults are unchanged. Not yet measured with a model.
 
