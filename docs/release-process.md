@@ -22,7 +22,7 @@ scripts/release.sh bump <version>
 - `packages/droidpath-sdk-python/src/droidpath/__init__.py`
 - `packages/droidpath-sdk-python/src/droidpath_computer_use/__init__.py`
 
-## 2. Rebuild the bundled daemon (only if `android-daemon/` changed)
+## 2. Rebuild the bundled daemon (always, after the bump: the jar carries the version)
 
 ```bash
 ./android-daemon/scripts/build-dex.sh

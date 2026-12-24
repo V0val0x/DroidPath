@@ -75,7 +75,13 @@ case "$cmd" in
 
   verify)
     cargo test -p droidpath-core --test version_consistency_tests
-    echo "Version locations are in sync; CHANGELOG entry present."
+    # The jar bundled in the npm package must carry the release version: the server refuses to
+    # deploy a daemon whose version differs. (2.7.0 shipped a 2.6.0 jar because it was built before the bump.)
+    current="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+    jar="packages/droidpath-cli/assets/android-daemon.jar"
+    unzip -p "$jar" classes.dex | python3 -c 'import sys; v = sys.argv[1].encode(); sys.exit(0 if bytes([len(v)]) + v + b"\0" in sys.stdin.buffer.read() else 1)' "$current" \
+      || die "$jar does not carry version $current; run android-daemon/scripts/build-dex.sh and npm --prefix packages/droidpath-cli run sync-daemon"
+    echo "Version locations are in sync; CHANGELOG entry present; bundled daemon jar is $current."
     ;;
 
   tag)

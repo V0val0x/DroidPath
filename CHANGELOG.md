@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **Bundled daemon jar:** the npm package 2.7.0 shipped the 2.6.0 daemon jar (it was built before the version bump), and the server refuses to deploy a daemon of another version. The jar is rebuilt, and `scripts/release.sh verify` now fails when the bundled jar does not carry the release version. The jar attached to the GitHub release 2.7.0 was correct.
+- **Windows:** `droidpath-mcp` ran its main future on the 1 MiB main thread and overflowed the stack on `android_navigate_to_node` without a route; it now runs on a thread with a larger stack.
+
 ## [2.7.0] - 2026-12-24
 
 ### Changed
