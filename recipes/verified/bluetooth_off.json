@@ -101,6 +101,10 @@
   "postconditions": [
     {
       "kind": "element_state",
+      "setting": {
+        "expected": "off",
+        "key": "bluetooth_on"
+      },
       "value": "Use Bluetooth=off"
     },
     {

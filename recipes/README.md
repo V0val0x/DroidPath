@@ -86,8 +86,8 @@ the first step that does not fit.
 
 | File | Goal | Check at the end |
 |---|---|---|
-| `verified/wifi_off.json` | Turn Wi-Fi off | The Wi-Fi switch is off |
-| `verified/bluetooth_off.json` | Turn Bluetooth off | The Bluetooth switch is off |
+| `verified/wifi_off.json` | Turn Wi-Fi off | The Wi-Fi switch and the stored setting are off |
+| `verified/bluetooth_off.json` | Turn Bluetooth off | The Bluetooth switch and the stored setting are off |
 | `verified/brightness_min.json` | Set the brightness to the minimum | The Display page shows 0% |
 | `verified/timer_16m35s.json` | Enter a timer without starting it | The timer shows 00h 16m 35s |
 | `verified/stopwatch_start.json` | Start the stopwatch | Pause and Reset are on screen |
@@ -111,6 +111,17 @@ On a failure the command names the step and suggests recording the task again.
 `--on-failure back` or `home` presses that key once; it does not undo steps that
 are already done. A gated action or a protected screen always stops the recipe,
 and nothing is confirmed or pressed after that.
+
+A check on a switch can name the stored setting behind it, because the screen can
+show "off" for a while when Android restarts the service. Both must hold:
+
+```json
+{"kind": "element_state", "value": "Wi-Fi=off", "setting": {"key": "wifi_on", "expected": "off"}}
+```
+
+The keys are `wifi_on`, `bluetooth_on` and `airplane_mode_on`. A server without
+`android_get_setting` (every release so far) or without adb leaves this part out,
+and the run prints a note.
 
 `run-recipe` also takes the macros above with `--allow-unverified`, because they
 have no check. `export-test` takes both kinds.

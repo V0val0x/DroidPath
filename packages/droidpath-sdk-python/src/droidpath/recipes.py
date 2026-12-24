@@ -23,7 +23,9 @@ element on the live screen and taps where it is now, or stops when it is gone.
 Nothing is concluded from one look. A screen that the server marks as old or still
 moving is read again, the checks at the end must hold on two reads in a row, and a
 switch that is "already off" is watched for a while before its tap is left out. On an
-overloaded phone a switch proves nothing, and the run stops and says so.
+overloaded phone a switch proves nothing, and the run stops and says so. A check on a
+switch can also name the stored setting behind it (:class:`SettingCheck`), which is read
+in addition to the screen.
 
 A recipe lowers the cost of repeats, not the first-run success rate. Measured on
 a stock emulator only: see ``docs/recipes-benchmark.md``.
@@ -71,6 +73,7 @@ READ_TOOLS = frozenset(
     {
         "android_get_ui_tree",
         "android_get_screen_info",
+        "android_get_setting",
         "android_graph_stats",
         "android_list_devices",
     }
@@ -81,6 +84,9 @@ HAZARD_STATUSES = frozenset({"requires_confirmation", "secure_screen_active"})
 FAILURE_STATUSES = STOP_STATUSES - HAZARD_STATUSES
 
 CHECK_KINDS = ("label_present", "label_absent", "text_contains", "package", "element_state")
+#: Stored settings a switch check can name. ``android_get_setting`` reads no others but the
+#: screen brightness, which is not on or off.
+SWITCH_SETTINGS = ("bluetooth_on", "wifi_on", "airplane_mode_on")
 #: What to press after a failed replay: nothing, one BACK, or HOME.
 CLEANUP_ACTIONS = ("none", "back", "home")
 RERECORD_HINT = (
@@ -134,14 +140,47 @@ class RecipeError(DroidPathError):
 
 
 @dataclass(frozen=True)
+class SettingCheck:
+    """The stored setting behind a switch, read with ``android_get_setting``.
+
+    The switch shows what is running now, the setting what Android was told to keep.
+    """
+
+    key: str
+    expected: str
+
+    def validate(self) -> None:
+        if self.key not in SWITCH_SETTINGS:
+            raise RecipeError(f"setting key must be one of {', '.join(SWITCH_SETTINGS)}")
+        if self.expected not in ("on", "off"):
+            raise RecipeError("setting 'expected' must be 'on' or 'off'")
+
+    def to_dict(self) -> Dict[str, str]:
+        return {"key": self.key, "expected": self.expected}
+
+    @classmethod
+    def from_dict(cls, payload: Any) -> SettingCheck:
+        if not isinstance(payload, Mapping):
+            raise RecipeError("postcondition 'setting' must be an object")
+        key, expected = payload.get("key"), payload.get("expected")
+        if not isinstance(key, str) or not isinstance(expected, str):
+            raise RecipeError("setting needs string 'key' and 'expected'")
+        check = cls(key=key, expected=expected)
+        check.validate()
+        return check
+
+
+@dataclass(frozen=True)
 class Postcondition:
     """One declarative check on the final screen text.
 
     ``value`` may contain ``${name}`` placeholders filled from the run values.
+    ``setting`` adds a second check to ``element_state``; both must hold.
     """
 
     kind: str
     value: str
+    setting: Optional[SettingCheck] = None
 
     def validate(self) -> None:
         if self.kind not in CHECK_KINDS:
@@ -150,16 +189,28 @@ class Postcondition:
             raise RecipeError("postcondition value must be a non-empty string")
         if self.kind == "element_state" and not re.search(r".=(on|off)$", self.value):
             raise RecipeError("element_state value must look like 'Wi-Fi=on' or 'Wi-Fi=off'")
+        if self.setting is not None:
+            if self.kind != "element_state":
+                raise RecipeError("only an element_state postcondition takes a 'setting'")
+            self.setting.validate()
 
-    def to_dict(self) -> Dict[str, str]:
-        return {"kind": self.kind, "value": self.value}
+    def to_dict(self) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {"kind": self.kind, "value": self.value}
+        if self.setting is not None:
+            payload["setting"] = self.setting.to_dict()
+        return payload
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> Postcondition:
         kind, value = payload.get("kind"), payload.get("value")
         if not isinstance(kind, str) or not isinstance(value, str):
             raise RecipeError("postcondition needs string 'kind' and 'value'")
-        check = cls(kind=kind, value=value)
+        setting = payload.get("setting")
+        check = cls(
+            kind=kind,
+            value=value,
+            setting=None if setting is None else SettingCheck.from_dict(setting),
+        )
         check.validate()
         return check
 
@@ -963,6 +1014,7 @@ class RecipeResult:
     cleanup: Optional[str] = None  # "back" or "home" when that key was pressed after a failure
     tool_calls: int = 0
     slowest_call_seconds: float = 0.0
+    notes: Tuple[str, ...] = ()  # checks that were left out, and why
 
 
 def _audit_arguments(tool: str, arguments: Mapping[str, Any]) -> Dict[str, Any]:
@@ -1002,6 +1054,7 @@ class _Replay:
         self.slowest = 0.0  # seconds of the slowest call so far that did not wait on purpose
         self.doubt = ""  # why a check that looked right was not accepted
         self.stale = False  # the last look returned an old screen
+        self.notes: List[str] = []
 
     def timed(self, call: Callable[[], Any]) -> Any:
         began = _now()
@@ -1181,6 +1234,69 @@ class _Replay:
             self.slowest = max(self.slowest, self.took)
 
     def checks(self) -> Tuple[CheckOutcome, ...]:
+        """The checks on the screen and, once all of them hold, on the stored settings."""
+        outcomes = self.screen_checks()
+        if not all(outcome.passed for outcome in outcomes):
+            return outcomes
+        judged = []
+        for outcome in outcomes:
+            setting = outcome.check.setting
+            doubt = self.setting_doubt(setting) if setting is not None else ""
+            self.doubt = self.doubt or doubt
+            judged.append(replace(outcome, passed=not doubt))
+        return tuple(judged)
+
+    def setting_doubt(self, wanted: SettingCheck) -> str:
+        """Why the stored setting contradicts the screen, or an empty text.
+
+        A server or a phone that cannot tell leaves the screen checks as they are, with a
+        note. A read that fails is not taken for a yes.
+        """
+        doubt = ""
+        for attempt in range(_ATTEMPTS):
+            if attempt:
+                time.sleep(_RETRY_SECONDS)
+            arguments = {"key": wanted.key}
+            entry: Dict[str, Any] = {
+                "phase": "check_setting",
+                "tool": "android_get_setting",
+                "arguments": arguments,
+            }
+            self.audit.append(entry)
+            self.tool_calls += 1
+            try:
+                result = self.client.call_tool("android_get_setting", arguments)
+            except DroidPathError as error:
+                entry["error"] = str(error)
+                doubt = f"the stored setting {wanted.key} could not be read"
+                continue
+            entry["is_error"], entry["status"] = result.is_error, result.status
+            if result.status in HAZARD_STATUSES:
+                raise _Halt(f"reading a setting returned {result.status}")
+            text, data = str(result.text), result.data
+            missing = ""
+            if result.is_error and text.startswith("Unknown tool"):
+                missing = "this server is older and has no android_get_setting"
+            elif result.is_error and "needs a local adb connection" in text:
+                missing = "the server has no adb connection (relay mode)"
+            elif result.is_error or not isinstance(data, dict) or data.get("key") != wanted.key:
+                doubt = f"the stored setting {wanted.key} could not be read"
+                continue
+            elif data.get("value") is None:
+                missing = "the phone does not store it"
+            if missing:
+                entry["skipped"] = missing
+                note = f"stored setting {wanted.key} not checked: {missing}"
+                if note not in self.notes:
+                    self.notes.append(note)
+                return ""
+            entry["value"] = data["value"]
+            if data.get("on") is (wanted.expected == "on"):
+                return ""
+            doubt = f"the stored setting {wanted.key} is {data['value']}, not {wanted.expected}"
+        return doubt
+
+    def screen_checks(self) -> Tuple[CheckOutcome, ...]:
         """Evaluate the postconditions, giving a slow screen time to catch up.
 
         They pass when all of them hold on two fresh reads in a row. At least the second is
@@ -1323,6 +1439,7 @@ def run_recipe(
             cleanup=cleanup,
             tool_calls=replay.tool_calls,
             slowest_call_seconds=round(replay.slowest, 2),
+            notes=tuple(replay.notes),
         )
 
     index = 0

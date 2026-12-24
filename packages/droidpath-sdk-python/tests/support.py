@@ -56,6 +56,9 @@ if rest[0] == "shell":
         }
         print(values.get(prop, ""))
         raise SystemExit(0)
+    if shell[:2] == ["settings", "get"]:
+        print({"bluetooth_on": "0", "wifi_on": "1"}.get(shell[3], "null"))
+        raise SystemExit(0)
     if shell[:1] == ["pidof"]:
         print("4242")
         raise SystemExit(0)

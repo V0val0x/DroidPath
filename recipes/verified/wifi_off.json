@@ -85,6 +85,10 @@
   "postconditions": [
     {
       "kind": "element_state",
+      "setting": {
+        "expected": "off",
+        "key": "wifi_on"
+      },
       "value": "Wi-Fi=off"
     },
     {

@@ -24,10 +24,10 @@ TRACES = HERE / "traces"
 OUT = REPO / "recipes" / "verified"
 
 # episode: file in the pilot run. drop: a slip and its repair, taken out by hand. checks: added by hand because
-# the derived ones would not notice a wrong value.
+# the derived ones would not notice a wrong value. setting: the stored setting that has to be off, next to the switch.
 SOURCES = {
-    "wifi_off": {"episode": 49, "goal": "Turn Wi-Fi off"},
-    "bluetooth_off": {"episode": 37, "goal": "Turn Bluetooth off"},
+    "wifi_off": {"episode": 49, "goal": "Turn Wi-Fi off", "setting": "wifi_on"},
+    "bluetooth_off": {"episode": 37, "goal": "Turn Bluetooth off", "setting": "bluetooth_on"},
     "brightness_min": {"episode": 46, "goal": "Set the brightness to the minimum",
                        "checks": [text_contains("Brightness level | 0%")]},
     "timer_16m35s": {"episode": 10, "goal": "Enter a timer of 16 minutes 35 seconds without starting it",
@@ -69,6 +69,8 @@ def build(name: str) -> Recipe:
     recipe.metadata["trace_origin"] = "model run, see docs/recipes-benchmark.md"
     # A fixed id and date keep the output identical from run to run.
     payload = recipe.to_dict()
+    if "setting" in source:
+        payload["postconditions"][0]["setting"] = {"key": source["setting"], "expected": "off"}
     payload["macro"].update(id=f"recipe-verified-{name}", created_at="2026-12-23T00:00:00+00:00")
     return Recipe.from_dict(payload)
 

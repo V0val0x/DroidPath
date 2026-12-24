@@ -46,6 +46,7 @@ KNOWN_TOOLS: Tuple[str, ...] = (
     "android_long_press",
     "android_open_url",
     "android_get_screen_info",
+    "android_get_setting",
 )
 
 #: Statuses that mean the step did not achieve its goal and a macro must stop.

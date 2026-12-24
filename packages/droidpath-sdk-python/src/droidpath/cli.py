@@ -312,6 +312,8 @@ def _print_recipe(path: Path, recipe: Recipe) -> None:
     print(f"wrote {path}: {len(recipe.macro.steps)} steps")
     for check in recipe.postconditions:
         print(f"  check {check.kind}: {check.value}")
+        if check.setting:
+            print(f"    and stored setting {check.setting.key}: {check.setting.expected}")
 
 
 def _run(options: argparse.Namespace) -> int:
@@ -344,6 +346,7 @@ def _run(options: argparse.Namespace) -> int:
             "steps_run": result.steps_run,
             "tool_calls": result.tool_calls,
             "checks": [{**o.check.to_dict(), "passed": o.passed} for o in result.checks],
+            "notes": list(result.notes),
             "audit": list(result.audit),
         }
         print(json.dumps(payload, indent=2, ensure_ascii=False))
@@ -354,6 +357,9 @@ def _run(options: argparse.Namespace) -> int:
         print(f"{'stopped' if result.halted else 'failed'}: {result.stopped_reason}")
         if result.hint:
             print(f"hint: {result.hint}")
+    if not options.json:
+        for note in result.notes:
+            print(f"note: {note}")
     if result.halted:
         return EXIT_NEEDS_PERSON
     return 0 if result.success else 1

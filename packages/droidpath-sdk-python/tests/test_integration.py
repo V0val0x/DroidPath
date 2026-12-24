@@ -8,7 +8,7 @@ from typing import Dict
 
 import pytest
 
-from droidpath import DroidPathClient
+from droidpath import DroidPathClient, DroidPathToolError
 
 from .mock_daemon import MockAndroidDaemon
 
@@ -17,7 +17,7 @@ pytestmark = pytest.mark.integration
 
 def test_tools_list_matches_the_documented_surface(integration_client: DroidPathClient) -> None:
     tools = integration_client.list_tools()
-    assert len(tools) == 15
+    assert len(tools) == 16
     for tool in tools:
         assert tool.description
         assert tool.input_schema["type"] == "object"
@@ -130,6 +130,22 @@ def test_concurrent_calls_share_one_process(integration_client: DroidPathClient)
         results = [future.result(timeout=30) for future in futures]
     assert all(not result.is_error for result in results)
     assert all(isinstance(result.data, dict) for result in results)
+
+
+def test_get_setting_reads_through_adb_and_keeps_to_its_list(
+    integration_client: DroidPathClient, fake_adb: Dict[str, str]
+) -> None:
+    assert integration_client.get_setting("wifi_on").on is True
+    bluetooth = integration_client.get_setting("bluetooth_on", device_serial="mock1234")
+    assert (bluetooth.value, bluetooth.on, bluetooth.device) == ("0", False, "mock1234")
+    unset = integration_client.get_setting("airplane_mode_on")
+    assert unset.value is None and unset.on is None
+    for key in ("android_id", "wifi_on; settings put global wifi_on 0"):
+        with pytest.raises(DroidPathToolError, match="must be one of"):
+            integration_client.get_setting(key)
+    calls = Path(fake_adb["FAKE_ADB_LOG"]).read_text(encoding="utf-8")
+    assert "settings get global wifi_on" in calls
+    assert "settings put" not in calls and "android_id" not in calls
 
 
 def test_unknown_tool_is_reported_as_tool_error(integration_client: DroidPathClient) -> None:

@@ -26,7 +26,7 @@ from .errors import (
     DroidPathTimeout,
     DroidPathToolError,
 )
-from .models import ServerInfo, ToolInfo, ToolResult
+from .models import ServerInfo, StoredSetting, ToolInfo, ToolResult
 
 _MAX_RPC_LINE_BYTES = 16 * 1024 * 1024
 _DEFAULT_TIMEOUT_SECONDS = 120.0
@@ -91,7 +91,7 @@ def _timing_arguments(natural_timing: bool, timing_seed: Optional[int]) -> Dict[
 
 
 class DroidPathClient:
-    """Manage a ``droidpath-mcp --stdio`` process and call its fifteen MCP tools.
+    """Manage a ``droidpath-mcp --stdio`` process and call its sixteen MCP tools.
 
     The client speaks newline-delimited JSON-RPC 2.0 over the subprocess pipes,
     supports concurrent callers, and exposes typed wrappers for every DroidPath
@@ -416,7 +416,7 @@ class DroidPathClient:
     # ------------------------------------------------------------------ MCP surface
 
     def list_tools(self, *, timeout: Optional[float] = None) -> List[ToolInfo]:
-        """Return the fifteen tools advertised by the server."""
+        """Return the sixteen tools advertised by the server."""
         payload = self.request("tools/list", {}, timeout=timeout or self._timeout)
         if not isinstance(payload, dict) or not isinstance(payload.get("tools"), list):
             raise DroidPathProtocolError("tools/list response is missing a tools array")
@@ -892,6 +892,28 @@ class DroidPathClient:
             _drop_none({"device_serial": device_serial}),
             timeout=timeout,
         )
+
+    def get_setting(
+        self,
+        key: str,
+        *,
+        device_serial: Optional[str] = None,
+        timeout: Optional[float] = None,
+    ) -> StoredSetting:
+        """Read one stored Android setting. Nothing is changed.
+
+        ``key`` is ``bluetooth_on``, ``wifi_on``, ``airplane_mode_on`` or
+        ``screen_brightness``; the server refuses every other key. Raises
+        :class:`DroidPathToolError` when the setting cannot be read, for example
+        in relay mode, on an older server, or for a key that is not allowed.
+        """
+        _require_text("key", key)
+        result = self.call_tool(
+            "android_get_setting",
+            _drop_none({"key": key, "device_serial": device_serial}),
+            timeout=timeout,
+        )
+        return StoredSetting.from_result(result)
 
     def launch_app(
         self,

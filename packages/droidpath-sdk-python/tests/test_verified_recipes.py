@@ -10,15 +10,23 @@ from typing import Any, Dict, List, Optional, Sequence
 import pytest
 
 from droidpath import (
+    DroidPathTimeout,
     Recipe,
     RecipeError,
+    SettingCheck,
     ToolInfo,
     ToolResult,
     cli,
     recipe_from_trace,
     run_recipe,
 )
-from droidpath.recipes import evaluate_check, label_absent, label_present, text_contains
+from droidpath.recipes import (
+    Postcondition,
+    evaluate_check,
+    label_absent,
+    label_present,
+    text_contains,
+)
 
 
 def event(
@@ -843,3 +851,115 @@ def test_greyed_out_switch_is_not_tapped_and_proves_no_end(tmp_path: Path) -> No
 def test_shipped_switch_recipes_know_their_page(name: str) -> None:
     recipe = Recipe.load(SHIPPED[0].with_name(f"{name}.json"))
     assert recipe.anchors[max(recipe.anchors)].page in ("Internet", "Bluetooth")
+
+
+# ------------------------------------------------------- the stored setting behind a switch
+
+
+class SettingClient(ScreenClient):
+    """Answers ``android_get_setting`` from *settings*, the last answer again and again."""
+
+    def __init__(self, *settings: Any) -> None:
+        super().__init__(HOME, wifi_page("on"), wifi_page("off"))
+        self.settings = list(settings)
+
+    def call_tool(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> ToolResult:
+        if name != "android_get_setting":
+            return super().call_tool(name, arguments)
+        self.calls.append((name, dict(arguments or {})))
+        answer = self.settings.pop(0) if len(self.settings) > 1 else self.settings[0]
+        if isinstance(answer, Exception):
+            raise answer
+        is_error = not isinstance(answer, dict)
+        text = answer if is_error else json.dumps({"key": "wifi_on", "device": "e", **answer})
+        return ToolResult(name, text, ({"type": "text", "text": text},), is_error, 0.0)
+
+    def setting_reads(self) -> int:
+        return sum(name == "android_get_setting" for name, _ in self.calls)
+
+
+IS_OFF, IS_ON = {"value": "0", "on": False}, {"value": "1", "on": True}
+
+
+def wifi_setting_recipe(tmp_path: Path) -> Recipe:
+    recipe = wifi_recipe(tmp_path)
+    first, *others = recipe.postconditions
+    checked = replace(first, setting=SettingCheck("wifi_on", "off"))
+    return recipe.with_postconditions([checked, *others])
+
+
+def test_stored_setting_confirms_the_switch(tmp_path: Path) -> None:
+    client = SettingClient(IS_ON, IS_OFF)  # stored a moment after the switch moved
+    result = run_recipe(client, wifi_setting_recipe(tmp_path))
+    assert result.success and result.verified and result.notes == ()
+    assert client.setting_reads() == 2
+    assert client.calls[-1] == ("android_get_setting", {"key": "wifi_on"})
+    assert result.audit[-1]["value"] == "0"
+
+
+@pytest.mark.parametrize(
+    "answer,reason",
+    [
+        (IS_ON, "wifi_on is 1, not off"),
+        ({"value": "2", "on": None}, "wifi_on is 2, not off"),
+        ("adb: device offline", "could not be read"),
+        ({"key": "bluetooth_on", **IS_OFF}, "could not be read"),
+        (DroidPathTimeout("slow"), "could not be read"),
+    ],
+)
+def test_switch_that_the_stored_setting_does_not_confirm_is_no_success(
+    tmp_path: Path, answer: Any, reason: str
+) -> None:
+    client = SettingClient(answer)
+    result = run_recipe(client, wifi_setting_recipe(tmp_path))
+    assert not result.success and reason in (result.stopped_reason or "")
+    assert [outcome.passed for outcome in result.checks] == [False, True]
+
+
+@pytest.mark.parametrize(
+    "answer,note",
+    [
+        ("Unknown tool 'android_get_setting'.", "server is older"),
+        ("android_get_setting needs a local adb connection", "relay mode"),
+        ({"value": None, "on": None}, "does not store it"),
+    ],
+)
+def test_setting_that_nobody_can_tell_is_left_out_with_a_note(
+    tmp_path: Path, answer: Any, note: str
+) -> None:
+    client = SettingClient(answer)
+    result = run_recipe(client, wifi_setting_recipe(tmp_path))
+    assert result.success and client.setting_reads() == 1
+    assert len(result.notes) == 1 and note in result.notes[0]
+
+
+def test_setting_does_not_replace_the_screen(tmp_path: Path) -> None:
+    client = SettingClient(IS_OFF)
+    client.answers[-1] = wifi_page("on")
+    assert not run_recipe(client, wifi_setting_recipe(tmp_path)).success
+    assert client.setting_reads() == 0
+
+
+def test_setting_check_is_stored_and_validated(tmp_path: Path) -> None:
+    recipe = wifi_setting_recipe(tmp_path)
+    assert Recipe.from_json(recipe.to_json()) == recipe
+    base = {"kind": "element_state", "value": "Wi-Fi=off"}
+    for setting in (
+        {"key": "android_id", "expected": "off"},
+        {"key": "screen_brightness", "expected": "off"},
+        {"key": "wifi_on", "expected": "0"},
+        {"key": "wifi_on"},
+        "wifi_on",
+    ):
+        with pytest.raises(RecipeError):
+            Postcondition.from_dict({**base, "setting": setting})
+    good = {"key": "wifi_on", "expected": "off"}
+    with pytest.raises(RecipeError):
+        Postcondition.from_dict({"kind": "package", "value": "com.set", "setting": good})
+
+
+@pytest.mark.parametrize("name,key", [("wifi_off", "wifi_on"), ("bluetooth_off", "bluetooth_on")])
+def test_shipped_switch_recipes_check_the_stored_setting(name: str, key: str) -> None:
+    checks = Recipe.load(SHIPPED[0].with_name(f"{name}.json")).postconditions
+    assert checks[0].kind == "element_state" and checks[0].setting == SettingCheck(key, "off")
+    assert checks[1].kind == "package"

@@ -4,7 +4,7 @@ Official Python client for [DroidPath](https://github.com/V0val0x/DroidPath), th
 low-latency Shadow DOM execution layer for autonomous Android agents.
 
 It spawns `droidpath-mcp --stdio`, performs the MCP handshake, and exposes all
-all fifteen DroidPath tools as typed Python methods. No MCP client framework required.
+all sixteen DroidPath tools as typed Python methods. No MCP client framework required.
 
 ```bash
 pip install droidpath
@@ -23,7 +23,7 @@ with DroidPathClient(deploy=True) as client:
 | Raw MCP plumbing | `droidpath` SDK |
 | --- | --- |
 | Spawn subprocess + frame NDJSON + correlate IDs | `DroidPathClient()` does it |
-| Hand-write JSON schemas for every call | Fifteen typed methods with validation |
+| Hand-write JSON schemas for every call | Sixteen typed methods with validation |
 | Parse `content[]` blocks and `isError` | `ToolResult.data`, `.status`, `.image`, `.require_ok()` |
 | Blocked event loop or lost stderr | Thread-safe client, bounded stderr tail, timeouts |
 | Manual daemon deploy | `deploy=True` or `client.deploy()` |
@@ -37,7 +37,7 @@ with DroidPathClient(deploy=True) as client:
   or in `DROIDPATH_MCP_BIN=/path/to/droidpath-mcp`
 - One Android device with USB debugging, or a running `android-daemon`
 
-## The fifteen tools
+## The sixteen tools
 
 ```python
 client.navigate_to_node("Display > Night Light", auto_explore=True)
@@ -55,6 +55,7 @@ client.set_slider(resource_id="com.android.systemui:id/slider", fraction=0.5)
 client.long_press("Photos", duration_ms=600)
 client.open_url("https://example.com")
 client.screen_info()
+client.get_setting("bluetooth_on").on  # stored value: True, False or None
 ```
 
 Wait for a label to appear and then disappear, instead of sleeping

@@ -19,6 +19,7 @@ from droidpath import (
     DroidPathRpcError,
     DroidPathTimeout,
     DroidPathToolError,
+    StoredSetting,
 )
 
 FAKE_SERVER = Path(__file__).parent / "fake_mcp_server.py"
@@ -46,9 +47,9 @@ def test_initialize_metadata(fake_client: DroidPathClient) -> None:
     assert fake_client.server_info.protocol_version == "2025-03-26"
 
 
-def test_list_tools_returns_all_fifteen(fake_client: DroidPathClient) -> None:
+def test_list_tools_returns_all_sixteen(fake_client: DroidPathClient) -> None:
     tools = fake_client.list_tools()
-    assert len(tools) == 15
+    assert len(tools) == 16
     assert {tool.name for tool in tools} == {
         "android_navigate_to_node",
         "android_explore_and_click",
@@ -65,6 +66,7 @@ def test_list_tools_returns_all_fifteen(fake_client: DroidPathClient) -> None:
         "android_long_press",
         "android_open_url",
         "android_get_screen_info",
+        "android_get_setting",
     }
     assert all(tool.input_schema["type"] == "object" for tool in tools)
 
@@ -205,7 +207,7 @@ def test_initialize_method_not_found_is_tolerated() -> None:
     )
     try:
         assert client.server_info is None
-        assert len(client.list_tools()) == 15
+        assert len(client.list_tools()) == 16
     finally:
         client.close()
 
@@ -340,6 +342,17 @@ def test_screen_info_call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     assert [c["name"] for c in calls] == ["android_get_screen_info"] * 2
     assert calls[0]["arguments"] == {}
     assert calls[1]["arguments"] == {"device_serial": "emu-1"}
+
+
+def test_get_setting_is_typed(fake_client: DroidPathClient) -> None:
+    bluetooth = fake_client.get_setting("bluetooth_on", device_serial="emu-1")
+    assert bluetooth == StoredSetting("bluetooth_on", "0", False, "emu-1")
+    brightness = fake_client.get_setting("screen_brightness")
+    assert brightness.value == "102" and brightness.on is None
+    with pytest.raises(DroidPathToolError, match="must be one of"):
+        fake_client.get_setting("android_id")
+    with pytest.raises(ValueError):
+        fake_client.get_setting("")
 
 
 def test_basic_example_wait_for_label_cycle(fake_client: DroidPathClient) -> None:

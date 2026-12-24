@@ -11,10 +11,10 @@ Quick start::
         stats = client.graph_stats()
         print(stats.data)
 
-    # The fifteen MCP tools: navigate_to_node, explore_and_click,
+    # The sixteen MCP tools: navigate_to_node, explore_and_click,
     # get_ui_tree, graph_stats, list_devices, tap_element, long_press,
     # swipe, type_text, keyevent, set_slider, wait_for, launch_app,
-    # open_url, get_screen_info.
+    # open_url, get_screen_info, get_setting.
 """
 
 from .agent import (
@@ -71,13 +71,14 @@ from .memory import (
     Fact,
     MemoryStep,
 )
-from .models import ImageContent, ServerInfo, ToolInfo, ToolResult
+from .models import ImageContent, ServerInfo, StoredSetting, ToolInfo, ToolResult
 from .recipes import (
     RECIPE_SCHEMA_VERSION,
     Postcondition,
     Recipe,
     RecipeError,
     RecipeResult,
+    SettingCheck,
     recipe_from_trace,
     run_recipe,
 )
@@ -132,6 +133,8 @@ __all__ = [
     "RulePlanner",
     "ScriptedPlanner",
     "ServerInfo",
+    "SettingCheck",
+    "StoredSetting",
     "ToolInfo",
     "ToolResult",
     "__version__",

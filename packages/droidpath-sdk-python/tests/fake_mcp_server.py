@@ -26,6 +26,7 @@ TOOL_NAMES = [
     "android_long_press",
     "android_open_url",
     "android_get_screen_info",
+    "android_get_setting",
 ]
 
 LOG_PATH = os.environ.get("FAKE_RPC_LOG")
@@ -81,6 +82,20 @@ def handle_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
                     "daemon_state": "connected",
                     "has_fresh_shadow_dom": True,
                     "storage_path": "/tmp/graph.json",
+                }
+            )
+        )
+    if name == "android_get_setting":
+        if arguments.get("key") not in ("bluetooth_on", "screen_brightness"):
+            return text_result("'key' must be one of: bluetooth_on.", is_error=True)
+        switch = arguments["key"] == "bluetooth_on"
+        return text_result(
+            json.dumps(
+                {
+                    "key": arguments["key"],
+                    "value": "0" if switch else "102",
+                    "on": False if switch else None,
+                    "device": arguments.get("device_serial", "fake-1"),
                 }
             )
         )

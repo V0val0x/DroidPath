@@ -161,6 +161,32 @@ class ToolResult:
 
 
 @dataclass(frozen=True)
+class StoredSetting:
+    """One stored Android setting, as ``android_get_setting`` returns it."""
+
+    key: str
+    value: Optional[str]  # None when the setting was never stored
+    on: Optional[bool]  # None when the value is not clearly on or off
+    device: str
+
+    @classmethod
+    def from_result(cls, result: ToolResult) -> StoredSetting:
+        payload = result.require_ok().data
+        if not isinstance(payload, dict):
+            raise DroidPathProtocolError("android_get_setting returned no JSON object")
+        key, value = payload.get("key"), payload.get("value")
+        on, device = payload.get("on"), payload.get("device")
+        if (
+            not isinstance(key, str)
+            or not (value is None or isinstance(value, str))
+            or not (on is None or isinstance(on, bool))
+            or not isinstance(device, str)
+        ):
+            raise DroidPathProtocolError("android_get_setting returned an unexpected result")
+        return cls(key=key, value=value, on=on, device=device)
+
+
+@dataclass(frozen=True)
 class ServerInfo:
     """Handshake metadata returned by ``initialize``."""
 
