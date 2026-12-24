@@ -95,10 +95,11 @@ fn temp_graph() -> PathBuf {
 }
 
 fn mentions_secret(text: &str) -> bool {
+    // Whole words only: a random id such as "B6DB-ADA1-12E3" must not count as a leak of "Ada".
     let lower = text.to_lowercase();
-    ["ada", "noon", "meet"]
-        .iter()
-        .any(|word| lower.contains(word))
+    lower
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|word| ["ada", "noon", "meet"].contains(&word))
 }
 
 #[tokio::test]

@@ -548,8 +548,37 @@ fn write_report(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     file.write_all(bytes)
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
+/// The main future of this server is large. On Windows the main thread has a 1 MiB stack and
+/// `#[tokio::main]` would run the future on it, which overflowed it. Run it on a thread with a
+/// larger stack, and give the runtime's workers one too.
+const SERVER_STACK_BYTES: usize = 32 * 1024 * 1024;
+
+fn main() -> ExitCode {
+    let runner = std::thread::Builder::new()
+        .name("droidpath-main".into())
+        .stack_size(SERVER_STACK_BYTES)
+        .spawn(|| {
+            tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .thread_stack_size(8 * 1024 * 1024)
+                .build()
+                .map(|runtime| runtime.block_on(run()))
+        });
+    match runner.map(|handle| handle.join()) {
+        Ok(Ok(Ok(code))) => code,
+        Ok(Ok(Err(err))) => {
+            eprintln!("[DroidPath] could not start the async runtime: {err}");
+            ExitCode::FAILURE
+        }
+        Ok(Err(_)) => ExitCode::FAILURE,
+        Err(err) => {
+            eprintln!("[DroidPath] could not start the server thread: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("trace") {
         let res = match args.get(2).map(String::as_str) {

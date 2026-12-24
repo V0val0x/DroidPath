@@ -1154,7 +1154,8 @@ mod tests {
             assert_eq!(event.label, "text");
         }
         // The command that types must record through `typed_text_record` only.
-        let source = include_str!("lib.rs");
+        // Checked out on Windows the file has CRLF line endings; compare with LF.
+        let source = include_str!("lib.rs").replace("\r\n", "\n");
         let start = source.find("async fn inject_text(").unwrap();
         let body = &source[start..start + source[start..].find("\n}\n").unwrap()];
         assert!(body.contains("typed_text_record(enter)"));
