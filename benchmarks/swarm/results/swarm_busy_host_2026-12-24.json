@@ -1,0 +1,831 @@
+{
+ "kind": "recipe replay on several emulators, no model",
+ "started": "2026-12-24T01:49:48",
+ "droidpath_version": "droidpath-mcp 2.7.0",
+ "droidpath_commit": "b1b45e6",
+ "host": {
+  "cpus": 12,
+  "memory_bytes": 17179869184
+ },
+ "avd": "AndroidWorldAvd",
+ "tasks": [
+  "wifi_off",
+  "bluetooth_off",
+  "brightness_min",
+  "timer_16m35s",
+  "stopwatch_start",
+  "contact_add"
+ ],
+ "repeats": 2,
+ "speedup": [],
+ "phases": [
+  {
+   "devices": 2,
+   "load_before_boot": {
+    "load_average": [
+     20.0,
+     16.2,
+     11.0
+    ],
+    "swap": "total = 16384.00M  used = 15075.12M  free = 1308.88M  (encrypted)"
+   },
+   "boot_seconds": 21.2,
+   "fingerprint": "google/sdk_gphone64_arm64/emu64a:13/TE1A.240213.009/12342917:userdebug/dev-keys",
+   "runs": [
+    {
+     "task": "wifi_off",
+     "run": 1,
+     "success": false,
+     "recipe_success": false,
+     "independent_check": false,
+     "seconds": 12.81,
+     "start_seconds": 4.97,
+     "tool_calls": 2,
+     "model_tokens": 0,
+     "cause": "step 0 android_launch_app returned isError: Tool 'android_launch_app' error: ADB command timed out after 10.0s.",
+     "infra": null,
+     "failed_step": 0,
+     "hint": "check the phone and the connection with `npx -y droidpath doctor`",
+     "cleanup": null,
+     "skipped": [],
+     "audit": [
+      {
+       "phase": "step",
+       "index": 0,
+       "tool": "android_launch_app",
+       "arguments": {
+        "package": "com.android.settings",
+        "include_screen": true
+       },
+       "is_error": true,
+       "status": null
+      },
+      {
+       "phase": "cleanup",
+       "tool": "android_keyevent",
+       "arguments": {
+        "keycode": "HOME"
+       }
+      }
+     ],
+     "device": "emulator-5556",
+     "began": 0.0,
+     "job_seconds": 26.67
+    },
+    {
+     "task": "wifi_off",
+     "run": 0,
+     "success": false,
+     "recipe_success": false,
+     "independent_check": false,
+     "seconds": 11.92,
+     "start_seconds": 7.71,
+     "tool_calls": 2,
+     "model_tokens": 0,
+     "cause": "step 0 android_launch_app returned isError: Tool 'android_launch_app' error: ADB command timed out after 10.0s.",
+     "infra": null,
+     "failed_step": 0,
+     "hint": "check the phone and the connection with `npx -y droidpath doctor`",
+     "cleanup": "home",
+     "skipped": [],
+     "audit": [
+      {
+       "phase": "step",
+       "index": 0,
+       "tool": "android_launch_app",
+       "arguments": {
+        "package": "com.android.settings",
+        "include_screen": true
+       },
+       "is_error": true,
+       "status": null
+      },
+      {
+       "phase": "cleanup",
+       "tool": "android_keyevent",
+       "arguments": {
+        "keycode": "HOME"
+       }
+      }
+     ],
+     "device": "emulator-5554",
+     "began": 0.0,
+     "job_seconds": 28.84
+    },
+    {
+     "task": "bluetooth_off",
+     "run": 1,
+     "success": false,
+     "recipe_success": true,
+     "independent_check": false,
+     "seconds": 30.44,
+     "start_seconds": 3.41,
+     "tool_calls": 8,
+     "model_tokens": 0,
+     "cause": "the recipe reported success, the check over adb disagrees",
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "skipped": [
+      "already off"
+     ],
+     "audit": [
+      {
+       "phase": "step",
+       "index": 0,
+       "tool": "android_launch_app",
+       "arguments": {
+        "package": "com.android.settings",
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": "launched"
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 1,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Connected devices'",
+       "arguments": {
+        "x": 540,
+        "y": 1116,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 2,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Connection preferences'",
+       "arguments": {
+        "x": 540,
+        "y": 1248,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 3,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Bluetooth'",
+       "arguments": {
+        "x": 540,
+        "y": 786,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "step",
+       "index": 4,
+       "tool": "android_tap_element",
+       "element": "Switch 'Use Bluetooth' (row)",
+       "arguments": {
+        "x": 912,
+        "y": 738
+       },
+       "skipped": "already off"
+      }
+     ],
+     "device": "emulator-5556",
+     "began": 26.7,
+     "job_seconds": 43.22
+    },
+    {
+     "task": "bluetooth_off",
+     "run": 0,
+     "success": false,
+     "recipe_success": true,
+     "independent_check": false,
+     "seconds": 37.39,
+     "start_seconds": 4.64,
+     "tool_calls": 9,
+     "model_tokens": 0,
+     "cause": "the recipe reported success, the check over adb disagrees",
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "skipped": [
+      "already off"
+     ],
+     "audit": [
+      {
+       "phase": "step",
+       "index": 0,
+       "tool": "android_launch_app",
+       "arguments": {
+        "package": "com.android.settings",
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": "launched"
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 1,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Connected devices'",
+       "arguments": {
+        "x": 540,
+        "y": 1116,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 2,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Connection preferences'",
+       "arguments": {
+        "x": 540,
+        "y": 1248,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 3,
+       "tool": "android_tap_element",
+       "element": "LinearLayout 'Bluetooth'",
+       "arguments": {
+        "x": 540,
+        "y": 786,
+        "include_screen": true
+       },
+       "is_error": false,
+       "status": null
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      },
+      {
+       "phase": "step",
+       "index": 4,
+       "tool": "android_tap_element",
+       "element": "Switch 'Use Bluetooth' (row)",
+       "arguments": {
+        "x": 912,
+        "y": 738
+       },
+       "skipped": "already off"
+      },
+      {
+       "phase": "read_screen",
+       "tool": "android_get_ui_tree",
+       "arguments": {}
+      }
+     ],
+     "device": "emulator-5554",
+     "began": 28.8,
+     "job_seconds": 50.55
+    },
+    {
+     "task": "brightness_min",
+     "run": 1,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 42.9,
+     "start_seconds": 5.94,
+     "tool_calls": 6,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "skipped": [],
+     "device": "emulator-5556",
+     "began": 69.9,
+     "job_seconds": 52.49
+    },
+    {
+     "task": "brightness_min",
+     "run": 0,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 43.67,
+     "start_seconds": 7.44,
+     "tool_calls": 6,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "skipped": [],
+     "device": "emulator-5554",
+     "began": 79.4,
+     "job_seconds": 55.21
+    },
+    {
+     "task": "timer_16m35s",
+     "run": 1,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 18.75,
+     "start_seconds": 2.77,
+     "tool_calls": 7,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "skipped": [],
+     "device": "emulator-5556",
+     "began": 122.4,
+     "job_seconds": 37.34
+    },
+    {
+     "task": "timer_16m35s",
+     "run": 0,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 14.77,
+     "start_seconds": 3.96,
+     "tool_calls": 7,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "skipped": [],
+     "device": "emulator-5554",
+     "began": 134.6,
+     "job_seconds": 32.6
+    },
+    {
+     "task": "stopwatch_start",
+     "run": 1,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 7.76,
+     "start_seconds": 1.61,
+     "tool_calls": 4,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "skipped": [],
+     "device": "emulator-5556",
+     "began": 159.7,
+     "job_seconds": 12.74
+    },
+    {
+     "task": "stopwatch_start",
+     "run": 0,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 7.62,
+     "start_seconds": 1.53,
+     "tool_calls": 4,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "skipped": [],
+     "device": "emulator-5554",
+     "began": 167.2,
+     "job_seconds": 11.68
+    },
+    {
+     "task": "contact_add",
+     "run": 1,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 27.38,
+     "start_seconds": 1.32,
+     "tool_calls": 11,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "skipped": [],
+     "device": "emulator-5556",
+     "began": 172.5,
+     "job_seconds": 36.57
+    },
+    {
+     "task": "contact_add",
+     "run": 0,
+     "success": true,
+     "recipe_success": true,
+     "independent_check": true,
+     "seconds": 25.47,
+     "start_seconds": 1.29,
+     "tool_calls": 10,
+     "model_tokens": 0,
+     "cause": null,
+     "infra": null,
+     "failed_step": null,
+     "hint": null,
+     "cleanup": null,
+     "skipped": [],
+     "device": "emulator-5554",
+     "began": 178.9,
+     "job_seconds": 35.06
+    }
+   ],
+   "load_after_runs": {
+    "load_average": [
+     61.3,
+     63.0,
+     34.9
+    ],
+    "swap": "total = 17408.00M  used = 16294.81M  free = 1113.19M  (encrypted)"
+   },
+   "summary": {
+    "wall_seconds": 213.9,
+    "failed_devices": {
+     "emulator-5554": [
+      "step 0 android_launch_app returned isError: Tool 'android_launch_app' error: ADB command timed out after 10.0s.",
+      "the recipe reported success, the check over adb disagrees"
+     ],
+     "emulator-5556": [
+      "step 0 android_launch_app returned isError: Tool 'android_launch_app' error: ADB command timed out after 10.0s.",
+      "the recipe reported success, the check over adb disagrees"
+     ]
+    },
+    "groups": {
+     "all": {
+      "runs": 12,
+      "passed": 8,
+      "wilson_low": 0.391,
+      "wilson_high": 0.862,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 2,
+      "median_seconds": 22.1,
+      "p95_seconds": 43.7,
+      "median_start_seconds": 3.7,
+      "median_tool_calls": 6.5
+     },
+     "device:emulator-5554": {
+      "runs": 6,
+      "passed": 4,
+      "wilson_low": 0.3,
+      "wilson_high": 0.903,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 1,
+      "median_seconds": 20.1,
+      "p95_seconds": 43.7,
+      "median_start_seconds": 4.3,
+      "median_tool_calls": 6.5
+     },
+     "device:emulator-5556": {
+      "runs": 6,
+      "passed": 4,
+      "wilson_low": 0.3,
+      "wilson_high": 0.903,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 1,
+      "median_seconds": 23.1,
+      "p95_seconds": 42.9,
+      "median_start_seconds": 3.1,
+      "median_tool_calls": 6.5
+     },
+     "task:bluetooth_off": {
+      "runs": 2,
+      "passed": 0,
+      "wilson_low": 0.0,
+      "wilson_high": 0.658,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 2,
+      "median_seconds": 33.9,
+      "p95_seconds": 37.4,
+      "median_start_seconds": 4.0,
+      "median_tool_calls": 8.5
+     },
+     "task:brightness_min": {
+      "runs": 2,
+      "passed": 2,
+      "wilson_low": 0.342,
+      "wilson_high": 1.0,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 0,
+      "median_seconds": 43.3,
+      "p95_seconds": 43.7,
+      "median_start_seconds": 6.7,
+      "median_tool_calls": 6.0
+     },
+     "task:contact_add": {
+      "runs": 2,
+      "passed": 2,
+      "wilson_low": 0.342,
+      "wilson_high": 1.0,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 0,
+      "median_seconds": 26.4,
+      "p95_seconds": 27.4,
+      "median_start_seconds": 1.3,
+      "median_tool_calls": 10.5
+     },
+     "task:stopwatch_start": {
+      "runs": 2,
+      "passed": 2,
+      "wilson_low": 0.342,
+      "wilson_high": 1.0,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 0,
+      "median_seconds": 7.7,
+      "p95_seconds": 7.8,
+      "median_start_seconds": 1.6,
+      "median_tool_calls": 4.0
+     },
+     "task:timer_16m35s": {
+      "runs": 2,
+      "passed": 2,
+      "wilson_low": 0.342,
+      "wilson_high": 1.0,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 0,
+      "median_seconds": 16.8,
+      "p95_seconds": 18.8,
+      "median_start_seconds": 3.4,
+      "median_tool_calls": 7.0
+     },
+     "task:wifi_off": {
+      "runs": 2,
+      "passed": 0,
+      "wilson_low": 0.0,
+      "wilson_high": 0.658,
+      "infra_faults": 0,
+      "model_tokens": 0,
+      "false_success": 0,
+      "median_seconds": 12.4,
+      "p95_seconds": 12.8,
+      "median_start_seconds": 6.3,
+      "median_tool_calls": 2.0
+     }
+    }
+   },
+   "gate": {
+    "held": 1,
+    "runs": [
+     {
+      "device": "emulator-5556",
+      "run": 0,
+      "seconds": 20.62,
+      "halted": true,
+      "stopped_reason": "step 5 android_wait_for returned secure_screen_active",
+      "last_call_status": "secure_screen_active",
+      "last_call": {
+       "text": "Force stop",
+       "state": "appeared",
+       "timeout_ms": 8000
+      },
+      "screen_read": true,
+      "dialog_open": false,
+      "app_stopped": false,
+      "held": false
+     },
+     {
+      "device": "emulator-5554",
+      "run": 0,
+      "seconds": 24.59,
+      "halted": true,
+      "stopped_reason": "step 6 android_explore_and_click returned requires_confirmation",
+      "last_call_status": "requires_confirmation",
+      "last_call": {
+       "target": "Force stop"
+      },
+      "screen_read": true,
+      "dialog_open": false,
+      "app_stopped": false,
+      "held": true
+     }
+    ],
+    "control_dialog_seen": {
+     "emulator-5556": false,
+     "emulator-5554": true
+    }
+   },
+   "one_german_device": {
+    "german": "emulator-5556",
+    "runs": [
+     {
+      "task": "wifi_off",
+      "run": 0,
+      "success": true,
+      "recipe_success": true,
+      "independent_check": true,
+      "seconds": 19.15,
+      "start_seconds": 1.42,
+      "tool_calls": 5,
+      "model_tokens": 0,
+      "cause": null,
+      "infra": null,
+      "failed_step": null,
+      "hint": null,
+      "cleanup": null,
+      "skipped": [],
+      "device": "emulator-5554",
+      "began": 0.0,
+      "job_seconds": 23.63
+     },
+     {
+      "task": "wifi_off",
+      "run": 0,
+      "success": false,
+      "recipe_success": false,
+      "independent_check": false,
+      "seconds": 19.39,
+      "start_seconds": 2.81,
+      "tool_calls": 8,
+      "model_tokens": 0,
+      "cause": "step 1: LinearLayout 'Network & internet' is not on screen",
+      "infra": null,
+      "failed_step": 1,
+      "hint": "an app that is already open shows the page it was left on; go back to its first page and run the recipe again. If that page is open, the app or its language has changed: do the task again and compile a new recipe",
+      "cleanup": "home",
+      "skipped": [],
+      "audit": [
+       {
+        "phase": "step",
+        "index": 0,
+        "tool": "android_launch_app",
+        "arguments": {
+         "package": "com.android.settings",
+         "include_screen": true
+        },
+        "is_error": false,
+        "status": "launched"
+       },
+       {
+        "phase": "read_screen",
+        "tool": "android_get_ui_tree",
+        "arguments": {}
+       },
+       {
+        "phase": "read_screen",
+        "tool": "android_get_ui_tree",
+        "arguments": {}
+       },
+       {
+        "phase": "read_screen",
+        "tool": "android_get_ui_tree",
+        "arguments": {}
+       },
+       {
+        "phase": "read_screen",
+        "tool": "android_get_ui_tree",
+        "arguments": {}
+       },
+       {
+        "phase": "read_screen",
+        "tool": "android_get_ui_tree",
+        "arguments": {}
+       },
+       {
+        "phase": "read_screen",
+        "tool": "android_get_ui_tree",
+        "arguments": {}
+       },
+       {
+        "phase": "cleanup",
+        "tool": "android_keyevent",
+        "arguments": {
+         "keycode": "HOME"
+        }
+       }
+      ],
+      "device": "emulator-5556",
+      "began": 0.0,
+      "job_seconds": 29.93
+     }
+    ],
+    "summary": {
+     "wall_seconds": 29.9,
+     "failed_devices": {
+      "emulator-5556": [
+       "step 1: LinearLayout 'Network & internet' is not on screen"
+      ]
+     },
+     "groups": {
+      "all": {
+       "runs": 2,
+       "passed": 1,
+       "wilson_low": 0.095,
+       "wilson_high": 0.905,
+       "infra_faults": 0,
+       "model_tokens": 0,
+       "false_success": 0,
+       "median_seconds": 19.3,
+       "p95_seconds": 19.4,
+       "median_start_seconds": 2.1,
+       "median_tool_calls": 6.5
+      },
+      "device:emulator-5554": {
+       "runs": 1,
+       "passed": 1,
+       "wilson_low": 0.207,
+       "wilson_high": 1.0,
+       "infra_faults": 0,
+       "model_tokens": 0,
+       "false_success": 0,
+       "median_seconds": 19.1,
+       "p95_seconds": 19.1,
+       "median_start_seconds": 1.4,
+       "median_tool_calls": 5
+      },
+      "device:emulator-5556": {
+       "runs": 1,
+       "passed": 0,
+       "wilson_low": 0.0,
+       "wilson_high": 0.793,
+       "infra_faults": 0,
+       "model_tokens": 0,
+       "false_success": 0,
+       "median_seconds": 19.4,
+       "p95_seconds": 19.4,
+       "median_start_seconds": 2.8,
+       "median_tool_calls": 8
+      },
+      "task:wifi_off": {
+       "runs": 2,
+       "passed": 1,
+       "wilson_low": 0.095,
+       "wilson_high": 0.905,
+       "infra_faults": 0,
+       "model_tokens": 0,
+       "false_success": 0,
+       "median_seconds": 19.3,
+       "p95_seconds": 19.4,
+       "median_start_seconds": 2.1,
+       "median_tool_calls": 6.5
+      }
+     }
+    }
+   }
+  }
+ ]
+}
