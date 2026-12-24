@@ -175,7 +175,7 @@ with DroidPathClient(
 ```
 
 CLI bridge: `droidpath-mcp --stdio --relay wss://relay.example.com --device-id pixel-8 --relay-token "$DROIDPATH_RELAY_CLIENT_TOKEN"`.
-*(Current limitations in relay-only mode: `BrowserSession`, `android_get_screen_info`, `android_open_url` and `android_launch_app` need a local `adb` and are unavailable. `android_type_text` works over relay since 2.5.1 through the daemon's `type_text` command; an older daemon rejects it with `unknown_cmd:type_text`.)* See [**docs/relay.md**](relay.md) for deployment and TLS setup.
+*(Current limitations in relay-only mode: `BrowserSession`, `android_get_screen_info`, `android_get_setting`, `android_open_url` and `android_launch_app` need a local `adb` and are unavailable. `android_type_text` works over relay since 2.5.1 through the daemon's `type_text` command; an older daemon rejects it with `unknown_cmd:type_text`.)* See [**docs/relay.md**](relay.md) for deployment and TLS setup.
 
 ## Agent Framework & SDK Integrations
 
@@ -252,6 +252,7 @@ The 15 tools in release 2.6.0 are exposed consistently across MCP (`tools/list`)
 | `android_long_press` | Long-presses a node by label, or raw x/y, for `duration_ms` (default 600): context menus, drag handles. |
 | `android_open_url` | Opens a web link or deep link (https, market://, geo:, tel:, mailto: or an app scheme) through a VIEW intent. `file:`, `content:`, `javascript:`, `intent:` and `data:` URLs are rejected; checkout-like URLs need confirmation. Needs `adb`. |
 | `android_get_screen_info` | Read-only screen size, density, rotation and orientation. Needs `adb`. |
+| `android_get_setting` | Reads one stored setting: `bluetooth_on`, `wifi_on`, `airplane_mode_on` or `screen_brightness`, nothing else. Changes nothing. Confirms a Wi-Fi or Bluetooth switch when the screen may be behind. Needs `adb`. Not in a release yet. |
 
 Acting tools wait until the screen is quiet. With `include_screen: true` the result also carries the new screen in the compact format, which saves a separate read.
 

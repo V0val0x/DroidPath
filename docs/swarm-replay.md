@@ -90,7 +90,7 @@ On a quiet machine nothing was lost: 24 of 24 counted runs of all six recipes pa
 **What remains.**
 
 - An overloaded machine now gives an honest stop instead of a wrong success, not a result. In the restart test 15 of 40 runs stopped although Bluetooth was off for good.
-- The screen cannot show the saved setting. A service that keeps crashing for longer than the watch time, on a phone that is otherwise fast, could still fool a recipe. Reading the setting itself over adb would settle it; DroidPath has no tool for that yet.
+- The screen cannot show the saved setting. A service that keeps crashing for longer than the watch time, on a phone that is otherwise fast, could still fool a recipe. Reading the setting itself over adb settles it. Since these runs `android_get_setting` does that, and `wifi_off` and `bluetooth_off` check it at the end; it is not in a release yet, and the numbers above were measured without it.
 - The false `secure_screen_active` still happens under load (1 of these 60 runs). An app window that has not drawn yet looks like a protected one. The run stops without touching anything, and we did not loosen that.
 - In the load-only test the gate recipe never got as far as the gated button, before or after the change: its page did not open within the wait. Those 8 runs say nothing about the gate.
 - Recipes compiled earlier do not know their page. They work as before, without the page check; compile them again to get it.

@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **`android_get_setting` (new public API, NOT part of any release until the owner has reviewed it):** a read-only tool that reads one stored setting over adb: `bluetooth_on`, `wifi_on`, `airplane_mode_on` or `screen_brightness`. Every other key is refused, and it only ever runs `settings get`. Python SDK: `client.get_setting(key)` returns a `StoredSetting`. A recipe check on a switch can name the setting behind it (`"setting": {"key": "wifi_on", "expected": "off"}`), which is read in addition to the screen; `wifi_off` and `bluetooth_off` do so. An older server or relay mode leaves this check out with a note in `RecipeResult.notes`.
+
 ### Fixed
 - **Recipes, false success on a busy phone:** a switch that showed "off" only because Android was restarting the service behind it counted as done. Final checks now need two fresh reads in a row, "already off" is watched on the recorded page before the tap is left out, and on an overloaded phone the state of a switch is not accepted: the run stops and says why. Cause, numbers and limits: `docs/swarm-replay.md`.
 - **`android_launch_app`:** waits up to 25 s instead of 10 s for the app to start.

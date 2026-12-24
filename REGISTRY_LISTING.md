@@ -50,6 +50,7 @@ android, mcp, accessibility, ui-automation, agents, a-star, routing, adb, rust, 
 | `android_long_press` | Long-press a label or x/y for context menus and drag handles. |
 | `android_open_url` | Open a web link or deep link through a VIEW intent; unsafe schemes rejected, checkout-like URLs need confirmation. |
 | `android_get_screen_info` | Read-only screen size, density, rotation and orientation. |
+| `android_get_setting` | Read the stored Wi-Fi, Bluetooth, airplane mode or brightness setting; nothing else, read-only. Not in a release yet. |
 
 The published registry entry lists fewer tools until 2.5.2 is published.
 

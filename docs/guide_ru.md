@@ -290,7 +290,7 @@ with DroidPathClient(
 ```
 
 Мост для CLI: `droidpath-mcp --stdio --relay wss://relay.example.com --device-id pixel-8 --relay-token "$DROIDPATH_RELAY_CLIENT_TOKEN"`.
-*(Текущие ограничения в relay-only режиме: `BrowserSession`, `android_get_screen_info`, `android_open_url` и `android_launch_app` требуют локальный `adb` и недоступны. `android_type_text` с 2.5.1 работает через команду `type_text` протокола демона; старый демон отклоняет её с `unknown_cmd:type_text`.)* Развёртывание и TLS: [**docs/relay.md**](relay.md).
+*(Текущие ограничения в relay-only режиме: `BrowserSession`, `android_get_screen_info`, `android_get_setting`, `android_open_url` и `android_launch_app` требуют локальный `adb` и недоступны. `android_type_text` с 2.5.1 работает через команду `type_text` протокола демона; старый демон отклоняет её с `unknown_cmd:type_text`.)* Развёртывание и TLS: [**docs/relay.md**](relay.md).
 
 ## Интеграции с агентными фреймворками
 
@@ -367,6 +367,7 @@ docker compose -f docker-compose.headless.yml up --build -d
 | `android_long_press` | Долгое нажатие на узел по метке или по координатам x/y, `duration_ms` (по умолчанию 600): контекстные меню, ручки перетаскивания. |
 | `android_open_url` | Открывает веб-ссылку или deep link (https, market://, geo:, tel:, mailto: или схему приложения) через VIEW intent. URL с `file:`, `content:`, `javascript:`, `intent:` и `data:` отклоняются; ссылки вроде оформления заказа требуют подтверждения. Нужен `adb`. |
 | `android_get_screen_info` | Размер экрана, плотность, поворот и ориентация (только чтение). Нужен `adb`. |
+| `android_get_setting` | Читает одну сохранённую настройку: `bluetooth_on`, `wifi_on`, `airplane_mode_on` или `screen_brightness`, и никакую другую. Ничего не меняет. Подтверждает переключатель Wi-Fi или Bluetooth, когда экран может отставать. Нужен `adb`. Пока не вошёл в релиз. |
 
 Инструменты-действия ждут, пока экран успокоится. С `include_screen: true` ответ сразу содержит новый экран в компактном формате, и отдельное чтение не нужно.
 

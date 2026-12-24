@@ -254,7 +254,7 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
   <div class="wrap">
     <div class="side">
       <h2 id="tools-h">Fifteen MCP tools. Same surface for OpenAI and Anthropic schemas.</h2>
-      <p class="sub">Exposed over MCP (<code>stdio</code> or HTTP/SSE). Static JSON schemas for OpenAI and Anthropic function calling ship in the repo. All fifteen ship in release 2.6.0.</p>
+      <p class="sub">Exposed over MCP (<code>stdio</code> or HTTP/SSE). Static JSON schemas for OpenAI and Anthropic function calling ship in the repo. All fifteen ship in release 2.6.0; <code>android_get_setting</code> is new in the repo and not in a release yet.</p>
     </div>
     <table class="tbl">
       <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
@@ -274,6 +274,7 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
         <tr><td>android_long_press</td><td>Long-press a label or coordinate for context menus and drag handles.</td></tr>
         <tr><td>android_open_url</td><td>Open a web link or deep link through a VIEW intent; risky URLs need confirmation.</td></tr>
         <tr><td>android_get_screen_info</td><td>Read-only screen size, density, rotation and orientation.</td></tr>
+        <tr><td>android_get_setting</td><td>Read the stored Wi-Fi, Bluetooth, airplane mode or brightness setting; nothing else, and read-only. Not in a release yet.</td></tr>
       </tbody>
       <caption>Marked rows are the two high-level calls an agent should try first.</caption>
     </table>
