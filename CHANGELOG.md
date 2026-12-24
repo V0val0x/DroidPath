@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Dependencies:** the unmaintained `chrono` crate (RUSTSEC-2026-0543) is replaced by `time`. The timestamp text in graph files, traces and exports is unchanged, and files from older versions still load.
+
 ## [2.7.1] - 2026-12-24
 
 ### Fixed

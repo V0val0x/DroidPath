@@ -1,35 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use chrono::{DateTime, SecondsFormat, Utc};
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::ser::SerializeSeq;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 /// ISO-8601 seconds formatter matching Swift's `JSONEncoder.DateEncodingStrategy.iso8601`
 /// (`YYYY-MM-DDTHH:MM:SSZ` without fractional seconds) so `AndOnMac` decodes with 100% compatibility.
-pub mod swift_iso8601 {
-    use super::*;
-
-    pub fn serialize<S>(date: &DateTime<Utc>, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        let s = date.to_rfc3339_opts(SecondsFormat::Secs, true);
-        serializer.serialize_str(&s)
-    }
-
-    pub fn deserialize<'de, D>(deserializer: D) -> Result<DateTime<Utc>, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let s = String::deserialize(deserializer)?;
-        DateTime::parse_from_rfc3339(&s)
-            .map(|dt| dt.with_timezone(&Utc))
-            .map_err(de::Error::custom)
-    }
-}
+pub use crate::timestamp::serde_secs as swift_iso8601;
 
 /// Uppercase UUID serializer matching Swift's `UUID.uuidString`.
 pub mod swift_uuid {
@@ -172,7 +152,7 @@ pub struct AttributedUIAction {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub selector_aliases: Vec<String>,
     #[serde(with = "swift_iso8601")]
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: OffsetDateTime,
 }
 
 impl AttributedUIAction {
@@ -191,7 +171,7 @@ impl AttributedUIAction {
             selector_text: None,
             selector_content_desc: None,
             selector_aliases: Vec::new(),
-            timestamp: Utc::now(),
+            timestamp: OffsetDateTime::now_utc(),
         }
     }
 
@@ -217,7 +197,7 @@ impl AttributedUIAction {
             selector_text: None,
             selector_content_desc: None,
             selector_aliases: Vec::new(),
-            timestamp: Utc::now(),
+            timestamp: OffsetDateTime::now_utc(),
         }
     }
 
@@ -236,7 +216,7 @@ impl AttributedUIAction {
             selector_text: None,
             selector_content_desc: None,
             selector_aliases: Vec::new(),
-            timestamp: Utc::now(),
+            timestamp: OffsetDateTime::now_utc(),
         }
     }
 
@@ -274,7 +254,7 @@ impl AttributedUIAction {
             selector_text: None,
             selector_content_desc: None,
             selector_aliases: Vec::new(),
-            timestamp: Utc::now(),
+            timestamp: OffsetDateTime::now_utc(),
         }
     }
 
@@ -293,7 +273,7 @@ impl AttributedUIAction {
             selector_text: None,
             selector_content_desc: None,
             selector_aliases: Vec::new(),
-            timestamp: Utc::now(),
+            timestamp: OffsetDateTime::now_utc(),
         }
     }
 
@@ -386,9 +366,9 @@ pub struct ScreenStateVertex {
     #[serde(default)]
     pub semantic_tokens: BTreeSet<String>,
     #[serde(with = "swift_iso8601")]
-    pub first_seen_at: DateTime<Utc>,
+    pub first_seen_at: OffsetDateTime,
     #[serde(with = "swift_iso8601")]
-    pub last_seen_at: DateTime<Utc>,
+    pub last_seen_at: OffsetDateTime,
     pub visit_count: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub discovery_parent_hash: Option<u64>,
@@ -413,7 +393,7 @@ pub struct ScreenTransitionEdge {
     pub average_transition_ms: f64,
     pub is_spanning_tree_edge: bool,
     #[serde(with = "swift_iso8601")]
-    pub last_traversed_at: DateTime<Utc>,
+    pub last_traversed_at: OffsetDateTime,
     #[serde(default)]
     pub is_hazardous: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]

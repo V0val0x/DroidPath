@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use chrono::Utc;
 use droidpath_core::{
     AStarCostConfiguration, AStarPathfinder, AttributedUIAction, DroidPathAdbRunner,
     DroidPathHttpServer, DroidPathManager, DroidPathMcpServerCore, ExploreOptions, ExploreOutcome,
@@ -12,6 +11,7 @@ use droidpath_core::{
     SpatialGraphEngine, SpatialGraphSnapshot, UIActionKind, WireMessage, WireSnapshotPayload,
 };
 use serde_json::{json, Value};
+use time::OffsetDateTime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::Mutex;
@@ -1726,7 +1726,7 @@ async fn test_router_resilience_back_to_root_smart_scroll_and_edge_decay() {
     assert_eq!(imported_edge.consecutive_failures, 0);
 
     // 3b. A* cost penalty: cost *= 1.0 + 0.75 * consecutive_failures steers away from failing edge
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let v = |h: u64, lbl: &str| ScreenStateVertex {
         layout_hash: h,
         active_package: "com.app".into(),

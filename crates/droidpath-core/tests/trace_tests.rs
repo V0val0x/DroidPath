@@ -394,7 +394,7 @@ use droidpath_core::mcp::trace_report::{
 fn sample_event(seq: u64, tool: &str, result: &str) -> TraceEvent {
     TraceEvent {
         seq,
-        ts: chrono::Utc::now(),
+        ts: time::OffsetDateTime::now_utc(),
         tool: tool.to_string(),
         arguments: json!({"target": "Wi-Fi"}),
         is_error: false,
@@ -792,7 +792,7 @@ fn test_trace_audit_json_validates_against_schema() {
     .unwrap();
     let mk = |seq, is_error, preview: &str| TraceEvent {
         seq,
-        ts: chrono::Utc::now(),
+        ts: time::OffsetDateTime::now_utc(),
         tool: "android_tap".into(),
         arguments: serde_json::json!({"x": 1}),
         is_error,

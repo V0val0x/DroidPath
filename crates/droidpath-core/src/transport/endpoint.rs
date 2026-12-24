@@ -1,6 +1,6 @@
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use time::OffsetDateTime;
 
 use crate::protocol::WireHelloPayload;
 
@@ -75,7 +75,7 @@ pub struct DaemonClientMetrics {
     pub bytes_received: u64,
     pub decode_errors: u64,
     pub reconnect_count: u64,
-    pub last_frame_at: Option<DateTime<Utc>>,
+    pub last_frame_at: Option<OffsetDateTime>,
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]

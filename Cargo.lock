@@ -375,10 +375,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
 dependencies = [
  "iana-time-zone",
- "js-sys",
  "num-traits",
  "serde",
- "wasm-bindgen",
  "windows-link",
 ]
 
@@ -787,7 +785,6 @@ version = "2.7.1"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
- "chrono",
  "dirs 6.0.0",
  "fancy-regex",
  "flate2",
@@ -799,6 +796,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "thiserror 2.0.21",
+ "time",
  "tokio",
  "tokio-tungstenite",
  "uuid",
@@ -809,12 +807,12 @@ name = "droidpath-desktop"
 version = "2.7.1"
 dependencies = [
  "base64 0.22.1",
- "chrono",
  "droidpath-core",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "time",
  "tokio",
  "uuid",
 ]

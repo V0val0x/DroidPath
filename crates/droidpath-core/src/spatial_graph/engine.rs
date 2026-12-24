@@ -3,7 +3,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
+use time::OffsetDateTime;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
@@ -36,7 +36,7 @@ struct GraphInner {
     spanning_children: BTreeMap<u64, Vec<u64>>,
     topology_revision: u64,
     current_fingerprint: Option<ScreenSemanticFingerprint>,
-    last_state_transition_at: Option<DateTime<Utc>>,
+    last_state_transition_at: Option<OffsetDateTime>,
     pending_action: Option<AttributedUIAction>,
     on_topology_changed: Option<TopologyChangedHandler>,
 }
@@ -256,7 +256,7 @@ impl SpatialGraphEngine {
         let action_sig = redacted.signature();
         let hazard =
             HazardousActionClassifier::assess_route_step(Some(&redacted), &action_sig, None, None);
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
 
         let (result, notify_handler) = {
             let mut g = self.inner.lock().await;
@@ -475,7 +475,7 @@ impl SpatialGraphEngine {
         g: &mut GraphInner,
         seed_hash: u64,
         live_fp: &ScreenSemanticFingerprint,
-        now: DateTime<Utc>,
+        now: OffsetDateTime,
         increment_existing_visit: bool,
     ) -> (u64, bool) {
         let real_hash = live_fp.layout_hash;
@@ -638,7 +638,7 @@ impl SpatialGraphEngine {
         seed_hash: u64,
         live_fp: &ScreenSemanticFingerprint,
     ) -> u64 {
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
         let (real_hash, notify_handler) = {
             let mut g = self.inner.lock().await;
             let (rh, changed) =
@@ -669,7 +669,7 @@ impl SpatialGraphEngine {
         resolved_action: AttributedUIAction,
         transition_ms: f64,
     ) -> Option<ScreenTransitionEdge> {
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
         let redacted = resolved_action.redacted_for_storage();
         let action_sig = redacted.signature();
         let hazard =
@@ -718,7 +718,10 @@ impl SpatialGraphEngine {
             {
                 let just_recorded_by_live_pump = !existing.is_seed
                     && existing.traversal_count >= 1
-                    && (now - existing.last_traversed_at).num_milliseconds().abs() < 2_000;
+                    && (now - existing.last_traversed_at)
+                        .whole_milliseconds()
+                        .abs()
+                        < 2_000;
                 if !just_recorded_by_live_pump {
                     let old_count = existing.traversal_count.max(0) as f64;
                     existing.traversal_count = existing.traversal_count.max(0) + 1;
@@ -774,7 +777,7 @@ impl SpatialGraphEngine {
         if update.is_secure_screen_active {
             return None;
         }
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
         let fp = self.hasher.fingerprint(&update.index);
 
         let (result, notify_handler) = {
@@ -967,7 +970,7 @@ impl SpatialGraphEngine {
                 .map(|a| a.timestamp)
                 .or(g.last_state_transition_at)
                 .unwrap_or(now);
-            let transition_ms = (now - ref_time).num_milliseconds().max(0) as f64;
+            let transition_ms = (now - ref_time).whole_milliseconds().max(0) as f64;
 
             let is_new_discovery;
             let mut did_upgrade_tokens = did_hydrate_seed;
@@ -2112,11 +2115,11 @@ impl SpatialGraphEngine {
 
     fn consume_valid_pending_action(
         g: &mut GraphInner,
-        now: DateTime<Utc>,
+        now: OffsetDateTime,
         ttl_secs: f64,
     ) -> Option<AttributedUIAction> {
         let pending = g.pending_action.take()?;
-        let elapsed_secs = (now - pending.timestamp).num_milliseconds() as f64 / 1000.0;
+        let elapsed_secs = (now - pending.timestamp).whole_milliseconds() as f64 / 1000.0;
         if elapsed_secs <= ttl_secs {
             Some(pending)
         } else {

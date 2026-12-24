@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::hasher::{ScreenLayoutHasher, ScreenSemanticFingerprint};
@@ -28,8 +28,8 @@ impl SeedGraphCatalog {
     pub const SEED_MATCH_THRESHOLD: f64 = 0.60;
 
     /// Fixed epoch (`2026-01-01T00:00:00Z`) so seed snapshots carry zero device/user timestamps.
-    fn seed_epoch() -> DateTime<Utc> {
-        DateTime::from_timestamp(1_767_225_600, 0).expect("valid seed epoch")
+    fn seed_epoch() -> OffsetDateTime {
+        OffsetDateTime::from_unix_timestamp(1_767_225_600).expect("valid seed epoch")
     }
 
     fn build_seed_vertex(

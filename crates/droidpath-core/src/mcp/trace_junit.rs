@@ -115,12 +115,12 @@ pub fn render_junit(events: &[TraceEvent], name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use time::OffsetDateTime;
 
     fn ev(seq: u64, tool: &str, is_error: bool, ms: u64, preview: &str) -> TraceEvent {
         TraceEvent {
             seq,
-            ts: Utc::now(),
+            ts: OffsetDateTime::now_utc(),
             tool: tool.to_string(),
             arguments: serde_json::json!({"secret": "ARGS_MUST_NOT_APPEAR"}),
             is_error,

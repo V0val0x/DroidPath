@@ -75,7 +75,7 @@ async fn main() {
             "p95_ms": at(0.95),
             "os": std::env::consts::OS,
             "arch": std::env::consts::ARCH,
-            "date": chrono::Utc::now().format("%Y-%m-%d").to_string(),
+            "date": time::OffsetDateTime::now_utc().date().to_string(),
         })
     );
 }

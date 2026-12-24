@@ -1270,7 +1270,7 @@ impl ShadowGraphBridge {
             traversal_count: 0,
             average_transition_ms: 450.0,
             is_spanning_tree_edge: false,
-            last_traversed_at: chrono::Utc::now(),
+            last_traversed_at: time::OffsetDateTime::now_utc(),
             is_hazardous: false,
             hazard_reason: None,
             consecutive_failures: 0,

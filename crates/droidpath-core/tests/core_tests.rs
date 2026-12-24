@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{Duration as ChronoDuration, Utc};
 use droidpath_core::*;
+use time::OffsetDateTime;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use uuid::Uuid;
@@ -637,7 +637,7 @@ fn test_screen_layout_hasher_golden_fnv1a_ecommerce_banner_and_overlay_masking()
 
 #[tokio::test]
 async fn test_spatial_graph_compaction_exact_threshold_and_spanning_dag_rebuild() {
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let root_hash = 100u64;
     let shortcut_hub = 101u64;
     let settings = 102u64;
@@ -669,7 +669,7 @@ async fn test_spatial_graph_compaction_exact_threshold_and_spanning_dag_rebuild(
             active_package: "com.settings".into(),
             sample_interactive_labels: vec!["Hub".into()],
             semantic_tokens: make_tokens("Hub"),
-            first_seen_at: now + ChronoDuration::seconds(1),
+            first_seen_at: now + time::Duration::seconds(1),
             last_seen_at: now,
             visit_count: 1,
             discovery_parent_hash: Some(root_hash),
@@ -682,7 +682,7 @@ async fn test_spatial_graph_compaction_exact_threshold_and_spanning_dag_rebuild(
             active_package: "com.settings".into(),
             sample_interactive_labels: vec!["Settings".into()],
             semantic_tokens: make_tokens("Settings"),
-            first_seen_at: now + ChronoDuration::seconds(2),
+            first_seen_at: now + time::Duration::seconds(2),
             last_seen_at: now,
             visit_count: 4,
             discovery_parent_hash: Some(root_hash),
@@ -695,7 +695,7 @@ async fn test_spatial_graph_compaction_exact_threshold_and_spanning_dag_rebuild(
             active_package: "com.settings".into(),
             sample_interactive_labels: vec!["Display".into()],
             semantic_tokens: make_tokens("Display"),
-            first_seen_at: now + ChronoDuration::seconds(3),
+            first_seen_at: now + time::Duration::seconds(3),
             last_seen_at: now,
             visit_count: 3,
             discovery_parent_hash: Some(settings),
@@ -708,7 +708,7 @@ async fn test_spatial_graph_compaction_exact_threshold_and_spanning_dag_rebuild(
             active_package: "com.settings".into(),
             sample_interactive_labels: vec!["Screen timeout".into()],
             semantic_tokens: make_tokens("Timeout"),
-            first_seen_at: now + ChronoDuration::seconds(4),
+            first_seen_at: now + time::Duration::seconds(4),
             last_seen_at: now,
             visit_count: 2,
             discovery_parent_hash: Some(shortcut_hub),
@@ -721,7 +721,7 @@ async fn test_spatial_graph_compaction_exact_threshold_and_spanning_dag_rebuild(
             active_package: "com.settings".into(),
             sample_interactive_labels: vec!["ImplicitLeaf".into()],
             semantic_tokens: make_tokens("ImplicitLeaf"),
-            first_seen_at: now + ChronoDuration::seconds(5),
+            first_seen_at: now + time::Duration::seconds(5),
             last_seen_at: now,
             visit_count: 1,
             discovery_parent_hash: Some(root_hash),
@@ -734,7 +734,7 @@ async fn test_spatial_graph_compaction_exact_threshold_and_spanning_dag_rebuild(
             active_package: "com.settings".into(),
             sample_interactive_labels: vec!["PostImplicit".into()],
             semantic_tokens: make_tokens("PostImplicit"),
-            first_seen_at: now + ChronoDuration::seconds(6),
+            first_seen_at: now + time::Duration::seconds(6),
             last_seen_at: now,
             visit_count: 1,
             discovery_parent_hash: Some(implicit_leaf),

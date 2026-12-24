@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use chrono::{DateTime, Utc};
+use time::OffsetDateTime;
 
 use crate::protocol::{ShadowCompactNode, ShadowUINode};
 use crate::spatial_graph::{AttributedUIAction, UIActionKind};
@@ -259,7 +259,7 @@ impl ShadowTreeIndex {
         &self,
         x: i32,
         y: i32,
-        timestamp: DateTime<Utc>,
+        timestamp: OffsetDateTime,
     ) -> AttributedUIAction {
         let Some(node) = self.resolve_node_at(x, y) else {
             return AttributedUIAction {

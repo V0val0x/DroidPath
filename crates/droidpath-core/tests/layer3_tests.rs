@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use chrono::Utc;
 use droidpath_core::*;
+use time::OffsetDateTime;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
@@ -80,7 +80,7 @@ fn make_update(seq: u64, pkg: &str, nodes: Vec<ShadowUINode>) -> ShadowDOMUpdate
 
 #[test]
 fn test_astar_pathfinder_optimal_routing_filtering_max_steps_and_heuristic_steering() {
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let v = |hash: u64, tokens: &[&str]| ScreenStateVertex {
         layout_hash: hash,
         active_package: "com.app".into(),
@@ -1245,7 +1245,7 @@ fn test_shadow_tree_index_passive_learning_click_resolves_descendant_title() {
     let idx = ShadowTreeIndex::new(1, 100, "com.android.settings", 1, vec![row, title, summary]);
 
     // Click inside the clickable row container to the right of the TextView bounds (x=900, y=400)
-    let action = idx.attributed_tap_action(900, 400, Utc::now());
+    let action = idx.attributed_tap_action(900, 400, OffsetDateTime::now_utc());
     assert_eq!(action.target_description, "Display & touch");
     assert_eq!(action.selector_text.as_deref(), Some("Display & touch"));
     assert_eq!(
@@ -1256,7 +1256,7 @@ fn test_shadow_tree_index_passive_learning_click_resolves_descendant_title() {
 
 #[test]
 fn test_astar_equal_cost_diamond_returns_same_path_every_run() {
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let v = |hash: u64| ScreenStateVertex {
         layout_hash: hash,
         active_package: "com.app".into(),

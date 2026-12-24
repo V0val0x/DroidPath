@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use chrono::Utc;
+use time::OffsetDateTime;
 use tokio::sync::broadcast;
 
 use crate::protocol::{ShadowUINode, WireSecureScreenPayload};
@@ -1714,7 +1714,7 @@ impl MacroExecutionEngine {
         let mut updated = action.clone();
         updated.x = Some(node.center_x);
         updated.y = Some(node.center_y);
-        updated.timestamp = Utc::now();
+        updated.timestamp = OffsetDateTime::now_utc();
         (updated, Some(node.clone()))
     }
 

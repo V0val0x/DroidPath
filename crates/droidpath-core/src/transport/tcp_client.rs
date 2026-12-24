@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::Utc;
 use rand::RngExt;
+use time::OffsetDateTime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::{broadcast, mpsc, oneshot, Mutex, RwLock};
@@ -714,7 +714,7 @@ impl DaemonTcpClient {
                 }
             }
 
-            let now = Utc::now();
+            let now = OffsetDateTime::now_utc();
             let mut hello_update = None;
             {
                 let mut inner = self.inner.lock().await;

@@ -10,6 +10,7 @@ pub mod router;
 pub mod scrcpy;
 pub mod shadow_dom;
 pub mod spatial_graph;
+pub mod timestamp;
 pub mod transport;
 
 pub use adb::{DroidPathActionExecutor, DroidPathAdbError, DroidPathAdbRunner, DroidPathDevice};

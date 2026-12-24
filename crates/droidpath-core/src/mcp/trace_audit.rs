@@ -5,11 +5,11 @@
 
 use std::fmt::Write as _;
 
-use chrono::SecondsFormat;
 use serde_json::{json, Value};
 
 use super::trace::TraceEvent;
 use super::trace_junit::skip_status;
+use crate::timestamp::rfc3339_millis;
 
 /// Status of one call: a stop status, `error`, or `ok`. Same logic as the JUnit export.
 pub fn audit_status(e: &TraceEvent) -> &'static str {
@@ -27,7 +27,7 @@ pub fn render_audit_json(events: &[TraceEvent], name: &str) -> String {
         .map(|e| {
             json!({
                 "seq": e.seq,
-                "timestamp": e.ts.to_rfc3339_opts(SecondsFormat::Millis, true),
+                "timestamp": rfc3339_millis(&e.ts),
                 "tool": e.tool,
                 "duration_ms": e.duration_ms,
                 "is_error": e.is_error,
@@ -63,7 +63,7 @@ pub fn render_audit_csv(events: &[TraceEvent]) -> String {
             out,
             "{},{},{},{},{},{}",
             e.seq,
-            csv_cell(&e.ts.to_rfc3339_opts(SecondsFormat::Millis, true)),
+            csv_cell(&rfc3339_millis(&e.ts)),
             csv_cell(&e.tool),
             e.duration_ms,
             e.is_error,
@@ -76,12 +76,12 @@ pub fn render_audit_csv(events: &[TraceEvent]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use time::OffsetDateTime;
 
     fn ev(seq: u64, tool: &str, is_error: bool, preview: &str) -> TraceEvent {
         TraceEvent {
             seq,
-            ts: Utc::now(),
+            ts: OffsetDateTime::now_utc(),
             tool: tool.to_string(),
             arguments: json!({"secret": "ARGS_MUST_NOT_APPEAR"}),
             is_error,

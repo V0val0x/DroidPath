@@ -983,7 +983,7 @@ impl DroidPathMcpServerCore {
         trace
             .record(super::trace::TraceEvent {
                 seq,
-                ts: chrono::Utc::now(),
+                ts: time::OffsetDateTime::now_utc(),
                 tool: name.to_string(),
                 arguments: trace.scrub_value(&super::trace::redact_arguments(name, arguments)),
                 is_error: result.is_error,
@@ -2190,7 +2190,7 @@ impl DroidPathMcpServerCore {
                     }
                     let attributed = if self.manager.bridge.dom_state.is_fresh(15.0).await {
                         if let Some(idx) = self.manager.bridge.dom_state.current_index().await {
-                            idx.attributed_tap_action(x, y, chrono::Utc::now())
+                            idx.attributed_tap_action(x, y, time::OffsetDateTime::now_utc())
                         } else {
                             AttributedUIAction::tap(format!("({x},{y})"), Some(x), Some(y))
                         }

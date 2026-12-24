@@ -162,7 +162,7 @@ fn row(h: &mut String, e: &TraceEvent) {
     });
     let _ = write!(h, "{}", e.seq);
     h.push_str("</td><td>");
-    push_escaped(h, &e.ts.format("%Y-%m-%d %H:%M:%S%.3f").to_string());
+    push_escaped(h, &crate::timestamp::display_millis(&e.ts));
     h.push_str("</td><td>");
     push_escaped(h, &e.tool);
     if e.is_error {

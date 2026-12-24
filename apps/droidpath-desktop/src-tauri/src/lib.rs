@@ -2,7 +2,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use base64::Engine as _;
-use chrono::Utc;
 use droidpath_core::{
     AttributedUIAction, DroidPathAdbRunner, DroidPathDevice, DroidPathGraphStats,
     DroidPathHttpServer, DroidPathManager, DroidPathMcpServerCore, DroidPathPersistenceCoordinator,
@@ -13,6 +12,7 @@ use droidpath_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
+use time::OffsetDateTime;
 use tokio::sync::{broadcast, Mutex};
 
 #[derive(Debug, Clone)]
@@ -509,7 +509,7 @@ async fn inject_touch(
 
     if record_passive_tap.unwrap_or(false) {
         let attributed = if let Some(idx) = state.manager.bridge.dom_state.current_index().await {
-            idx.attributed_tap_action(dev_x, dev_y, Utc::now())
+            idx.attributed_tap_action(dev_x, dev_y, OffsetDateTime::now_utc())
         } else {
             AttributedUIAction::tap(format!("({dev_x},{dev_y})"), Some(dev_x), Some(dev_y))
         };
@@ -1029,7 +1029,7 @@ mod tests {
     fn test_desktop_graph_snapshot_dto_preserves_high_bit_u64_hashes_as_hex() {
         let high_hash: u64 = 0xfedc_ba98_7654_3211;
         let target_hash: u64 = 0x8000_0000_0000_0001;
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
         let snap = SpatialGraphSnapshot {
             root_state_hash: Some(high_hash),
             current_state_hash: Some(target_hash),

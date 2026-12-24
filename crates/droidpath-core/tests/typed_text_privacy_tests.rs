@@ -116,7 +116,8 @@ async fn neither_the_action_nor_the_field_is_exported() {
     assert_eq!(action.press_enter, Some(true));
 
     // A tap on the filled field names the field, not its text.
-    let tap = index(3, editor(SECRET)).attributed_tap_action(500, 300, chrono::Utc::now());
+    let tap =
+        index(3, editor(SECRET)).attributed_tap_action(500, 300, time::OffsetDateTime::now_utc());
     assert_eq!(tap.target_description, "com.notes:id/body");
     assert_eq!(tap.selector_text, None);
 

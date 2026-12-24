@@ -23,9 +23,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use time::OffsetDateTime;
 
 use crate::manager::DroidPathManager;
 use crate::spatial_graph::ScreenLayoutHasher;
@@ -40,7 +40,8 @@ const MIN_TYPED_CHARS: usize = 3;
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct TraceEvent {
     pub seq: u64,
-    pub ts: DateTime<Utc>,
+    #[serde(with = "crate::timestamp::serde_auto")]
+    pub ts: OffsetDateTime,
     pub tool: String,
     pub arguments: Value,
     pub is_error: bool,
@@ -68,7 +69,7 @@ impl TraceWriter {
         std::fs::create_dir_all(dir)?;
         let name = format!(
             "trace-{}-{}.jsonl",
-            Utc::now().format("%Y%m%dT%H%M%S"),
+            crate::timestamp::file_stamp(&OffsetDateTime::now_utc()),
             &uuid::Uuid::new_v4().simple().to_string()[..8]
         );
         let path = dir.join(name);
