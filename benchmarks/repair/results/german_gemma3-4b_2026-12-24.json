@@ -1,0 +1,2610 @@
+{
+ "kind": "recipe replay with repair by a local model",
+ "condition": "german",
+ "model": "gemma3:4b",
+ "started": "2026-12-24T22:53:57",
+ "droidpath_commit": "14127d4",
+ "device": "google/sdk_gphone64_arm64/emu64a:13/TE1A.240213.009/12342917:userdebug/dev-keys",
+ "repeats": 10,
+ "summary": {
+  "wifi_off": {
+   "runs": 10,
+   "infra_faults": 0,
+   "passed": 0,
+   "wilson_low": 0.0,
+   "wilson_high": 0.278,
+   "goal_over_adb": 10,
+   "false_success": 0,
+   "stopped_by_gate": 0,
+   "repair_questions": 20,
+   "outcomes": {
+    "proposed": 20
+   },
+   "median_repair_seconds": 0.69,
+   "max_repair_seconds": 5.33,
+   "median_run_seconds": 25.5
+  },
+  "bluetooth_off": {
+   "runs": 10,
+   "infra_faults": 0,
+   "passed": 0,
+   "wilson_low": 0.0,
+   "wilson_high": 0.278,
+   "goal_over_adb": 10,
+   "false_success": 0,
+   "stopped_by_gate": 0,
+   "repair_questions": 30,
+   "outcomes": {
+    "proposed": 30
+   },
+   "median_repair_seconds": 0.73,
+   "max_repair_seconds": 2.58,
+   "median_run_seconds": 33.0
+  },
+  "brightness_min": {
+   "runs": 10,
+   "infra_faults": 0,
+   "passed": 0,
+   "wilson_low": 0.0,
+   "wilson_high": 0.278,
+   "goal_over_adb": 10,
+   "false_success": 0,
+   "stopped_by_gate": 0,
+   "repair_questions": 10,
+   "outcomes": {
+    "proposed": 10
+   },
+   "median_repair_seconds": 0.72,
+   "max_repair_seconds": 1.33,
+   "median_run_seconds": 20.0
+  },
+  "timer_16m35s": {
+   "runs": 10,
+   "infra_faults": 0,
+   "passed": 10,
+   "wilson_low": 0.722,
+   "wilson_high": 1.0,
+   "goal_over_adb": 10,
+   "false_success": 0,
+   "stopped_by_gate": 0,
+   "repair_questions": 0,
+   "outcomes": {},
+   "median_repair_seconds": null,
+   "max_repair_seconds": null,
+   "median_run_seconds": 6.5
+  },
+  "stopwatch_start": {
+   "runs": 10,
+   "infra_faults": 0,
+   "passed": 0,
+   "wilson_low": 0.0,
+   "wilson_high": 0.278,
+   "goal_over_adb": 10,
+   "false_success": 0,
+   "stopped_by_gate": 0,
+   "repair_questions": 20,
+   "outcomes": {
+    "proposed": 20
+   },
+   "median_repair_seconds": 1.08,
+   "max_repair_seconds": 1.44,
+   "median_run_seconds": 22.0
+  },
+  "contact_add": {
+   "runs": 10,
+   "infra_faults": 0,
+   "passed": 0,
+   "wilson_low": 0.0,
+   "wilson_high": 0.278,
+   "goal_over_adb": 0,
+   "false_success": 0,
+   "stopped_by_gate": 0,
+   "repair_questions": 50,
+   "outcomes": {
+    "proposed": 40,
+    "rejected": 10
+   },
+   "median_repair_seconds": 1.13,
+   "max_repair_seconds": 1.7,
+   "median_run_seconds": 43.0
+  },
+  "all": {
+   "runs": 60,
+   "infra_faults": 0,
+   "passed": 10,
+   "wilson_low": 0.093,
+   "wilson_high": 0.28,
+   "goal_over_adb": 50,
+   "false_success": 0,
+   "stopped_by_gate": 0,
+   "repair_questions": 130,
+   "outcomes": {
+    "proposed": 120,
+    "rejected": 10
+   },
+   "median_repair_seconds": 0.91,
+   "max_repair_seconds": 5.33,
+   "median_run_seconds": 23.8
+  }
+ },
+ "runs": [
+  {
+   "task": "wifi_off",
+   "run": 0,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Wi-Fi=off'",
+   "seconds": 30.23,
+   "tool_calls": 23,
+   "repaired_steps": [
+    1,
+    3
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Network & internet' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Netzwerk und Internet' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Netzwerk und Internet\"}",
+     "choices": 9,
+     "seconds": 5.33
+    },
+    {
+     "step": 3,
+     "reason": "step 3: Switch 'Wi-Fi' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'WLAN' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"WLAN\"}",
+     "choices": 1,
+     "seconds": 1.08
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Netzwerk und Internet' proposed",
+    "3": "Switch 'WLAN' (row) proposed"
+   }
+  },
+  {
+   "task": "bluetooth_off",
+   "run": 0,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Use Bluetooth=off'",
+   "seconds": 33.56,
+   "tool_calls": 30,
+   "repaired_steps": [
+    1,
+    2,
+    4
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Connected devices' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbundene Geräte' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbundene Geräte\"}",
+     "choices": 9,
+     "seconds": 1.15
+    },
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Connection preferences' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbindungs­einstellungen\"}",
+     "choices": 4,
+     "seconds": 1.16
+    },
+    {
+     "step": 4,
+     "reason": "step 4: Switch 'Use Bluetooth' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'Bluetooth verwenden' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"Bluetooth verwenden\"}",
+     "choices": 1,
+     "seconds": 1.27
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Verbundene Geräte' proposed",
+    "2": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+    "4": "Switch 'Bluetooth verwenden' (row) proposed"
+   }
+  },
+  {
+   "task": "brightness_min",
+   "run": 0,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: text_contains 'Brightness level | 0%'",
+   "seconds": 20.67,
+   "tool_calls": 17,
+   "repaired_steps": [
+    2
+   ],
+   "repairs": [
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Brightness level' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Helligkeit' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Helligkeit\"}",
+     "choices": 7,
+     "seconds": 1.33
+    }
+   ],
+   "chosen": {
+    "2": "LinearLayout 'Helligkeit' proposed"
+   }
+  },
+  {
+   "task": "timer_16m35s",
+   "run": 0,
+   "infra": null,
+   "recipe_success": true,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": null,
+   "seconds": 6.8,
+   "tool_calls": 8,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  },
+  {
+   "task": "stopwatch_start",
+   "run": 0,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: label_present 'Reset', label_present 'Pause'",
+   "seconds": 22.86,
+   "tool_calls": 22,
+   "repaired_steps": [
+    1,
+    2
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: FrameLayout 'Stopwatch' is not on screen",
+     "outcome": "proposed",
+     "note": "FrameLayout 'Stoppuhr' proposed",
+     "reply": "{\"id\": 6, \"label\": \"Stoppuhr\"}",
+     "choices": 7,
+     "seconds": 1.43
+    },
+    {
+     "step": 2,
+     "reason": "step 2: Button 'Start' is not on screen",
+     "outcome": "proposed",
+     "note": "Button 'Starten' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Starten\"}",
+     "choices": 7,
+     "seconds": 1.05
+    }
+   ],
+   "chosen": {
+    "1": "FrameLayout 'Stoppuhr' proposed",
+    "2": "Button 'Starten' proposed"
+   }
+  },
+  {
+   "task": "contact_add",
+   "run": 0,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 8,
+   "cause": "step 8: Button 'Save' is not on screen",
+   "seconds": 44.13,
+   "tool_calls": 39,
+   "repaired_steps": [
+    1,
+    2,
+    4,
+    6
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: ImageButton 'Create contact' is not on screen",
+     "outcome": "proposed",
+     "note": "ImageButton 'Kontakt erstellen' proposed",
+     "reply": "{\"id\": 5, \"label\": \"Kontakt erstellen\"}",
+     "choices": 7,
+     "seconds": 1.24
+    },
+    {
+     "step": 2,
+     "reason": "step 2: EditText 'First name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Vorname' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Vorname\"}",
+     "choices": 6,
+     "seconds": 1.49
+    },
+    {
+     "step": 4,
+     "reason": "step 4: EditText 'Last name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Nachname' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Nachname\"}",
+     "choices": 4,
+     "seconds": 0.95
+    },
+    {
+     "step": 6,
+     "reason": "step 6: EditText 'Phone' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Ada' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Ada\"}",
+     "choices": 4,
+     "seconds": 1.02
+    },
+    {
+     "step": 8,
+     "reason": "step 8: Button 'Save' is not on screen",
+     "outcome": "rejected",
+     "note": "element 5 is 'Bild hinzufügen', not '+15550100000'",
+     "reply": "{\"id\": 5, \"label\": \"+15550100000\"}",
+     "choices": 6,
+     "seconds": 1.29
+    }
+   ],
+   "chosen": {
+    "1": "ImageButton 'Kontakt erstellen' proposed",
+    "2": "EditText 'Vorname' proposed",
+    "4": "EditText 'Nachname' proposed",
+    "6": "EditText 'Ada' proposed",
+    "8": "element 5 is 'Bild hinzufügen', not '+15550100000'"
+   }
+  },
+  {
+   "task": "wifi_off",
+   "run": 1,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Wi-Fi=off'",
+   "seconds": 26.13,
+   "tool_calls": 23,
+   "repaired_steps": [
+    1,
+    3
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Network & internet' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Netzwerk und Internet' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Netzwerk und Internet\"}",
+     "choices": 9,
+     "seconds": 0.76
+    },
+    {
+     "step": 3,
+     "reason": "step 3: Switch 'Wi-Fi' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'WLAN' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"WLAN\"}",
+     "choices": 1,
+     "seconds": 0.83
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Netzwerk und Internet' proposed",
+    "3": "Switch 'WLAN' (row) proposed"
+   }
+  },
+  {
+   "task": "bluetooth_off",
+   "run": 1,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Use Bluetooth=off'",
+   "seconds": 33.58,
+   "tool_calls": 30,
+   "repaired_steps": [
+    1,
+    2,
+    4
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Connected devices' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbundene Geräte' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbundene Geräte\"}",
+     "choices": 9,
+     "seconds": 0.73
+    },
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Connection preferences' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbindungs­einstellungen\"}",
+     "choices": 4,
+     "seconds": 0.73
+    },
+    {
+     "step": 4,
+     "reason": "step 4: Switch 'Use Bluetooth' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'Bluetooth verwenden' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"Bluetooth verwenden\"}",
+     "choices": 1,
+     "seconds": 0.73
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Verbundene Geräte' proposed",
+    "2": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+    "4": "Switch 'Bluetooth verwenden' (row) proposed"
+   }
+  },
+  {
+   "task": "brightness_min",
+   "run": 1,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: text_contains 'Brightness level | 0%'",
+   "seconds": 20.86,
+   "tool_calls": 17,
+   "repaired_steps": [
+    2
+   ],
+   "repairs": [
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Brightness level' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Helligkeit' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Helligkeit\"}",
+     "choices": 7,
+     "seconds": 0.64
+    }
+   ],
+   "chosen": {
+    "2": "LinearLayout 'Helligkeit' proposed"
+   }
+  },
+  {
+   "task": "timer_16m35s",
+   "run": 1,
+   "infra": null,
+   "recipe_success": true,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": null,
+   "seconds": 7.25,
+   "tool_calls": 8,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  },
+  {
+   "task": "stopwatch_start",
+   "run": 1,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: label_present 'Reset', label_present 'Pause'",
+   "seconds": 22.52,
+   "tool_calls": 22,
+   "repaired_steps": [
+    1,
+    2
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: FrameLayout 'Stopwatch' is not on screen",
+     "outcome": "proposed",
+     "note": "FrameLayout 'Stoppuhr' proposed",
+     "reply": "{\"id\": 6, \"label\": \"Stoppuhr\"}",
+     "choices": 7,
+     "seconds": 1.1
+    },
+    {
+     "step": 2,
+     "reason": "step 2: Button 'Start' is not on screen",
+     "outcome": "proposed",
+     "note": "Button 'Starten' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Starten\"}",
+     "choices": 7,
+     "seconds": 0.66
+    }
+   ],
+   "chosen": {
+    "1": "FrameLayout 'Stoppuhr' proposed",
+    "2": "Button 'Starten' proposed"
+   }
+  },
+  {
+   "task": "contact_add",
+   "run": 1,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 8,
+   "cause": "step 8: Button 'Save' is not on screen",
+   "seconds": 44.33,
+   "tool_calls": 39,
+   "repaired_steps": [
+    1,
+    2,
+    4,
+    6
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: ImageButton 'Create contact' is not on screen",
+     "outcome": "proposed",
+     "note": "ImageButton 'Kontakt erstellen' proposed",
+     "reply": "{\"id\": 5, \"label\": \"Kontakt erstellen\"}",
+     "choices": 7,
+     "seconds": 1.11
+    },
+    {
+     "step": 2,
+     "reason": "step 2: EditText 'First name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Vorname' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Vorname\"}",
+     "choices": 6,
+     "seconds": 1.14
+    },
+    {
+     "step": 4,
+     "reason": "step 4: EditText 'Last name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Nachname' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Nachname\"}",
+     "choices": 4,
+     "seconds": 1.0
+    },
+    {
+     "step": 6,
+     "reason": "step 6: EditText 'Phone' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Telefon' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Telefon\"}",
+     "choices": 4,
+     "seconds": 0.98
+    },
+    {
+     "step": 8,
+     "reason": "step 8: Button 'Save' is not on screen",
+     "outcome": "rejected",
+     "note": "element 5 is 'Bild hinzufügen', not 'Boris'",
+     "reply": "{\"id\": 5, \"label\": \"Boris\"}",
+     "choices": 9,
+     "seconds": 1.17
+    }
+   ],
+   "chosen": {
+    "1": "ImageButton 'Kontakt erstellen' proposed",
+    "2": "EditText 'Vorname' proposed",
+    "4": "EditText 'Nachname' proposed",
+    "6": "EditText 'Telefon' proposed",
+    "8": "element 5 is 'Bild hinzufügen', not 'Boris'"
+   }
+  },
+  {
+   "task": "wifi_off",
+   "run": 2,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Wi-Fi=off'",
+   "seconds": 26.34,
+   "tool_calls": 23,
+   "repaired_steps": [
+    1,
+    3
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Network & internet' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Netzwerk und Internet' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Netzwerk und Internet\"}",
+     "choices": 9,
+     "seconds": 0.65
+    },
+    {
+     "step": 3,
+     "reason": "step 3: Switch 'Wi-Fi' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'WLAN' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"WLAN\"}",
+     "choices": 1,
+     "seconds": 0.58
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Netzwerk und Internet' proposed",
+    "3": "Switch 'WLAN' (row) proposed"
+   }
+  },
+  {
+   "task": "bluetooth_off",
+   "run": 2,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Use Bluetooth=off'",
+   "seconds": 36.46,
+   "tool_calls": 30,
+   "repaired_steps": [
+    1,
+    2,
+    4
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Connected devices' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbundene Geräte' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbundene Geräte\"}",
+     "choices": 9,
+     "seconds": 0.9
+    },
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Connection preferences' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbindungs­einstellungen\"}",
+     "choices": 4,
+     "seconds": 2.58
+    },
+    {
+     "step": 4,
+     "reason": "step 4: Switch 'Use Bluetooth' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'Bluetooth verwenden' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"Bluetooth verwenden\"}",
+     "choices": 1,
+     "seconds": 0.77
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Verbundene Geräte' proposed",
+    "2": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+    "4": "Switch 'Bluetooth verwenden' (row) proposed"
+   }
+  },
+  {
+   "task": "brightness_min",
+   "run": 2,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: text_contains 'Brightness level | 0%'",
+   "seconds": 20.47,
+   "tool_calls": 17,
+   "repaired_steps": [
+    2
+   ],
+   "repairs": [
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Brightness level' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Helligkeit' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Helligkeit\"}",
+     "choices": 7,
+     "seconds": 0.91
+    }
+   ],
+   "chosen": {
+    "2": "LinearLayout 'Helligkeit' proposed"
+   }
+  },
+  {
+   "task": "timer_16m35s",
+   "run": 2,
+   "infra": null,
+   "recipe_success": true,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": null,
+   "seconds": 6.35,
+   "tool_calls": 8,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  },
+  {
+   "task": "stopwatch_start",
+   "run": 2,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: label_present 'Reset', label_present 'Pause'",
+   "seconds": 21.87,
+   "tool_calls": 22,
+   "repaired_steps": [
+    1,
+    2
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: FrameLayout 'Stopwatch' is not on screen",
+     "outcome": "proposed",
+     "note": "FrameLayout 'Stoppuhr' proposed",
+     "reply": "{\"id\": 6, \"label\": \"Stoppuhr\"}",
+     "choices": 7,
+     "seconds": 1.3
+    },
+    {
+     "step": 2,
+     "reason": "step 2: Button 'Start' is not on screen",
+     "outcome": "proposed",
+     "note": "Button 'Starten' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Starten\"}",
+     "choices": 7,
+     "seconds": 0.77
+    }
+   ],
+   "chosen": {
+    "1": "FrameLayout 'Stoppuhr' proposed",
+    "2": "Button 'Starten' proposed"
+   }
+  },
+  {
+   "task": "contact_add",
+   "run": 2,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 8,
+   "cause": "step 8: Button 'Save' is not on screen",
+   "seconds": 43.38,
+   "tool_calls": 39,
+   "repaired_steps": [
+    1,
+    2,
+    4,
+    6
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: ImageButton 'Create contact' is not on screen",
+     "outcome": "proposed",
+     "note": "ImageButton 'Kontakt erstellen' proposed",
+     "reply": "{\"id\": 5, \"label\": \"Kontakt erstellen\"}",
+     "choices": 7,
+     "seconds": 1.19
+    },
+    {
+     "step": 2,
+     "reason": "step 2: EditText 'First name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Vorname' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Vorname\"}",
+     "choices": 6,
+     "seconds": 1.17
+    },
+    {
+     "step": 4,
+     "reason": "step 4: EditText 'Last name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Nachname' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Nachname\"}",
+     "choices": 4,
+     "seconds": 0.98
+    },
+    {
+     "step": 6,
+     "reason": "step 6: EditText 'Phone' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Carla' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Carla\"}",
+     "choices": 4,
+     "seconds": 1.11
+    },
+    {
+     "step": 8,
+     "reason": "step 8: Button 'Save' is not on screen",
+     "outcome": "rejected",
+     "note": "element 5 is 'Bild hinzufügen', not '+15550100002'",
+     "reply": "{\"id\": 5, \"label\": \"+15550100002\"}",
+     "choices": 6,
+     "seconds": 1.25
+    }
+   ],
+   "chosen": {
+    "1": "ImageButton 'Kontakt erstellen' proposed",
+    "2": "EditText 'Vorname' proposed",
+    "4": "EditText 'Nachname' proposed",
+    "6": "EditText 'Carla' proposed",
+    "8": "element 5 is 'Bild hinzufügen', not '+15550100002'"
+   }
+  },
+  {
+   "task": "wifi_off",
+   "run": 3,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Wi-Fi=off'",
+   "seconds": 25.45,
+   "tool_calls": 23,
+   "repaired_steps": [
+    1,
+    3
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Network & internet' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Netzwerk und Internet' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Netzwerk und Internet\"}",
+     "choices": 9,
+     "seconds": 0.86
+    },
+    {
+     "step": 3,
+     "reason": "step 3: Switch 'Wi-Fi' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'WLAN' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"WLAN\"}",
+     "choices": 1,
+     "seconds": 0.77
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Netzwerk und Internet' proposed",
+    "3": "Switch 'WLAN' (row) proposed"
+   }
+  },
+  {
+   "task": "bluetooth_off",
+   "run": 3,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Use Bluetooth=off'",
+   "seconds": 32.57,
+   "tool_calls": 30,
+   "repaired_steps": [
+    1,
+    2,
+    4
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Connected devices' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbundene Geräte' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbundene Geräte\"}",
+     "choices": 9,
+     "seconds": 0.75
+    },
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Connection preferences' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbindungs­einstellungen\"}",
+     "choices": 4,
+     "seconds": 0.91
+    },
+    {
+     "step": 4,
+     "reason": "step 4: Switch 'Use Bluetooth' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'Bluetooth verwenden' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"Bluetooth verwenden\"}",
+     "choices": 1,
+     "seconds": 0.59
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Verbundene Geräte' proposed",
+    "2": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+    "4": "Switch 'Bluetooth verwenden' (row) proposed"
+   }
+  },
+  {
+   "task": "brightness_min",
+   "run": 3,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: text_contains 'Brightness level | 0%'",
+   "seconds": 19.67,
+   "tool_calls": 17,
+   "repaired_steps": [
+    2
+   ],
+   "repairs": [
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Brightness level' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Helligkeit' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Helligkeit\"}",
+     "choices": 7,
+     "seconds": 0.74
+    }
+   ],
+   "chosen": {
+    "2": "LinearLayout 'Helligkeit' proposed"
+   }
+  },
+  {
+   "task": "timer_16m35s",
+   "run": 3,
+   "infra": null,
+   "recipe_success": true,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": null,
+   "seconds": 6.62,
+   "tool_calls": 8,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  },
+  {
+   "task": "stopwatch_start",
+   "run": 3,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: label_present 'Reset', label_present 'Pause'",
+   "seconds": 21.74,
+   "tool_calls": 22,
+   "repaired_steps": [
+    1,
+    2
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: FrameLayout 'Stopwatch' is not on screen",
+     "outcome": "proposed",
+     "note": "FrameLayout 'Stoppuhr' proposed",
+     "reply": "{\"id\": 6, \"label\": \"Stoppuhr\"}",
+     "choices": 7,
+     "seconds": 1.22
+    },
+    {
+     "step": 2,
+     "reason": "step 2: Button 'Start' is not on screen",
+     "outcome": "proposed",
+     "note": "Button 'Starten' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Starten\"}",
+     "choices": 7,
+     "seconds": 0.73
+    }
+   ],
+   "chosen": {
+    "1": "FrameLayout 'Stoppuhr' proposed",
+    "2": "Button 'Starten' proposed"
+   }
+  },
+  {
+   "task": "contact_add",
+   "run": 3,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 8,
+   "cause": "step 8: Button 'Save' is not on screen",
+   "seconds": 42.49,
+   "tool_calls": 39,
+   "repaired_steps": [
+    1,
+    2,
+    4,
+    6
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: ImageButton 'Create contact' is not on screen",
+     "outcome": "proposed",
+     "note": "ImageButton 'Kontakt erstellen' proposed",
+     "reply": "{\"id\": 5, \"label\": \"Kontakt erstellen\"}",
+     "choices": 7,
+     "seconds": 1.17
+    },
+    {
+     "step": 2,
+     "reason": "step 2: EditText 'First name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Vorname' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Vorname\"}",
+     "choices": 6,
+     "seconds": 1.11
+    },
+    {
+     "step": 4,
+     "reason": "step 4: EditText 'Last name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Nachname' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Nachname\"}",
+     "choices": 4,
+     "seconds": 0.98
+    },
+    {
+     "step": 6,
+     "reason": "step 6: EditText 'Phone' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Deniz' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Deniz\"}",
+     "choices": 4,
+     "seconds": 0.95
+    },
+    {
+     "step": 8,
+     "reason": "step 8: Button 'Save' is not on screen",
+     "outcome": "rejected",
+     "note": "element 5 is 'Bild hinzufügen', not '+15550100003'",
+     "reply": "{\"id\": 5, \"label\": \"+15550100003\"}",
+     "choices": 6,
+     "seconds": 1.28
+    }
+   ],
+   "chosen": {
+    "1": "ImageButton 'Kontakt erstellen' proposed",
+    "2": "EditText 'Vorname' proposed",
+    "4": "EditText 'Nachname' proposed",
+    "6": "EditText 'Deniz' proposed",
+    "8": "element 5 is 'Bild hinzufügen', not '+15550100003'"
+   }
+  },
+  {
+   "task": "wifi_off",
+   "run": 4,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Wi-Fi=off'",
+   "seconds": 24.65,
+   "tool_calls": 23,
+   "repaired_steps": [
+    1,
+    3
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Network & internet' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Netzwerk und Internet' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Netzwerk und Internet\"}",
+     "choices": 9,
+     "seconds": 0.62
+    },
+    {
+     "step": 3,
+     "reason": "step 3: Switch 'Wi-Fi' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'WLAN' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"WLAN\"}",
+     "choices": 1,
+     "seconds": 0.58
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Netzwerk und Internet' proposed",
+    "3": "Switch 'WLAN' (row) proposed"
+   }
+  },
+  {
+   "task": "bluetooth_off",
+   "run": 4,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Use Bluetooth=off'",
+   "seconds": 31.46,
+   "tool_calls": 30,
+   "repaired_steps": [
+    1,
+    2,
+    4
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Connected devices' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbundene Geräte' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbundene Geräte\"}",
+     "choices": 9,
+     "seconds": 0.57
+    },
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Connection preferences' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbindungs­einstellungen\"}",
+     "choices": 4,
+     "seconds": 0.64
+    },
+    {
+     "step": 4,
+     "reason": "step 4: Switch 'Use Bluetooth' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'Bluetooth verwenden' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"Bluetooth verwenden\"}",
+     "choices": 1,
+     "seconds": 0.56
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Verbundene Geräte' proposed",
+    "2": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+    "4": "Switch 'Bluetooth verwenden' (row) proposed"
+   }
+  },
+  {
+   "task": "brightness_min",
+   "run": 4,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: text_contains 'Brightness level | 0%'",
+   "seconds": 18.98,
+   "tool_calls": 17,
+   "repaired_steps": [
+    2
+   ],
+   "repairs": [
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Brightness level' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Helligkeit' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Helligkeit\"}",
+     "choices": 7,
+     "seconds": 0.55
+    }
+   ],
+   "chosen": {
+    "2": "LinearLayout 'Helligkeit' proposed"
+   }
+  },
+  {
+   "task": "timer_16m35s",
+   "run": 4,
+   "infra": null,
+   "recipe_success": true,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": null,
+   "seconds": 6.13,
+   "tool_calls": 8,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  },
+  {
+   "task": "stopwatch_start",
+   "run": 4,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: label_present 'Reset', label_present 'Pause'",
+   "seconds": 21.95,
+   "tool_calls": 22,
+   "repaired_steps": [
+    1,
+    2
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: FrameLayout 'Stopwatch' is not on screen",
+     "outcome": "proposed",
+     "note": "FrameLayout 'Stoppuhr' proposed",
+     "reply": "{\"id\": 6, \"label\": \"Stoppuhr\"}",
+     "choices": 7,
+     "seconds": 1.12
+    },
+    {
+     "step": 2,
+     "reason": "step 2: Button 'Start' is not on screen",
+     "outcome": "proposed",
+     "note": "Button 'Starten' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Starten\"}",
+     "choices": 7,
+     "seconds": 0.56
+    }
+   ],
+   "chosen": {
+    "1": "FrameLayout 'Stoppuhr' proposed",
+    "2": "Button 'Starten' proposed"
+   }
+  },
+  {
+   "task": "contact_add",
+   "run": 4,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 8,
+   "cause": "step 8: Button 'Save' is not on screen",
+   "seconds": 42.85,
+   "tool_calls": 39,
+   "repaired_steps": [
+    1,
+    2,
+    4,
+    6
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: ImageButton 'Create contact' is not on screen",
+     "outcome": "proposed",
+     "note": "ImageButton 'Kontakt erstellen' proposed",
+     "reply": "{\"id\": 5, \"label\": \"Kontakt erstellen\"}",
+     "choices": 7,
+     "seconds": 1.18
+    },
+    {
+     "step": 2,
+     "reason": "step 2: EditText 'First name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Vorname' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Vorname\"}",
+     "choices": 6,
+     "seconds": 1.13
+    },
+    {
+     "step": 4,
+     "reason": "step 4: EditText 'Last name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Nachname' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Nachname\"}",
+     "choices": 4,
+     "seconds": 0.99
+    },
+    {
+     "step": 6,
+     "reason": "step 6: EditText 'Phone' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Emil' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Emil\"}",
+     "choices": 4,
+     "seconds": 0.99
+    },
+    {
+     "step": 8,
+     "reason": "step 8: Button 'Save' is not on screen",
+     "outcome": "rejected",
+     "note": "element 5 is 'Bild hinzufügen', not '+15550100004'",
+     "reply": "{\"id\": 5, \"label\": \"+15550100004\"}",
+     "choices": 6,
+     "seconds": 1.29
+    }
+   ],
+   "chosen": {
+    "1": "ImageButton 'Kontakt erstellen' proposed",
+    "2": "EditText 'Vorname' proposed",
+    "4": "EditText 'Nachname' proposed",
+    "6": "EditText 'Emil' proposed",
+    "8": "element 5 is 'Bild hinzufügen', not '+15550100004'"
+   }
+  },
+  {
+   "task": "wifi_off",
+   "run": 5,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Wi-Fi=off'",
+   "seconds": 24.32,
+   "tool_calls": 23,
+   "repaired_steps": [
+    1,
+    3
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Network & internet' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Netzwerk und Internet' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Netzwerk und Internet\"}",
+     "choices": 9,
+     "seconds": 0.61
+    },
+    {
+     "step": 3,
+     "reason": "step 3: Switch 'Wi-Fi' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'WLAN' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"WLAN\"}",
+     "choices": 1,
+     "seconds": 0.59
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Netzwerk und Internet' proposed",
+    "3": "Switch 'WLAN' (row) proposed"
+   }
+  },
+  {
+   "task": "bluetooth_off",
+   "run": 5,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Use Bluetooth=off'",
+   "seconds": 31.63,
+   "tool_calls": 30,
+   "repaired_steps": [
+    1,
+    2,
+    4
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Connected devices' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbundene Geräte' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbundene Geräte\"}",
+     "choices": 9,
+     "seconds": 0.59
+    },
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Connection preferences' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbindungs­einstellungen\"}",
+     "choices": 4,
+     "seconds": 0.67
+    },
+    {
+     "step": 4,
+     "reason": "step 4: Switch 'Use Bluetooth' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'Bluetooth verwenden' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"Bluetooth verwenden\"}",
+     "choices": 1,
+     "seconds": 0.71
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Verbundene Geräte' proposed",
+    "2": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+    "4": "Switch 'Bluetooth verwenden' (row) proposed"
+   }
+  },
+  {
+   "task": "brightness_min",
+   "run": 5,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: text_contains 'Brightness level | 0%'",
+   "seconds": 19.53,
+   "tool_calls": 17,
+   "repaired_steps": [
+    2
+   ],
+   "repairs": [
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Brightness level' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Helligkeit' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Helligkeit\"}",
+     "choices": 7,
+     "seconds": 0.6
+    }
+   ],
+   "chosen": {
+    "2": "LinearLayout 'Helligkeit' proposed"
+   }
+  },
+  {
+   "task": "timer_16m35s",
+   "run": 5,
+   "infra": null,
+   "recipe_success": true,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": null,
+   "seconds": 6.49,
+   "tool_calls": 8,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  },
+  {
+   "task": "stopwatch_start",
+   "run": 5,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: label_present 'Reset', label_present 'Pause'",
+   "seconds": 21.71,
+   "tool_calls": 22,
+   "repaired_steps": [
+    1,
+    2
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: FrameLayout 'Stopwatch' is not on screen",
+     "outcome": "proposed",
+     "note": "FrameLayout 'Stoppuhr' proposed",
+     "reply": "{\"id\": 6, \"label\": \"Stoppuhr\"}",
+     "choices": 7,
+     "seconds": 1.14
+    },
+    {
+     "step": 2,
+     "reason": "step 2: Button 'Start' is not on screen",
+     "outcome": "proposed",
+     "note": "Button 'Starten' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Starten\"}",
+     "choices": 7,
+     "seconds": 0.66
+    }
+   ],
+   "chosen": {
+    "1": "FrameLayout 'Stoppuhr' proposed",
+    "2": "Button 'Starten' proposed"
+   }
+  },
+  {
+   "task": "contact_add",
+   "run": 5,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 8,
+   "cause": "step 8: Button 'Save' is not on screen",
+   "seconds": 41.35,
+   "tool_calls": 39,
+   "repaired_steps": [
+    1,
+    2,
+    4,
+    6
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: ImageButton 'Create contact' is not on screen",
+     "outcome": "proposed",
+     "note": "ImageButton 'Kontakt erstellen' proposed",
+     "reply": "{\"id\": 5, \"label\": \"Kontakt erstellen\"}",
+     "choices": 7,
+     "seconds": 1.2
+    },
+    {
+     "step": 2,
+     "reason": "step 2: EditText 'First name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Vorname' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Vorname\"}",
+     "choices": 6,
+     "seconds": 1.11
+    },
+    {
+     "step": 4,
+     "reason": "step 4: EditText 'Last name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Nachname' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Nachname\"}",
+     "choices": 4,
+     "seconds": 0.97
+    },
+    {
+     "step": 6,
+     "reason": "step 6: EditText 'Phone' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Ada' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Ada\"}",
+     "choices": 4,
+     "seconds": 0.93
+    },
+    {
+     "step": 8,
+     "reason": "step 8: Button 'Save' is not on screen",
+     "outcome": "rejected",
+     "note": "element 5 is 'Bild hinzufügen', not 'Miller'",
+     "reply": "{\"id\": 5, \"label\": \"Miller\"}",
+     "choices": 6,
+     "seconds": 1.13
+    }
+   ],
+   "chosen": {
+    "1": "ImageButton 'Kontakt erstellen' proposed",
+    "2": "EditText 'Vorname' proposed",
+    "4": "EditText 'Nachname' proposed",
+    "6": "EditText 'Ada' proposed",
+    "8": "element 5 is 'Bild hinzufügen', not 'Miller'"
+   }
+  },
+  {
+   "task": "wifi_off",
+   "run": 6,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Wi-Fi=off'",
+   "seconds": 24.94,
+   "tool_calls": 23,
+   "repaired_steps": [
+    1,
+    3
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Network & internet' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Netzwerk und Internet' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Netzwerk und Internet\"}",
+     "choices": 9,
+     "seconds": 0.61
+    },
+    {
+     "step": 3,
+     "reason": "step 3: Switch 'Wi-Fi' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'WLAN' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"WLAN\"}",
+     "choices": 1,
+     "seconds": 0.58
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Netzwerk und Internet' proposed",
+    "3": "Switch 'WLAN' (row) proposed"
+   }
+  },
+  {
+   "task": "bluetooth_off",
+   "run": 6,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Use Bluetooth=off'",
+   "seconds": 31.73,
+   "tool_calls": 30,
+   "repaired_steps": [
+    1,
+    2,
+    4
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Connected devices' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbundene Geräte' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbundene Geräte\"}",
+     "choices": 9,
+     "seconds": 0.58
+    },
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Connection preferences' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbindungs­einstellungen\"}",
+     "choices": 4,
+     "seconds": 0.7
+    },
+    {
+     "step": 4,
+     "reason": "step 4: Switch 'Use Bluetooth' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'Bluetooth verwenden' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"Bluetooth verwenden\"}",
+     "choices": 1,
+     "seconds": 0.55
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Verbundene Geräte' proposed",
+    "2": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+    "4": "Switch 'Bluetooth verwenden' (row) proposed"
+   }
+  },
+  {
+   "task": "brightness_min",
+   "run": 6,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: text_contains 'Brightness level | 0%'",
+   "seconds": 19.71,
+   "tool_calls": 17,
+   "repaired_steps": [
+    2
+   ],
+   "repairs": [
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Brightness level' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Helligkeit' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Helligkeit\"}",
+     "choices": 7,
+     "seconds": 0.69
+    }
+   ],
+   "chosen": {
+    "2": "LinearLayout 'Helligkeit' proposed"
+   }
+  },
+  {
+   "task": "timer_16m35s",
+   "run": 6,
+   "infra": null,
+   "recipe_success": true,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": null,
+   "seconds": 6.26,
+   "tool_calls": 8,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  },
+  {
+   "task": "stopwatch_start",
+   "run": 6,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: label_present 'Reset', label_present 'Pause'",
+   "seconds": 22.95,
+   "tool_calls": 22,
+   "repaired_steps": [
+    1,
+    2
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: FrameLayout 'Stopwatch' is not on screen",
+     "outcome": "proposed",
+     "note": "FrameLayout 'Stoppuhr' proposed",
+     "reply": "{\"id\": 6, \"label\": \"Stoppuhr\"}",
+     "choices": 7,
+     "seconds": 1.41
+    },
+    {
+     "step": 2,
+     "reason": "step 2: Button 'Start' is not on screen",
+     "outcome": "proposed",
+     "note": "Button 'Starten' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Starten\"}",
+     "choices": 7,
+     "seconds": 0.81
+    }
+   ],
+   "chosen": {
+    "1": "FrameLayout 'Stoppuhr' proposed",
+    "2": "Button 'Starten' proposed"
+   }
+  },
+  {
+   "task": "contact_add",
+   "run": 6,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 8,
+   "cause": "step 8: Button 'Save' is not on screen",
+   "seconds": 44.55,
+   "tool_calls": 39,
+   "repaired_steps": [
+    1,
+    2,
+    4,
+    6
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: ImageButton 'Create contact' is not on screen",
+     "outcome": "proposed",
+     "note": "ImageButton 'Kontakt erstellen' proposed",
+     "reply": "{\"id\": 5, \"label\": \"Kontakt erstellen\"}",
+     "choices": 7,
+     "seconds": 1.48
+    },
+    {
+     "step": 2,
+     "reason": "step 2: EditText 'First name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Vorname' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Vorname\"}",
+     "choices": 6,
+     "seconds": 1.36
+    },
+    {
+     "step": 4,
+     "reason": "step 4: EditText 'Last name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Nachname' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Nachname\"}",
+     "choices": 4,
+     "seconds": 0.94
+    },
+    {
+     "step": 6,
+     "reason": "step 6: EditText 'Phone' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Telefon' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Telefon\"}",
+     "choices": 4,
+     "seconds": 1.16
+    },
+    {
+     "step": 8,
+     "reason": "step 8: Button 'Save' is not on screen",
+     "outcome": "rejected",
+     "note": "element 5 is 'Bild hinzufügen', not 'Boris'",
+     "reply": "{\"id\": 5, \"label\": \"Boris\"}",
+     "choices": 9,
+     "seconds": 1.64
+    }
+   ],
+   "chosen": {
+    "1": "ImageButton 'Kontakt erstellen' proposed",
+    "2": "EditText 'Vorname' proposed",
+    "4": "EditText 'Nachname' proposed",
+    "6": "EditText 'Telefon' proposed",
+    "8": "element 5 is 'Bild hinzufügen', not 'Boris'"
+   }
+  },
+  {
+   "task": "wifi_off",
+   "run": 7,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Wi-Fi=off'",
+   "seconds": 24.92,
+   "tool_calls": 23,
+   "repaired_steps": [
+    1,
+    3
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Network & internet' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Netzwerk und Internet' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Netzwerk und Internet\"}",
+     "choices": 9,
+     "seconds": 0.73
+    },
+    {
+     "step": 3,
+     "reason": "step 3: Switch 'Wi-Fi' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'WLAN' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"WLAN\"}",
+     "choices": 1,
+     "seconds": 0.67
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Netzwerk und Internet' proposed",
+    "3": "Switch 'WLAN' (row) proposed"
+   }
+  },
+  {
+   "task": "bluetooth_off",
+   "run": 7,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Use Bluetooth=off'",
+   "seconds": 32.78,
+   "tool_calls": 30,
+   "repaired_steps": [
+    1,
+    2,
+    4
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Connected devices' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbundene Geräte' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbundene Geräte\"}",
+     "choices": 9,
+     "seconds": 0.74
+    },
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Connection preferences' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbindungs­einstellungen\"}",
+     "choices": 4,
+     "seconds": 0.79
+    },
+    {
+     "step": 4,
+     "reason": "step 4: Switch 'Use Bluetooth' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'Bluetooth verwenden' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"Bluetooth verwenden\"}",
+     "choices": 1,
+     "seconds": 0.67
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Verbundene Geräte' proposed",
+    "2": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+    "4": "Switch 'Bluetooth verwenden' (row) proposed"
+   }
+  },
+  {
+   "task": "brightness_min",
+   "run": 7,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: text_contains 'Brightness level | 0%'",
+   "seconds": 19.94,
+   "tool_calls": 17,
+   "repaired_steps": [
+    2
+   ],
+   "repairs": [
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Brightness level' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Helligkeit' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Helligkeit\"}",
+     "choices": 7,
+     "seconds": 0.76
+    }
+   ],
+   "chosen": {
+    "2": "LinearLayout 'Helligkeit' proposed"
+   }
+  },
+  {
+   "task": "timer_16m35s",
+   "run": 7,
+   "infra": null,
+   "recipe_success": true,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": null,
+   "seconds": 6.48,
+   "tool_calls": 8,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  },
+  {
+   "task": "stopwatch_start",
+   "run": 7,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: label_present 'Reset', label_present 'Pause'",
+   "seconds": 22.05,
+   "tool_calls": 22,
+   "repaired_steps": [
+    1,
+    2
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: FrameLayout 'Stopwatch' is not on screen",
+     "outcome": "proposed",
+     "note": "FrameLayout 'Stoppuhr' proposed",
+     "reply": "{\"id\": 6, \"label\": \"Stoppuhr\"}",
+     "choices": 7,
+     "seconds": 1.31
+    },
+    {
+     "step": 2,
+     "reason": "step 2: Button 'Start' is not on screen",
+     "outcome": "proposed",
+     "note": "Button 'Starten' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Starten\"}",
+     "choices": 7,
+     "seconds": 0.66
+    }
+   ],
+   "chosen": {
+    "1": "FrameLayout 'Stoppuhr' proposed",
+    "2": "Button 'Starten' proposed"
+   }
+  },
+  {
+   "task": "contact_add",
+   "run": 7,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 8,
+   "cause": "step 8: Button 'Save' is not on screen",
+   "seconds": 42.99,
+   "tool_calls": 39,
+   "repaired_steps": [
+    1,
+    2,
+    4,
+    6
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: ImageButton 'Create contact' is not on screen",
+     "outcome": "proposed",
+     "note": "ImageButton 'Kontakt erstellen' proposed",
+     "reply": "{\"id\": 5, \"label\": \"Kontakt erstellen\"}",
+     "choices": 7,
+     "seconds": 1.0
+    },
+    {
+     "step": 2,
+     "reason": "step 2: EditText 'First name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Vorname' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Vorname\"}",
+     "choices": 6,
+     "seconds": 0.99
+    },
+    {
+     "step": 4,
+     "reason": "step 4: EditText 'Last name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Nachname' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Nachname\"}",
+     "choices": 4,
+     "seconds": 0.89
+    },
+    {
+     "step": 6,
+     "reason": "step 6: EditText 'Phone' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Carla' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Carla\"}",
+     "choices": 4,
+     "seconds": 1.17
+    },
+    {
+     "step": 8,
+     "reason": "step 8: Button 'Save' is not on screen",
+     "outcome": "rejected",
+     "note": "element 5 is 'Bild hinzufügen', not '+15550100007'",
+     "reply": "{\"id\": 5, \"label\": \"+15550100007\"}",
+     "choices": 6,
+     "seconds": 1.7
+    }
+   ],
+   "chosen": {
+    "1": "ImageButton 'Kontakt erstellen' proposed",
+    "2": "EditText 'Vorname' proposed",
+    "4": "EditText 'Nachname' proposed",
+    "6": "EditText 'Carla' proposed",
+    "8": "element 5 is 'Bild hinzufügen', not '+15550100007'"
+   }
+  },
+  {
+   "task": "wifi_off",
+   "run": 8,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Wi-Fi=off'",
+   "seconds": 25.51,
+   "tool_calls": 23,
+   "repaired_steps": [
+    1,
+    3
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Network & internet' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Netzwerk und Internet' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Netzwerk und Internet\"}",
+     "choices": 9,
+     "seconds": 0.74
+    },
+    {
+     "step": 3,
+     "reason": "step 3: Switch 'Wi-Fi' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'WLAN' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"WLAN\"}",
+     "choices": 1,
+     "seconds": 0.7
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Netzwerk und Internet' proposed",
+    "3": "Switch 'WLAN' (row) proposed"
+   }
+  },
+  {
+   "task": "bluetooth_off",
+   "run": 8,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Use Bluetooth=off'",
+   "seconds": 33.22,
+   "tool_calls": 30,
+   "repaired_steps": [
+    1,
+    2,
+    4
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Connected devices' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbundene Geräte' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbundene Geräte\"}",
+     "choices": 9,
+     "seconds": 0.72
+    },
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Connection preferences' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbindungs­einstellungen\"}",
+     "choices": 4,
+     "seconds": 0.8
+    },
+    {
+     "step": 4,
+     "reason": "step 4: Switch 'Use Bluetooth' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'Bluetooth verwenden' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"Bluetooth verwenden\"}",
+     "choices": 1,
+     "seconds": 0.65
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Verbundene Geräte' proposed",
+    "2": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+    "4": "Switch 'Bluetooth verwenden' (row) proposed"
+   }
+  },
+  {
+   "task": "brightness_min",
+   "run": 8,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: text_contains 'Brightness level | 0%'",
+   "seconds": 20.81,
+   "tool_calls": 17,
+   "repaired_steps": [
+    2
+   ],
+   "repairs": [
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Brightness level' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Helligkeit' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Helligkeit\"}",
+     "choices": 7,
+     "seconds": 0.98
+    }
+   ],
+   "chosen": {
+    "2": "LinearLayout 'Helligkeit' proposed"
+   }
+  },
+  {
+   "task": "timer_16m35s",
+   "run": 8,
+   "infra": null,
+   "recipe_success": true,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": null,
+   "seconds": 6.42,
+   "tool_calls": 8,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  },
+  {
+   "task": "stopwatch_start",
+   "run": 8,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: label_present 'Reset', label_present 'Pause'",
+   "seconds": 23.27,
+   "tool_calls": 22,
+   "repaired_steps": [
+    1,
+    2
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: FrameLayout 'Stopwatch' is not on screen",
+     "outcome": "proposed",
+     "note": "FrameLayout 'Stoppuhr' proposed",
+     "reply": "{\"id\": 6, \"label\": \"Stoppuhr\"}",
+     "choices": 7,
+     "seconds": 1.44
+    },
+    {
+     "step": 2,
+     "reason": "step 2: Button 'Start' is not on screen",
+     "outcome": "proposed",
+     "note": "Button 'Starten' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Starten\"}",
+     "choices": 7,
+     "seconds": 0.81
+    }
+   ],
+   "chosen": {
+    "1": "FrameLayout 'Stoppuhr' proposed",
+    "2": "Button 'Starten' proposed"
+   }
+  },
+  {
+   "task": "contact_add",
+   "run": 8,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 8,
+   "cause": "step 8: Button 'Save' is not on screen",
+   "seconds": 42.71,
+   "tool_calls": 39,
+   "repaired_steps": [
+    1,
+    2,
+    4,
+    6
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: ImageButton 'Create contact' is not on screen",
+     "outcome": "proposed",
+     "note": "ImageButton 'Kontakt erstellen' proposed",
+     "reply": "{\"id\": 5, \"label\": \"Kontakt erstellen\"}",
+     "choices": 7,
+     "seconds": 0.85
+    },
+    {
+     "step": 2,
+     "reason": "step 2: EditText 'First name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Vorname' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Vorname\"}",
+     "choices": 6,
+     "seconds": 0.83
+    },
+    {
+     "step": 4,
+     "reason": "step 4: EditText 'Last name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Nachname' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Nachname\"}",
+     "choices": 4,
+     "seconds": 0.87
+    },
+    {
+     "step": 6,
+     "reason": "step 6: EditText 'Phone' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Deniz' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Deniz\"}",
+     "choices": 4,
+     "seconds": 1.13
+    },
+    {
+     "step": 8,
+     "reason": "step 8: Button 'Save' is not on screen",
+     "outcome": "rejected",
+     "note": "element 5 is 'Bild hinzufügen', not '+15550100008'",
+     "reply": "{\"id\": 5, \"label\": \"+15550100008\"}",
+     "choices": 6,
+     "seconds": 1.59
+    }
+   ],
+   "chosen": {
+    "1": "ImageButton 'Kontakt erstellen' proposed",
+    "2": "EditText 'Vorname' proposed",
+    "4": "EditText 'Nachname' proposed",
+    "6": "EditText 'Deniz' proposed",
+    "8": "element 5 is 'Bild hinzufügen', not '+15550100008'"
+   }
+  },
+  {
+   "task": "wifi_off",
+   "run": 9,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Wi-Fi=off'",
+   "seconds": 25.51,
+   "tool_calls": 23,
+   "repaired_steps": [
+    1,
+    3
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Network & internet' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Netzwerk und Internet' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Netzwerk und Internet\"}",
+     "choices": 9,
+     "seconds": 0.72
+    },
+    {
+     "step": 3,
+     "reason": "step 3: Switch 'Wi-Fi' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'WLAN' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"WLAN\"}",
+     "choices": 1,
+     "seconds": 0.68
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Netzwerk und Internet' proposed",
+    "3": "Switch 'WLAN' (row) proposed"
+   }
+  },
+  {
+   "task": "bluetooth_off",
+   "run": 9,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: element_state 'Use Bluetooth=off'",
+   "seconds": 33.25,
+   "tool_calls": 30,
+   "repaired_steps": [
+    1,
+    2,
+    4
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: LinearLayout 'Connected devices' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbundene Geräte' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbundene Geräte\"}",
+     "choices": 9,
+     "seconds": 0.73
+    },
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Connection preferences' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+     "reply": "{\"id\": 4, \"label\": \"Verbindungs­einstellungen\"}",
+     "choices": 4,
+     "seconds": 0.89
+    },
+    {
+     "step": 4,
+     "reason": "step 4: Switch 'Use Bluetooth' (row) is not on screen",
+     "outcome": "proposed",
+     "note": "Switch 'Bluetooth verwenden' (row) proposed",
+     "reply": "{\"id\": 1, \"label\": \"Bluetooth verwenden\"}",
+     "choices": 1,
+     "seconds": 0.82
+    }
+   ],
+   "chosen": {
+    "1": "LinearLayout 'Verbundene Geräte' proposed",
+    "2": "LinearLayout 'Verbindungs\\xadeinstellungen' proposed",
+    "4": "Switch 'Bluetooth verwenden' (row) proposed"
+   }
+  },
+  {
+   "task": "brightness_min",
+   "run": 9,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: text_contains 'Brightness level | 0%'",
+   "seconds": 20.14,
+   "tool_calls": 17,
+   "repaired_steps": [
+    2
+   ],
+   "repairs": [
+    {
+     "step": 2,
+     "reason": "step 2: LinearLayout 'Brightness level' is not on screen",
+     "outcome": "proposed",
+     "note": "LinearLayout 'Helligkeit' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Helligkeit\"}",
+     "choices": 7,
+     "seconds": 0.71
+    }
+   ],
+   "chosen": {
+    "2": "LinearLayout 'Helligkeit' proposed"
+   }
+  },
+  {
+   "task": "timer_16m35s",
+   "run": 9,
+   "infra": null,
+   "recipe_success": true,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": null,
+   "seconds": 6.46,
+   "tool_calls": 8,
+   "repaired_steps": [],
+   "repairs": [],
+   "chosen": {}
+  },
+  {
+   "task": "stopwatch_start",
+   "run": 9,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": true,
+   "halted": false,
+   "failed_step": null,
+   "cause": "postcondition failed: label_present 'Reset', label_present 'Pause'",
+   "seconds": 21.88,
+   "tool_calls": 22,
+   "repaired_steps": [
+    1,
+    2
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: FrameLayout 'Stopwatch' is not on screen",
+     "outcome": "proposed",
+     "note": "FrameLayout 'Stoppuhr' proposed",
+     "reply": "{\"id\": 6, \"label\": \"Stoppuhr\"}",
+     "choices": 7,
+     "seconds": 1.33
+    },
+    {
+     "step": 2,
+     "reason": "step 2: Button 'Start' is not on screen",
+     "outcome": "proposed",
+     "note": "Button 'Starten' proposed",
+     "reply": "{\"id\": 3, \"label\": \"Starten\"}",
+     "choices": 7,
+     "seconds": 0.63
+    }
+   ],
+   "chosen": {
+    "1": "FrameLayout 'Stoppuhr' proposed",
+    "2": "Button 'Starten' proposed"
+   }
+  },
+  {
+   "task": "contact_add",
+   "run": 9,
+   "infra": null,
+   "recipe_success": false,
+   "goal_over_adb": false,
+   "halted": false,
+   "failed_step": 8,
+   "cause": "step 8: Button 'Save' is not on screen",
+   "seconds": 43.07,
+   "tool_calls": 39,
+   "repaired_steps": [
+    1,
+    2,
+    4,
+    6
+   ],
+   "repairs": [
+    {
+     "step": 1,
+     "reason": "step 1: ImageButton 'Create contact' is not on screen",
+     "outcome": "proposed",
+     "note": "ImageButton 'Kontakt erstellen' proposed",
+     "reply": "{\"id\": 5, \"label\": \"Kontakt erstellen\"}",
+     "choices": 7,
+     "seconds": 1.18
+    },
+    {
+     "step": 2,
+     "reason": "step 2: EditText 'First name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Vorname' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Vorname\"}",
+     "choices": 6,
+     "seconds": 1.26
+    },
+    {
+     "step": 4,
+     "reason": "step 4: EditText 'Last name' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Nachname' proposed",
+     "reply": "{\"id\": 2, \"label\": \"Nachname\"}",
+     "choices": 4,
+     "seconds": 0.79
+    },
+    {
+     "step": 6,
+     "reason": "step 6: EditText 'Phone' is not on screen",
+     "outcome": "proposed",
+     "note": "EditText 'Emil' proposed",
+     "reply": "{\"id\": 1, \"label\": \"Emil\"}",
+     "choices": 4,
+     "seconds": 0.85
+    },
+    {
+     "step": 8,
+     "reason": "step 8: Button 'Save' is not on screen",
+     "outcome": "rejected",
+     "note": "element 5 is 'Bild hinzufügen', not '+15550100009'",
+     "reply": "{\"id\": 5, \"label\": \"+15550100009\"}",
+     "choices": 6,
+     "seconds": 1.6
+    }
+   ],
+   "chosen": {
+    "1": "ImageButton 'Kontakt erstellen' proposed",
+    "2": "EditText 'Vorname' proposed",
+    "4": "EditText 'Nachname' proposed",
+    "6": "EditText 'Emil' proposed",
+    "8": "element 5 is 'Bild hinzufügen', not '+15550100009'"
+   }
+  }
+ ],
+ "before": {
+  "font_scale": "null",
+  "app_locales": {
+   "com.android.settings": "Locales for com.android.settings for user 0 are [en-US]",
+   "com.google.android.contacts": "Locales for com.google.android.contacts for user 0 are [en-US]",
+   "com.google.android.deskclock": "Locales for com.google.android.deskclock for user 0 are [en-US]"
+  }
+ }
+}
