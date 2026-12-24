@@ -5,7 +5,7 @@ The six [verified recipes](recipes-benchmark.md), split over one, two and three 
 - On a quiet machine with graphics acceleration **288 of 288 counted runs passed**, 72 in each of four rounds.
 - Two emulators finished the same 72 runs **1.96 times** as fast as one, three **2.73 times**. With software drawing, two emulators gave only **1.68 times**.
 - The gated "Force stop" button was never pressed by DroidPath. All 30 gate runs in these rounds stopped with `requires_confirmation`.
-- **On a busy machine it went wrong:** 8 of 12 runs passed, and in two of the four failures the recipe itself reported success. See [below](#on-a-busy-machine).
+- **On a busy machine it went wrong:** 8 of 12 runs passed, and in two of the four failures the recipe itself reported success. See [below](#on-a-busy-machine), and [what was found and changed since](#the-false-success-cause-and-fix).
 
 ## Speed
 
@@ -56,10 +56,51 @@ The first trial ran while other programs kept the Mac busy (load average 20 on 1
 |---|---|
 | Runs passed | 8 of 12, median replay 22.1 s |
 | Wi-Fi, one run per device | Both failed: starting Settings hit the 10 s limit for an adb command |
-| Bluetooth, one run per device | **Both reported success, and Bluetooth was still on.** The recipe read the switch as already off, left it alone, and its final check read the same. The check over adb caught it. The likely cause is a page that was still loading; this was not examined further |
+| Bluetooth, one run per device | **Both reported success, and Bluetooth was still on.** The recipe read the switch as already off, left it alone, and its final check read the same. The check over adb caught it. The cause is [explained below](#the-false-success-cause-and-fix) |
 | Gate, one run per device | One stopped with `requires_confirmation`. The other stopped a step earlier with `secure_screen_active` although no protected screen was open; the button was not tapped. The control tap was not seen on that device, so its outside check proves less |
 
 So a recipe's own checks are not enough on an overloaded host. Load, drawing mode and missing warm-up differed at once in this trial, so it does not say which of them mattered most. The warm-up round and the wait for a quiet device were added after it.
+
+## The false success: cause and fix
+
+**Cause.** The page had loaded, and the switch told the truth: Bluetooth was off at that moment. On an overloaded emulator Android's Bluetooth service crashes and is restarted by Android, again and again. The saved setting stays on, but until the service is back Settings shows the switch as off, not greyed out. We measured up to 18 s of this. The recipe took "already off" as done, and Android then turned Bluetooth back on. Two things in the replay made it worse: the final check could reuse the very screen that had justified leaving the switch alone, and the server's own marks for an old or moving screen were ignored.
+
+**Fix**, in the Python SDK:
+
+- A screen marked as old or still moving is read again. The final checks must hold on two fresh reads in a row, and a greyed-out switch counts neither as on nor as off.
+- "Already off" is accepted only on the page of the recording and only after the switch was watched for three times the slowest call of the run, at least 3 s. If it goes back on meanwhile, it is tapped.
+- When a call took more than 2 s, the end state of a switch is watched in the same way.
+- When a call took more than 6 s, the phone counts as overloaded. What a switch shows is then not accepted at all: the run stops, says so and gives the reason, even if the goal may have been reached.
+
+The server now waits 25 s instead of 10 s for an app to start, and marks old screens in JSON results too.
+
+**Numbers.** Two emulators, software drawing, no warm-up, busy processes next to them. In the second test the script also ended the Bluetooth process every 8 s, because under load alone the restart rarely falls into the seconds that matter.
+
+| Test | Version | Runs | Passed | False success | Stopped although the goal was reached | Stopped, goal not reached |
+|---|---|---|---|---|---|---|
+| Load only (24 busy processes), Wi-Fi and Bluetooth | before | 20 | 11 | 0 | 0 | 9, launches over the 10 s limit |
+| | after | 20 | 13 | 0 | 6 | 1 |
+| Load (12) and Bluetooth restarts, Bluetooth | before | 20 | 6 | **7** | 0 | 7 |
+| | after | 40 | 24 | **0** | 15 | 1 |
+
+The adb check from outside is the same in all rows. For 0 of 40 the 95% interval (Wilson) still reaches 9%. An earlier version of the fix, which watched "already off" but still trusted the final check on an overloaded phone, had 1 false success in 20 runs: the service had restarted just as the switch was tapped. That is why the last rule exists.
+
+On a quiet machine nothing was lost: 24 of 24 counted runs of all six recipes passed on two emulators. A replay makes one more read at the end, and "already off" takes about 4 s longer.
+
+**What remains.**
+
+- An overloaded machine now gives an honest stop instead of a wrong success, not a result. In the restart test 15 of 40 runs stopped although Bluetooth was off for good.
+- The screen cannot show the saved setting. A service that keeps crashing for longer than the watch time, on a phone that is otherwise fast, could still fool a recipe. Reading the setting itself over adb would settle it; DroidPath has no tool for that yet.
+- The false `secure_screen_active` still happens under load (1 of these 60 runs). An app window that has not drawn yet looks like a protected one. The run stops without touching anything, and we did not loosen that.
+- In the load-only test the gate recipe never got as far as the gated button, before or after the change: its page did not open within the wait. Those 8 runs say nothing about the gate.
+- Recipes compiled earlier do not know their page. They work as before, without the page check; compile them again to get it.
+
+Raw data: `swarm_load_before`, `swarm_load_after`, `swarm_restart_before`, `swarm_restart_interim`, `swarm_restart_after_1`, `swarm_restart_after_2` and `swarm_quiet_after`, each with `_2026-12-24.json`. The runs before the change are 2.7.1 (commit 9d9aa40) and have no `slowest_call_seconds`; the runs after it were made before the change was committed, so their files name the same commit. Other programs were running on the Mac too, so the load was similar in the rounds, not identical.
+
+```bash
+python benchmarks/swarm/run.py --phases 2 --repeats 20 --tasks bluetooth_off --gpu swangle_indirect \
+  --settle 0 --no_warmup --host_load 12 --restart_bluetooth 8 --gate_repeats 0 --broken_repeats 0
+```
 
 ## Method
 

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **Recipes, false success on a busy phone:** a switch that showed "off" only because Android was restarting the service behind it counted as done. Final checks now need two fresh reads in a row, "already off" is watched on the recorded page before the tap is left out, and on an overloaded phone the state of a switch is not accepted: the run stops and says why. Cause, numbers and limits: `docs/swarm-replay.md`.
+- **`android_launch_app`:** waits up to 25 s instead of 10 s for the app to start.
+- **`include_screen`:** JSON results carry `stale` or `still_changing` when their screen is old or still moving, as text results already did.
+
 ### Changed
 - **Dependencies:** the unmaintained `chrono` crate (RUSTSEC-2026-0543) is replaced by `time`. The timestamp text in graph files, traces and exports is unchanged, and files from older versions still load.
 
