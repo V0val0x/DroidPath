@@ -27,6 +27,7 @@
     {
       "class_name": "Switch",
       "label": "",
+      "page": "Bluetooth",
       "resource_id": "switch_widget",
       "row": "Use Bluetooth",
       "state": "on",

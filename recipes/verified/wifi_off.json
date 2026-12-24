@@ -19,6 +19,7 @@
     {
       "class_name": "Switch",
       "label": "",
+      "page": "Internet",
       "resource_id": "switch_widget",
       "row": "Wi-Fi",
       "state": "on",

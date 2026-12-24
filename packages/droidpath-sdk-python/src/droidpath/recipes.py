@@ -20,6 +20,11 @@ Coordinate taps are not replayed blindly. The compiler looks up which element
 the trace tapped and stores it as an :class:`Anchor`; the replay finds that
 element on the live screen and taps where it is now, or stops when it is gone.
 
+Nothing is concluded from one look. A screen that the server marks as old or still
+moving is read again, the checks at the end must hold on two reads in a row, and a
+switch that is "already off" is watched for a while before its tap is left out. On an
+overloaded phone a switch proves nothing, and the run stops and says so.
+
 A recipe lowers the cost of repeats, not the first-run success rate. Measured on
 a stock emulator only: see ``docs/recipes-benchmark.md``.
 """
@@ -31,7 +36,7 @@ import re
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 from .errors import DroidPathError
 from .macros import (
@@ -92,15 +97,34 @@ RESUMED_HINT = (
     "again and compile a new recipe"
 )
 DEVICE_HINT = "check the phone and the connection with `npx -y droidpath doctor`"
+SLOW_HINT = (
+    "the phone or the computer is overloaded, or a system service keeps restarting; wait until "
+    "it is quiet and run the recipe again"
+)
 #: Tools that take x and y and act on the element at that point.
 _POINT_TOOLS = frozenset({"android_tap_element", "android_long_press"})
 #: How often a replay looks again before it calls an element or a check missing.
 _ATTEMPTS = 6
 _RETRY_SECONDS = 0.5
+#: A switch that already shows the wanted state is watched for three times the slowest call of
+#: the run, at least 3 s: Android can switch a restarted service back on by itself.
+_HOLD_FACTOR, _HOLD_MIN_SECONDS = 3.0, 3.0
+#: From here on the end state of a switch is watched for as long, too.
+_SLOW_SECONDS = 2.0
+#: With a call slower than this the phone is overloaded. A service can then take longer to come
+#: back than anyone would watch, so what a switch shows is not accepted as proof at all. The
+#: server itself waits up to 5 s for a page that never stops moving.
+_OVERLOAD_SECONDS = 6.0
+#: These wait for something on purpose, or do several steps in one call.
+_LONG_TOOLS = frozenset(
+    {"android_wait_for", "android_navigate_to_node", "android_explore_and_click"}
+)
+_now = time.monotonic
 _CENTER_TOLERANCE = 2
 #: Labels that say nothing about which page is open.
 _EVERY_PAGE = frozenset({"navigate up", "back", "more options"})
 _STATUS_RE = re.compile(r'"status"\s*:\s*"([a-z_]+)"')
+_UNSETTLED_RESULT_RE = re.compile(r'"(?:stale|still_changing)"\s*:\s*true')
 _LABEL_KEYS = ("text", "label", "content_desc", "contentDescription", "desc", "name")
 _REDACTED = "***"
 
@@ -190,6 +214,11 @@ class _Element:
     def state(self) -> Optional[str]:
         return next((flag for flag in self.flags if flag in ("on", "off")), None)
 
+    @property
+    def switching(self) -> bool:
+        """A greyed-out switch: Android shows this while the service behind it starts or stops."""
+        return self.state is not None and "disabled" in self.flags
+
 
 def _elements(screen: str) -> List[_Element]:
     found = []
@@ -213,6 +242,17 @@ def _elements(screen: str) -> List[_Element]:
 def _package(screen: str) -> Optional[str]:
     match = re.match(r"\s*app: (\S+)", screen)
     return match.group(1) if match else None
+
+
+def _is_stale(screen: str) -> bool:
+    """The server got no newer screen from the phone and sent the last one it had."""
+    if screen.startswith("stale:"):
+        return True
+    try:
+        payload = json.loads(screen) if screen.startswith("{") else None
+    except ValueError:
+        return False
+    return isinstance(payload, dict) and payload.get("stale") is True
 
 
 def _screen_in_result(text: Any) -> Optional[str]:
@@ -281,6 +321,23 @@ def _row_title(element: _Element, elements: Sequence[_Element]) -> str:
     return min(beside, key=lambda other: abs(other.x - element.x)).title if beside else ""
 
 
+_ANCHOR_TEXTS = ("class_name", "label", "resource_id", "row", "page")
+
+
+def _is_page(element: _Element, page: str) -> bool:
+    return element.title == page and "tap" not in element.flags
+
+
+def _page_title(anchor: _Element, elements: Sequence[_Element]) -> str:
+    """The heading of the page: the first text above *anchor* that cannot be pressed."""
+    for element in elements:
+        title = element.title
+        if title and element.y < anchor.y and _is_page(element, title):
+            usable = len(title) <= 40 and not re.search(r"\d|\*\*\*", title)
+            return title if usable else ""
+    return ""
+
+
 @dataclass(frozen=True)
 class Anchor:
     """The element a coordinate step acted on, as the trace showed it."""
@@ -290,24 +347,27 @@ class Anchor:
     resource_id: str = ""
     row: str = ""
     state: Optional[str] = None
+    #: For a switch: the heading of the page it was on. Older recipes do not have it.
+    page: str = ""
 
     def describe(self) -> str:
         name = f"{self.class_name} {self.label or self.row or '#' + self.resource_id!r}"
         return f"{name} (row)" if self.row and not self.label else name
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        payload = {
             "class_name": self.class_name,
             "label": self.label,
             "resource_id": self.resource_id,
             "row": self.row,
             "state": self.state,
         }
+        return {**payload, "page": self.page} if self.page else payload
 
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> Anchor:
         state = payload.get("state")
-        texts = {k: payload.get(k, "") for k in ("class_name", "label", "resource_id", "row")}
+        texts = {k: payload.get(k, "") for k in _ANCHOR_TEXTS}
         if not all(isinstance(value, str) for value in texts.values()):
             raise RecipeError("anchor fields must be strings")
         if state not in (None, "on", "off"):
@@ -350,7 +410,8 @@ def _anchor_at(x: Any, y: Any, elements: Sequence[_Element]) -> Optional[Anchor]
         return None
     if not (hit.label or hit.resource_id or row):
         return None
-    return Anchor(hit.class_name, hit.title, hit.resource_id, row, hit.state)
+    page = _page_title(hit, elements) if hit.state else ""
+    return Anchor(hit.class_name, hit.title, hit.resource_id, row, hit.state, page)
 
 
 def _screen_labels(screen: str) -> List[str]:
@@ -376,6 +437,22 @@ def _screen_labels(screen: str) -> List[str]:
     return found
 
 
+def _named_switches(name: str, elements: Sequence[_Element]) -> List[_Element]:
+    return [
+        element
+        for element in elements
+        if element.state and (element.title or _row_title(element, elements)).casefold() == name
+    ]
+
+
+def _switching(check: Postcondition, screen: str, values: Mapping[str, Any]) -> bool:
+    """The switch a check asks about is greyed out, so its state is not final."""
+    if check.kind != "element_state":
+        return False
+    name = _fill(check.value, values).casefold().rpartition("=")[0]
+    return any(element.switching for element in _named_switches(name, _elements(screen)))
+
+
 def evaluate_check(check: Postcondition, screen: str, values: Mapping[str, Any]) -> bool:
     """Evaluate one postcondition on screen text (case-insensitive)."""
     wanted = _fill(check.value, values).casefold()
@@ -386,12 +463,7 @@ def evaluate_check(check: Postcondition, screen: str, values: Mapping[str, Any])
     elements = _elements(screen)
     if check.kind == "element_state":
         name, _, state = wanted.rpartition("=")
-        states = {
-            element.state
-            for element in elements
-            if element.state and (element.title or _row_title(element, elements)).casefold() == name
-        }
-        return states == {state}
+        return {element.state for element in _named_switches(name, elements)} == {state}
     if elements:
         shown = {element.label.casefold() for element in elements}
         shown |= {part for label in shown for part in label.split(" | ")}
@@ -465,7 +537,7 @@ class Recipe:
             if self.macro.steps[index].tool not in _POINT_TOOLS:
                 raise RecipeError(f"step {index} does not act on a point; it takes no anchor")
             anchor.validate()
-            for name in _names(anchor.label) + _names(anchor.row):
+            for name in _names(anchor.label) + _names(anchor.row) + _names(anchor.page):
                 if name not in declared:
                     raise RecipeError(f"anchor uses undeclared parameter {name!r}")
         for check in self.postconditions:
@@ -753,6 +825,7 @@ def recipe_from_trace(
                     anchor,
                     label=_parameterize(anchor.label, literals),
                     row=_parameterize(anchor.row, literals),
+                    page=_parameterize(anchor.page, literals),
                 )
             elif not allow_raw_coordinates:
                 raise RecipeError(
@@ -889,6 +962,7 @@ class RecipeResult:
     hint: Optional[str] = None
     cleanup: Optional[str] = None  # "back" or "home" when that key was pressed after a failure
     tool_calls: int = 0
+    slowest_call_seconds: float = 0.0
 
 
 def _audit_arguments(tool: str, arguments: Mapping[str, Any]) -> Dict[str, Any]:
@@ -923,9 +997,30 @@ class _Replay:
         self.audit: List[Dict[str, Any]] = []
         self.steps_run = 0
         self.tool_calls = 0
-        self.screen: Optional[str] = None  # from the last result, if it carried one
+        self.screen: Optional[str] = None  # from the last result, if it carried a settled one
+        self.took = 0.0  # seconds of the last call
+        self.slowest = 0.0  # seconds of the slowest call so far that did not wait on purpose
+        self.doubt = ""  # why a check that looked right was not accepted
+        self.stale = False  # the last look returned an old screen
+
+    def timed(self, call: Callable[[], Any]) -> Any:
+        began = _now()
+        result = call()
+        self.took = _now() - began
+        return result
+
+    @property
+    def overload(self) -> str:
+        """Why the phone is too slow to trust a switch, or an empty text."""
+        slow = self.slowest > _OVERLOAD_SECONDS
+        return f"the phone is overloaded, one call took {self.slowest:.0f} s" if slow else ""
 
     def look(self) -> str:
+        screen = self.read()
+        self.stale = _is_stale(screen)
+        return screen
+
+    def read(self) -> str:
         entry: Dict[str, Any] = {
             "phase": "read_screen",
             "tool": "android_get_ui_tree",
@@ -935,8 +1030,13 @@ class _Replay:
         self.tool_calls += 1
         try:
             if self.read_screen is not None:
-                return self.read_screen(self.client)
-            result = self.client.call_tool("android_get_ui_tree", {"format": "compact"})
+                read = self.read_screen
+                screen = str(self.timed(lambda: read(self.client)))
+                self.slowest = max(self.slowest, self.took)
+                return screen
+            arguments = {"format": "compact"}
+            result = self.timed(lambda: self.client.call_tool("android_get_ui_tree", arguments))
+            self.slowest = max(self.slowest, self.took)
         except DroidPathError as error:
             entry["error"] = str(error)
             return ""
@@ -948,29 +1048,81 @@ class _Replay:
             raise _Halt("reading the screen returned secure_screen_active")
         return "" if result.is_error else str(result.text)
 
+    def looks(self) -> Iterator[Tuple[str, bool]]:
+        """Up to ``_ATTEMPTS`` screens to judge, the last result first, and whether each is fresh.
+
+        An old screen proves nothing. It does not use up an attempt, but there is a limit.
+        """
+        seen = old = 0
+        while seen < _ATTEMPTS and old < 2 * _ATTEMPTS:
+            if seen or old:
+                time.sleep(_RETRY_SECONDS)
+            screen = self.screen if not (seen or old) and self.screen else self.look()
+            fresh = not _is_stale(screen)
+            seen, old = seen + fresh, old + (not fresh)
+            yield screen, fresh
+
     def locate(self, index: int, anchor: Anchor) -> _Element:
         """Find the recorded element on the live screen, waiting a little for it."""
-        found: List[_Element] = []
-        screen = ""
-        for attempt in range(_ATTEMPTS):
-            if attempt:
-                time.sleep(_RETRY_SECONDS)
-            screen = self.screen if attempt == 0 and self.screen else self.look()
-            found = anchor.matches(_elements(screen), self.values)
-            if len(found) == 1:
+        what, hint = "was not looked for", RERECORD_HINT
+        for screen, fresh in self.looks():
+            found = anchor.matches(_elements(screen), self.values) if fresh else []
+            if len(found) == 1 and not (anchor.state and found[0].switching):
                 return found[0]
-        what = "is not on screen" if not found else f"is on screen {len(found)} times"
-        # Without the helper the server answers with a plain JSON tree instead of the short text.
-        readable = _package(screen) is not None
+            # Without the helper the server answers with a plain JSON tree, not the short text.
+            hint = RERECORD_HINT if _package(screen) is not None else HELPER_HINT
+            if not fresh:
+                what, hint = "cannot be looked for: the phone sends no new screen", SLOW_HINT
+            elif len(found) == 1:
+                what, hint = "stays greyed out", SLOW_HINT
+            else:
+                what = "is not on screen" if not found else f"is on screen {len(found)} times"
         steps = self.recipe.macro.steps
         launch = steps[index - 1] if index else None
         resumed = launch is not None and launch.tool == "android_launch_app"
-        if readable and resumed and launch and not launch.arguments.get("first_page"):
-            raise _StepFailed(f"step {index}: {anchor.describe()} {what}", RESUMED_HINT)
-        raise _StepFailed(
-            f"step {index}: {anchor.describe()} {what}",
-            RERECORD_HINT if readable else HELPER_HINT,
-        )
+        if hint == RERECORD_HINT and resumed and launch and not launch.arguments.get("first_page"):
+            hint = RESUMED_HINT
+        raise _StepFailed(f"step {index}: {anchor.describe()} {what}", hint)
+
+    def confirm_flipped(self, index: int, anchor: Anchor, wanted: str) -> Optional[_Element]:
+        """Watch a switch that already shows *wanted* before its tap is left out.
+
+        Returns ``None`` when it held on the recorded page, or the element when it went back
+        and needs the tap after all. A switch shows what is running now, not what is set:
+        while Android restarts a service it reads "off" and then goes on by itself. On an
+        overloaded phone that takes too long to watch, and the run stops instead.
+        """
+        page = _fill(anchor.page, self.values)
+        began, held = _now(), 0
+        while True:
+            time.sleep(_RETRY_SECONDS)
+            screen = self.look()
+            elements = _elements(screen)
+            found = anchor.matches(elements, self.values)
+            if _is_stale(screen):
+                doubt = "the phone sends no new screen"
+            elif len(found) != 1:
+                doubt = "it left the screen"
+            elif page and not any(_is_page(element, page) for element in elements):
+                doubt = f"the page {page!r} is not open"
+            elif found[0].switching:
+                doubt = "it is greyed out"
+            elif found[0].state != wanted:
+                return found[0]
+            else:
+                doubt = ""
+            held = 0 if doubt else held + 1
+            doubt = doubt or self.overload
+            hold = max(_HOLD_FACTOR * min(self.slowest, _OVERLOAD_SECONDS), _HOLD_MIN_SECONDS)
+            watched = _now() - began
+            if not doubt and held >= 2 and watched >= hold:
+                return None
+            if doubt and watched >= 2 * hold:
+                raise _StepFailed(
+                    f"step {index}: {anchor.describe()} already shows {wanted!r}, "
+                    f"but that could not be confirmed: {doubt}",
+                    SLOW_HINT,
+                )
 
     def step(self, index: int, step: MacroStep, want_screen: bool) -> None:
         arguments = {key: value for key, value in step.arguments.items() if key != "confirmed"}
@@ -978,13 +1130,19 @@ class _Replay:
         entry: Dict[str, Any] = {"phase": "step", "index": index, "tool": step.tool}
         if anchor is not None:
             element = self.locate(index, anchor)
+            # Tapping a switch that is already flipped would undo what the recording did.
+            flipped = None
+            if anchor.state and element.state and step.tool == "android_tap_element":
+                flipped = element.state if element.state != anchor.state else None
+            if flipped:
+                back = self.confirm_flipped(index, anchor, flipped)
+                element, flipped = back or element, None if back else flipped
             arguments["x"], arguments["y"] = element.x, element.y
             entry["element"] = anchor.describe()
-            # Tapping a switch that is already flipped would undo what the recording did.
-            flipped = None not in (anchor.state, element.state) and anchor.state != element.state
-            if flipped and step.tool == "android_tap_element":
-                entry.update(arguments=arguments, skipped=f"already {element.state}")
+            if flipped:
+                entry.update(arguments=arguments, skipped=f"already {flipped}")
                 self.audit.append(entry)
+                self.screen = None  # the end is judged on new reads, not on the one used here
                 return
         if want_screen and step.tool in STATE_CHANGING_TOOLS:
             arguments["include_screen"] = True
@@ -993,7 +1151,7 @@ class _Replay:
         self.screen = None
         self.tool_calls += 1
         try:
-            result = self.client.call_tool(step.tool, arguments)
+            result = self.timed(lambda: self.client.call_tool(step.tool, arguments))
         except DroidPathError as error:
             entry["error"] = str(error)
             raise _StepFailed(f"step {index} {step.tool} raised: {error}") from error
@@ -1016,22 +1174,79 @@ class _Replay:
                 + (f" for {wanted!r}" if wanted else ""),
                 RERECORD_HINT,
             )
-        self.screen = _screen_in_result(result.text)
+        head = str(result.text).partition("\nscreen:\n")[0]
+        if not _UNSETTLED_RESULT_RE.search(head):
+            self.screen = _screen_in_result(result.text)
+        if step.tool not in _LONG_TOOLS and '"still_changing":true' not in head:
+            self.slowest = max(self.slowest, self.took)
 
     def checks(self) -> Tuple[CheckOutcome, ...]:
-        """Evaluate the postconditions, giving a slow screen time to catch up."""
-        outcomes: Tuple[CheckOutcome, ...] = ()
-        for attempt in range(_ATTEMPTS if self.recipe.postconditions else 0):
-            if attempt:
-                time.sleep(_RETRY_SECONDS)
-            screen = self.screen if attempt == 0 and self.screen else self.look()
-            outcomes = tuple(
-                CheckOutcome(check, evaluate_check(check, screen, self.values))
-                for check in self.recipe.postconditions
+        """Evaluate the postconditions, giving a slow screen time to catch up.
+
+        They pass when all of them hold on two fresh reads in a row. At least the second is
+        read for this purpose, so a screen that a step was decided on never proves the end.
+        The state of a switch needs more on a slow phone, see :meth:`confirm_flipped`: "off"
+        can come from a service that is restarting and not from the tap.
+        """
+        self.doubt = ""
+        wanted = self.recipe.postconditions
+        if not wanted:
+            return ()
+
+        def judge(screen: str) -> Tuple[CheckOutcome, ...]:
+            fresh = not _is_stale(screen)
+            return tuple(
+                CheckOutcome(
+                    check,
+                    fresh
+                    and evaluate_check(check, screen, self.values)
+                    and not _switching(check, screen, self.values),
+                )
+                for check in wanted
             )
-            if all(outcome.passed for outcome in outcomes):
+
+        outcomes: Tuple[CheckOutcome, ...] = ()
+        held = False
+        for screen, _ in self.looks():
+            outcomes = judge(screen)
+            passed = all(outcome.passed for outcome in outcomes)
+            if passed and held:
                 break
+            held = passed
+        else:
+            if held:  # the last look was the first good one
+                time.sleep(_RETRY_SECONDS)
+                outcomes = judge(self.look())
+        switches = any(check.kind == "element_state" for check in wanted)
+        if switches and all(outcome.passed for outcome in outcomes):
+            return self.watch_end(judge, outcomes)
         return outcomes
+
+    def watch_end(
+        self,
+        judge: Callable[[str], Tuple[CheckOutcome, ...]],
+        outcomes: Tuple[CheckOutcome, ...],
+    ) -> Tuple[CheckOutcome, ...]:
+        """Accept the end state of a switch only if a slow phone keeps showing it."""
+        began = _now()
+        while not self.overload and self.slowest > _SLOW_SECONDS:
+            if _now() - began >= _HOLD_FACTOR * self.slowest and not self.stale:
+                return outcomes
+            if _now() - began >= 2 * _HOLD_FACTOR * self.slowest:
+                break  # nothing but old screens
+            time.sleep(_RETRY_SECONDS)
+            screen = self.look()
+            if not self.stale:
+                outcomes = judge(screen)
+                if not all(outcome.passed for outcome in outcomes):
+                    self.doubt = "it did not last"
+                    return outcomes
+        self.doubt = self.overload
+        if not self.doubt and not self.stale:
+            return outcomes
+        return tuple(
+            replace(outcome, passed=outcome.check.kind != "element_state") for outcome in outcomes
+        )
 
     def clean_up(self, action: str) -> Optional[str]:
         """Press one key after a failure. The original failure stays the result."""
@@ -1107,6 +1322,7 @@ def run_recipe(
             hint=None if success or halted else hint,
             cleanup=cleanup,
             tool_calls=replay.tool_calls,
+            slowest_call_seconds=round(replay.slowest, 2),
         )
 
     index = 0
@@ -1125,7 +1341,9 @@ def run_recipe(
             failure = "postcondition failed: " + ", ".join(
                 f"{o.check.kind} {o.check.value!r}" for o in checks if not o.passed
             )
-            hint = RERECORD_HINT
+            doubt = "the phone sends no new screen" if replay.stale else replay.doubt
+            failure += f" ({doubt})" if doubt else ""
+            hint = SLOW_HINT if doubt else RERECORD_HINT
         except _StepFailed as error:
             failure, hint, failed_step = str(error), error.hint, index
         if fallback is None:

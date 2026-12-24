@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -326,7 +327,7 @@ def test_audit_lists_every_call_and_redacts_typed_text(tmp_path: Path) -> None:
     client = FakeClient(screen="hello")
     result = run_recipe(client, recipe, {"msg": "hello"})
     assert client.action_calls()[0][1]["text"] == "hello"
-    assert [a["phase"] for a in result.audit] == ["step", "read_screen"]
+    assert [a["phase"] for a in result.audit] == ["step", "read_screen", "read_screen"]
     assert result.audit[0]["arguments"]["text"] == "***"
     assert len(result.audit) == len(client.calls)
 
@@ -414,9 +415,22 @@ class ScreenClient:
         return [call for call in self.calls if call[0] != "android_get_ui_tree"]
 
 
+class Clock:
+    """Time that only passes when the code sleeps or a simulated call takes long."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
 @pytest.fixture(autouse=True)
-def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("droidpath.recipes.time.sleep", lambda seconds: None)
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    clock = Clock()
+    monkeypatch.setattr("droidpath.recipes.time.sleep", clock.sleep)
+    monkeypatch.setattr("droidpath.recipes._now", lambda: clock.now, raising=False)
+    return clock
 
 
 def test_compile_anchors_taps_and_derives_checks(tmp_path: Path) -> None:
@@ -437,7 +451,7 @@ def test_replay_taps_where_the_element_is_now(tmp_path: Path) -> None:
     assert result.success and result.verified
     points = [(args.get("x"), args.get("y")) for _, args in client.actions()]
     assert points == [(None, None), (540, 1000), (965, 700)]
-    assert result.tool_calls == len(client.calls) == 3
+    assert result.tool_calls == len(client.calls) == 4  # the end is read once more
 
 
 def test_missing_element_stops_with_step_hint_and_cleanup(tmp_path: Path) -> None:
@@ -462,7 +476,7 @@ def test_switch_already_flipped_is_left_alone(tmp_path: Path) -> None:
     client = ScreenClient(HOME, wifi_page("off"))
     result = run_recipe(client, wifi_recipe(tmp_path))
     assert result.success and len(client.actions()) == 2
-    assert result.audit[-1]["skipped"] == "already off"
+    assert [e["skipped"] for e in result.audit if "skipped" in e] == ["already off"]
 
 
 @pytest.mark.parametrize("status", ["requires_confirmation", "secure_screen_active"])
@@ -608,3 +622,224 @@ def test_cli_compiles_runs_and_exports(
     source = capsys.readouterr().out
     assert "run_recipe(client, Recipe.from_dict(RECIPE)" in source
     compile(source, "exported", "exec")
+
+
+# --------------------------------------------------- a slow phone, old and passing screens
+
+
+def bluetooth_page(state: str, title: str = "Bluetooth") -> str:
+    return (
+        f'app: com.set\n540,299 FrameLayout "{title}"\n73,201 ImageButton "Navigate up" [tap]\n'
+        '540,738 LinearLayout "Use Bluetooth" #switch_bar [tap]\n'
+        f"912,738 Switch #switch_widget [{state}]"
+    )
+
+
+BLUETOOTH_HOME = 'app: com.set\n540,200 TextView "Settings"\n540,885 LinearLayout "Bluetooth" [tap]'
+OLD = "stale: the device did not send a newer screen\n"
+
+
+def bluetooth_recipe(tmp_path: Path) -> Recipe:
+    launched = json.dumps({"status": "launched", "screen": BLUETOOTH_HOME})
+    events = [
+        event(1, "android_launch_app", {"package": "com.set"}, launched),
+        event(2, "android_tap_element", {"x": 540, "y": 885}, tapped(bluetooth_page("on"))),
+        event(3, "android_tap_element", {"x": 912, "y": 738}, tapped(bluetooth_page("off"))),
+    ]
+    return recipe_from_trace(write_trace(tmp_path, events), "b", "Bluetooth off", derive=True)
+
+
+class SlowPhone:
+    """A phone on a busy host. *shows* lists ``(seconds after the page opened, state)``.
+
+    The setting stays on until the switch is tapped while it shows "on", as Android keeps it
+    while it restarts the Bluetooth service.
+    """
+
+    def __init__(self, clock: Clock, *shows: tuple[float, str], call_seconds: float = 1.0) -> None:
+        self.clock, self.shows, self.call_seconds = clock, shows, call_seconds
+        self.opened: Optional[float] = None
+        self.setting = "on"
+        self.title = "Bluetooth"
+        self.old_reads = 0
+        self.calls: List[tuple[str, Dict[str, Any]]] = []
+
+    def page(self) -> str:
+        if self.opened is None:
+            return BLUETOOTH_HOME
+        passed = self.clock.now - self.opened
+        state = [shown for start, shown in self.shows if start <= passed][-1]
+        return bluetooth_page("off" if self.setting == "off" else state, self.title)
+
+    def call_tool(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> ToolResult:
+        self.calls.append((name, dict(arguments or {})))
+        self.clock.sleep(self.call_seconds)
+        if name == "android_launch_app":
+            text = '{"status":"launched"}'
+        elif name == "android_get_ui_tree":
+            text = self.page()
+            if self.opened is not None and self.old_reads:
+                self.old_reads -= 1
+                text = OLD + bluetooth_page("off")
+        else:
+            if self.opened is None:
+                self.opened = self.clock.now
+            elif "[on]" in self.page():
+                self.setting = "off"
+            text = tapped(self.page())
+        return ToolResult(name, text, ({"type": "text", "text": text},), False, 0.0)
+
+    def switch_taps(self) -> int:
+        return sum(args.get("y") == 738 for _, args in self.calls)
+
+
+RESTART = ((0.0, "off"), (8.0, "off,disabled"), (10.0, "on"))
+
+
+def test_switch_that_reads_off_while_its_service_restarts_is_tapped(
+    tmp_path: Path, clock: Clock
+) -> None:
+    # Measured on an overloaded emulator: "off" is true for seconds, then Android goes on.
+    phone = SlowPhone(clock, *RESTART, call_seconds=4.0)
+    result = run_recipe(phone, bluetooth_recipe(tmp_path))
+    assert phone.setting == "off" and phone.switch_taps() == 1
+    assert result.success
+
+
+@pytest.mark.parametrize("seconds,success", [(1.0, True), (4.0, True), (7.0, False)])
+def test_end_state_of_a_switch_is_not_believed_on_an_overloaded_phone(
+    tmp_path: Path, clock: Clock, seconds: float, success: bool
+) -> None:
+    phone = SlowPhone(clock, (0.0, "on"), call_seconds=seconds)
+    result = run_recipe(phone, bluetooth_recipe(tmp_path))
+    assert phone.switch_taps() == 1 and result.success is success
+    if not success:
+        assert "overloaded, one call took 7 s" in (result.stopped_reason or "")
+        assert "overloaded" in (result.hint or "")
+
+
+def test_lost_tap_during_a_restart_is_not_a_success(tmp_path: Path, clock: Clock) -> None:
+    class LostTap(SlowPhone):
+        def call_tool(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> ToolResult:
+            if (arguments or {}).get("y") == 738:  # the service ends just before the finger lands
+                self.opened, self.shows = self.clock.now, RESTART
+            return super().call_tool(name, arguments)
+
+    phone = LostTap(clock, (0.0, "on"), call_seconds=3.0)
+    result = run_recipe(phone, bluetooth_recipe(tmp_path))
+    assert phone.setting == "on" and not result.success
+    assert "it did not last" in (result.stopped_reason or "")
+
+
+def test_waiting_on_purpose_does_not_make_a_phone_overloaded(tmp_path: Path, clock: Clock) -> None:
+    class Waits(SlowPhone):
+        def call_tool(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> ToolResult:
+            if name == "android_wait_for":
+                self.clock.sleep(9.0)
+                text = '{"status":"appeared"}'
+                return ToolResult(name, text, ({"type": "text", "text": text},), False, 0.0)
+            return super().call_tool(name, arguments)
+
+    recipe = bluetooth_recipe(tmp_path)
+    launch, *taps = recipe.macro.steps
+    wait = replace(launch, tool="android_wait_for", arguments={"text": "Bluetooth"})
+    recipe = replace(
+        recipe,
+        macro=replace(recipe.macro, steps=(launch, wait, *taps)),
+        anchors={index + 1: anchor for index, anchor in recipe.anchors.items()},
+    )
+    result = run_recipe(Waits(clock, (0.0, "on")), recipe)
+    assert result.success and result.slowest_call_seconds == 1.0
+
+
+def test_switch_that_stays_off_is_watched_and_left_alone(tmp_path: Path, clock: Clock) -> None:
+    phone = SlowPhone(clock, (0.0, "off"), call_seconds=4.0)
+    result = run_recipe(phone, bluetooth_recipe(tmp_path))
+    assert result.success and phone.switch_taps() == 0
+    assert phone.opened is not None and clock.now - phone.opened >= 12.0  # 3 x the slowest call
+    assert result.slowest_call_seconds == 4.0
+
+
+def test_already_off_is_not_believed_on_an_overloaded_phone(tmp_path: Path, clock: Clock) -> None:
+    # A service that keeps failing under load can read "off" for minutes while it is set to on.
+    phone = SlowPhone(clock, (0.0, "off"), (600.0, "on"), call_seconds=7.0)
+    result = run_recipe(phone, bluetooth_recipe(tmp_path))
+    assert not result.success and result.failed_step == 2 and phone.switch_taps() == 0
+    assert "overloaded, one call took 7 s" in (result.stopped_reason or "")
+
+
+def test_restart_that_never_ends_is_not_a_success(tmp_path: Path, clock: Clock) -> None:
+    phone = SlowPhone(clock, (0.0, "off"), (1.5, "off,disabled"))
+    result = run_recipe(phone, bluetooth_recipe(tmp_path))
+    assert not result.success and result.failed_step == 2 and phone.switch_taps() == 0
+    assert "greyed out" in (result.stopped_reason or "")
+    assert "overloaded" in (result.hint or "")
+
+
+def test_already_off_on_another_page_stops_the_run(tmp_path: Path, clock: Clock) -> None:
+    recipe = bluetooth_recipe(tmp_path)
+    assert recipe.anchors[2].page == "Bluetooth" and recipe.anchors[1].page == ""
+    assert Recipe.from_json(recipe.to_json()) == recipe
+    phone = SlowPhone(clock, (0.0, "off"))
+    phone.title = "Tablet Bluetooth"
+    result = run_recipe(phone, recipe)
+    assert not result.success and result.failed_step == 2
+    assert "page 'Bluetooth' is not open" in (result.stopped_reason or "")
+
+
+def test_old_screens_prove_nothing(tmp_path: Path, clock: Clock) -> None:
+    phone = SlowPhone(clock, (0.0, "on"))
+    phone.old_reads = 3
+    recipe = bluetooth_recipe(tmp_path)
+    recipe = replace(recipe, macro=replace(recipe.macro, steps=recipe.macro.steps[:2]), anchors={})
+    result = run_recipe(phone, recipe)  # the switch is never tapped, only old screens say "off"
+    assert not result.success and "Use Bluetooth=off" in (result.stopped_reason or "")
+    phone = SlowPhone(clock, (0.0, "on"))
+    phone.old_reads = 10_000
+    result = run_recipe(phone, recipe)
+    assert not result.success and "no new screen" in (result.stopped_reason or "")
+    assert "overloaded" in (result.hint or "")
+
+
+@pytest.mark.parametrize("mark", ["stale", "still_changing"])
+def test_unsettled_result_is_read_again(tmp_path: Path, mark: str) -> None:
+    class Marked(ScreenClient):
+        def call_tool(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> ToolResult:
+            result = super().call_tool(name, arguments)
+            if (arguments or {}).get("y") != 885:
+                return result
+            # The result shows the switch as off; the phone already shows it as on.
+            text = tapped(wifi_page("off")).replace("{}", json.dumps({mark: True}))
+            return ToolResult(name, text, ({"type": "text", "text": text},), False, 0.0)
+
+    client = Marked(HOME, wifi_page("on"), wifi_page("off"))
+    result = run_recipe(client, wifi_recipe(tmp_path))
+    assert result.success and len(client.actions()) == 3
+    assert not any("skipped" in entry for entry in result.audit)
+
+
+def test_one_passing_look_is_not_enough(tmp_path: Path) -> None:
+    class Flicker(ScreenClient):
+        def call_tool(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> ToolResult:
+            result = super().call_tool(name, arguments)
+            if not self.answers and name != "android_get_ui_tree":
+                self.screen = wifi_page("on")  # the result says off, every later look says on
+            return result
+
+    client = Flicker(HOME, wifi_page("on"), wifi_page("off"))
+    result = run_recipe(client, wifi_recipe(tmp_path))
+    assert not result.success and "Wi-Fi=off" in (result.stopped_reason or "")
+
+
+def test_greyed_out_switch_is_not_tapped_and_proves_no_end(tmp_path: Path) -> None:
+    client = ScreenClient(HOME, wifi_page("on,disabled"))
+    result = run_recipe(client, wifi_recipe(tmp_path))
+    assert len(client.actions()) == 2 and "greyed out" in (result.stopped_reason or "")
+    client = ScreenClient(HOME, wifi_page("on"), wifi_page("off,disabled"))
+    assert not run_recipe(client, wifi_recipe(tmp_path)).success
+
+
+@pytest.mark.parametrize("name", ["wifi_off", "bluetooth_off"])
+def test_shipped_switch_recipes_know_their_page(name: str) -> None:
+    recipe = Recipe.load(SHIPPED[0].with_name(f"{name}.json"))
+    assert recipe.anchors[max(recipe.anchors)].page in ("Internet", "Bluetooth")
