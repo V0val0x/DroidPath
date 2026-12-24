@@ -1112,6 +1112,26 @@ async fn wait_for_outlasts_a_window_that_is_still_drawing() {
 }
 
 #[tokio::test]
+async fn a_json_result_says_when_its_screen_is_old() {
+    for responds in [false, true] {
+        let daemon = spawn_fake_daemon(DaemonOptions {
+            respond_to_snapshots: responds,
+            ..DaemonOptions::default()
+        })
+        .await;
+        let (_manager, core) = setup(&daemon).await;
+        let mut args = base_args();
+        args.insert("text".into(), json!("OK"));
+        args.insert("include_screen".into(), json!(true));
+        let result = core.execute_tool("android_wait_for", &args).await;
+        let payload: Value = serde_json::from_str(&result.text).unwrap();
+        assert_eq!(payload["status"], json!("appeared"));
+        assert!(payload["screen"].is_string(), "{payload}");
+        assert_eq!(payload["stale"] == true, !responds, "{payload}");
+    }
+}
+
+#[tokio::test]
 async fn an_action_outlasts_the_moment_without_a_window() {
     // The tap closes a window; the next three trees have no root.
     let daemon = spawn_fake_daemon(DaemonOptions {

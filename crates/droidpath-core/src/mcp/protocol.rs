@@ -30,6 +30,10 @@ const SECURE_SCREEN_NOTE: &str = "secure_screen_active: a protected screen is op
 /// it is reported as a secure screen. Biometric prompts stop at once.
 const SECURE_SCREEN_WAIT_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
 
+/// `am start -W` returns when the app has drawn. On a busy computer an emulator
+/// was seen to need more than 10 s for it.
+const LAUNCH_LIMIT_SECONDS: f64 = 25.0;
+
 /// Words that name a field whose content must not be kept.
 const PROTECTED_FIELD_MARKERS: [&str; 12] = [
     "password",
@@ -1056,6 +1060,12 @@ impl DroidPathMcpServerCore {
                 } else if state["secure_screen"] == true {
                     // Say why there is no screen.
                     payload["secure_screen"] = json!(true);
+                }
+                // A reader must be able to tell an old or moving screen from a final one.
+                for mark in ["stale", "still_changing"] {
+                    if wants_screen && state[mark] == true {
+                        payload[mark] = json!(true);
+                    }
                 }
                 payload.to_string()
             }
@@ -2823,7 +2833,7 @@ impl DroidPathMcpServerCore {
                 start.extend(["-n", &quoted]);
                 let output = self
                     .adb_runner
-                    .execute(&start, 10.0)
+                    .execute(&start, LAUNCH_LIMIT_SECONDS)
                     .await
                     .map_err(|e| e.to_string())?;
                 if output.contains("Error") && !output.contains("Warning") {
