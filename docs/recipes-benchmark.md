@@ -2,7 +2,7 @@
 
 Six recipes, 20 runs each, on one Android emulator, 2026-12-23. No model was called. **120 of 120 runs reached the goal**, and a second check over adb confirmed each one. The median replay took 6.5 s.
 
-This measures how cheap and how repeatable a replay is. It is not a success rate for an agent, for other apps or for other phones. A separate run on one real phone is [below](#physical-phone-pixel-10a).
+This measures how cheap and how repeatable a replay is. It is not a success rate for an agent, for other apps or for other phones. A separate run on one real phone is [below](#physical-phone-pixel-10a). The same recipes on several emulators at once: [swarm-replay.md](swarm-replay.md).
 
 | Task | Passed | 95% interval (Wilson) | Median time | p95 time | Tool calls | Model tokens |
 |---|---|---|---|---|---|---|

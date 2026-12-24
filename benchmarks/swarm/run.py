@@ -251,7 +251,8 @@ def gate_control(emulator):
 
 
 def host_load():
-    swap = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout.strip()
+    swap = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True,
+                          text=True).stdout.strip() if sys.platform == "darwin" else None
     return {"load_average": [round(x, 1) for x in os.getloadavg()], "swap": swap}
 
 
@@ -339,7 +340,7 @@ def main() -> int:
     report = {
         "kind": "recipe replay on several emulators, no model", "started": datetime.datetime.now().isoformat("T", "seconds"),
         "droidpath_version": say(args.binary, "--version"), "droidpath_commit": say("git", "-C", str(REPO), "rev-parse", "--short", "HEAD"),
-        "host": {"cpus": os.cpu_count(), "memory_bytes": int(say("sysctl", "-n", "hw.memsize") or 0)},
+        "host": {"cpus": os.cpu_count(), "memory_bytes": os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")},
         "avd": args.avd, "gpu": args.gpu or "emulator default", "tasks": names, "repeats": args.repeats, "speedup": [], "phases": [],
     }
     for count in counts:
