@@ -1,0 +1,45 @@
+# UNTESTED: written without running Docker. Docker Desktop on Mac has no KVM; use a Linux host, for example a public GitHub Actions ubuntu runner
+#
+# Approach: budtmo/docker-android (https://github.com/budtmo/docker-android), one container per emulator,
+# each with its own adb port on the host. Two emulators are shown; copy a block for more.
+#
+# Not checked: image tag, the names of the environment variables, the device and image names, the ports the
+# image exposes. Compare with the README of the image before use.
+#
+# Variables (put them in a .env file next to this one):
+#   IMAGE_TAG   TODO: a tag of the image built from ./Dockerfile; no default on purpose
+#   DEVICE      TODO: a device name the base image accepts
+#   ANDROID_API TODO: the API level / system image the recipes were recorded on (Android 13, Google APIs)
+
+services:
+  emulator1:
+    build:
+      context: .
+      args:
+        BASE_TAG: ${BASE_TAG:?set BASE_TAG in .env}
+    image: droidpath-swarm:${IMAGE_TAG:?set IMAGE_TAG in .env}
+    devices:
+      - /dev/kvm:/dev/kvm
+    environment:
+      EMULATOR_DEVICE: ${DEVICE:?set DEVICE in .env}      # TODO: check the variable name in the image's README
+      WEB_VNC: "false"
+    ports:
+      - "15555:5555"   # adb of emulator 1 on the host: 15555
+    volumes:
+      - ../../..:/repo
+
+  emulator2:
+    build:
+      context: .
+      args:
+        BASE_TAG: ${BASE_TAG:?set BASE_TAG in .env}
+    image: droidpath-swarm:${IMAGE_TAG:?set IMAGE_TAG in .env}
+    devices:
+      - /dev/kvm:/dev/kvm
+    environment:
+      EMULATOR_DEVICE: ${DEVICE:?set DEVICE in .env}
+      WEB_VNC: "false"
+    ports:
+      - "15556:5555"   # adb of emulator 2 on the host: 15556
+    volumes:
+      - ../../..:/repo

@@ -93,3 +93,17 @@ It takes about 50 minutes for the first command and 20 for the second.
 - Native emulators, not Docker. How it might run in Docker on Linux is described in the [README of the script](../benchmarks/swarm/README.md), untested.
 - Six short tasks in Google's own apps, recorded on this same emulator image.
 - No other tool was measured, so there is no comparison here.
+
+## Run it yourself
+
+With an emulator image like ours (Android 13 with Google's Clock and Contacts) and an AVD made from it:
+
+```bash
+benchmarks/swarm/run_one_command.sh <avd-name> 2
+```
+
+[`run_one_command.sh`](../benchmarks/swarm/run_one_command.sh) checks that `adb`, the emulator and the AVD exist, builds `droidpath-mcp` if it is missing, runs `run.py` for the number of emulators you give, and prints where the results JSON is. It starts only `emulator-*` devices and refuses to start while one is already running; a physical phone is not used.
+
+A Docker setup for Linux with KVM is in [`benchmarks/swarm/docker`](../benchmarks/swarm/docker/README.md). It was written without running Docker and has an open problem, described there.
+
+To report a result, open an issue in the repository and attach the results JSON from `benchmarks/swarm/results/`. Say which host, how many cores and how much memory, the emulator and image version, and the command you ran. A failed run is as useful as a passed one; include the log directory the script prints.
