@@ -214,8 +214,8 @@ def test_device_behind_nat_reads_ui_tree_through_relay(relay_environment: DroidP
 def test_type_text_returns_explicit_relay_limitation(relay_environment: DroidPathClient) -> None:
     result = relay_environment.type_text("hello relay")
     assert result.is_error
-    # The mock phone never confirms the input and adb is disabled in relay mode, so the call must not be
-    # repeated through adb. The caller is told the input may have happened (see `Unconfirmed`).
+    # The mock phone never confirms the input and adb is disabled in relay mode, so the call must
+    # not be repeated through adb. The caller is told the input may have happened (`Unconfirmed`).
     assert "did not confirm the input" in result.text
     assert "android_type_text" in result.text
 
