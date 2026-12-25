@@ -1,7 +1,7 @@
 # DroidPath
 
 > Fast, structured Android control for AI agents: a Shadow DOM accessibility
-> stream, a persistent A* UI graph, fifteen MCP tools, a Python SDK, an Anthropic
+> stream, a persistent A* UI graph, sixteen MCP tools, a Python SDK, an Anthropic
 > computer-use adapter, and a self-hostable WebSocket relay.
 
 DroidPath is an execution layer for autonomous Android agents. It replaces
@@ -14,7 +14,11 @@ routing, while keeping hazardous actions behind human confirmation.
 - [Getting started for non-specialists](https://github.com/V0val0x/DroidPath/blob/main/docs/getting-started.md)
 - [README](https://github.com/V0val0x/DroidPath#readme)
 - [Agent integrations](https://github.com/V0val0x/DroidPath/blob/main/docs/integrations.md)
+- [Framework examples (LangChain, OpenAI Agents SDK, CrewAI, Gemini CLI)](https://github.com/V0val0x/DroidPath/blob/main/examples/integrations/README.md)
+- [Migrating from mobile-mcp](https://github.com/V0val0x/DroidPath/blob/main/docs/migrate-from-mobile-mcp.md)
 - [Benchmarks](https://github.com/V0val0x/DroidPath/blob/main/docs/benchmarks.md)
+- [Local LLM eval suite (18 scenarios, 16 tools)](https://github.com/V0val0x/DroidPath/blob/main/benchmarks/local_llm_eval/README.md)
+- [Safety benchmark (Bank-Drain Test)](https://github.com/V0val0x/DroidPath/blob/main/benchmarks/safety_benchmark/README.md)
 - [Cloud relay](https://github.com/V0val0x/DroidPath/blob/main/docs/relay.md)
 - [Headless Docker fleets](https://github.com/V0val0x/DroidPath/blob/main/docs/headless-docker.md)
 - [Comparison with other Android automation stacks](https://github.com/V0val0x/DroidPath/blob/main/docs/comparison.md)
@@ -27,8 +31,9 @@ routing, while keeping hazardous actions behind human confirmation.
   daemon over loopback TCP or a relay.
 - Compiles screens into a persistent Spatial Graph and executes multi-hop
   workflows locally with A*: one LLM call instead of four to ten.
-- Exposes fifteen MCP tools, typed OpenAI/Anthropic/MCP schemas, opt-in hybrid
-  vision, and structured PII-redacted failure feedback.
+- Exposes sixteen MCP tools (including read-only `android_get_setting`), typed
+  OpenAI/Anthropic/MCP schemas, opt-in hybrid vision, and structured
+  PII-redacted failure feedback.
 - Ships a Python SDK with portable macros, agent memory, and a macro-aware agent.
 - Gates payments, transfers, deletes and other hazardous actions behind
   `requires_confirmation`; blocks vision and input on `FLAG_SECURE` screens.
@@ -41,13 +46,18 @@ routing, while keeping hazardous actions behind human confirmation.
 ## Install
 
 ```bash
+# Zero-friction MCP server via npm
+npx -y droidpath mcp
+
+# Python SDK
 pip install droidpath
 
-# MCP server (prebuilt binaries on the releases page):
+# Prebuilt MCP server binary (from GitHub Releases)
 droidpath-mcp --stdio
 ```
 
 Prebuilt binaries: <https://github.com/V0val0x/DroidPath/releases>
+Official MCP Registry: `io.github.V0val0x/droidpath`
 
 ## License
 

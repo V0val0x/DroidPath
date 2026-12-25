@@ -137,9 +137,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check README, landing page and docs for unbacked numbers
-        run: python3 scripts/check_claims.py README.md README_RU.md docs/*.md docs/demo/*.md docs/index.html assets/social-card.html
-      - name: Test the claims checker
-        run: python3 -m pip install pytest && python3 -m pytest scripts/test_check_claims.py -q
+        shell: bash
+        run: |
+          shopt -s nullglob
+          python3 scripts/check_claims.py README.md README_RU.md README_ZH.md llms.txt REGISTRY_LISTING.md docs/*.md docs/demo/*.md docs/launch-kit/*.md docs/career-kit/*.md examples/integrations/README.md docs/index.html assets/social-card.html
+      - name: Test claims checker, benchmarks, and framework integrations
+        run: |
+          python3 -m pip install pytest -e packages/droidpath-sdk-python
+          python3 -m pytest scripts/test_check_claims.py benchmarks/local_llm_eval/test_eval.py benchmarks/safety_benchmark/test_safety_bench.py examples/integrations/test_integrations.py -q
 
   test-node-cli:
     strategy:

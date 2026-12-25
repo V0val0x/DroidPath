@@ -279,3 +279,10 @@ Whenever `android_tap_element`, `android_explore_and_click`, or `android_navigat
 ```
 
 Agents self-correct in **1 turn** without extra screenshot or tree-dump round trips.
+
+---
+
+## 7. Runnable Examples & Migration
+
+- **Tested framework wrappers & MCP configs** (LangChain/LangGraph, OpenAI Agents SDK, CrewAI, Gemini CLI, Cline/OpenCode/Cursor): [`examples/integrations/`](../examples/integrations/README.md)
+- **Migrating from `mobile-mcp`**: [`docs/migrate-from-mobile-mcp.md`](migrate-from-mobile-mcp.md)
