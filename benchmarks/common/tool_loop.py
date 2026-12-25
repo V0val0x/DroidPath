@@ -54,6 +54,7 @@ Finishing
 - Verify before you finish: look at a screen shown after your last change and check against the goal that the
   item is saved, the text is exact, the switch has the requested state. Never call task_complete in the same
   turn as an action. If the check fails, fix it.
+- Use android_get_setting to check or verify Wi-Fi, Bluetooth, airplane mode, or screen brightness directly instead of guessing.
 - Each step shows "Step k of N". The episode ends silently after step N and counts as failed if you have not
   called task_complete. Do not explore without a reason: a few steps before the end, finish or fix the state.
 - Do only what the goal asks. Copy names, numbers and text exactly, including capitals and punctuation.

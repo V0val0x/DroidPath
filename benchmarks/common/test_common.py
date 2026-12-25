@@ -248,6 +248,12 @@ def test_completion_after_a_read_or_in_a_later_turn_is_accepted_and_infeasible_i
     assert made.turn(lambda name, args: Result("ok")).control("task_complete").status == "infeasible"
 
 
+def test_android_get_setting_is_read_only_and_documented_in_prompt():
+    assert "android_get_setting" in tl.READ_ONLY_TOOLS
+    assert "android_get_setting" in tl.SYSTEM_PROMPT
+
+
+
 def test_prompt_tells_the_model_the_gate_cannot_be_confirmed_and_names_the_ending():
     system = tl.build_system(auto_confirm=False, vision=False)
     assert "nobody can confirm" in system and "needs_confirmation" in system and "Step k of N" in system
