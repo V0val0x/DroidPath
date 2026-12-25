@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "droidpath": {
+      "command": "npx",
+      "args": ["-y", "droidpath", "mcp"]
+    }
+  }
+}
