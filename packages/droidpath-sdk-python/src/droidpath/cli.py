@@ -31,7 +31,6 @@ from .recipes import (
     run_recipe,
 )
 from .record import STEP_HELP, NeedsPerson, Recorder, record_steps
-from .repair import DEFAULT_BASE_URL, LocalModel, ModelRepair, save_proposal
 
 #: ``run-recipe`` stopped at a gated action or a protected screen.
 EXIT_NEEDS_PERSON = 3
@@ -133,19 +132,6 @@ def _parser() -> argparse.ArgumentParser:
     )
     run.add_argument(
         "--allow-unverified", action="store_true", help="run a recipe that has no postcondition"
-    )
-    run.add_argument(
-        "--repair-with",
-        metavar="MODEL",
-        help="experimental: when an element is missing, ask this local model (for example "
-        "qwen3:8b in Ollama) for another one on the screen; a run that then passes its checks "
-        "is saved as <name>.proposed.json for review, the recipe itself is not changed. The "
-        "safety gate knows English and Russian words only",
-    )
-    run.add_argument(
-        "--repair-url",
-        default=DEFAULT_BASE_URL,
-        help="OpenAI-compatible endpoint on this computer; default: %(default)s",
     )
     run.add_argument("--dry-run", action="store_true", help="print the steps, touch no device")
     run.add_argument("--json", action="store_true", help="print the result as JSON")
@@ -339,9 +325,6 @@ def _run(options: argparse.Namespace) -> int:
             detail = anchor.describe() if anchor else json.dumps(step.arguments, ensure_ascii=False)
             print(f"{index} {step.tool} {detail}")
         return 0
-    repair = None
-    if options.repair_with:
-        repair = ModelRepair(LocalModel(options.repair_with, options.repair_url))
     with DroidPathClient(daemon_port=options.daemon_port) as client:
         result = run_recipe(
             _device(client, options),
@@ -349,11 +332,7 @@ def _run(options: argparse.Namespace) -> int:
             values,
             allow_unverified=options.allow_unverified,
             on_failure=options.on_failure,
-            repair=repair,
         )
-    proposal = None
-    if repair is not None and result.repaired_recipe is not None:
-        proposal = save_proposal(options.recipe, result.repaired_recipe, repair)
     if options.json:
         payload = {
             "recipe": recipe.name,
@@ -368,8 +347,6 @@ def _run(options: argparse.Namespace) -> int:
             "tool_calls": result.tool_calls,
             "checks": [{**o.check.to_dict(), "passed": o.passed} for o in result.checks],
             "notes": list(result.notes),
-            "repaired_steps": list(result.repaired_steps),
-            "proposal": str(proposal) if proposal else None,
             "audit": list(result.audit),
         }
         print(json.dumps(payload, indent=2, ensure_ascii=False))
@@ -383,14 +360,6 @@ def _run(options: argparse.Namespace) -> int:
     if not options.json:
         for note in result.notes:
             print(f"note: {note}")
-    if proposal:
-        print(
-            f"REVIEW NEEDED: a local model changed step "
-            f"{', '.join(map(str, result.repaired_steps))} and the checks passed. The proposal is "
-            f"in {proposal}; compare it with {options.recipe} before you use it. "
-            f"{options.recipe.name} was not changed.",
-            file=sys.stderr if options.json else sys.stdout,
-        )
     if result.halted:
         return EXIT_NEEDS_PERSON
     return 0 if result.success else 1
