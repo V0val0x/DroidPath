@@ -16,7 +16,7 @@
 [![MCP server score on Glama](https://glama.ai/mcp/servers/V0val0x/DroidPath/badges/score.svg)](https://glama.ai/mcp/servers/V0val0x/DroidPath)
 [![License: MIT](./assets/badges/license.svg)](./LICENSE)
 
-[English](README.md) | **Русский** | [Сайт](https://v0val0x.github.io/DroidPath/) | [Видео, 60 секунд](https://github.com/V0val0x/DroidPath/releases/download/v2.6.0/droidpath_v2.6_60s_web.mp4) | [Руководство](docs/guide_ru.md)
+[English](README.md) | **Русский** | [简体中文](README_ZH.md) | [Сайт](https://v0val0x.github.io/DroidPath/) | [Видео, 60 секунд](https://github.com/V0val0x/DroidPath/releases/download/v2.6.0/droidpath_v2.6_60s_web.mp4) | [Руководство](docs/guide_ru.md)
 
 ![DroidPath открывает Google Карты, оставляет кофейни с высоким рейтингом и строит пеший маршрут за три вызова инструментов](assets/demo-maps.gif)
 
@@ -62,6 +62,13 @@ pip install droidpath
 > Открой настройки на моём телефоне, зайди в «Батарею» и скажи, сколько осталось заряда.
 
 Если что-то не подключается, `npx -y droidpath doctor` проверит adb, телефон, помощника и настройки клиентов. `npx -y droidpath doctor --fix` дополнительно выполняет безопасные исправления (запуск сервера adb, adb forward) и печатает команды для остального.
+
+## Что нового в v2.7.2
+
+- **16 MCP-инструментов** (включая `android_get_setting`). Все инструменты: [руководство](docs/guide_ru.md).
+- **[Локальный приватный агент](examples/local-private-agent/)**: полностью локальный агент для телефона (Hermes Agent + Ollama + DroidPath), без облака.
+- **[Офлайн-оценка локальных LLM](benchmarks/local_llm_eval/)** и **[бенчмарк безопасности Bank-Drain](benchmarks/safety_benchmark/)** с реальными результатами qwen3.
+- **[Таблица лидеров сообщества](benchmarks/leaderboard/)** для воспроизводимых прогонов моделей и **[челлендж чтения экрана за 37.68 мс](docs/challenge-032ms.md)** ([методика/логи](docs/benchmarks.md)).
 
 ## Как это работает
 
@@ -113,7 +120,7 @@ pip install droidpath
 | Запускать много эмуляторов в Docker | [Headless-режим](docs/headless-docker.md) |
 | Пользоваться без программирования | [DroidPath для всех](docs/for-everyone.md) |
 
-Все 15 инструментов, архитектура и сборка из исходников описаны в [руководстве](docs/guide_ru.md). Чем DroidPath отличается от mobile-mcp, Droidrun, Maestro и Appium, со ссылками на источники: [сравнение](docs/comparison.md).
+Все 16 инструментов, архитектура и сборка из исходников описаны в [руководстве](docs/guide_ru.md). Чем DroidPath отличается от mobile-mcp, Droidrun, Maestro и Appium, со ссылками на источники: [сравнение](docs/comparison.md).
 
 ## Как помочь
 

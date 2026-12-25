@@ -16,7 +16,7 @@
 [![MCP server score on Glama](https://glama.ai/mcp/servers/V0val0x/DroidPath/badges/score.svg)](https://glama.ai/mcp/servers/V0val0x/DroidPath)
 [![License: MIT](./assets/badges/license.svg)](./LICENSE)
 
-**English** | [Русский](README_RU.md) | [Website](https://v0val0x.github.io/DroidPath/) | [60-second video](https://github.com/V0val0x/DroidPath/releases/download/v2.6.0/droidpath_v2.6_60s_web.mp4) | [Guide](docs/guide.md)
+**English** | [Русский](README_RU.md) | [简体中文](README_ZH.md) | [Website](https://v0val0x.github.io/DroidPath/) | [60-second video](https://github.com/V0val0x/DroidPath/releases/download/v2.6.0/droidpath_v2.6_60s_web.mp4) | [Guide](docs/guide.md)
 
 ![DroidPath opens Google Maps, filters coffee places by rating and starts a walking route in three tool calls](assets/demo-maps.gif)
 
@@ -62,6 +62,13 @@ Then ask your agent:
 > Open Settings on my phone, go to Battery and tell me the charge level.
 
 If something does not connect, `npx -y droidpath doctor` checks adb, the phone, the helper and the client configs. `npx -y droidpath doctor --fix` also runs the safe repairs (adb server start, adb forward) and prints the commands for the rest.
+
+## What's new in v2.7.2
+
+- **16 MCP tools** (including `android_get_setting`). All tools: [guide](docs/guide.md).
+- **[Local private agent](examples/local-private-agent/)**: a fully local phone agent (Hermes Agent + Ollama + DroidPath), no cloud.
+- **[Offline local LLM eval](benchmarks/local_llm_eval/)** and **[Bank-Drain safety benchmark](benchmarks/safety_benchmark/)** with real qwen3 results.
+- **[Community Leaderboard](benchmarks/leaderboard/)** for reproducible model runs, plus the **[37.68 ms screen-read challenge](docs/challenge-032ms.md)** ([method/logs](docs/benchmarks.md)).
 
 ## How it works
 
@@ -113,7 +120,7 @@ DroidPath is not the smallest here: the shortest output, from agent-device, is a
 | Run many emulators in Docker | [Headless setup](docs/headless-docker.md) |
 | Use it without writing code | [DroidPath for everyone](docs/for-everyone.md) |
 
-All 15 tools, the architecture and building from source are in the [guide](docs/guide.md). How it differs from mobile-mcp, Droidrun, Maestro and Appium, with sources: [comparison](docs/comparison.md).
+All 16 tools, the architecture and building from source are in the [guide](docs/guide.md). How it differs from mobile-mcp, Droidrun, Maestro and Appium, with sources: [comparison](docs/comparison.md).
 
 ## Help out
 
