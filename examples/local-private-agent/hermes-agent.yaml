@@ -1,0 +1,35 @@
+# Hermes Agent runner config for a 100% local DroidPath Android agent.
+#
+# Use it as an isolated profile (does not touch your main ~/.hermes config):
+#   mkdir -p ~/.hermes-local
+#   cp hermes-agent.yaml ~/.hermes-local/config.yaml
+#   cp system-prompt.md  ~/.hermes-local/SOUL.md
+#   HERMES_HOME=~/.hermes-local hermes chat
+#
+# Or merge the `model` and `mcp_servers` blocks into ~/.hermes/config.yaml.
+# No cloud endpoint and no API key is configured here.
+
+model:
+  # strata-engine, OpenAI-compatible on localhost.
+  default: Qwen4-35B-A3B-Strata
+  provider: custom
+  base_url: http://localhost:8000/v1
+  # api_key omitted: Hermes uses "no-key-required" for keyless local servers.
+
+  # --- Ollama alternative -----------------------------------------------
+  # Comment the three lines above and uncomment these two:
+  # default: qwen4:35b-a3b
+  # base_url: http://localhost:11434/v1
+  # ----------------------------------------------------------------------
+
+agent:
+  # DroidPath operating rules live in ./system-prompt.md.
+  # Hermes has no YAML file-include: copy that file to $HERMES_HOME/SOUL.md
+  # (loaded automatically), or paste its contents into agent.system_prompt.
+  # system_prompt: ""
+
+mcp_servers:
+  droidpath:
+    command: droidpath-mcp
+    args: ["--stdio"]
+    enabled: true
