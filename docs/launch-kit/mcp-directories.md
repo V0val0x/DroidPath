@@ -34,13 +34,17 @@ If maintainers ask for an updated entry, use this exact markdown (from `submit-a
 
 ## 2) wong2/awesome-mcp-servers
 
-Ready-to-paste markdown entry:
+Status: **PRs are closed** — `wong2/awesome-mcp-servers` accepts submissions only via `https://mcpservers.org/submit`.
+
+Ready-to-paste description:
 
 ```md
 - [DroidPath](https://github.com/V0val0x/DroidPath) - Persistent A* UI router & Shadow DOM MCP server for autonomous Android control (Win/Linux/macOS). 16 MCP tools over stdio, MIT license, npm package `droidpath`, PyPI package `droidpath`.
 ```
 
 ## 3) appcypher/awesome-mcp-servers
+
+Status: **archived (read-only)** — no new PRs accepted. Kept here for reference only.
 
 Ready-to-paste markdown entry:
 
