@@ -17,7 +17,7 @@ from .adapter import (
     parse_android_bounds,
 )
 
-__version__ = "2.7.1"
+__version__ = "2.7.2"
 __all__ = [
     "COMPUTER_TOOLSET_MEMBERS",
     "COMPUTER_TOOLSET_TYPE",

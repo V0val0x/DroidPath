@@ -83,7 +83,7 @@ from .recipes import (
     run_recipe,
 )
 
-__version__ = "2.7.1"
+__version__ = "2.7.2"
 __all__ = [
     "DEFAULT_MEMORY_PATH",
     "MACRO_SCHEMA_VERSION",
