@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The 0.32 ms Challenge — reproducible Shadow DOM vs uiautomator dump card.
+"""The 37.68 ms Challenge — reproducible Shadow DOM vs uiautomator dump card.
 
 Zero dependencies (Python stdlib only).
 
@@ -30,8 +30,8 @@ SNAPSHOT_COMMAND = b'{"cmd":"snapshot"}\n'
 # docs/benchmarks.md for the methodology and measured full-RPC alternative).
 REFERENCE = {
     "device": "Google Pixel 10a (Android 17) — documented reference",
-    "uiautomator_ms": 2423.9,
-    "droidpath_ms": 0.32,
+    "uiautomator_ms": 2504.7,
+    "droidpath_ms": 37.68,
     "uiautomator_method": "adb shell uiautomator dump /dev/tty",
     "droidpath_method": "steady-state local Shadow DOM snapshot read (historical reference, no log kept)",
     "attribution": "docs/compatibility.md; docs/benchmarks.md#two-named-latency-methods",
@@ -158,9 +158,9 @@ def build_card(mock: bool, runs: int, serial: str | None) -> dict[str, Any]:
         ui = {"ok": True, "ms": REFERENCE["uiautomator_ms"], "samples": []}
         dp = {"ok": True, "ms": REFERENCE["droidpath_ms"], "samples": []}
         device = REFERENCE["device"]
-        method = "documented Pixel 10a reference (historical: 0.32 ms local Shadow DOM steady-state read, no log kept)"
+        method = "measured Pixel 10a reference (37.68 ms steady-state android_get_ui_tree full RPC round-trip)"
         note = (
-            "Reference row attributed to docs/compatibility.md; 2,423.9 ms is `adb shell uiautomator dump /dev/tty`. "
+            "Reference row attributed to docs/benchmarks.md; 2,504.7 ms is `adb shell uiautomator dump /dev/tty`. "
             "For a measured host full-RPC round-trip on Pixel 10a see docs/benchmarks.md "
             "(37.68 ms steady-state vs 2,504.7 ms uiautomator)."
         )
@@ -213,7 +213,7 @@ def fmt_speedup(value: float | None) -> str:
 def render_ascii(card: dict[str, Any]) -> str:
     return "\n".join([
         "+---------------------------------------------------------------------------+",
-        "|               THE 0.32 ms CHALLENGE — SHADOW DOM vs UIAutomator            |",
+        "|              THE 37.68 ms CHALLENGE — SHADOW DOM vs UIAutomator            |",
         "+---------------------------------------------------------------------------+",
         f'| Device            | {card["device"][:55]:<55} |',
         f'| uiautomator dump  | {fmt_ms(card["uiautomator_ms"]):<55} |',
@@ -225,7 +225,7 @@ def render_ascii(card: dict[str, Any]) -> str:
 
 def render_markdown(card: dict[str, Any]) -> str:
     return "\n".join([
-        "# The 0.32 ms Challenge",
+        "# The 37.68 ms Challenge",
         "",
         "| Device | uiautomator dump | DroidPath | Speedup |",
         "|---|---:|---:|---:|",
@@ -243,7 +243,7 @@ def render_markdown(card: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="The 0.32 ms Challenge: uiautomator dump vs DroidPath Shadow DOM read (stdlib only)."
+        description="The 37.68 ms Challenge: uiautomator dump vs DroidPath Shadow DOM read (stdlib only)."
     )
     parser.add_argument("--runs", type=int, default=5, help="timed runs per method (default: 5)")
     parser.add_argument("--serial", help="ADB device serial (from `adb devices`)")

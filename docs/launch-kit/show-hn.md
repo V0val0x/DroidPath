@@ -24,9 +24,8 @@ RPC round-trip from the host:
 
 The in-process Shadow DOM cache read is 0.04 ms median / 0.05 ms p95 over 20,000 iterations on
 Apple Silicon macOS (59 nodes, JSON serialization included). That measures the data structure, not
-what an agent sees; an agent sees the RPC number above. The historical `0.32 ms` figure was a
-cache read taken before a stale-tree fix, with no log kept and never re-measured, so we removed it
-from the README, landing page and articles.
+what an agent sees; an agent sees the RPC number above. Older unlogged cache-read figures were
+removed from the README, landing page and articles in favor of reproducible measurements.
 
 The persistent graph stores learned multi-hop routes locally in Rust (pre-hydrated seed graph at
 boot: 20 vertices / 19 edges). On 3 live `Settings → Target` navigation tasks on the Pixel 10a:
@@ -75,7 +74,7 @@ Install (computer side, Android 8+ phone with USB debugging): `npx droidpath` or
 Links: [measured qwen3:8b results](../../benchmarks/local_llm_eval/results/qwen3-8b-ollama.json),
 [community leaderboard](../../benchmarks/leaderboard/README.md),
 [benchmark methodology and logs](../../docs/benchmarks.md),
-[0.32 ms challenge](../../docs/challenge-032ms.md),
+[37.68 ms challenge](../../docs/challenge-032ms.md),
 [safety benchmark](../../benchmarks/safety_benchmark/README.md). Cloud Frontier rows are TBD until
 measured with `--base-url`.
 

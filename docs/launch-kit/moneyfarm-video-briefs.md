@@ -36,13 +36,13 @@ label saying so. Avoid superlatives and unmeasured speed claims in the edit.
 
 ---
 
-## Brief #3 — The 0.32 ms Challenge
+## Brief #3 — The 37.68 ms Challenge
 
 **Duration:** 25–30 s · **Format:** 9:16 vertical, split screen (left: `uiautomator` / PNG, right: DroidPath), two scope labels kept visible
 
 | Time | Visual / on-screen text | Voiceover |
 | --- | --- | --- |
-| 0–5 s | Title: `The 0.32 ms Challenge — read the scope first`. Two tabs: `Local cache read` / `Full RPC from host` | "The old 0.32 millisecond figure needs context. It was a local Shadow DOM cache read taken before a stale-tree fix; no log was kept and it was never re-measured, so we removed it from our README and articles." |
+| 0–5 s | Title: `The 37.68 ms Challenge — read the scope first`. Two tabs: `Local cache read` / `Full RPC from host` | "Older unlogged cache-read claims were retired so we only report reproducible measurements. There are two scopes you should never mix." |
 | 5–13 s | `Local cache read` tab: `59 nodes, JSON serialization included, Apple Silicon macOS, 20,000 iterations → median 0.04 ms, p95 0.05 ms`. Sub-label: `data structure cost, not agent-visible` | "The current measured cache read is zero point zero four milliseconds median, zero point zero five p95, over twenty thousand iterations. That is the data structure, not what an agent sees." |
 | 13–23 s | Switch to `Full RPC from host` tab, Pixel 10a (Android 17, 59 live UI nodes): `uiautomator dump XML 2,504.7 ms · 29,357 bytes (~7,340 tok)`, `screencap -p PNG 704.4 ms · 230,246 bytes`, `android_get_ui_tree cold 65.40 ms (38×)`, `android_get_ui_tree steady 37.68 ms · 11,692 bytes (~2,923 tok) (66×)`, `Hybrid Vision 826.45 ms · 38,742 bytes JPEG` | "What an agent actually sees on a Pixel 10a is thirty-seven point six eight milliseconds steady state and sixty-five point four milliseconds cold, versus two thousand five hundred four point seven milliseconds for uiautomator dump. That is sixty-six times and thirty-eight times faster; a raw PNG screenshot takes seven hundred four point four milliseconds." |
 | 23–30 s | End card: `python3 scripts/challenge_032ms.py --runs 5 --serial <device-serial> --output-md card.md` · `Report scope, screen, node count, and raw median` | "Reproduce it on your own device with one command. Always state the scope, the screen and the raw median so results stay comparable." |
