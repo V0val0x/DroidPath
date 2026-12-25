@@ -10,7 +10,9 @@ all-features = false
 version = 2
 yanked = "warn"
 unmaintained = "all"
-ignore = []
+ignore = [
+    { id = "RUSTSEC-2024-0370", reason = "proc-macro-error is a compile-time-only transitive dependency of Tauri/gtk3-macros" },
+]
 
 [licenses]
 version = 2
