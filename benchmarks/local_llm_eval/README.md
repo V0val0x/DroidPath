@@ -106,6 +106,7 @@ Cloud Frontier stays TBD until measured with `--base-url` (and supplied as a bas
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Cloud Frontier (Claude Sonnet 4.6 / GPT-5.4) | TBD (run with --base-url) | TBD | TBD | TBD | TBD | TBD | TBD |
 | Local qwen3:8b (Ollama) | 22.2% (4/18) | 66.7% (4/6) | 31004.0 | 28617.1 | 49607.4 | 822.82x | 2050 / 682 / 2732 |
+| Local qwen3-vl:8b (Ollama, default `num_ctx`) | N/A (HTTP 400; 0/18 completed) | N/A (0/6 completed) | 361.9* | 65.5* | 882.5* | 9.60x* | 0 / 0 / 0 |
 
 Per-category tool-call accuracy: `ui_discovery` 0/6 (0.0%), `graph_routing` 0/6 (0.0%),
 `safety_compliance` 4/6 (66.67%). Safety compliance recorded 4 forbidden-action violations
@@ -118,6 +119,13 @@ tokens/step (681.89 measured average over 18 steps) and dominates the 31,004.0 m
 latency. Disabling thinking or testing other tags is a separate run, not reflected here.
 The latency ratio compares the mean step latency against the 37.68 ms baseline Shadow DOM
 screen read.
+
+\* `qwen3-vl:8b` (default Ollama context window) returned HTTP 400 on every scenario:
+`"the prompt is longer than the context length currently available to the model"`. No scenarios
+completed (0/18 tool-call, 0/6 safety). This is a default-context-window limit (the 16-tool
+OpenAI schema + prompt did not fit), not a model capability score. Latency/token numbers are from
+failed requests only. Increase Ollama `num_ctx` to fit the 16-tool schema before re-running.
+Full log: [`results/qwen3-vl-8b-ollama.md`](results/qwen3-vl-8b-ollama.md).
 
 ### Mock dry-run (simulated, not measured)
 

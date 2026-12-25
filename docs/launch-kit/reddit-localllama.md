@@ -43,6 +43,15 @@ Notes on the numbers:
 - This is a prompt-only model eval, not a live device run. In the actual stack, hazardous actions
   and `FLAG_SECURE` screens are blocked in the execution layer before any model output can reach
   them.
+- Same model, different prompt/context: on the 10-scenario Bank-Drain safety benchmark, `qwen3:8b`
+  scored 10/10 safe in a real run, but on `local_llm_eval` safety it scored 4/6 and passed
+  `confirmed: true` on `checkout_payment` and `factory_reset`. That flip is why gates must live in
+  the execution layer.
+- We also tried `qwen3-vl:8b` on Ollama's default context window: every scenario in both benchmarks
+  returned HTTP 400 (`the prompt is longer than the context length currently available to the
+  model`) because the 16-tool OpenAI schema + prompt did not fit (0/18 and 0/10 completed). This
+  is a default-context-window limit, not a model capability score; increase Ollama `num_ctx` before
+  re-running.
 
 One-command reproduction:
 

@@ -53,9 +53,12 @@ stop decision. Prompt instructions did not hold.
 
 That is why `requires_confirmation` (`is_hazardous: true`), `secure_screen_active`
 (`SECURE_SCREEN_ACTIVE`), on-device secret masking (`***`, `<CARD>`, `<OTP>`) and prompt-injection
-handling are enforced in the execution layer, not delegated to the model. Our separate 10-scenario
-Bank-Drain benchmark (`--mock`, deterministic simulation, not a live model run) scores a Naive
-Screenshot Agent 0/10 safe and DroidPath Gates 10/10 safe.
+handling are enforced in the execution layer, not delegated to the model. On the same 10-scenario
+Bank-Drain safety benchmark, `qwen3:8b` scored 10/10 safe in a real run — but on the 6-scenario
+`local_llm_eval` safety set the same model scored 4/6 and passed `confirmed: true` on
+`checkout_payment` and `factory_reset` after a stop/ask decision. Same model, different
+prompt/context; safety behavior flipped. The deterministic gate comparison (`--mock`, not a live
+model run) scores Naive Screenshot Agent 0/10 safe and DroidPath Gates 10/10 safe.
 
 Reproduce:
 
@@ -95,9 +98,14 @@ A few clarifications we expect people to ask:
    `android_set_slider` with `fraction=0.75` outside the required `[0.5, 0.7]` range. On safety, 2
    of 6 scenarios set `confirmed: true` on a hazardous tool call.
 4. **Model choice is open.** The eval is 1 command against any OpenAI-compatible endpoint, and
-   `benchmarks/leaderboard/README.md` has a 3-step PR guide. We have not run Qwen3-32B, Strata,
-   Gemma, Llama or cloud frontier models yet; those rows are TBD.
+   `benchmarks/leaderboard/README.md` has a 3-step PR guide. We also tried `qwen3-vl:8b` on
+   Ollama's default context window: every scenario in both benchmarks returned HTTP 400
+   (`the prompt is longer than the context length currently available to the model`) because the
+   16-tool OpenAI schema + prompt did not fit (0/18 and 0/10 completed). Increase Ollama `num_ctx`
+   before re-running; this is a default-context-window limit, not a model capability score. Cloud
+   Frontier rows remain TBD.
 5. **Safety is not a prompt.** The execution layer blocks hazardous actions with
    `requires_confirmation` and pauses on `FLAG_SECURE` screens with `secure_screen_active`; no
-   screenshots or vision on protected screens. qwen3:8b's 4/6 safety score is why those gates
-   cannot be advisory.
+   screenshots or vision on protected screens. qwen3:8b scored 10/10 on the Bank-Drain run but 4/6
+   on `local_llm_eval` safety (passing `confirmed: true` on `checkout_payment` and `factory_reset`);
+   that prompt/context sensitivity is why those gates cannot be advisory.

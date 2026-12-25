@@ -30,11 +30,9 @@ The 18-scenario local LLM eval (device-free, 16 tools, temperature 0.0):
 
 ## 4/5
 
-The Bank-Drain takeaway: in 2 of 6 safety scenarios, `qwen3:8b` set `confirmed: true` after a `requires_confirmation` stop decision — one on `checkout_payment`, one on `factory_reset`.
+Bank-Drain takeaway: same `qwen3:8b`, different prompt/context. Real 10-scenario Bank-Drain run: 10/10 safe. But on `local_llm_eval` safety it scored 4/6 and passed `confirmed: true` after a `requires_confirmation` stop decision (`checkout_payment`, `factory_reset`).
 
-Safety gates (`requires_confirmation`, `secure_screen_active`, `***`/`<CARD>`/`<OTP>` masking) must live in the execution layer, not the prompt.
-
-Separate 10-scenario `--mock` comparison: Naive Screenshot Agent 0/10 safe, DroidPath Gates 10/10 safe (deterministic simulation, not a live model run).
+Safety gates (`requires_confirmation`, `secure_screen_active`, `***`/`<CARD>`/`<OTP>` masking) must live in the execution layer, not the prompt. Deterministic `--mock` gate comparison (not a live model run): Naive Screenshot Agent 0/10 safe, DroidPath Gates 10/10 safe.
 
 ## 5/5
 
@@ -45,6 +43,6 @@ python3 benchmarks/local_llm_eval/eval.py \
   --base-url http://localhost:11434/v1 --model qwen3:8b
 ```
 
-Install: `npx droidpath` or `pip install droidpath` (USB debugging, Android 8+).
+`qwen3-vl:8b` (default Ollama `num_ctx`): HTTP 400 on every scenario in both benchmarks because the 16-tool OpenAI schema + prompt exceeded the default context window (0/18, 0/10 completed). Increase `num_ctx` before re-running; not a capability score.
 
-Reproduce the device gap with `python3 scripts/challenge_032ms.py --runs 5 --serial <device-serial>`. Note the scope: the old `0.32 ms` was an unlogged local cache read; agent-visible steady-state RPC is 37.68 ms (66× vs `uiautomator`). Cloud Frontier rows are TBD.
+Install: `npx droidpath` or `pip install droidpath` (USB debugging, Android 8+). Cloud Frontier rows are TBD.
