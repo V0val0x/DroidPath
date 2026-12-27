@@ -31,6 +31,11 @@
             "minimum": 1,
             "type": "integer"
           },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
+            "type": "boolean"
+          },
           "step_timeout_ms": {
             "default": 2000,
             "description": "Blocking per-step UI settlement wait timeout in milliseconds while verifying screen transitions (clamped to 250-10000). Default: 2000.",
@@ -90,6 +95,11 @@
             "description": "When true, tries known graph routes before performing live on-screen scrolling search. Default: true.",
             "type": "boolean"
           },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
+            "type": "boolean"
+          },
           "step_timeout_ms": {
             "default": 2000,
             "description": "Blocking per-step UI settlement wait in milliseconds after scrolls or route steps (clamped to 250-10000). Default: 2000.",
@@ -127,16 +137,22 @@
           },
           "format": {
             "default": "json",
-            "description": "'compact' waits until the screen is quiet and returns text, one line per readable or usable element: x,y Class \"label\" #resource_id [flags]. It is several times smaller, joins a row with the text inside it, and leaves out containers, the status bar and the keyboard keys. Default: json.",
+            "description": "'compact' waits until the screen is quiet and returns text, one line per readable or usable element: x,y Class \"label\" #resource_id [flags]. 'diff' returns only a compact line diff (+ added, - removed, ~ changed) vs the previous screen when the foreground app is unchanged, falling back cleanly to the full compact screen on first read or page/app change. Default: json.",
             "enum": [
               "json",
-              "compact"
+              "compact",
+              "diff"
             ],
             "type": "string"
           },
           "include_vision": {
             "default": false,
             "description": "Opt-in multimodal mode: when true, attaches a heavily compressed downscaled JPEG screenshot alongside the UI node tree as a second MCP image content block. Strictly disabled by default and automatically blocked on FLAG_SECURE / biometric screens.",
+            "type": "boolean"
+          },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
             "type": "boolean"
           },
           "vision_max_width": {
@@ -222,6 +238,11 @@
             "description": "Substring/suffix match against view resource-id (e.g. 'com.android.settings:id/search_bar').",
             "type": "string"
           },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
+            "type": "boolean"
+          },
           "text": {
             "description": "Case-insensitive text match against visible UI nodes (combined with resource_id/content_desc when multiple selectors are provided).",
             "type": "string"
@@ -278,6 +299,11 @@
           "natural_timing": {
             "default": false,
             "description": "QA input variation, off by default: varies the duration by up to 15% and draws a slightly curved path between the same end points (a straight one when the daemon is older than 2.6.0 or input goes through adb).",
+            "type": "boolean"
+          },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
             "type": "boolean"
           },
           "timing_seed": {
@@ -352,6 +378,11 @@
             "description": "When true, sends Android ENTER (keycode 66) immediately after typing. Default: false.",
             "type": "boolean"
           },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
+            "type": "boolean"
+          },
           "text": {
             "description": "ASCII or Unicode string to type into the currently focused field. An empty string clears the field.",
             "type": "string"
@@ -393,6 +424,11 @@
           "keycode": {
             "description": "Case-insensitive Android key name (optional 'KEYCODE_' prefix: HOME, BACK, RECENTS, APP_SWITCH, ENTER, DELETE, VOLUME_UP, VOLUME_DOWN, POWER, WAKEUP, NOTIFICATION, PASTE) or unsigned integer Android KeyEvent code (e.g. '3', '4', '26').",
             "type": "string"
+          },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -431,6 +467,11 @@
           "package": {
             "description": "Android package name to launch, e.g. 'com.android.settings' or 'com.google.android.deskclock'.",
             "type": "string"
+          },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -458,6 +499,11 @@
           "include_screen": {
             "default": false,
             "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
+          },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
             "type": "boolean"
           },
           "state": {
@@ -521,6 +567,11 @@
             "description": "Substring/suffix match against the slider view resource-id.",
             "type": "string"
           },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
+            "type": "boolean"
+          },
           "text": {
             "description": "Case-insensitive text match for the slider node.",
             "type": "string"
@@ -565,6 +616,11 @@
             "description": "Visible text or content description of the node to long-press (case-insensitive substring). Takes precedence over x/y.",
             "type": "string"
           },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
+            "type": "boolean"
+          },
           "x": {
             "description": "Horizontal position in screen pixels from the left edge. Requires y; used when label is not given.",
             "minimum": 0,
@@ -600,6 +656,11 @@
           "include_screen": {
             "default": false,
             "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
+          },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
             "type": "boolean"
           },
           "url": {
@@ -656,6 +717,125 @@
         },
         "required": [
           "key"
+        ],
+        "type": "object"
+      }
+    },
+    "type": "function"
+  },
+  {
+    "function": {
+      "description": "Executes an ordered sequence of 1 to 20 Android UI actions (tap, type_text, swipe, keyevent) in a single MCP round-trip for form-filling or multi-step UI input. Every step runs through the full safety pipeline: immediately hard-stops on requires_confirmation (hazardous targets) or secure_screen_active (FLAG_SECURE/biometric) without executing any remaining steps, and never accepts a batch-wide confirmed override (only per-step confirmed=true after explicit user approval). Returns JSON with status (completed, partial_error, requires_confirmation, or secure_screen_active), per-step outcomes, and optional settled screen or screen_diff at the end.",
+      "name": "android_batch_actions",
+      "parameters": {
+        "properties": {
+          "device_serial": {
+            "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
+            "type": "string"
+          },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
+          },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
+            "type": "boolean"
+          },
+          "steps": {
+            "description": "Ordered list of 1 to 20 actions to execute sequentially. Safety gates (requires_confirmation, secure_screen_active) always halt immediately.",
+            "items": {
+              "properties": {
+                "action": {
+                  "description": "Action kind: 'tap', 'type_text', 'swipe', or 'keyevent'.",
+                  "enum": [
+                    "tap",
+                    "type_text",
+                    "swipe",
+                    "keyevent"
+                  ],
+                  "type": "string"
+                },
+                "append": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "confirmed": {
+                  "default": false,
+                  "description": "Per-step confirmation flag. Must remain false unless re-invoking after explicit user approval for a blocked hazardous step.",
+                  "type": "boolean"
+                },
+                "content_desc": {
+                  "type": "string"
+                },
+                "delay_ms": {
+                  "default": 0,
+                  "description": "Optional pause in milliseconds after this step before the next step (0-3000).",
+                  "maximum": 3000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "duration_ms": {
+                  "maximum": 5000,
+                  "minimum": 50,
+                  "type": "integer"
+                },
+                "keycode": {
+                  "type": "string"
+                },
+                "press_enter": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "resource_id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "x": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "x1": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "x2": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "y": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "y1": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "y2": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          },
+          "stop_on_error": {
+            "default": true,
+            "description": "Stop on the first failing step (default: true). Safety stops (requires_confirmation, secure_screen_active) always halt immediately regardless of this flag.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "steps"
         ],
         "type": "object"
       }

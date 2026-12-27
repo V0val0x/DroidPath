@@ -371,3 +371,134 @@ pub struct ShadowDOMUpdate {
     pub event_package: Option<String>,
     pub is_secure_screen_active: bool,
 }
+
+const INTERACTIVE_WIDGET_CLASSES: [&str; 19] = [
+    "EditText",
+    "AutoCompleteTextView",
+    "Switch",
+    "CheckBox",
+    "RadioButton",
+    "ToggleButton",
+    "CheckedTextView",
+    "SeekBar",
+    "Slider",
+    "Chip",
+    "Button",
+    "ImageButton",
+    "Spinner",
+    "WebView",
+    "NumberPicker",
+    "DatePicker",
+    "TimePicker",
+    "RatingBar",
+    "TabWidget",
+];
+
+/// Returns `true` only when a compact UI node is a purely decorative, empty
+/// container/spacer with no interactivity, no label, no resource ID, and no
+/// meaningful toggle/disabled state.
+pub fn is_decorative_compact_node(node: &ShadowCompactNode) -> bool {
+    if node.clickable || node.scrollable {
+        return false;
+    }
+    if !node.text.trim().is_empty()
+        || !node.content_desc.trim().is_empty()
+        || !node.resource_id.trim().is_empty()
+    {
+        return false;
+    }
+    if node.checked || !node.enabled {
+        return false;
+    }
+    if INTERACTIVE_WIDGET_CLASSES
+        .iter()
+        .any(|cls| node.class_name.contains(cls))
+    {
+        return false;
+    }
+    true
+}
+
+/// Drops purely decorative non-clickable/non-scrollable/empty container nodes
+/// without ever dropping any interactive, labeled, ID-bearing, checked, or
+/// disabled element.
+pub fn prune_decorative_nodes(nodes: Vec<ShadowCompactNode>) -> Vec<ShadowCompactNode> {
+    nodes
+        .into_iter()
+        .filter(|node| !is_decorative_compact_node(node))
+        .collect()
+}
+
+#[cfg(test)]
+mod pruning_tests {
+    use super::*;
+
+    fn compact(class: &str) -> ShadowCompactNode {
+        ShadowCompactNode {
+            index: 0,
+            text: String::new(),
+            resource_id: String::new(),
+            content_desc: String::new(),
+            class_name: class.to_string(),
+            clickable: false,
+            scrollable: false,
+            bounds: "[0,0][100,100]".to_string(),
+            center_x: 50,
+            center_y: 50,
+            checked: false,
+            enabled: true,
+        }
+    }
+
+    #[test]
+    fn prunes_empty_non_interactive_containers_only() {
+        let mut clickable_box = compact("FrameLayout");
+        clickable_box.clickable = true;
+        let mut scrollable_list = compact("RecyclerView");
+        scrollable_list.scrollable = true;
+        let mut labeled_text = compact("TextView");
+        labeled_text.text = "Settings".into();
+        let mut desc_icon = compact("ImageView");
+        desc_icon.content_desc = "Back".into();
+        let mut id_container = compact("FrameLayout");
+        id_container.resource_id = "com.app:id/banner".into();
+        let edit_field = compact("EditText");
+        let seek_bar = compact("SeekBar");
+        let material_slider = compact("com.google.android.material.slider.Slider");
+        let material_chip = compact("com.google.android.material.chip.Chip");
+        let mut disabled_view = compact("View");
+        disabled_view.enabled = false;
+
+        let empty_frame = compact("FrameLayout");
+        let empty_linear = compact("LinearLayout");
+        let empty_view = compact("View");
+
+        let pruned = prune_decorative_nodes(vec![
+            empty_frame,
+            clickable_box.clone(),
+            empty_linear,
+            scrollable_list.clone(),
+            labeled_text.clone(),
+            desc_icon.clone(),
+            id_container.clone(),
+            edit_field.clone(),
+            seek_bar.clone(),
+            material_slider.clone(),
+            material_chip.clone(),
+            disabled_view.clone(),
+            empty_view,
+        ]);
+
+        assert_eq!(pruned.len(), 10);
+        assert!(pruned.contains(&clickable_box));
+        assert!(pruned.contains(&scrollable_list));
+        assert!(pruned.contains(&labeled_text));
+        assert!(pruned.contains(&desc_icon));
+        assert!(pruned.contains(&id_container));
+        assert!(pruned.contains(&edit_field));
+        assert!(pruned.contains(&seek_bar));
+        assert!(pruned.contains(&material_slider));
+        assert!(pruned.contains(&material_chip));
+        assert!(pruned.contains(&disabled_view));
+    }
+}

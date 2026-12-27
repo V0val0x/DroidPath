@@ -27,6 +27,7 @@ TOOL_NAMES = [
     "android_open_url",
     "android_get_screen_info",
     "android_get_setting",
+    "android_batch_actions",
 ]
 
 LOG_PATH = os.environ.get("FAKE_RPC_LOG")

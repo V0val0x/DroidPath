@@ -75,6 +75,178 @@ pub fn render(index: &ShadowTreeIndex) -> String {
     lines.join("\n")
 }
 
+/// Computes a compact line-level delta (`+ added`, `- removed`, `~ changed`)
+/// between two `render()` outputs for the same foreground app.
+///
+/// Returns `None` when the foreground package changed or when the diff is not
+/// meaningfully smaller than sending the full screen (e.g. a full page/activity
+/// transition within the same app), signaling the caller to fall back cleanly
+/// to the full rendered screen.
+pub fn render_diff(previous: &str, current: &str) -> Option<String> {
+    let mut prev_lines = previous.lines();
+    let mut curr_lines = current.lines();
+    let prev_header = prev_lines.next()?;
+    let curr_header = curr_lines.next()?;
+    let prev_app = prev_header.strip_prefix("app: ")?;
+    let curr_app = curr_header.strip_prefix("app: ")?;
+    if prev_app != curr_app {
+        return None;
+    }
+    if previous == current {
+        return Some(format!("app: {curr_app} (diff)\n(no changes)"));
+    }
+
+    let prev_body: Vec<&str> = prev_lines.collect();
+    let curr_body: Vec<&str> = curr_lines.collect();
+
+    // Count occurrences so duplicate lines (e.g. two identical dividers or icons)
+    // are matched 1-to-1 rather than collapsing all duplicates at once.
+    let mut prev_counts: HashMap<&str, usize> = HashMap::new();
+    for &line in &prev_body {
+        *prev_counts.entry(line).or_insert(0) += 1;
+    }
+    let mut curr_counts: HashMap<&str, usize> = HashMap::new();
+    for &line in &curr_body {
+        *curr_counts.entry(line).or_insert(0) += 1;
+    }
+
+    let mut unchanged = 0usize;
+    let mut removed: Vec<&str> = Vec::new();
+    let mut matched_in_curr: HashMap<&str, usize> = HashMap::new();
+    for &line in &prev_body {
+        let avail = curr_counts.get(line).copied().unwrap_or(0);
+        let used = matched_in_curr.entry(line).or_insert(0);
+        if *used < avail {
+            *used += 1;
+            unchanged += 1;
+        } else {
+            removed.push(line);
+        }
+    }
+
+    let mut matched_in_prev: HashMap<&str, usize> = HashMap::new();
+    let mut added: Vec<&str> = Vec::new();
+    for &line in &curr_body {
+        let avail = prev_counts.get(line).copied().unwrap_or(0);
+        let used = matched_in_prev.entry(line).or_insert(0);
+        if *used < avail {
+            *used += 1;
+        } else {
+            added.push(line);
+        }
+    }
+
+    // Pair removed/added lines that represent the same UI element whose state,
+    // label, or position changed, emitting `~ <new_line>` instead of `-` + `+`.
+    let mut removed_paired = vec![false; removed.len()];
+    let mut added_paired = vec![false; added.len()];
+    let mut changed: Vec<&str> = Vec::new();
+
+    for key_kind in [
+        MatchKey::ResourceId,
+        MatchKey::CoordsClass,
+        MatchKey::ClassLabel,
+    ] {
+        let mut removed_by_key: HashMap<String, Vec<usize>> = HashMap::new();
+        for (ri, &line) in removed.iter().enumerate() {
+            if removed_paired[ri] {
+                continue;
+            }
+            if let Some(key) = line_match_key(line, key_kind) {
+                removed_by_key.entry(key).or_default().push(ri);
+            }
+        }
+        for (ai, &line) in added.iter().enumerate() {
+            if added_paired[ai] {
+                continue;
+            }
+            let Some(key) = line_match_key(line, key_kind) else {
+                continue;
+            };
+            if let Some(indices) = removed_by_key.get_mut(&key) {
+                if let Some(ri) = indices.first().copied() {
+                    indices.remove(0);
+                    removed_paired[ri] = true;
+                    added_paired[ai] = true;
+                    changed.push(line);
+                }
+            }
+        }
+    }
+
+    let mut out = vec![format!("app: {curr_app} (diff)")];
+    for (ri, &line) in removed.iter().enumerate() {
+        if !removed_paired[ri] {
+            out.push(format!("- {line}"));
+        }
+    }
+    for &line in &changed {
+        out.push(format!("~ {line}"));
+    }
+    for (ai, &line) in added.iter().enumerate() {
+        if !added_paired[ai] {
+            out.push(format!("+ {line}"));
+        }
+    }
+
+    let rendered = out.join("\n");
+    // Never return a diff that is as large as or larger than the full screen.
+    if rendered.len() >= current.len() {
+        return None;
+    }
+    // If almost nothing remained unchanged and the diff isn't meaningfully smaller
+    // than the full screen, fall back to the full screen for clarity.
+    let total = prev_body.len().max(curr_body.len());
+    if total > 0 && unchanged == 0 && changed.is_empty() {
+        return None;
+    }
+    if rendered.len() * 100 >= current.len() * 85 && unchanged < total / 2 {
+        return None;
+    }
+    Some(rendered)
+}
+
+#[derive(Clone, Copy)]
+enum MatchKey {
+    ResourceId,
+    CoordsClass,
+    ClassLabel,
+}
+
+fn line_match_key(line: &str, kind: MatchKey) -> Option<String> {
+    if line == "keyboard: open" {
+        return None;
+    }
+    let mut parts = line.splitn(3, ' ');
+    let coords = parts.next()?;
+    let class = parts.next()?;
+    let rest = parts.next().unwrap_or("");
+    match kind {
+        MatchKey::ResourceId => {
+            // Find `#id` token outside quoted label.
+            let after_label = if let Some(stripped) = rest.strip_prefix('"') {
+                stripped.split_once('"').map(|(_, tail)| tail).unwrap_or("")
+            } else {
+                rest
+            };
+            after_label
+                .split_whitespace()
+                .find(|tok| tok.starts_with('#') && tok.len() > 1)
+                .map(|id| format!("{class}|{id}"))
+        }
+        MatchKey::CoordsClass => Some(format!("{coords}|{class}")),
+        MatchKey::ClassLabel => {
+            let stripped = rest.strip_prefix('"')?;
+            let (label, _) = stripped.split_once('"')?;
+            if label.is_empty() {
+                None
+            } else {
+                Some(format!("{class}|{label}"))
+            }
+        }
+    }
+}
+
 fn line(node: &ShadowUINode, label: &str) -> String {
     let mut out = format!("{},{} {}", node.center_x, node.center_y, node.class_name);
     if !label.is_empty() {
@@ -295,6 +467,90 @@ mod tests {
             "app: com.app\n\
              500,650 TextView \"Download done\"\n\
              500,1950 TextView \"Hello\""
+        );
+    }
+
+    #[test]
+    fn diff_reports_no_changes_for_identical_screen() {
+        let screen = "app: com.android.settings\n\
+                      500,300 LinearLayout \"Wi-Fi\" [tap]\n\
+                      900,300 Switch #switch_widget [off]";
+        assert_eq!(
+            render_diff(screen, screen),
+            Some("app: com.android.settings (diff)\n(no changes)".to_string())
+        );
+    }
+
+    #[test]
+    fn diff_falls_back_to_none_on_package_change() {
+        let prev = "app: com.android.settings\n500,300 TextView \"Wi-Fi\"";
+        let curr = "app: com.android.chrome\n500,300 TextView \"Wi-Fi\"";
+        assert_eq!(render_diff(prev, curr), None);
+    }
+
+    #[test]
+    fn diff_falls_back_to_none_on_complete_page_transition_in_same_app() {
+        let prev = "app: com.android.settings\n\
+                    500,200 TextView \"Network & internet\" [tap]\n\
+                    500,400 TextView \"Connected devices\" [tap]\n\
+                    500,600 TextView \"Apps\" [tap]\n\
+                    500,800 TextView \"Battery\" [tap]";
+        let curr = "app: com.android.settings\n\
+                    500,250 Button \"Charge optimization\" [tap]\n\
+                    500,450 SeekBar #brightness [0,400][1000,500]\n\
+                    500,650 Switch #adaptive [on]\n\
+                    500,850 TextView \"Last full charge 3 hr ago\"";
+        assert_eq!(render_diff(prev, curr), None);
+    }
+
+    #[test]
+    fn diff_falls_back_when_diff_would_be_larger_than_full_screen() {
+        // 2 unchanged out of 4 lines (unchanged == total / 2), plus 2 unpaired
+        // removals and 2 unpaired additions -> diff has 4 delta lines and is
+        // strictly longer than `curr`, so it must fall back to `None`.
+        let prev = "app: com.android.settings\n\
+                    500,100 TextView \"Settings\"\n\
+                    500,200 TextView \"Display\"\n\
+                    500,300 Button \"Old action one\" [tap]\n\
+                    500,400 Button \"Old action two\" [tap]";
+        let curr = "app: com.android.settings\n\
+                    500,100 TextView \"Settings\"\n\
+                    500,200 TextView \"Display\"\n\
+                    500,600 Switch \"New toggle one\" [tap,off]\n\
+                    500,700 Switch \"New toggle two\" [tap,on]";
+        assert_eq!(render_diff(prev, curr), None);
+    }
+
+    #[test]
+    fn diff_emits_changed_added_and_removed_lines_compactly() {
+        let prev = "app: com.android.settings\n\
+                    500,100 TextView \"Settings\"\n\
+                    500,200 TextView \"Display\"\n\
+                    500,300 LinearLayout \"Wi-Fi\" [tap]\n\
+                    500,400 LinearLayout \"Bluetooth\" [tap]\n\
+                    500,450 LinearLayout \"Battery\" [tap]\n\
+                    900,300 Switch #wifi_switch [off]\n\
+                    500,500 EditText \"Search\" #search_box [tap,edit]\n\
+                    500,700 TextView \"Old hint\"";
+        let curr = "app: com.android.settings\n\
+                    500,100 TextView \"Settings\"\n\
+                    500,200 TextView \"Display\"\n\
+                    500,300 LinearLayout \"Wi-Fi\" [tap]\n\
+                    500,400 LinearLayout \"Bluetooth\" [tap]\n\
+                    500,450 LinearLayout \"Battery\" [tap]\n\
+                    900,300 Switch #wifi_switch [on]\n\
+                    500,500 EditText \"Night\" #search_box [tap,edit,focused]\n\
+                    500,900 Button \"Clear\" [tap]\n\
+                    keyboard: open";
+        let diff = render_diff(prev, curr).expect("should produce diff");
+        assert_eq!(
+            diff,
+            "app: com.android.settings (diff)\n\
+             - 500,700 TextView \"Old hint\"\n\
+             ~ 900,300 Switch #wifi_switch [on]\n\
+             ~ 500,500 EditText \"Night\" #search_box [tap,edit,focused]\n\
+             + 500,900 Button \"Clear\" [tap]\n\
+             + keyboard: open"
         );
     }
 }

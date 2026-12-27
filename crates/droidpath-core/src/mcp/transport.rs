@@ -722,8 +722,11 @@ impl DroidPathHttpServer {
                 "/schemas/mcp.json" => ToolSchemaFormat::Mcp,
                 _ => ToolSchemaFormat::All,
             };
-            let body = serde_json::to_vec_pretty(&ToolSchemaExporter::export(format))
-                .unwrap_or_else(|_| b"{}".to_vec());
+            let body = serde_json::to_vec_pretty(&ToolSchemaExporter::export_with_profile(
+                format,
+                server.toolset(),
+            ))
+            .unwrap_or_else(|_| b"{}".to_vec());
             Self::send_http_response(
                 &mut stream,
                 "200 OK",

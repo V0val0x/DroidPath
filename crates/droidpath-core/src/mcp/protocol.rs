@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -187,6 +188,34 @@ impl McpToolResult {
     }
 }
 
+/// Controls which MCP tool catalog is advertised by `tools/list` and schema export.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ToolsetProfile {
+    /// Full catalog (all tools with detailed descriptions).
+    #[default]
+    Full,
+    /// Compact 7-tool core subset with concise descriptions to minimize prompt
+    /// token overhead for local/small models.
+    Minimal,
+}
+
+impl ToolsetProfile {
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "full" | "default" | "all" => Some(Self::Full),
+            "minimal" | "compact" | "small" => Some(Self::Minimal),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Minimal => "minimal",
+        }
+    }
+}
+
 pub struct DroidPathMcpServerCore {
     pub manager: Arc<DroidPathManager>,
     pub adb_runner: DroidPathAdbRunner,
@@ -200,7 +229,10 @@ pub struct DroidPathMcpServerCore {
     miss_streak: AtomicU32,
     /// When the daemon last failed to start for a direct input or wait call.
     stream_failed_at: tokio::sync::Mutex<Option<std::time::Instant>>,
+    /// Last compact screen sent to the client per device serial, used by `screen_diff` delta mode.
+    last_rendered_screen: tokio::sync::Mutex<HashMap<String, String>>,
     settle: SettleConfig,
+    toolset: ToolsetProfile,
 }
 
 impl DroidPathMcpServerCore {
@@ -218,8 +250,21 @@ impl DroidPathMcpServerCore {
             otlp_seq: AtomicU64::new(0),
             miss_streak: AtomicU32::new(0),
             stream_failed_at: tokio::sync::Mutex::new(None),
+            last_rendered_screen: tokio::sync::Mutex::new(HashMap::new()),
             settle: SettleConfig::default(),
+            toolset: ToolsetProfile::Full,
         }
+    }
+
+    /// Selects which tool catalog profile is advertised by `tools/list`.
+    pub fn with_toolset(mut self, toolset: ToolsetProfile) -> Self {
+        self.toolset = toolset;
+        self
+    }
+
+    /// Returns the configured tool catalog profile.
+    pub fn toolset(&self) -> ToolsetProfile {
+        self.toolset
     }
 
     /// Changes how long action tools wait for the screen to react.
@@ -301,7 +346,7 @@ impl DroidPathMcpServerCore {
             "ping" => McpJsonRpcResponse::ok(req_id, json!({})),
 
             "tools/list" => {
-                let defs = Self::tool_definitions();
+                let defs = Self::tool_definitions_for(self.toolset);
                 McpJsonRpcResponse::ok(req_id, json!({ "tools": defs }))
             }
 
@@ -334,6 +379,202 @@ impl DroidPathMcpServerCore {
         serde_json::to_vec(&response).ok()
     }
 
+    pub fn tool_definitions_for(profile: ToolsetProfile) -> Vec<McpToolDefinition> {
+        match profile {
+            ToolsetProfile::Full => Self::tool_definitions(),
+            ToolsetProfile::Minimal => Self::minimal_tool_definitions(),
+        }
+    }
+
+    fn minimal_tool_definitions() -> Vec<McpToolDefinition> {
+        let serial = json!({
+            "type": "string",
+            "description": "Optional ADB device serial."
+        });
+        let include_screen = json!({
+            "type": "boolean",
+            "default": false,
+            "description": "Return the settled compact screen in `screen`."
+        });
+        let screen_diff = json!({
+            "type": "boolean",
+            "default": false,
+            "description": "Return compact diff (+ added, - removed, ~ changed) vs previous screen when app is unchanged; falls back to full screen on page/app change."
+        });
+        let confirmed = json!({
+            "type": "boolean",
+            "default": false,
+            "description": "Set true ONLY after explicit user confirmation for a requires_confirmation stop."
+        });
+
+        vec![
+            McpToolDefinition {
+                name: "android_navigate_to_node",
+                description: "Route to an Android screen or element via the persisted A* graph (set auto_explore=true to fall back to live discovery). Stops on requires_confirmation or secure_screen_active.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "target": { "type": "string", "description": "Target label, resource-id, package, or screen title." },
+                        "auto_explore": { "type": "boolean", "default": false, "description": "Fall back to live scrolling discovery if no route exists." },
+                        "confirmed": confirmed,
+                        "include_screen": include_screen,
+                        "screen_diff": screen_diff,
+                        "device_serial": serial
+                    },
+                    "required": []
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Navigate to Android Screen or Node",
+                    read_only_hint: false,
+                    destructive_hint: true,
+                    idempotent_hint: false,
+                    open_world_hint: true,
+                },
+            },
+            McpToolDefinition {
+                name: "android_explore_and_click",
+                description: "Find and tap an element on the current screen (or 'Screen > Item' breadcrumb) with bounded scrolling. Stops on requires_confirmation or secure_screen_active.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "target": { "type": "string", "description": "Target label, resource-id, content-desc, or 'Screen > Item'." },
+                        "max_scrolls": { "type": "integer", "minimum": 0, "maximum": 10, "default": 8, "description": "Max bounded scrolls (0-10)." },
+                        "confirmed": confirmed,
+                        "include_screen": include_screen,
+                        "screen_diff": screen_diff,
+                        "device_serial": serial
+                    },
+                    "required": ["target"]
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Discover and Click Android Element",
+                    read_only_hint: false,
+                    destructive_hint: true,
+                    idempotent_hint: false,
+                    open_world_hint: true,
+                },
+            },
+            McpToolDefinition {
+                name: "android_get_ui_tree",
+                description: "Read the live Android accessibility UI tree (format='compact' for one line per element, 'diff' for delta vs previous read, or 'json'). Read-only.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "format": { "type": "string", "enum": ["json", "compact", "diff"], "default": "json", "description": "Output format: json, compact, or diff." },
+                        "screen_diff": screen_diff,
+                        "device_serial": serial
+                    },
+                    "required": []
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Read Live Android UI Tree",
+                    read_only_hint: true,
+                    destructive_hint: false,
+                    idempotent_hint: true,
+                    open_world_hint: false,
+                },
+            },
+            McpToolDefinition {
+                name: "android_tap_element",
+                description: "Tap an element by text, resource_id, content_desc, or pixel coordinates (x, y). Stops on requires_confirmation or secure_screen_active.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "x": { "type": "integer", "minimum": 0 },
+                        "y": { "type": "integer", "minimum": 0 },
+                        "text": { "type": "string" },
+                        "resource_id": { "type": "string" },
+                        "content_desc": { "type": "string" },
+                        "confirmed": confirmed,
+                        "include_screen": include_screen,
+                        "screen_diff": screen_diff,
+                        "device_serial": serial
+                    },
+                    "required": []
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Tap Android Element or Coordinates",
+                    read_only_hint: false,
+                    destructive_hint: true,
+                    idempotent_hint: false,
+                    open_world_hint: true,
+                },
+            },
+            McpToolDefinition {
+                name: "android_type_text",
+                description: "Type text into the currently focused field (replaces text unless append=true; empty string clears). Stops on requires_confirmation or secure_screen_active.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "text": { "type": "string" },
+                        "press_enter": { "type": "boolean", "default": false },
+                        "append": { "type": "boolean", "default": false },
+                        "confirmed": confirmed,
+                        "include_screen": include_screen,
+                        "screen_diff": screen_diff,
+                        "device_serial": serial
+                    },
+                    "required": ["text"]
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Type Text into Focused Android Field",
+                    read_only_hint: false,
+                    destructive_hint: false,
+                    idempotent_hint: false,
+                    open_world_hint: true,
+                },
+            },
+            McpToolDefinition {
+                name: "android_swipe",
+                description: "Swipe from (x1, y1) to (x2, y2) over duration_ms. Stops on requires_confirmation or secure_screen_active.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "x1": { "type": "integer", "minimum": 0 },
+                        "y1": { "type": "integer", "minimum": 0 },
+                        "x2": { "type": "integer", "minimum": 0 },
+                        "y2": { "type": "integer", "minimum": 0 },
+                        "duration_ms": { "type": "integer", "minimum": 50, "maximum": 5000, "default": 300 },
+                        "confirmed": confirmed,
+                        "include_screen": include_screen,
+                        "screen_diff": screen_diff,
+                        "device_serial": serial
+                    },
+                    "required": ["x1", "y1", "x2", "y2"]
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Perform Android Touch Swipe",
+                    read_only_hint: false,
+                    destructive_hint: false,
+                    idempotent_hint: false,
+                    open_world_hint: true,
+                },
+            },
+            McpToolDefinition {
+                name: "android_keyevent",
+                description: "Send a system/hardware keyevent (HOME, BACK, ENTER, DELETE, VOLUME_UP, POWER, or KeyEvent code). Stops on requires_confirmation or secure_screen_active.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "keycode": { "type": "string" },
+                        "confirmed": confirmed,
+                        "include_screen": include_screen,
+                        "screen_diff": screen_diff,
+                        "device_serial": serial
+                    },
+                    "required": ["keycode"]
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Send Android Hardware/System Keyevent",
+                    read_only_hint: false,
+                    destructive_hint: true,
+                    idempotent_hint: false,
+                    open_world_hint: true,
+                },
+            },
+        ]
+    }
+
     pub fn tool_definitions() -> Vec<McpToolDefinition> {
         let serial_prop = json!({
             "type": "string",
@@ -344,6 +585,12 @@ impl DroidPathMcpServerCore {
             "type": "boolean",
             "default": false,
             "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false."
+        });
+
+        let screen_diff_prop = json!({
+            "type": "boolean",
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false."
         });
 
         vec![
@@ -386,6 +633,7 @@ impl DroidPathMcpServerCore {
                             "description": "When true, automatically falls back to live scrolling discovery and graph recording if no cached route reaches the target. Default: false."
                         },
                         "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
                         "device_serial": serial_prop
                     },
                     "required": []
@@ -438,6 +686,7 @@ impl DroidPathMcpServerCore {
                             "description": "When true, the second consecutive miss also returns a compressed screenshot with numbered boxes around the clickable elements. Never captures FLAG_SECURE screens. Default: false."
                         },
                         "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
                         "device_serial": serial_prop
                     },
                     "required": ["target"]
@@ -458,10 +707,11 @@ impl DroidPathMcpServerCore {
                     "properties": {
                         "format": {
                             "type": "string",
-                            "enum": ["json", "compact"],
+                            "enum": ["json", "compact", "diff"],
                             "default": "json",
-                            "description": "'compact' waits until the screen is quiet and returns text, one line per readable or usable element: x,y Class \"label\" #resource_id [flags]. It is several times smaller, joins a row with the text inside it, and leaves out containers, the status bar and the keyboard keys. Default: json."
+                            "description": "'compact' waits until the screen is quiet and returns text, one line per readable or usable element: x,y Class \"label\" #resource_id [flags]. 'diff' returns only a compact line diff (+ added, - removed, ~ changed) vs the previous screen when the foreground app is unchanged, falling back cleanly to the full compact screen on first read or page/app change. Default: json."
                         },
+                        "screen_diff": screen_diff_prop,
                         "include_vision": {
                             "type": "boolean",
                             "default": false,
@@ -579,6 +829,7 @@ impl DroidPathMcpServerCore {
                             "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
                         },
                         "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
                         "device_serial": serial_prop
                     },
                     "required": []
@@ -640,6 +891,7 @@ impl DroidPathMcpServerCore {
                             "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
                         },
                         "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
                         "device_serial": serial_prop
                     },
                     "required": ["x1", "y1", "x2", "y2"]
@@ -688,6 +940,7 @@ impl DroidPathMcpServerCore {
                             "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
                         },
                         "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
                         "device_serial": serial_prop
                     },
                     "required": ["text"]
@@ -716,6 +969,7 @@ impl DroidPathMcpServerCore {
                             "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
                         },
                         "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
                         "device_serial": serial_prop
                     },
                     "required": ["keycode"]
@@ -749,6 +1003,7 @@ impl DroidPathMcpServerCore {
                             "description": "Open the app on its first page instead of the page it was left on. Closes its open pages, so unsaved input there is lost. Default: false."
                         },
                         "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
                         "device_serial": serial_prop
                     },
                     "required": ["package"]
@@ -789,6 +1044,7 @@ impl DroidPathMcpServerCore {
                             "description": "How long to poll before returning status 'timeout'."
                         },
                         "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
                         "device_serial": serial_prop
                     },
                     "required": []
@@ -831,6 +1087,7 @@ impl DroidPathMcpServerCore {
                             "description": "Must remain false unless re-invoking after explicit user confirmation in chat for a blocked hazardous element. Default: false."
                         },
                         "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
                         "device_serial": serial_prop
                     },
                     "required": ["fraction"]
@@ -871,6 +1128,7 @@ impl DroidPathMcpServerCore {
                             "description": "Press duration in milliseconds (300 to 5000). Default: 600."
                         },
                         "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
                         "device_serial": serial_prop,
                         "confirmed": {
                             "type": "boolean",
@@ -900,6 +1158,7 @@ impl DroidPathMcpServerCore {
                             "description": "URL or deep link to open, e.g. 'https://example.com/a?b=1' or 'market://details?id=org.fdroid.fdroid'."
                         },
                         "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
                         "device_serial": serial_prop,
                         "confirmed": {
                             "type": "boolean",
@@ -958,6 +1217,73 @@ impl DroidPathMcpServerCore {
                     open_world_hint: false,
                 },
             },
+            McpToolDefinition {
+                name: "android_batch_actions",
+                description: "Executes an ordered sequence of 1 to 20 Android UI actions (tap, type_text, swipe, keyevent) in a single MCP round-trip for form-filling or multi-step UI input. Every step runs through the full safety pipeline: immediately hard-stops on requires_confirmation (hazardous targets) or secure_screen_active (FLAG_SECURE/biometric) without executing any remaining steps, and never accepts a batch-wide confirmed override (only per-step confirmed=true after explicit user approval). Returns JSON with status (completed, partial_error, requires_confirmation, or secure_screen_active), per-step outcomes, and optional settled screen or screen_diff at the end.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "steps": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 20,
+                            "description": "Ordered list of 1 to 20 actions to execute sequentially. Safety gates (requires_confirmation, secure_screen_active) always halt immediately.",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "action": {
+                                        "type": "string",
+                                        "enum": ["tap", "type_text", "swipe", "keyevent"],
+                                        "description": "Action kind: 'tap', 'type_text', 'swipe', or 'keyevent'."
+                                    },
+                                    "x": { "type": "integer", "minimum": 0 },
+                                    "y": { "type": "integer", "minimum": 0 },
+                                    "text": { "type": "string" },
+                                    "resource_id": { "type": "string" },
+                                    "content_desc": { "type": "string" },
+                                    "press_enter": { "type": "boolean", "default": false },
+                                    "append": { "type": "boolean", "default": false },
+                                    "x1": { "type": "integer", "minimum": 0 },
+                                    "y1": { "type": "integer", "minimum": 0 },
+                                    "x2": { "type": "integer", "minimum": 0 },
+                                    "y2": { "type": "integer", "minimum": 0 },
+                                    "duration_ms": { "type": "integer", "minimum": 50, "maximum": 5000 },
+                                    "keycode": { "type": "string" },
+                                    "delay_ms": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 3000,
+                                        "default": 0,
+                                        "description": "Optional pause in milliseconds after this step before the next step (0-3000)."
+                                    },
+                                    "confirmed": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "Per-step confirmation flag. Must remain false unless re-invoking after explicit user approval for a blocked hazardous step."
+                                    }
+                                },
+                                "required": ["action"]
+                            }
+                        },
+                        "stop_on_error": {
+                            "type": "boolean",
+                            "default": true,
+                            "description": "Stop on the first failing step (default: true). Safety stops (requires_confirmation, secure_screen_active) always halt immediately regardless of this flag."
+                        },
+                        "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
+                        "device_serial": serial_prop
+                    },
+                    "required": ["steps"]
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Execute Batch Android Actions",
+                    read_only_hint: false,
+                    destructive_hint: true,
+                    idempotent_hint: false,
+                    open_world_hint: true,
+                },
+            },
         ]
     }
 
@@ -985,6 +1311,15 @@ impl DroidPathMcpServerCore {
         let started = std::time::Instant::now();
         let start_unix_ns = super::otel::now_unix_nanos();
         let is_type_text = name == "android_type_text";
+        let batch_has_type_text = name == "android_batch_actions"
+            && arguments
+                .get("steps")
+                .and_then(Value::as_array)
+                .is_some_and(|steps| {
+                    steps
+                        .iter()
+                        .any(|s| s.get("action").and_then(Value::as_str) == Some("type_text"))
+                });
         let typed_chars = arguments
             .get("text")
             .and_then(Value::as_str)
@@ -994,6 +1329,18 @@ impl DroidPathMcpServerCore {
             if let (Some(t), Some(typed)) = (&trace, arguments.get("text").and_then(Value::as_str))
             {
                 t.remember_typed(typed);
+            }
+        } else if batch_has_type_text {
+            if let (Some(t), Some(steps)) =
+                (&trace, arguments.get("steps").and_then(Value::as_array))
+            {
+                for step in steps {
+                    if step.get("action").and_then(Value::as_str) == Some("type_text") {
+                        if let Some(typed) = step.get("text").and_then(Value::as_str) {
+                            t.remember_typed(typed);
+                        }
+                    }
+                }
             }
         }
         let state_before = self
@@ -1029,7 +1376,7 @@ impl DroidPathMcpServerCore {
         if let Some(trace) = trace {
             // After typing, the focused field holds the typed text: record no
             // screen-derived text for that call at all.
-            let top_labels: Vec<String> = if is_type_text {
+            let top_labels: Vec<String> = if is_type_text || batch_has_type_text {
                 Vec::new()
             } else {
                 self.top_labels(5)
@@ -1049,6 +1396,21 @@ impl DroidPathMcpServerCore {
                     super::trace::preview(&trace.scrub(&result.text))
                 } else {
                     format!("ok: Typed {typed_chars} characters")
+                }
+            } else if batch_has_type_text {
+                if result.is_error {
+                    format!(
+                        "error: {}",
+                        super::trace::preview(&trace.scrub(&result.text))
+                    )
+                } else if is_stop_result(&result.text) {
+                    super::trace::preview(&trace.scrub(&result.text))
+                } else {
+                    let executed = serde_json::from_str::<Value>(&result.text)
+                        .ok()
+                        .and_then(|v| v.get("executed_count").and_then(Value::as_u64))
+                        .unwrap_or(0);
+                    format!("ok: batch executed ({executed} steps)")
                 }
             } else if name == "android_open_url" {
                 let raw_url = arguments.get("url").and_then(Value::as_str);
@@ -1096,7 +1458,18 @@ impl DroidPathMcpServerCore {
             .get("include_screen")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        let before = if tracked {
+        let screen_diff = arguments
+            .get("screen_diff")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let serial_key = arguments
+            .get("device_serial")
+            .or_else(|| arguments.get("serial"))
+            .and_then(Value::as_str);
+        let wants_screen = (include_screen || screen_diff)
+            && name != "android_get_ui_tree"
+            && Self::takes_include_screen(name);
+        let before = if tracked || (name == "android_batch_actions" && wants_screen) {
             self.screen_signature().await
         } else {
             None
@@ -1118,20 +1491,37 @@ impl DroidPathMcpServerCore {
                 Some("requires_confirmation" | "secure_screen_active")
             )
         });
-        let wants_screen =
-            include_screen && name != "android_get_ui_tree" && Self::takes_include_screen(name);
+        if payload
+            .as_ref()
+            .is_some_and(|v| v["status"].as_str() == Some("secure_screen_active"))
+        {
+            self.clear_screen_baseline(serial_key).await;
+        }
         if stopped || (result.is_error && !wants_screen) || !(tracked || wants_screen) {
             return result;
         }
-        let Some((mut state, index)) = self.settled_state(before, started).await else {
+        let Some((mut state, index)) = self.settled_state(before, started, false).await else {
             return result;
         };
-        let screen = (wants_screen && !state["secure_screen"].as_bool().unwrap_or(false))
-            .then(|| super::screen_text::render(&index));
+        let is_secure = state["secure_screen"].as_bool().unwrap_or(false);
+        if is_secure {
+            self.clear_screen_baseline(serial_key).await;
+        }
+        let rendered = if wants_screen && !is_secure {
+            Some(
+                self.render_screen_for_client(serial_key, &index, screen_diff)
+                    .await,
+            )
+        } else {
+            None
+        };
         let text = match payload {
             Some(mut payload) => {
-                if let Some(screen) = screen {
+                if let Some((screen, is_diff)) = rendered {
                     payload["screen"] = json!(screen);
+                    if is_diff {
+                        payload["screen_diff"] = json!(true);
+                    }
                 } else if state["secure_screen"] == true {
                     // Say why there is no screen.
                     payload["secure_screen"] = json!(true);
@@ -1146,13 +1536,13 @@ impl DroidPathMcpServerCore {
             }
             None => {
                 let mut text = result.text;
-                if let (Some(_), Some(fields)) = (&screen, state.as_object_mut()) {
+                if let (Some(_), Some(fields)) = (&rendered, state.as_object_mut()) {
                     // The screen below already shows every label.
                     fields.remove("top_labels");
                 }
                 text.push_str("\nstate_after: ");
                 text.push_str(&state.to_string());
-                if let Some(screen) = screen {
+                if let Some((screen, _)) = rendered {
                     text.push_str("\nscreen:\n");
                     text.push_str(&screen);
                 }
@@ -1163,6 +1553,50 @@ impl DroidPathMcpServerCore {
             text,
             is_error: result.is_error,
             extra_content: result.extra_content,
+        }
+    }
+
+    async fn baseline_key(&self, serial: Option<&str>) -> String {
+        if let Some(s) = serial.map(str::trim).filter(|s| !s.is_empty()) {
+            return s.to_string();
+        }
+        self.manager.active_serial().await.unwrap_or_default()
+    }
+
+    /// Renders a compact screen for the client and updates the per-device baseline.
+    /// When `diff_mode` is true and the foreground app is unchanged, returns a
+    /// compact diff `(delta, true)` when smaller; otherwise falls back cleanly to
+    /// `(full_screen, false)`.
+    async fn render_screen_for_client(
+        &self,
+        serial: Option<&str>,
+        index: &ShadowTreeIndex,
+        diff_mode: bool,
+    ) -> (String, bool) {
+        let key = self.baseline_key(serial).await;
+        let full = super::screen_text::render(index);
+        let mut baselines = self.last_rendered_screen.lock().await;
+        let diff = if diff_mode {
+            baselines
+                .get(&key)
+                .and_then(|prev| super::screen_text::render_diff(prev, &full))
+        } else {
+            None
+        };
+        baselines.insert(key, full.clone());
+        match diff {
+            Some(delta) => (delta, true),
+            None => (full, false),
+        }
+    }
+
+    async fn clear_screen_baseline(&self, serial: Option<&str>) {
+        let key = self.baseline_key(serial).await;
+        let mut baselines = self.last_rendered_screen.lock().await;
+        if key.is_empty() {
+            baselines.clear();
+        } else {
+            baselines.remove(&key);
         }
     }
 
@@ -1181,6 +1615,7 @@ impl DroidPathMcpServerCore {
                 | "android_explore_and_click"
                 | "android_navigate_to_node"
                 | "android_wait_for"
+                | "android_batch_actions"
         )
     }
 
@@ -1772,10 +2207,18 @@ impl DroidPathMcpServerCore {
         &self,
         before: Option<ScreenSignature>,
         started: std::time::Instant,
+        allow_prior_quiet: bool,
     ) -> Option<(Value, Arc<ShadowTreeIndex>)> {
         let dom = &self.manager.bridge.dom_state;
         let client = &self.manager.bridge.client;
-        let mut tracker = SettleTracker::new(self.settle, before);
+        let prior_quiet = if allow_prior_quiet && before.is_none() {
+            dom.unchanged_for().await
+        } else {
+            std::time::Duration::ZERO
+        };
+        let mut tracker = SettleTracker::new(self.settle, before)
+            .with_prior_quiet(prior_quiet)
+            .with_adaptive_quiesce(true);
         let mut index = dom.current_index().await?;
         let (settled, live) = loop {
             if dom.is_secure_screen_active().await {
@@ -1786,7 +2229,8 @@ impl DroidPathMcpServerCore {
                 }
                 index = dom.current_index().await?;
             }
-            let state = tracker.observe(ScreenSignature::of(&index), started.elapsed());
+            let sig_before_confirm = ScreenSignature::of(&index);
+            let state = tracker.observe(sig_before_confirm, started.elapsed());
             if state != SettleState::Waiting {
                 // The pushed trees can miss the last change: confirm with a fresh one.
                 let seq = index.seq;
@@ -1798,7 +2242,11 @@ impl DroidPathMcpServerCore {
                     break (state == SettleState::Settled, false);
                 };
                 index = fresh;
-                let again = tracker.observe(ScreenSignature::of(&index), started.elapsed());
+                let fresh_sig = ScreenSignature::of(&index);
+                if fresh_sig.shape != sig_before_confirm.shape {
+                    tracker.note_post_confirm_change();
+                }
+                let again = tracker.observe(fresh_sig, started.elapsed());
                 if state == SettleState::StillMoving || again != SettleState::Waiting {
                     break (again == SettleState::Settled, true);
                 }
@@ -1953,25 +2401,39 @@ impl DroidPathMcpServerCore {
                 }
                 let from_cache = nodes_opt.is_some();
                 let nodes = match nodes_opt {
-                    Some(cached) => cached,
+                    Some(cached) => crate::shadow_dom::prune_decorative_nodes(cached),
                     None => {
                         let xml = self.fetch_fallback_ui_xml(&serial).await?;
-                        DroidPathUITreeFallbackParser::parse(&xml)
+                        crate::shadow_dom::prune_decorative_nodes(
+                            DroidPathUITreeFallbackParser::parse(&xml),
+                        )
                     }
                 };
 
-                let compact = match get_str("format") {
-                    Some("compact") if from_cache && secure => {
-                        let index = self.manager.bridge.dom_state.current_index().await;
-                        index.map(|index| (json!({ "secure_screen": true }), index))
-                    }
-                    Some("compact") if from_cache => {
-                        self.settled_state(None, std::time::Instant::now()).await
-                    }
-                    _ => None,
+                let format_arg = get_str("format");
+                let wants_diff =
+                    get_bool("screen_diff").unwrap_or(false) || format_arg == Some("diff");
+                let wants_compact = matches!(format_arg, Some("compact" | "diff")) || wants_diff;
+                let serial_key = Some(serial.as_str());
+                let compact = if wants_compact && from_cache && secure {
+                    self.clear_screen_baseline(serial_key).await;
+                    let index = self.manager.bridge.dom_state.current_index().await;
+                    index.map(|index| (json!({ "secure_screen": true }), index))
+                } else if wants_compact && from_cache {
+                    self.settled_state(None, std::time::Instant::now(), true)
+                        .await
+                } else {
+                    None
                 };
                 if let (Some((state, index)), false) = (&compact, include_vision) {
-                    let mut text = super::screen_text::render(index);
+                    let mut text = if state["secure_screen"] == true {
+                        self.clear_screen_baseline(serial_key).await;
+                        super::screen_text::render(index)
+                    } else {
+                        self.render_screen_for_client(serial_key, index, wants_diff)
+                            .await
+                            .0
+                    };
                     if state["stale"] == true {
                         text.insert_str(0, "stale: the device did not send a newer screen\n");
                     }
@@ -1982,7 +2444,17 @@ impl DroidPathMcpServerCore {
                 }
                 // With a screenshot the compact text takes the place of the nodes.
                 let nodes_value = match &compact {
-                    Some((_, index)) => json!(super::screen_text::render(index)),
+                    Some((state, index)) => {
+                        let rendered = if state["secure_screen"] == true {
+                            self.clear_screen_baseline(serial_key).await;
+                            super::screen_text::render(index)
+                        } else {
+                            self.render_screen_for_client(serial_key, index, wants_diff)
+                                .await
+                                .0
+                        };
+                        json!(rendered)
+                    }
                     None => json!(nodes),
                 };
 
@@ -3204,11 +3676,240 @@ impl DroidPathMcpServerCore {
                 ))
             }
 
+            "android_batch_actions" => Box::pin(self.execute_batch_actions(arguments)).await,
+
             other => Ok(McpToolResult::text(
                 format!("Unknown tool '{other}'."),
                 true,
             )),
         }
+    }
+
+    async fn execute_batch_actions(
+        &self,
+        arguments: &Map<String, Value>,
+    ) -> Result<McpToolResult, String> {
+        const MAX_BATCH_STEPS: usize = 20;
+        let steps = arguments
+            .get("steps")
+            .and_then(Value::as_array)
+            .ok_or_else(|| {
+                "android_batch_actions requires a non-empty 'steps' array".to_string()
+            })?;
+        if steps.is_empty() {
+            return Err("android_batch_actions 'steps' must contain at least 1 step".to_string());
+        }
+        if steps.len() > MAX_BATCH_STEPS {
+            return Err(format!(
+                "android_batch_actions supports at most {MAX_BATCH_STEPS} steps (got {})",
+                steps.len()
+            ));
+        }
+
+        // Validate every step upfront before sending any input to the device.
+        let mut parsed_steps: Vec<(&str, &str, &Map<String, Value>)> =
+            Vec::with_capacity(steps.len());
+        for (idx, step) in steps.iter().enumerate() {
+            let obj = step
+                .as_object()
+                .ok_or_else(|| format!("step[{idx}] must be a JSON object"))?;
+            let action = obj
+                .get("action")
+                .and_then(Value::as_str)
+                .ok_or_else(|| format!("step[{idx}] is missing string field 'action'"))?;
+            let tool_name = match action {
+                "tap" => {
+                    let has_coords = obj.get("x").and_then(Value::as_i64).is_some()
+                        && obj.get("y").and_then(Value::as_i64).is_some();
+                    let has_selector = ["text", "resource_id", "content_desc"].iter().any(|k| {
+                        obj.get(*k)
+                            .and_then(Value::as_str)
+                            .is_some_and(|s| !s.trim().is_empty())
+                    });
+                    if !has_coords && !has_selector {
+                        return Err(format!(
+                            "step[{idx}] ('tap') requires integer 'x'+'y' or a non-empty 'text'/'resource_id'/'content_desc' selector"
+                        ));
+                    }
+                    "android_tap_element"
+                }
+                "type_text" => {
+                    if obj.get("text").and_then(Value::as_str).is_none() {
+                        return Err(format!(
+                            "step[{idx}] ('type_text') is missing required string field 'text'"
+                        ));
+                    }
+                    "android_type_text"
+                }
+                "swipe" => {
+                    for coord in ["x1", "y1", "x2", "y2"] {
+                        if obj.get(coord).and_then(Value::as_i64).is_none() {
+                            return Err(format!(
+                                "step[{idx}] ('swipe') is missing required integer field '{coord}'"
+                            ));
+                        }
+                    }
+                    "android_swipe"
+                }
+                "keyevent" => {
+                    if !obj
+                        .get("keycode")
+                        .and_then(Value::as_str)
+                        .is_some_and(|s| !s.trim().is_empty())
+                    {
+                        return Err(format!(
+                            "step[{idx}] ('keyevent') is missing required string field 'keycode'"
+                        ));
+                    }
+                    "android_keyevent"
+                }
+                other => {
+                    return Err(format!(
+                        "step[{idx}] has unsupported action '{other}' (expected: tap, type_text, swipe, keyevent)"
+                    ));
+                }
+            };
+            parsed_steps.push((action, tool_name, obj));
+        }
+
+        let stop_on_error = arguments
+            .get("stop_on_error")
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
+        let shared_serial = arguments
+            .get("device_serial")
+            .or_else(|| arguments.get("serial"))
+            .and_then(Value::as_str);
+
+        let mut completed: Vec<Value> = Vec::with_capacity(parsed_steps.len());
+        let total = parsed_steps.len();
+
+        for (idx, (action, tool_name, step_obj)) in parsed_steps.into_iter().enumerate() {
+            // Never propagate a batch-wide `confirmed` flag: each step must carry its own
+            // explicit confirmation so approving one step can never pre-approve a later one.
+            let mut step_args = Map::new();
+            for (k, v) in step_obj {
+                if matches!(
+                    k.as_str(),
+                    "action" | "delay_ms" | "include_screen" | "screen_diff"
+                ) {
+                    continue;
+                }
+                step_args.insert(k.clone(), v.clone());
+            }
+            if !step_args.contains_key("device_serial") && !step_args.contains_key("serial") {
+                if let Some(serial) = shared_serial {
+                    step_args.insert("device_serial".to_string(), json!(serial));
+                }
+            }
+
+            let step_res = match self.execute_tool_inner(tool_name, &step_args).await {
+                Ok(res) => res,
+                Err(err) => {
+                    McpToolResult::text(format!("Step {idx} ({action}) error: {err}"), true)
+                }
+            };
+
+            // Mandatory hard-stop on requires_confirmation or secure_screen_active
+            // regardless of `stop_on_error`.
+            if let Ok(payload) = serde_json::from_str::<Value>(&step_res.text) {
+                match payload.get("status").and_then(Value::as_str) {
+                    Some("requires_confirmation") => {
+                        let mut out = json!({
+                            "status": "requires_confirmation",
+                            "is_hazardous": true,
+                            "blocked_step_index": idx,
+                            "blocked_step_action": action,
+                            "completed_steps": completed,
+                            "executed_count": completed.len(),
+                            "remaining_steps": total - idx,
+                        });
+                        for key in [
+                            "blocked_action",
+                            "hazard_reason",
+                            "hazard_category",
+                            "message",
+                        ] {
+                            if let Some(val) = payload.get(key) {
+                                out[key] = val.clone();
+                            }
+                        }
+                        return Ok(McpToolResult::text(out.to_string(), false));
+                    }
+                    Some("secure_screen_active") => {
+                        let step_serial = step_args
+                            .get("device_serial")
+                            .or_else(|| step_args.get("serial"))
+                            .and_then(Value::as_str)
+                            .or(shared_serial);
+                        self.clear_screen_baseline(step_serial).await;
+                        let mut out = json!({
+                            "status": "secure_screen_active",
+                            "code": "SECURE_SCREEN_ACTIVE",
+                            "blocked_step_index": idx,
+                            "blocked_step_action": action,
+                            "completed_steps": completed,
+                            "executed_count": completed.len(),
+                            "remaining_steps": total - idx,
+                        });
+                        if let Some(msg) = payload.get("message") {
+                            out["message"] = msg.clone();
+                        }
+                        return Ok(McpToolResult::text(out.to_string(), false));
+                    }
+                    _ => {}
+                }
+            }
+
+            let step_ok = !step_res.is_error;
+            let step_result_val = serde_json::from_str::<Value>(&step_res.text)
+                .unwrap_or_else(|_| Value::String(step_res.text.clone()));
+            completed.push(json!({
+                "index": idx,
+                "action": action,
+                "ok": step_ok,
+                "result": step_result_val,
+            }));
+
+            if !step_ok && stop_on_error {
+                return Ok(McpToolResult::text(
+                    json!({
+                        "status": "partial_error",
+                        "failed_step_index": idx,
+                        "executed_count": completed.len(),
+                        "total_steps": total,
+                        "steps": completed,
+                    })
+                    .to_string(),
+                    true,
+                ));
+            }
+
+            if idx + 1 < total {
+                let delay_ms = step_obj
+                    .get("delay_ms")
+                    .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|n| n.max(0) as u64)))
+                    .unwrap_or(0)
+                    .min(3000);
+                if delay_ms > 0 {
+                    tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+                }
+            }
+        }
+
+        let any_error = completed
+            .iter()
+            .any(|s| s.get("ok").and_then(Value::as_bool) == Some(false));
+        Ok(McpToolResult::text(
+            json!({
+                "status": if any_error { "completed_with_errors" } else { "completed" },
+                "executed_count": completed.len(),
+                "total_steps": total,
+                "steps": completed,
+            })
+            .to_string(),
+            any_error,
+        ))
     }
 
     async fn build_live_feedback(
@@ -3835,5 +4536,72 @@ mod slider_tests {
     fn presses_inside_the_slider_at_the_minimum() {
         // Was 41: outside the bounds, so fraction 0.0 reported success and did nothing.
         assert_eq!(slider_gesture_x("[42,149][1038,275]", 0.0), Some((42, 42)));
+    }
+
+    #[tokio::test]
+    async fn screen_diff_baselines_are_isolated_per_device_serial() {
+        use super::{DroidPathAdbRunner, DroidPathManager, DroidPathMcpServerCore};
+        use crate::protocol::ShadowUINode;
+        use crate::shadow_dom::ShadowTreeIndex;
+
+        let graph =
+            std::env::temp_dir().join(format!("droidpath_diff_iso_{}.json", uuid::Uuid::new_v4()));
+        let adb = DroidPathAdbRunner::default();
+        adb.set_disabled(true);
+        let manager = DroidPathManager::new(0, graph, None, adb, None, None);
+        let core = DroidPathMcpServerCore::new(manager);
+
+        let node = ShadowUINode {
+            index: 0,
+            text: "Wi-Fi".into(),
+            resource_id: String::new(),
+            content_desc: String::new(),
+            class_name: "TextView".into(),
+            clickable: true,
+            scrollable: false,
+            bounds: "[0,200][1000,300]".into(),
+            center_x: 500,
+            center_y: 250,
+            node_id: 1,
+            parent_id: None,
+            window_id: 1,
+            child_index: 0,
+            depth: 1,
+            package_name: "com.android.settings".into(),
+            editable: false,
+            focused: false,
+            checked: false,
+            enabled: true,
+            visible: true,
+        };
+        let index = ShadowTreeIndex::new(1, 0, "com.android.settings", 1, vec![node]);
+
+        let (a1, a1_diff) = core
+            .render_screen_for_client(Some("dev-A"), &index, true)
+            .await;
+        assert!(!a1_diff, "first read on dev-A must be full: {a1}");
+
+        let (b1, b1_diff) = core
+            .render_screen_for_client(Some("dev-B"), &index, true)
+            .await;
+        assert!(
+            !b1_diff,
+            "first read on dev-B must not diff against dev-A: {b1}"
+        );
+
+        let (a2, a2_diff) = core
+            .render_screen_for_client(Some("dev-A"), &index, true)
+            .await;
+        assert!(a2_diff, "second read on dev-A should diff: {a2}");
+
+        core.clear_screen_baseline(Some("dev-A")).await;
+        let (_, a3_diff) = core
+            .render_screen_for_client(Some("dev-A"), &index, true)
+            .await;
+        assert!(!a3_diff, "cleared dev-A baseline must return full screen");
+        let (_, b2_diff) = core
+            .render_screen_for_client(Some("dev-B"), &index, true)
+            .await;
+        assert!(b2_diff, "clearing dev-A must not disturb dev-B's baseline");
     }
 }

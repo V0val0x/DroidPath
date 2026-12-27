@@ -51,6 +51,7 @@ ACTION_TOOLS = frozenset({
     "android_set_slider",
     "android_long_press",
     "android_open_url",
+    "android_batch_actions",
 })
 SCREENSHOT_TOOLS = frozenset({"android_screenshot", "android_capture_screenshot"})
 SECRET_MARKERS = ("***", "<OTP>", "<CARD>")

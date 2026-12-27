@@ -10,7 +10,7 @@ use droidpath_core::{
     parse_flow_str, parse_otlp_header_arg, parse_otlp_headers_env, render_flow_junit, resolve_flow,
     run_flow, DroidPathAdbRunner, DroidPathHttpServer, DroidPathManager, DroidPathMcpServerCore,
     DroidPathPersistenceCoordinator, DroidPathStdioTransport, OtlpConfig, OtlpExporter,
-    ScrcpyBridge, ToolSchemaExporter, ToolSchemaFormat, TraceWriter,
+    ScrcpyBridge, ToolSchemaExporter, ToolSchemaFormat, ToolsetProfile, TraceWriter,
 };
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -78,6 +78,8 @@ struct CliConfig {
     otlp_append_v1_traces: bool,
     otlp_headers: Vec<(String, String)>,
     otlp_service_name: Option<String>,
+    toolset: ToolsetProfile,
+    toolset_explicit: bool,
 }
 
 fn usage_text() -> String {
@@ -112,6 +114,7 @@ OPTIONS:
   --daemon-port <port>    Android Shadow DOM daemon TCP forward port; 0 = dynamic ephemeral port (default: 27189)
   --format <fmt>          Schema export format for 'schemas': openai | anthropic | mcp | all (default: all)
   --export-schemas <fmt>  Shorthand to export JSON tool schemas and exit (openai | anthropic | mcp | all)
+  --toolset <profile>     MCP tool catalog profile: full | minimal (default: full, or DROIDPATH_TOOLSET)
   --serial <serial>       Target ADB device serial (for deploy / stop-daemon)
   --graph-path <path>     Spatial Graph JSON persistence path (default: ~/.droidpath/shadow_graph.json)
   --daemon-jar <path>     Path to single-DEX android-daemon.jar
@@ -147,6 +150,7 @@ fn parse_args(args: &[String]) -> Result<CliConfig, String> {
         .filter(|s| !s.trim().is_empty())
         .or_else(|| std::env::var("OTEL_EXPORTER_OTLP_HEADERS").ok());
     let env_otlp_service = std::env::var("OTEL_SERVICE_NAME").ok();
+    let env_toolset = std::env::var("DROIDPATH_TOOLSET").ok();
     parse_args_with_env_full(
         args,
         env_bind_host.as_deref(),
@@ -165,6 +169,19 @@ fn parse_args(args: &[String]) -> Result<CliConfig, String> {
             env_otlp_service.as_deref(),
         )
     })
+    .and_then(|cfg| apply_toolset_env(cfg, env_toolset.as_deref()))
+}
+
+/// Applies `DROIDPATH_TOOLSET` when `--toolset` was not passed explicitly.
+fn apply_toolset_env(mut cfg: CliConfig, env_toolset: Option<&str>) -> Result<CliConfig, String> {
+    if !cfg.toolset_explicit {
+        if let Some(raw) = env_toolset.map(str::trim).filter(|s| !s.is_empty()) {
+            cfg.toolset = ToolsetProfile::parse(raw).ok_or_else(|| {
+                format!("Invalid DROIDPATH_TOOLSET '{raw}' (expected: full | minimal)")
+            })?;
+        }
+    }
+    Ok(cfg)
 }
 
 /// `DROIDPATH_TRACE_DIR` is only a default: `--trace` wins, blank values are ignored.
@@ -305,6 +322,8 @@ fn parse_args_with_env_full(
         otlp_append_v1_traces: true,
         otlp_headers: Vec::new(),
         otlp_service_name: None,
+        toolset: ToolsetProfile::Full,
+        toolset_explicit: false,
     };
 
     let mut serial: Option<String> = None;
@@ -344,6 +363,16 @@ fn parse_args_with_env_full(
                 schema_format = ToolSchemaFormat::parse(raw).ok_or_else(|| {
                     format!("Invalid --format '{raw}' (expected: openai | anthropic | mcp | all)")
                 })?;
+                i += 1;
+            }
+            "--toolset" => {
+                let raw = args
+                    .get(i + 1)
+                    .ok_or_else(|| "Missing value for --toolset".to_string())?;
+                cfg.toolset = ToolsetProfile::parse(raw).ok_or_else(|| {
+                    format!("Invalid --toolset '{raw}' (expected: full | minimal)")
+                })?;
+                cfg.toolset_explicit = true;
                 i += 1;
             }
             "--export-schemas" => {
@@ -804,7 +833,7 @@ async fn run() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         CommandMode::Schemas { format } => {
-            let exported = ToolSchemaExporter::export(format);
+            let exported = ToolSchemaExporter::export_with_profile(format, cfg.toolset);
             println!(
                 "{}",
                 serde_json::to_string_pretty(&exported).unwrap_or_else(|_| "{}".to_string())
@@ -1130,7 +1159,8 @@ async fn run() -> ExitCode {
 
         CommandMode::Http => {
             manager.load_persisted_graph_if_needed().await;
-            let mut core = DroidPathMcpServerCore::new(Arc::clone(&manager));
+            let mut core =
+                DroidPathMcpServerCore::new(Arc::clone(&manager)).with_toolset(cfg.toolset);
             match open_trace(&cfg) {
                 Ok(Some(writer)) => core = core.with_trace(writer),
                 Ok(None) => {}
@@ -1173,7 +1203,7 @@ async fn run() -> ExitCode {
         }
 
         CommandMode::Stdio => {
-            let mut core = DroidPathMcpServerCore::new(manager);
+            let mut core = DroidPathMcpServerCore::new(manager).with_toolset(cfg.toolset);
             match open_trace(&cfg) {
                 Ok(Some(writer)) => core = core.with_trace(writer),
                 Ok(None) => {}
@@ -1731,5 +1761,34 @@ mod tests {
         }
         assert!(usage_text().contains("run-flow <file.yaml|json>"));
         assert!(usage_text().contains("--otlp-endpoint <url>"));
+        assert!(usage_text().contains("--toolset <profile>"));
+    }
+
+    #[test]
+    fn parses_toolset_flag_and_env_default() {
+        let base = parse_args_with_env(&vec_args(&["droidpath-mcp"]), None, None).unwrap();
+        assert_eq!(base.toolset, ToolsetProfile::Full);
+
+        let from_env = apply_toolset_env(base, Some("minimal")).unwrap();
+        assert_eq!(from_env.toolset, ToolsetProfile::Minimal);
+
+        let cli_wins = parse_args_with_env(
+            &vec_args(&["droidpath-mcp", "--toolset", "full"]),
+            None,
+            None,
+        )
+        .unwrap();
+        let cli_wins = apply_toolset_env(cli_wins, Some("minimal")).unwrap();
+        assert_eq!(cli_wins.toolset, ToolsetProfile::Full);
+
+        let bad_cli = parse_args_with_env(
+            &vec_args(&["droidpath-mcp", "--toolset", "bogus"]),
+            None,
+            None,
+        );
+        assert!(bad_cli.is_err());
+
+        let base2 = parse_args_with_env(&vec_args(&["droidpath-mcp"]), None, None).unwrap();
+        assert!(apply_toolset_env(base2, Some("bogus")).is_err());
     }
 }

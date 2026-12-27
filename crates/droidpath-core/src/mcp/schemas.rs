@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use super::protocol::{DroidPathMcpServerCore, McpToolDefinition};
+use super::protocol::{DroidPathMcpServerCore, McpToolDefinition, ToolsetProfile};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolSchemaFormat {
@@ -63,11 +63,26 @@ impl ToolSchemaExporter {
     }
 
     pub fn export(format: ToolSchemaFormat) -> Value {
+        Self::export_with_profile(format, ToolsetProfile::Full)
+    }
+
+    pub fn export_with_profile(format: ToolSchemaFormat, profile: ToolsetProfile) -> Value {
+        let defs = DroidPathMcpServerCore::tool_definitions_for(profile);
         match format {
-            ToolSchemaFormat::OpenAi => Self::export_openai(),
-            ToolSchemaFormat::Anthropic => Self::export_anthropic(),
-            ToolSchemaFormat::Mcp => Self::export_mcp(),
-            ToolSchemaFormat::All => Self::export_all(),
+            ToolSchemaFormat::OpenAi => Self::to_openai(&defs),
+            ToolSchemaFormat::Anthropic => Self::to_anthropic(&defs),
+            ToolSchemaFormat::Mcp => Self::to_mcp(&defs),
+            ToolSchemaFormat::All => json!({
+                "schema_version": "1.0",
+                "server": "droidpath-mcp",
+                "server_version": DroidPathMcpServerCore::SERVER_VERSION,
+                "mcp_protocol_version": DroidPathMcpServerCore::PROTOCOL_VERSION,
+                "toolset": profile.as_str(),
+                "tool_count": defs.len(),
+                "openai": Self::to_openai(&defs),
+                "anthropic": Self::to_anthropic(&defs),
+                "mcp": Self::to_mcp(&defs)
+            }),
         }
     }
 

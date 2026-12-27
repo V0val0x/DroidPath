@@ -29,7 +29,7 @@ pub use mcp::{
     McpContentBlock, McpJsonRpcError, McpJsonRpcRequest, McpJsonRpcResponse, McpToolAnnotations,
     McpToolDefinition, McpToolResult, OtlpAttribute, OtlpConfig, OtlpExporter, OtlpSpan,
     ResolvedFlow, StepOutcome, StepReport, ToolSchemaExporter, ToolSchemaFormat, ToolSpanRecord,
-    TraceEvent, TraceWriter,
+    ToolsetProfile, TraceEvent, TraceWriter,
 };
 pub use protocol::{
     is_text_field_class, DaemonCommand, NdjsonWireCodec, ShadowCompactNode, ShadowPatchMask,

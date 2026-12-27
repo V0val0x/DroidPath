@@ -25,7 +25,7 @@ pub use otel::{
 };
 pub use protocol::{
     DroidPathMcpServerCore, McpContentBlock, McpJsonRpcError, McpJsonRpcRequest,
-    McpJsonRpcResponse, McpToolAnnotations, McpToolDefinition, McpToolResult,
+    McpJsonRpcResponse, McpToolAnnotations, McpToolDefinition, McpToolResult, ToolsetProfile,
 };
 pub use schemas::{ToolSchemaExporter, ToolSchemaFormat};
 pub use settle::SettleConfig;

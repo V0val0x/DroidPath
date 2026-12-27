@@ -119,6 +119,14 @@ pub struct SettleTracker {
     before: Option<ScreenSignature>,
     last: Option<ScreenSignature>,
     last_change: Duration,
+    /// Quiet time already accumulated before `observe()` started (used when `before.is_none()`).
+    prior_quiet: Duration,
+    /// When true, a non-sparse screen whose shape has already changed from `before`
+    /// may exit early once quiescent for half of `config.quiet` (min 150ms), subject
+    /// to fresh-snapshot confirmation.
+    adaptive: bool,
+    /// Set if a post-quiescence confirmation snapshot changed, forcing full `config.quiet`.
+    adaptive_tripped: bool,
 }
 
 impl SettleTracker {
@@ -130,24 +138,61 @@ impl SettleTracker {
             before,
             last: before,
             last_change: Duration::ZERO,
+            prior_quiet: Duration::ZERO,
+            adaptive: false,
+            adaptive_tripped: false,
         }
+    }
+
+    /// Credits quiet time already accumulated before the tracker started (only
+    /// applies when `before` is `None`). Cleared immediately on any shape change.
+    pub fn with_prior_quiet(mut self, prior_quiet: Duration) -> Self {
+        if self.before.is_none() {
+            self.prior_quiet = prior_quiet;
+        }
+        self
+    }
+
+    /// Enables adaptive early quiescence after `before.shape` has changed on a
+    /// non-sparse screen. Always confirmed by a fresh snapshot in `settled_state`.
+    pub fn with_adaptive_quiesce(mut self, enabled: bool) -> Self {
+        self.adaptive = enabled;
+        self
+    }
+
+    /// Disables adaptive shortening for the remainder of this settle cycle after
+    /// a confirmation snapshot showed the screen was still transitioning.
+    pub fn note_post_confirm_change(&mut self) {
+        self.adaptive_tripped = true;
+        self.prior_quiet = Duration::ZERO;
     }
 
     /// Feeds the current tree, `elapsed` after the action.
     pub fn observe(&mut self, now: ScreenSignature, elapsed: Duration) -> SettleState {
-        if self.last.map(|last| last.shape) != Some(now.shape) {
+        if let Some(last) = self.last {
+            if last.shape != now.shape {
+                self.last_change = elapsed;
+                self.prior_quiet = Duration::ZERO;
+            }
+        } else {
             self.last_change = elapsed;
         }
         self.last = Some(now);
+        let quiet_elapsed = elapsed.saturating_sub(self.last_change) + self.prior_quiet;
         if elapsed >= self.config.max {
-            return if elapsed - self.last_change >= self.config.quiet {
+            return if quiet_elapsed >= self.config.quiet {
                 SettleState::Settled
             } else {
                 SettleState::StillMoving
             };
         }
+        let shape_changed = self.before.is_some_and(|before| before.shape != now.shape);
         let quiet = if now.sparse {
             self.config.quiet_sparse
+        } else if self.adaptive && !self.adaptive_tripped && shape_changed {
+            (self.config.quiet / 2)
+                .max(Duration::from_millis(150))
+                .min(self.config.quiet)
         } else {
             self.config.quiet
         };
@@ -155,7 +200,7 @@ impl SettleTracker {
             Some(before) if before.shape == now.shape => elapsed >= self.config.first_change,
             _ => true,
         };
-        if expected && elapsed - self.last_change >= quiet {
+        if expected && quiet_elapsed >= quiet {
             SettleState::Settled
         } else {
             SettleState::Waiting
@@ -306,5 +351,55 @@ mod tests {
     fn digits_are_masked() {
         assert_eq!(mask_digits("9:59 left"), mask_digits("10:07 left"));
         assert_ne!(mask_digits("9:59 left"), mask_digits("9:59 over"));
+    }
+
+    #[test]
+    fn prior_quiet_exits_immediately_on_already_quiet_screen_and_resets_on_change() {
+        let mut tracker = SettleTracker::new(SettleConfig::default(), None)
+            .with_prior_quiet(Duration::from_millis(500));
+        assert_eq!(tracker.observe(OLD, Duration::ZERO), SettleState::Settled);
+        // If a confirming snapshot shows a change, prior_quiet is cleared and full quiet is awaited.
+        tracker.note_post_confirm_change();
+        assert_eq!(
+            tracker.observe(sig(2), Duration::from_millis(50)),
+            SettleState::Waiting
+        );
+        assert_eq!(
+            tracker.observe(sig(2), Duration::from_millis(400)),
+            SettleState::Waiting
+        );
+        assert_eq!(
+            tracker.observe(sig(2), Duration::from_millis(450)),
+            SettleState::Settled
+        );
+    }
+
+    #[test]
+    fn adaptive_quiesce_exits_early_after_shape_change_but_not_on_sparse_or_tripped() {
+        let mut tracker =
+            SettleTracker::new(SettleConfig::default(), Some(OLD)).with_adaptive_quiesce(true);
+        assert_eq!(
+            tracker.observe(sig(2), Duration::from_millis(100)),
+            SettleState::Waiting
+        );
+        // 200ms after change (half of 400ms default quiet) -> settles early.
+        assert_eq!(
+            tracker.observe(sig(2), Duration::from_millis(300)),
+            SettleState::Settled
+        );
+        // If a confirming snapshot reveals more motion, falls back to full 400ms quiet.
+        tracker.note_post_confirm_change();
+        assert_eq!(
+            tracker.observe(sig(3), Duration::from_millis(320)),
+            SettleState::Waiting
+        );
+        assert_eq!(
+            tracker.observe(sig(3), Duration::from_millis(600)),
+            SettleState::Waiting
+        );
+        assert_eq!(
+            tracker.observe(sig(3), Duration::from_millis(720)),
+            SettleState::Settled
+        );
     }
 }

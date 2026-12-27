@@ -275,14 +275,40 @@ pub fn redact_open_url_text(text: &str, raw_url: Option<&str>) -> String {
         .into_owned()
 }
 
-/// Redacts tool arguments: `android_type_text.text` becomes `"***"`,
-/// `android_open_url.url` goes through [`redact_url`], and all other string
-/// values (recursively) go through `redact_pii`.
+/// Redacts tool arguments: `android_type_text.text` and `android_batch_actions`
+/// `type_text` step `text` values become `"***"`, `android_open_url.url` goes
+/// through [`redact_url`], and all other string values (recursively) go through
+/// `redact_pii`.
 pub fn redact_arguments(tool: &str, args: &Map<String, Value>) -> Value {
     let mut out = Map::new();
     for (k, v) in args {
         if tool == "android_type_text" && k == "text" {
             out.insert(k.clone(), Value::String("***".to_string()));
+        } else if tool == "android_batch_actions" && k == "steps" {
+            if let Some(steps) = v.as_array() {
+                let redacted_steps: Vec<Value> = steps
+                    .iter()
+                    .map(|step| {
+                        let Some(obj) = step.as_object() else {
+                            return redact_value(step);
+                        };
+                        let is_type =
+                            obj.get("action").and_then(Value::as_str) == Some("type_text");
+                        let mut step_out = Map::new();
+                        for (sk, sv) in obj {
+                            if is_type && sk == "text" {
+                                step_out.insert(sk.clone(), Value::String("***".to_string()));
+                            } else {
+                                step_out.insert(sk.clone(), redact_value(sv));
+                            }
+                        }
+                        Value::Object(step_out)
+                    })
+                    .collect();
+                out.insert(k.clone(), Value::Array(redacted_steps));
+            } else {
+                out.insert(k.clone(), redact_value(v));
+            }
         } else if tool == "android_open_url" && k == "url" {
             match v.as_str() {
                 Some(u) => out.insert(k.clone(), Value::String(redact_url(u))),
