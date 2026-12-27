@@ -17,7 +17,7 @@
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/v0val0x/droidpath)
 [![License: MIT](./assets/badges/license.svg)](./LICENSE)
 
-[English](README.md) | [Русский](README_RU.md) | **简体中文** | [Website](https://v0val0x.github.io/DroidPath/) | [60-second video](https://github.com/V0val0x/DroidPath/releases/download/v2.6.0/droidpath_v2.6_60s_web.mp4) | [Full Guide](docs/guide.md)
+[English](README.md) | [Русский](README_RU.md) | **简体中文** | [Website](https://v0val0x.github.io/DroidPath/) | [24 秒演示](https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4) | [Full Guide](docs/guide.md)
 
 ![DroidPath 打开 Google Maps，按评分筛选咖啡店并开始步行导航，只用了三次工具调用](assets/demo-maps.gif)
 

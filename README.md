@@ -17,7 +17,7 @@
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/v0val0x/droidpath)
 [![License: MIT](./assets/badges/license.svg)](./LICENSE)
 
-**English** | [Русский](README_RU.md) | [简体中文](README_ZH.md) | [Website](https://v0val0x.github.io/DroidPath/) | [60-second video](https://github.com/V0val0x/DroidPath/releases/download/v2.6.0/droidpath_v2.6_60s_web.mp4) | [Full Guide](docs/guide.md)
+**English** | [Русский](README_RU.md) | [简体中文](README_ZH.md) | [Website](https://v0val0x.github.io/DroidPath/) | [24-second demo](https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4) | [Full Guide](docs/guide.md)
 
 ![DroidPath opens Google Maps, filters coffee places by rating and starts a walking route in three tool calls](assets/demo-maps.gif)
 

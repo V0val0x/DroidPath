@@ -17,7 +17,7 @@
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/v0val0x/droidpath)
 [![License: MIT](./assets/badges/license.svg)](./LICENSE)
 
-[English](README.md) | **Русский** | [简体中文](README_ZH.md) | [Сайт](https://v0val0x.github.io/DroidPath/) | [Видео, 60 секунд](https://github.com/V0val0x/DroidPath/releases/download/v2.6.0/droidpath_v2.6_60s_web.mp4) | [Полное руководство](docs/guide_ru.md)
+[English](README.md) | **Русский** | [简体中文](README_ZH.md) | [Сайт](https://v0val0x.github.io/DroidPath/) | [Демо, 24 секунды](https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4) | [Полное руководство](docs/guide_ru.md)
 
 ![DroidPath открывает Google Карты, оставляет кофейни с высоким рейтингом и строит пеший маршрут за три вызова инструментов](assets/demo-maps.gif)
 

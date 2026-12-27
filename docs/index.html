@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DroidPath — a route planner for Android agents</title>
-<meta name="description" content="DroidPath gives AI agents a live, structured view of an Android screen and a persistent graph of how screens connect, so multi-step tasks run as one planned route. Rust core, Kotlin daemon, fifteen MCP tools, Python SDK. MIT.">
+<meta name="description" content="DroidPath gives AI agents a live, structured view of an Android screen and a persistent graph of how screens connect, so multi-step tasks run as one planned route. Rust core, Kotlin daemon, sixteen MCP tools, native OTLP/HTTP, Python SDK. MIT.">
 <link rel="canonical" href="https://v0val0x.github.io/DroidPath/">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:type" content="website">
 <meta property="og:title" content="DroidPath — a route planner for Android agents">
-<meta property="og:description" content="Live accessibility tree + persistent A* screen graph + fifteen MCP tools (all in release 2.6.0). Open source, MIT.">
+<meta property="og:description" content="Live accessibility tree + persistent A* screen graph + sixteen MCP tools + native OTLP/HTTP (release 2.8.0). Open source, MIT.">
 <meta property="og:url" content="https://v0val0x.github.io/DroidPath/">
 <meta property="og:image" content="https://v0val0x.github.io/DroidPath/assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -184,7 +184,7 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
         <a class="plain" href="https://github.com/V0val0x/DroidPath">View source</a>
       </div>
       <dl class="spec">
-        <dt>release</dt><dd>v2.6.0, open source, MIT</dd>
+        <dt>release</dt><dd>v2.8.0, open source, MIT</dd>
         <dt>core</dt><dd>Rust</dd>
         <dt>daemon</dt><dd>Kotlin, on-device</dd>
         <dt>transport</dt><dd>MCP over stdio / HTTP</dd>
@@ -253,8 +253,8 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
 <section id="tools" class="sec" aria-labelledby="tools-h">
   <div class="wrap">
     <div class="side">
-      <h2 id="tools-h">Fifteen MCP tools. Same surface for OpenAI and Anthropic schemas.</h2>
-      <p class="sub">Exposed over MCP (<code>stdio</code> or HTTP/SSE). Static JSON schemas for OpenAI and Anthropic function calling ship in the repo. All fifteen ship in release 2.6.0; <code>android_get_setting</code> is new in the repo and not in a release yet.</p>
+      <h2 id="tools-h">Sixteen MCP tools. Same surface for OpenAI and Anthropic schemas.</h2>
+      <p class="sub">Exposed over MCP (<code>stdio</code> or HTTP/SSE). Static JSON schemas for OpenAI and Anthropic function calling ship in the repo. All sixteen tools (including <code>android_get_setting</code>) ship in release 2.8.0.</p>
     </div>
     <table class="tbl">
       <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
