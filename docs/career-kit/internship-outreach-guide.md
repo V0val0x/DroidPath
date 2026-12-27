@@ -61,8 +61,9 @@ Hi [Name] — last follow-up from me. I’m looking for a 2027 AI infra/agent in
 - Implemented core product functionality across macOS app/runtime integration and Android device workflows; add a verified technical detail (language, framework, API).
 - Owned debugging and release quality for end-to-end device workflows; add one verified outcome (latency, crash rate, test coverage, or user feedback) before using externally.
 
-### JKU Racing (student engineering team)
+### JKU Racing Team (Formula Student — Vehicle Software)
 
-- Contributed to JKU Racing engineering work in a team setting; replace this bullet with your exact role (software, data, electronics, operations).
-- Delivered project tasks on schedule under competition constraints; add a verified artifact (feature, dashboard, script, test, document).
-- Collaborated across subteams to support vehicle/testing milestones; add one verified result (event, test day, reliability improvement) before using externally.
+- Designed and launched an organization-wide GenAI plugin marketplace (`jkuracing/vs-genai-marketplace`) distributing shared skills, subagents, CI checks, and MCP servers across Claude Code, Gemini Antigravity, and OpenAI Codex with zero-dependency Python 3.9+ tooling and one-command developer onboarding.
+- Built an offline `vs-workspace` MCP server and hardened stdio reload supervisor (`McpReloadProxy`) for `fwcli mcp serve` (process-group isolation, orphan-free shutdown, synchronous PID/PGID active-job tracking closing a 0.3 s race window, opt-in auto-reload, and explicit `fwcli_mcp_reload` / `fwcli mcp reload` parity).
+- Stabilized `fwcli` CLI/TUI, streaming MCP log reads, macOS Python 3.13+ setup, and simulator validation tests in `jkuracing/firmware`.
+- Coordinated org-level GitHub rulesets (`team = vehicle-software`, 28 repositories) and `@jkuracing/vs-leads` `CODEOWNERS`, rolled out marketplace subscriptions across 21 repositories (16 merged), and reviewed 9 hardware/bench debugging skill scripts.

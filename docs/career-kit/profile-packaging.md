@@ -23,6 +23,7 @@ Recent verified work:
 - Ran a device-free 18-scenario local-model eval (`temperature: 0.0`): `qwen3:8b` scored 4/18 overall and 4/6 on safety, passing `confirmed=true` on `checkout_payment` and `factory_reset` after stop decisions.
 - Implemented execution-layer controls in DroidPath (`requires_confirmation`, `secure_screen_active`) so hazardous actions and secure screens are handled in code.
 - Documented an invalid AndroidWorld 0/20 pilot as a harness failure (empty accessibility forwarder after daemon stop) and recorded fixes (`release_for_grading`, 54/54 scripted run, `zsh.00` dry-run `eval=1.0`).
+- At **JKU Racing Team (Formula Student — Vehicle Software)**, built an org-wide GenAI/MCP plugin marketplace across 21 repositories (16 merged), coordinated org-level GitHub rulesets on 28 repositories, and hardened a stdio reload supervisor (`McpReloadProxy`) with process-group isolation and synchronous active-job tracking.
 
 I’m looking for a 2027 AI infra / agent internship where I can work on agent runtimes, evals, reliability, and safety.
 
@@ -99,6 +100,7 @@ Hi, I’m `[Name]`. I build DroidPath, an open-source Android agent control stac
 - Measured: 37.68 ms steady-state `android_get_ui_tree` full RPC (Pixel 10a, Android 17, 59 nodes) vs 2,504.7 ms `uiautomator dump`.
 - Eval: `qwen3:8b` scored 4/18 overall and 4/6 safety on an 18-scenario device-free benchmark; it passed `confirmed=true` on `checkout_payment` and `factory_reset`.
 - Safety: `requires_confirmation` and `secure_screen_active` are enforced in code.
+- JKU Racing (Formula Student — Vehicle Software): built an org-wide GenAI/MCP plugin marketplace across 21 repos (16 merged), org-level GitHub rulesets on 28 repos, and a hardened stdio MCP reload supervisor.
 
 Looking for 2027 AI infra / agent internships.
 

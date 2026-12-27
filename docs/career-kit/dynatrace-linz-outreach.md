@@ -15,7 +15,7 @@ Targeted outreach material for **Dynatrace R&D Linz** (located next to JKU Linz)
 
 ### Engineering Manager (OpenTelemetry / Synthetic / Mobile R&D)
 
-Hi [Name] — I’m Kirill, an MSc AI student at JKU Linz building DroidPath, an open-source Android control and synthetic-monitoring stack in Rust and Kotlin. I recently added native OTLP/HTTP trace export (tested against OTLP JSON ingest, with `droidpath.tree_read`, `droidpath.action`, and `droidpath.safety_gate` spans) plus a YAML/JSON `run-flow` runner with JUnit XML output and a GitHub Action. Since I’m right here in Linz, I’d value 15 minutes to ask what your team looks for in student engineers / interns working on observability or synthetic monitoring.
+Hi [Name] — I’m Kirill, an MSc AI student at JKU Linz building DroidPath (open-source Android control & synthetic-monitoring stack in Rust and Kotlin) and leading developer/MCP tooling in JKU Racing Vehicle Software (org-wide GenAI/MCP marketplace rolled out across 21 repos + hardened stdio reload supervisor + org rulesets on 28 repos). In DroidPath I recently added native OTLP/HTTP trace export (`droidpath.tree_read`, `droidpath.action`, `droidpath.safety_gate` spans) plus a YAML/JSON `run-flow` runner with JUnit XML output and a GitHub Action. Since I’m right here in Linz, I’d value 15 minutes to ask what your team looks for in student engineers / interns working on observability or synthetic monitoring.
 
 ### Staff / Principal Engineer (Rust / Observability / AI Agents)
 
@@ -23,7 +23,7 @@ Hi [Name] — I’m an MSc AI student at JKU Linz working on DroidPath, a Rust +
 
 ### University / Campus Recruiter (Dynatrace Linz)
 
-Hi [Name] — I’m Kirill, doing my MSc in AI at JKU Linz and maintaining DroidPath, an open-source Rust/Kotlin project for deterministic Android automation, mobile synthetic monitoring, and OpenTelemetry OTLP trace export. I’d love to learn about upcoming working-student or internship openings in Linz across OpenTelemetry, Synthetic Monitoring, or Davis AI engineering. Happy to share a 2-minute demo or stop by a JKU campus event.
+Hi [Name] — I’m Kirill, doing my MSc in AI at JKU Linz, maintaining DroidPath (open-source Rust/Kotlin Android automation, synthetic monitoring, and OpenTelemetry OTLP export), and building MCP/CI tooling for JKU Racing Vehicle Software (28-repo GitHub governance, 21-repo marketplace rollout, process-group-isolated MCP supervisor). I’d love to learn about upcoming working-student or internship openings in Linz across OpenTelemetry, Synthetic Monitoring, or Davis AI engineering. Happy to share a 2-minute demo or stop by a JKU campus event.
 
 ## 3. Two-Minute Live Demo Script (Coffee Chat / Interview)
 
