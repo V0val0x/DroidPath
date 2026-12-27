@@ -15,6 +15,8 @@ routing, while keeping hazardous actions behind human confirmation.
 - [README](https://github.com/V0val0x/DroidPath#readme)
 - [Agent integrations](https://github.com/V0val0x/DroidPath/blob/main/docs/integrations.md)
 - [Framework examples (LangChain, OpenAI Agents SDK, CrewAI, Gemini CLI)](https://github.com/V0val0x/DroidPath/blob/main/examples/integrations/README.md)
+- [OpenTelemetry OTLP/HTTP observability](https://github.com/V0val0x/DroidPath/blob/main/docs/observability-otel.md)
+- [GitHub Action & synthetic QA flows](https://github.com/V0val0x/DroidPath/blob/main/docs/github-action.md)
 - [Migrating from mobile-mcp](https://github.com/V0val0x/DroidPath/blob/main/docs/migrate-from-mobile-mcp.md)
 - [Benchmarks](https://github.com/V0val0x/DroidPath/blob/main/docs/benchmarks.md)
 - [Local LLM eval suite (18 scenarios, 16 tools)](https://github.com/V0val0x/DroidPath/blob/main/benchmarks/local_llm_eval/README.md)
@@ -37,6 +39,7 @@ routing, while keeping hazardous actions behind human confirmation.
 - Ships a Python SDK with portable macros, agent memory, and a macro-aware agent.
 - Gates payments, transfers, deletes and other hazardous actions behind
   `requires_confirmation`; blocks vision and input on `FLAG_SECURE` screens.
+- Runs deterministic YAML/JSON QA and synthetic monitoring flows (`droidpath-mcp run-flow`) with PII-safe JUnit XML output, a reusable GitHub Action (`action.yml`), and native OpenTelemetry OTLP/HTTP trace export (Dynatrace, Jaeger, Grafana Tempo).
 - Runs on Windows, macOS and Linux hosts, with a Kotlin daemon on Android.
 - Ships an optional Android Companion app: standalone mode through an
   AccessibilityService (no Shizuku, no computer), Shizuku-backed daemon

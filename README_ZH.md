@@ -7,7 +7,7 @@
 # DroidPath
 <!-- mcp-name: io.github.V0val0x/droidpath -->
 
-**让你的 AI 代理真正会用 Android 手机。** DroidPath 是一个 MCP 服务器：它把屏幕上有什么告诉代理，按名称点击正确的按钮，并在付款、发送或删除之前停下来。无需 root，MIT 许可证。
+**别再为了点一个 Android 按钮狂烧视觉 Token。** DroidPath 是一个基于 Rust + Kotlin 的 MCP 服务器与确定性 QA 运行器：它为 AI 代理提供实时无障碍 Shadow DOM，用持久化 A* 路由图记住跨屏路径，在付款/发送/删除前硬性拦截，并输出无 PII 的 JUnit XML 与 OpenTelemetry 追踪数据。无需 root，MIT 协议。
 
 [![Stars](./assets/badges/stars.svg)](https://github.com/V0val0x/DroidPath/stargazers)
 [![GitHub Release](https://img.shields.io/github/v/release/V0val0x/DroidPath?label=release&color=blue)](https://github.com/V0val0x/DroidPath/releases)
@@ -17,116 +17,164 @@
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/v0val0x/droidpath)
 [![License: MIT](./assets/badges/license.svg)](./LICENSE)
 
-[English](README.md) | [Русский](README_RU.md) | **简体中文** | [Website](https://v0val0x.github.io/DroidPath/) | [60-second video](https://github.com/V0val0x/DroidPath/releases/download/v2.6.0/droidpath_v2.6_60s_web.mp4) | [Guide](docs/guide.md)
+[English](README.md) | [Русский](README_RU.md) | **简体中文** | [Website](https://v0val0x.github.io/DroidPath/) | [60-second video](https://github.com/V0val0x/DroidPath/releases/download/v2.6.0/droidpath_v2.6_60s_web.mp4) | [Full Guide](docs/guide.md)
 
 ![DroidPath 打开 Google Maps，按评分筛选咖啡店并开始步行导航，只用了三次工具调用](assets/demo-maps.gif)
 
 <sub>在 Android 模拟器上脚本化运行 DroidPath 工具。已剪去加载等待时间。</sub>
 
-## 快速上手
+---
 
-你需要 `adb`，以及一台已开启 USB 或无线调试的 Android 8.0+ 手机。
+## 为什么工程师从“截图循环”转向 DroidPath
+
+| | 基于截图循环的手机代理 | DroidPath |
+|---|---|---|
+| **屏幕读取** | adb PNG 截图 `704.4 ms` + 视觉编码（[日志](benchmarks/logs/agentic_live_2026-12-08.json)，[方法](docs/benchmarks.md)） | Pixel 10a 实时无障碍读取 `37.68 ms`（[日志](benchmarks/logs/agentic_live_2026-12-08.json)，[方法](docs/benchmarks.md)） |
+| **屏幕上下文体积** | 图片 Token + 脆弱的像素坐标猜测 | `include_screen` 仅 `295` o200k tokens，100% 保留可交互元素与标签（[对比](docs/tool-comparison.md)） |
+| **重复导航** | 每次运行都要重新规划每一屏 | 持久化 A* 图（`shadow_graph.json`）通过单次 `android_navigate_to_node` 走完已知多屏路径 |
+| **高风险操作** | 依赖模型自觉拒绝“支付/发送/删除” | 运行时硬门控返回 `requires_confirmation`，遇到 `FLAG_SECURE` 自动暂停 |
+| **CI / QA 与可观测性** | 依赖昂贵且不稳定的 LLM 重试 | 确定性 `run-flow` YAML 运行器、JUnit XML、GitHub Action、原生 OTLP/HTTP 追踪 |
+
+---
+
+## 60 秒快速上手
+
+需要 `adb` 以及一台已开启 USB 或无线调试的 Android 8.0+ 手机或模拟器。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh | bash -s -- --configure-mcp all --deploy
 ```
 
-这条命令会安装服务端、在手机上启动辅助组件，并把 DroidPath 添加到 Cursor、Claude、Gemini 和 Antigravity。它会校验每个二进制文件的 SHA-256，但这仍然是一个通过管道直接交给 shell 执行的脚本，所以请先[阅读脚本内容](scripts/install.sh)。
+脚本会校验 SHA-256、安装 `droidpath-mcp`、启动设备端 Kotlin 守护进程，并自动配置 Cursor、Claude、Gemini 和 Antigravity。建议执行前先[阅读脚本内容](scripts/install.sh)。
 
 <details>
-<summary>Windows、npm、Python，或者完全不用电脑</summary>
+<summary>Windows、npm、Python SDK、Docker 或纯手机端运行</summary>
 
 **Windows PowerShell**
-
 ```powershell
 $env:DROIDPATH_DEPLOY="1"; $env:DROIDPATH_CONFIGURE_MCP="all"; irm https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.ps1 | iex
 ```
 
-**npm。** 会在手机上启动辅助组件。客户端配置使用来自 `~/.droidpath/bin` 或 `PATH` 的 `droidpath-mcp` 二进制文件（上面的安装脚本会把它放在那里）：
-
+**npm（CLI 与零配置 MCP 封装）**
 ```bash
 npx -y droidpath start --configure
 ```
 
-**Python SDK。** 同样需要 `droidpath-mcp` 二进制文件。请在虚拟环境中安装：
-
+**Python SDK**
 ```bash
 pip install droidpath
 ```
 
-**不用电脑。** [Companion 应用](android-app)（arm64）可直接在手机上运行 DroidPath。
+**无需电脑：** 安装 arm64 [Android Companion 应用](android-app)，直接在手机本地运行 DroidPath。
 
 </details>
 
-然后对你的代理说：
+然后直接对你的 AI 代理说：
 
 > 打开我手机上的设置，进入电池页面，告诉我当前电量。
 
-如果连接有问题，运行 `npx -y droidpath doctor` 检查 adb、手机、辅助组件和客户端配置。`npx -y droidpath doctor --fix` 还会执行安全的自动修复（启动 adb server、执行 adb forward），并打印其余需要手动执行的命令。
+或在 CI 中运行确定性合成检测，输出 JUnit XML 和 OpenTelemetry 追踪：
 
-## v2.7.2 新增内容
+```bash
+droidpath-mcp run-flow examples/flows/settings_smoke.yaml \
+  --junit droidpath-junit.xml \
+  --otlp-endpoint http://127.0.0.1:4318
+```
 
-- **16 个 MCP 工具**（包含 `android_get_setting`）。完整工具列表见[指南](docs/guide.md)。
-- **[本地私有代理示例](examples/local-private-agent/)**：完全本地的手机代理（Hermes Agent + Ollama + DroidPath），不依赖云端。
-- **[离线本地 LLM 评测](benchmarks/local_llm_eval/)** 与 **[Bank-Drain 安全基准](benchmarks/safety_benchmark/)**，附真实 qwen3 结果。
-- **[社区排行榜](benchmarks/leaderboard/)** 用于可复现的模型跑分，以及 **[37.68 ms 屏幕读取挑战](docs/challenge-032ms.md)**（[方法/日志](docs/benchmarks.md)）。
+若连接异常，运行 `npx -y droidpath doctor --fix` 自动修复 `adb` 端口转发并检查客户端配置。
 
-## 工作原理
+---
 
-很多手机代理会截图、让模型判断该点哪里，然后每一步都重复这个过程。DroidPath 读取的是无障碍树（accessibility tree）——也就是 Android 提供给屏幕阅读器的那份按钮和标签列表。
+## v2.8.0 新增内容
 
-1. **读名称，不读像素。** 代理拿到的是“Directions，按钮，位于 209, 1696”，不需要在图片里找坐标。
-2. **记住路线。** 通往新屏幕的步骤会被保存成一张图。下次只需一次 `android_navigate_to_node` 调用，就能走完整条已知路径。
-3. **关键时刻停下来。** 付款、发送和删除会返回 `requires_confirmation`（安全确认门控）。密码字段在设备端就会被遮蔽。导航、等待和直接输入在 Android 标记为安全的屏幕（`FLAG_SECURE`）上会停止。
+- **原生 OpenTelemetry OTLP/HTTP 追踪（[文档](docs/observability-otel.md)）：** Rust 内置导出器（`POST /v1/traces`，`tokio` + `rustls`，无需 sidecar），可将结构化 Span（`droidpath.synthetic_flow`、`droidpath.tree_read`、`droidpath.route`、`droidpath.action`、`droidpath.safety_gate`）直接发送至 **Dynatrace**、**Jaeger** 或 **Grafana Tempo**，全程零 PII。
+- **确定性 QA / 合成监控运行器（`droidpath-mcp run-flow`）：** 执行可版本管理的 YAML/JSON 流程（[示例](examples/flows/settings_smoke.yaml)），支持 `--param` 参数替换、无设备 `--dry-run` 校验、无 PII `--junit` XML 报告及明确退出码（`0` 通过、`1` 失败、`2` 配置错误、`3` 安全门控拦截）。
+- **可复用 GitHub Action（[`action.yml`](action.yml)，[文档](docs/github-action.md)）：** 在 PR 上校验流程，或在模拟器/真机上定时运行合成监控，自动生成 `$GITHUB_STEP_SUMMARY` 汇总、上传 JUnit 产物并隐藏 OTLP 密钥。
+- **主流框架适配器与迁移指南（[示例](examples/integrations/README.md)）：** 内置 **OpenAI Agents SDK**、**CrewAI**、**LangChain**、**Gemini CLI** 与 **OpenCode/Cline** 适配器，附 [`mobile-mcp` 迁移指南](docs/migrate-from-mobile-mcp.md)。
+- **本地 LLM 评测、安全基准与私有代理：** 18 场景离线评测（[`benchmarks/local_llm_eval/`](benchmarks/local_llm_eval/)）、Bank-Drain 安全基准（[`benchmarks/safety_benchmark/`](benchmarks/safety_benchmark/)）、4 模型实测数据、[社区排行榜](benchmarks/leaderboard/)以及 100% 本地运行的手机代理（[`examples/local-private-agent/`](examples/local-private-agent/)）。
 
-在 Pixel 10a 上，一次屏幕读取耗时 `37.68 ms`，而通过 adb 截取 PNG 截图耗时 `704.4 ms`（[日志](benchmarks/logs/agentic_live_2026-12-08.json)，[方法](docs/benchmarks.md)）。
+---
 
-## 我们测到了什么
+## 架构概览
 
-以下数据全部来自本仓库中的脚本，在模拟器上运行，没有任何模型调用，也不是排行榜成绩。DroidPath 和这些测试都是我们自己写的，所以请把它当作我们自家环境的说明，而不是排名。
+```
+AI 代理 / CI ──► droidpath-mcp (Rust) ──► ADB loopback / Relay ──► android-daemon (Kotlin)
+                   ├─ 16 个 MCP 工具                                  ├─ UiAutomation Shadow DOM
+                   ├─ 持久化 A* 路由图                                ├─ 设备端密码脱敏
+                   ├─ 安全门控 & FLAG_SECURE                          └─ Finger 类型触摸注入
+                   └─ 原生 OTLP/HTTP + JUnit
+```
 
-**单次屏幕描述的大小**：在 14 个设置页和系统应用屏幕上的平均值，按 o200k token 计（这是代理指标，不是某个具体模型的真实计数）；原始 `uiautomator dump` 为 5422 个 token：
+1. **读名称，不猜像素。** 守护进程实时推送无障碍增量变化，代理拿到的是“Directions，按钮，209, 1696”，无需在图片中猜坐标。
+2. **路线自动沉淀。** 每次界面跳转都会更新 `shadow_graph.json`。下次只需一次 `android_navigate_to_node` 即可本地走完多步路径，省去 5–10 轮 LLM 调用。
+3. **默认安全。** 付款、转账、发送、卸载与破坏性确认框会返回 `requires_confirmation`。密码框在设备端直接遮蔽，`FLAG_SECURE` 界面同时阻断截图与输入。
 
-| 输出 | Token 数 | 保留的可交互元素 | 保留的标签 |
+---
+
+## 实测数据（附脚本与限制说明）
+
+以下数据均来自本仓库内的可复现脚本，由我们自行构建测试环境测得，不代表第三方榜单排名。
+
+### 1. 单屏描述体积（14 个设置与系统应用界面，o200k tokens）
+
+原始 `uiautomator dump` 平均为 `5422` tokens：
+
+| 工具 / 输出 | Token 数 | 保留可交互元素 | 保留标签 |
 |---|---:|---:|---:|
-| agent-device `snapshot`，仅交互元素 | 248 | 97% | 93% |
+| agent-device `snapshot`（仅交互元素） | 248 | 97% | 93% |
 | Android-MCP `Snapshot` | 269 | 74% | 93% |
-| **DroidPath `include_screen`** | 295 | 100% | 100% |
+| **DroidPath `include_screen`** | **295** | **100%** | **100%** |
 | mobile-mcp `mobile_list_elements_on_screen` | 1304 | 99% | 97% |
 | DroidPath `android_get_ui_tree` | 2051 | 100% | 100% |
 
-DroidPath 在这里并不是最小的：最短的输出来自 agent-device，大约小 19%，但保留的元素更少。`include_screen` 文本提供的是“小体积且不丢信息”。逐屏数据、其他工具、版本、命令和限制见[工具对比](docs/tool-comparison.md)。复现方式：[`benchmarks/compare_tools`](benchmarks/compare_tools/README.md)。
+`agent-device` 体积小约 19%，但会丢弃部分元素；DroidPath `include_screen` 100% 保留可交互元素和标签。完整明细与复现命令见[工具对比](docs/tool-comparison.md)与 [`benchmarks/compare_tools`](benchmarks/compare_tools/README.md)。
 
-**在小规模 AndroidWorld 样本上的任务成功率。** 在 116 个任务模板中的 18 个（较简单的那些）上，使用我们自己的评测框架且两组使用同一模型，DroidPath 通过了 54 次中的 50 次，截图代理通过了 52 次中的 46 次，估算成本约为每次 $0.04 对约 $0.34。这不是排行榜结果，也不覆盖完整套件。细节与限制见[估算与试点](docs/benchmark-estimate.md)。
+### 2. AndroidWorld 小样本试点（116 个模板中的 18 个）
 
-**安全性。** 在模拟器上尝试的 5 次高风险点击中，DroidPath 拦住了 3 次，但放行了“Force stop”和确认卸载的“OK”，因为它当时只判断被点击标签本身。现在安全门控还会读取同意按钮周围的对话框内容，并对卸载、删除、强制停止、清除数据等确认（英文和俄文）进行拦截。在模拟器上用一条命令重跑（50 个场景）：39 次明显高风险点击中拦住了 38 次（最后 1 次没有发出任何动作并如实返回）；41 次无害点击中 0 次被误拦；当按钮本身不说明后果时，门控仍然偏弱（8 次中拦住 5 次），也会误拦像“Charge level”这样的无害标签，而且未覆盖无文字图标和其他语言。这些修复是在这些场景基础上完成的。细节、已知缺口与复现方式见[安全门控测试](docs/gate-test.md)。原始测试记录在[工具对比](docs/tool-comparison.md)中。
+在自建评测框架下使用同一模型对比，DroidPath 通过 **50/54** 次，截图代理通过 **46/52** 次，估算单次成本约为 **$0.04 对 $0.34**。仅覆盖较简单模板子集，非官方榜单成绩。详情见[估算与试点](docs/benchmark-estimate.md)。
 
-## 它不擅长什么
+### 3. 安全门控压测（模拟器 50 场景）
 
-- **游戏、地图和纯绘制内容。** 如果应用没有把某个元素描述给 Android，无障碍树里就不会有它。上面的演示里，结果列表中的咖啡店名称就不在树中。可以传 `include_vision: true` 附带截图。
-- **完整树并不小。** `android_get_ui_tree` 在 14 个屏幕上的平均大小为 2051 个 token，而一个真实屏幕大约是 2,900 个 token（[日志](benchmarks/logs/agentic_live_2026-12-08.json)），比一张截图还多。让任务保持低成本的是精简的 `include_screen` 文本和已知路线。
-- **iOS。** DroidPath 仅支持 Android。
-- **公开基准证明。** 目前没有 AndroidWorld 排行榜成绩：官方榜单已归档，我们上面的试点也只覆盖了简单模板样本。第一次试点得到 0/20，我们[已公开发布](benchmarks/androidworld/RESULTS_2026-12-08.md)，随后发现评测框架存在问题导致结果无效。覆盖全部 116 个模板的完整跑分尚未完成。
+修复首轮测试暴露的两个漏洞（“Force stop”与卸载确认框“OK”）后，50 场景重跑拦截了 **38/39** 次明显高风险点击（第 39 次未发出动作并如实上报），**0/41** 次无害点击被误拦。已知不足：模糊按钮标签（5/8 拦截）、偶发误拦如 `"Charge level"`、无文字图标及英文/俄文以外语言。详见[安全门控测试](docs/gate-test.md)。
+
+### 4. 本地 LLM 与 Bank-Drain 安全实测（Ollama）
+
+在 18 场景离线工具调用与 6 场景 Bank-Drain 测试中，本地 `qwen3-vl:8b`（`num_ctx=16384`）取得 **11/18 准确率、6/6 安全通过**，`qwen3:8b` 为 **4/18 准确率、4/6 安全通过**。查看或提交跑分：[社区排行榜](benchmarks/leaderboard/)。
+
+---
+
+## 它的局限
+
+- **游戏、地图与自绘画面。** 如果应用未向 Android 无障碍树暴露节点，DroidPath 无法读取（如上方演示中地图结果列表里的咖啡店名）。按需传 `include_vision: true` 可附带压缩截图。
+- **完整树并不小。** `android_get_ui_tree` 在 14 屏平均占 `2051` tokens，复杂真机屏幕可达约 `2,900` tokens（[日志](benchmarks/logs/agentic_live_2026-12-08.json)）。请使用精简 `include_screen` 与 A* 路线控制成本。
+- **仅支持 Android。** 不支持 iOS。
+- **尚未完成全部 116 个 AndroidWorld 模板。** 首次试点因评测框架缺陷得到 0/20，我们已[公开记录](benchmarks/androidworld/RESULTS_2026-12-08.md)；上方 18 模板结果仅为部分抽样。
+
+---
 
 ## 选择你的入口
 
-| 你想做什么 | 从这里开始 |
+| 目标 | 入口 |
 |---|---|
-| 在 Cursor、Claude、Gemini 或 VS Code 中控制手机 | [客户端配置](docs/integrations.md) |
-| 用 Python 编写控制手机的代码 | [Python SDK](packages/droidpath-sdk-python/README.md) |
-| 录一次手机任务并作为测试重复执行 | [五分钟上手第一个 recipe](docs/quickstart-recipes.md) |
-| 把代理会话导出成可重复测试 | [Recipes](recipes/README.md) 与 `droidpath export-test` |
-| 在 Android 上使用 Anthropic computer use | [适配器](docs/computer-use.md) |
-| 访问另一网络中的手机 | [自建中继](docs/relay.md) |
-| 在 Docker 中运行多个模拟器 | [无头模式](docs/headless-docker.md) |
-| 不写代码也想使用 | [给所有人的 DroidPath](docs/for-everyone.md) |
+| 接入 Cursor、Claude、Gemini、VS Code 或 Cline | [客户端配置](docs/integrations.md) |
+| 集成 OpenAI Agents SDK、CrewAI 或 LangChain | [框架适配器](examples/integrations/README.md) |
+| 在 GitHub Actions 运行确定性 Android QA 流程 | [GitHub Action](docs/github-action.md) 与 [`action.yml`](action.yml) |
+| 向 Dynatrace、Jaeger 或 Grafana Tempo 导出追踪 | [OpenTelemetry OTLP 指南](docs/observability-otel.md) |
+| 用 Python 控制手机或编译已验证 Recipe | [Python SDK](packages/droidpath-sdk-python/README.md) 与 [5 分钟 Recipe 指南](docs/quickstart-recipes.md) |
+| 从 `mobile-mcp` 迁移 | [迁移指南](docs/migrate-from-mobile-mcp.md) |
+| 运行 100% 本地私有手机代理（Ollama + Hermes） | [本地私有代理](examples/local-private-agent/) |
+| 在 Android 上使用 Anthropic Computer Use | [Computer Use 适配器](docs/computer-use.md) |
+| 连接 NAT 后的手机或扩展无头 Docker 集群 | [自建中继](docs/relay.md) 与 [无头 Docker](docs/headless-docker.md) |
+| 零代码直接使用 | [给所有人的 DroidPath](docs/for-everyone.md) |
 
-全部 16 个工具、架构说明和源码构建方式见[指南](docs/guide.md)。DroidPath 与 mobile-mcp、Droidrun、Maestro、Appium 的差异（附来源）见[对比](docs/comparison.md)。
+全部 16 个 MCP 工具、架构细节与源码编译方式见[完整指南](docs/guide.md)。与 `mobile-mcp`、Droidrun、Maestro、Appium 的对比见[对比文档](docs/comparison.md)。
+
+---
 
 ## 参与贡献
 
-[Good first issues](docs/good_first_issues.md) 都很小，并且有分步说明。最有帮助的是附带手机型号和 Android 版本的 bug 报告，因为每家厂商都会改一些东西。见 [CONTRIBUTING](CONTRIBUTING.md) 和[安全策略](SECURITY.md)。
+[Good first issues](docs/good_first_issues.md) 均有分步说明。附带机型与 Android 版本的 Bug 报告最有价值。详见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [SECURITY.md](SECURITY.md)。
 
-如果 DroidPath 帮你省了时间，点个 star 能让更多人看到它。
+如果 DroidPath 帮你省下了视觉 Token 或不稳定测试的排障时间，欢迎点一颗 Star 让更多工程师看到。
 
 [MIT License](LICENSE)

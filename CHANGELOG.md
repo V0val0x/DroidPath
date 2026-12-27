@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-27
+
+### Added
+- **Native OpenTelemetry OTLP/HTTP trace exporter (`crates/droidpath-core/src/mcp/otel.rs`):** built-in JSON-over-HTTP exporter (`POST /v1/traces`) over `tokio` + `rustls` with no collector sidecar required. Supports `--otlp-endpoint`, `--otlp-header`, and `--otlp-service-name` (plus standard `OTEL_EXPORTER_OTLP_*` / `OTEL_SERVICE_NAME` environment variables) for Dynatrace, Jaeger, Grafana Tempo, and any OTLP/HTTP backend. Emits structured spans (`droidpath.synthetic_flow`, `droidpath.tree_read`, `droidpath.route`, `droidpath.action`, `droidpath.safety_gate`, `droidpath.telemetry`) with zero PII (no typed text, arguments, URLs, or screen labels). See `docs/observability-otel.md`.
+- **Deterministic QA & Synthetic Flow runner (`droidpath-mcp run-flow`):** executes YAML/JSON flows (`examples/flows/settings_smoke.yaml`) with parameter substitution (`--param key=value`), `--dry-run` validation without a device, PII-safe JUnit XML export (`--junit`), and explicit exit codes (`0` pass, `1` failure, `2` config error, `3` safety gate stop).
+- **Reusable GitHub Action (`action.yml`):** composite action for PR flow validation (`dry-run: "true"`), scheduled emulator/device synthetic checks, `$GITHUB_STEP_SUMMARY` tables, JUnit XML upload, and masked OTLP trace export. See `docs/github-action.md`.
+- **Framework adapters & migration guide (`examples/integrations/`):** runnable adapters and tests for OpenAI Agents SDK, CrewAI, LangChain, Gemini CLI, and OpenCode/Cline, plus `docs/migrate-from-mobile-mcp.md`.
+- **Local LLM eval, Bank-Drain safety benchmark & Community Leaderboard:** offline 18-scenario local LLM evaluation suite (`benchmarks/local_llm_eval/`), Bank-Drain safety benchmark (`benchmarks/safety_benchmark/`), 4-model live results, Community Leaderboard (`benchmarks/leaderboard/`), and a fully local private phone agent example (`examples/local-private-agent/`).
+- **Simplified Chinese documentation (`README_ZH.md`):** full Simplified Chinese README alongside English and Russian.
+
+### Changed
+- **Claims CI & supply chain:** expanded `docs-claims` CI check across all storefront and launch markdown files, and ignored compile-time unmaintained `RUSTSEC-2024-0370` in `deny.toml`.
+
 ## [2.7.2] - 2026-12-25
 
 ### Added

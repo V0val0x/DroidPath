@@ -47,7 +47,7 @@ inputs:
     required: false
     default: "droidpath-synthetic"
   version:
-    description: "DroidPath release version to download (e.g. 'v2.7.2' or 'latest'). Ignored if binary-path is provided or droidpath-mcp is already on PATH."
+    description: "DroidPath release version to download (e.g. 'v2.8.0' or 'latest'). Ignored if binary-path is provided or droidpath-mcp is already on PATH."
     required: false
     default: "latest"
   binary-path:

@@ -1,11 +1,11 @@
-# Registry & directory listing kit (DroidPath v2.7.2)
+# Registry & directory listing kit (DroidPath v2.8.0)
 
 Ready-to-paste text for the Official MCP Registry (`io.github.V0val0x/droidpath`), Glama, mcprush, and similar MCP directories.
-Everything below is limited to what the `v2.7.2` release actually ships.
+Everything below is limited to what the `v2.8.0` release actually ships.
 
 ## Publishing updates to the Official MCP Registry
 
-`server.json` is kept in sync with `v2.7.2` and includes the npm `droidpath` package (`npx -y droidpath mcp`) alongside GitHub Releases metadata. To publish a new release entry:
+`server.json` is kept in sync with `v2.8.0` and includes the npm `droidpath` package (`npx -y droidpath mcp`) alongside GitHub Releases metadata. To publish a new release entry:
 
 ```bash
 mcp-publisher login github
@@ -28,7 +28,7 @@ MCP tools over stdio or HTTP/SSE. Windows, Linux, macOS. MIT.
 
 android, mcp, accessibility, ui-automation, agents, a-star, routing, adb, rust, kotlin, computer-use, python-sdk
 
-## Tools (sixteen in release v2.7.2)
+## Tools (sixteen in release v2.8.0)
 
 | Tool | One-line description |
 |---|---|
@@ -84,7 +84,7 @@ $env:DROIDPATH_DEPLOY="1"; $env:DROIDPATH_CONFIGURE_MCP="all"; irm https://raw.g
 
 - Website: https://v0val0x.github.io/DroidPath/ (`docs/index.html`)
 - Source: https://github.com/V0val0x/DroidPath
-- Releases and checksums: https://github.com/V0val0x/DroidPath/releases/tag/v2.7.2
+- Releases and checksums: https://github.com/V0val0x/DroidPath/releases/tag/v2.8.0
 - npm CLI / MCP wrapper: https://www.npmjs.com/package/droidpath
 - PyPI SDK: https://pypi.org/project/droidpath/
 - Official MCP Registry: `io.github.V0val0x/droidpath`
