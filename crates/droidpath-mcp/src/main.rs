@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -6,9 +7,10 @@ use droidpath_core::mcp::trace_audit::{render_audit_csv, render_audit_json};
 use droidpath_core::mcp::trace_junit::render_junit;
 use droidpath_core::mcp::trace_report::{load_trace_with_stats, render_html_with, ReportMeta};
 use droidpath_core::{
-    DroidPathAdbRunner, DroidPathHttpServer, DroidPathManager, DroidPathMcpServerCore,
-    DroidPathPersistenceCoordinator, DroidPathStdioTransport, ScrcpyBridge, ToolSchemaExporter,
-    ToolSchemaFormat, TraceWriter,
+    parse_flow_str, parse_otlp_header_arg, parse_otlp_headers_env, render_flow_junit, resolve_flow,
+    run_flow, DroidPathAdbRunner, DroidPathHttpServer, DroidPathManager, DroidPathMcpServerCore,
+    DroidPathPersistenceCoordinator, DroidPathStdioTransport, OtlpConfig, OtlpExporter,
+    ScrcpyBridge, ToolSchemaExporter, ToolSchemaFormat, TraceWriter,
 };
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -37,12 +39,25 @@ async fn probe_daemon_alive(port: u16) -> bool {
 enum CommandMode {
     Stdio,
     Http,
-    Deploy { serial: Option<String> },
-    StopDaemon { serial: Option<String> },
+    Deploy {
+        serial: Option<String>,
+    },
+    StopDaemon {
+        serial: Option<String>,
+    },
     Devices,
     Stats,
     Doctor,
-    Schemas { format: ToolSchemaFormat },
+    Schemas {
+        format: ToolSchemaFormat,
+    },
+    RunFlow {
+        flow_path: PathBuf,
+        params: BTreeMap<String, String>,
+        junit_out: Option<PathBuf>,
+        dry_run: bool,
+        serial: Option<String>,
+    },
     Help,
     Version,
 }
@@ -59,6 +74,10 @@ struct CliConfig {
     relay_token: Option<String>,
     relay_device_id: Option<String>,
     trace_dir: Option<PathBuf>,
+    otlp_endpoint: Option<String>,
+    otlp_append_v1_traces: bool,
+    otlp_headers: Vec<(String, String)>,
+    otlp_service_name: Option<String>,
 }
 
 fn usage_text() -> String {
@@ -76,6 +95,8 @@ SUBCOMMANDS:
   stats                   Show persisted Spatial Graph telemetry (JSON)
   doctor                  Run environment & device diagnostics (ADB, daemon JAR, TCP :27189, scrcpy)
   schemas                 Export standardized JSON tool schemas (OpenAI, Anthropic, MCP, or all)
+  run-flow <file.yaml|json> [--param k=v] [--junit <file.xml>] [--dry-run]
+                          Execute a deterministic mobile synthetic/QA flow with optional JUnit XML & OTLP trace export
   trace view <file.jsonl> [--out <file.html>]
                           Render a recorded trace as a self-contained HTML report (default: next to the trace, .html)
   trace junit <file.jsonl> [--out <file.xml>]
@@ -99,6 +120,12 @@ OPTIONS:
   --relay-token <token>   Consumer token for the relay (or DROIDPATH_RELAY_CLIENT_TOKEN)
   --device-id <id>        Device id registered on the relay (or DROIDPATH_RELAY_DEVICE_ID)
   --trace <dir>           Record every tool call to a redacted JSONL trace in <dir> (or DROIDPATH_TRACE_DIR)
+  --otlp-endpoint <url>   Export OpenTelemetry OTLP/HTTP trace spans to <url> (or OTEL_EXPORTER_OTLP_TRACES_ENDPOINT / OTEL_EXPORTER_OTLP_ENDPOINT)
+  --otlp-header <k=v>     Extra HTTP header for OTLP export, repeatable (or OTEL_EXPORTER_OTLP_HEADERS)
+  --otlp-service-name <s> OpenTelemetry service.name attribute (default: droidpath-mcp, or OTEL_SERVICE_NAME)
+  --param <k=v>           Flow parameter for 'run-flow', repeatable (also reads DROIDPATH_PARAM_<K>)
+  --junit <file.xml>      Write PII-safe JUnit XML report for 'run-flow'
+  --dry-run               Validate 'run-flow' file and print resolved plan without touching a device
   -v, --version           Print version
   -h, --help              Show this help
 "#,
@@ -113,6 +140,13 @@ fn parse_args(args: &[String]) -> Result<CliConfig, String> {
     let env_relay_token = std::env::var("DROIDPATH_RELAY_CLIENT_TOKEN").ok();
     let env_relay_device_id = std::env::var("DROIDPATH_RELAY_DEVICE_ID").ok();
     let env_trace_dir = std::env::var("DROIDPATH_TRACE_DIR").ok();
+    let env_otlp_traces_endpoint = std::env::var("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT").ok();
+    let env_otlp_endpoint = std::env::var("OTEL_EXPORTER_OTLP_ENDPOINT").ok();
+    let env_otlp_headers = std::env::var("OTEL_EXPORTER_OTLP_TRACES_HEADERS")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| std::env::var("OTEL_EXPORTER_OTLP_HEADERS").ok());
+    let env_otlp_service = std::env::var("OTEL_SERVICE_NAME").ok();
     parse_args_with_env_full(
         args,
         env_bind_host.as_deref(),
@@ -122,6 +156,15 @@ fn parse_args(args: &[String]) -> Result<CliConfig, String> {
         env_relay_device_id.as_deref(),
     )
     .map(|cfg| apply_trace_env(cfg, env_trace_dir.as_deref()))
+    .map(|cfg| {
+        apply_otlp_env(
+            cfg,
+            env_otlp_traces_endpoint.as_deref(),
+            env_otlp_endpoint.as_deref(),
+            env_otlp_headers.as_deref(),
+            env_otlp_service.as_deref(),
+        )
+    })
 }
 
 /// `DROIDPATH_TRACE_DIR` is only a default: `--trace` wins, blank values are ignored.
@@ -133,6 +176,69 @@ fn apply_trace_env(mut cfg: CliConfig, env_trace_dir: Option<&str>) -> CliConfig
             .map(PathBuf::from);
     }
     cfg
+}
+
+/// Applies `OTEL_*` environment defaults without overriding explicit CLI flags.
+/// Per the OpenTelemetry OTLP/HTTP spec, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is
+/// used as-is (no `/v1/traces` auto-append), whereas `OTEL_EXPORTER_OTLP_ENDPOINT`
+/// and `--otlp-endpoint` auto-append `/v1/traces` when absent.
+fn apply_otlp_env(
+    mut cfg: CliConfig,
+    env_traces_endpoint: Option<&str>,
+    env_base_endpoint: Option<&str>,
+    env_headers: Option<&str>,
+    env_service: Option<&str>,
+) -> CliConfig {
+    if cfg.otlp_endpoint.is_none() {
+        if let Some(ep) = env_traces_endpoint.map(str::trim).filter(|s| !s.is_empty()) {
+            cfg.otlp_endpoint = Some(ep.to_string());
+            cfg.otlp_append_v1_traces = false;
+        } else if let Some(ep) = env_base_endpoint.map(str::trim).filter(|s| !s.is_empty()) {
+            cfg.otlp_endpoint = Some(ep.to_string());
+            cfg.otlp_append_v1_traces = true;
+        }
+    }
+    if let Some(raw_headers) = env_headers.map(str::trim).filter(|s| !s.is_empty()) {
+        let mut merged = parse_otlp_headers_env(raw_headers);
+        for (cli_k, cli_v) in cfg.otlp_headers {
+            if let Some(existing) = merged
+                .iter_mut()
+                .find(|(k, _)| k.eq_ignore_ascii_case(&cli_k))
+            {
+                *existing = (cli_k, cli_v);
+            } else {
+                merged.push((cli_k, cli_v));
+            }
+        }
+        cfg.otlp_headers = merged;
+    }
+    if cfg.otlp_service_name.is_none() {
+        cfg.otlp_service_name = env_service
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string);
+    }
+    cfg
+}
+
+/// Starts the async OTLP/HTTP trace exporter if configured. Never logs header values.
+fn open_otlp(cfg: &CliConfig) -> Result<Option<Arc<OtlpExporter>>, String> {
+    let Some(endpoint) = cfg.otlp_endpoint.as_deref() else {
+        return Ok(None);
+    };
+    let otlp_cfg = OtlpConfig::new(
+        endpoint,
+        cfg.otlp_service_name.as_deref(),
+        cfg.otlp_headers.clone(),
+        cfg.otlp_append_v1_traces,
+    )?;
+    let exporter = OtlpExporter::start(otlp_cfg)?;
+    DroidPathManager::log_stderr(&format!(
+        "OpenTelemetry OTLP export active: {} (service.name={})",
+        exporter.endpoint_redacted(),
+        exporter.service_name()
+    ));
+    Ok(Some(Arc::new(exporter)))
 }
 
 /// Creates the trace file (if requested) and prints its path to stderr only;
@@ -195,17 +301,25 @@ fn parse_args_with_env_full(
             .filter(|s| !s.is_empty())
             .map(ToString::to_string),
         trace_dir: None,
+        otlp_endpoint: None,
+        otlp_append_v1_traces: true,
+        otlp_headers: Vec::new(),
+        otlp_service_name: None,
     };
 
     let mut serial: Option<String> = None;
     let mut subcommand: Option<&str> = None;
     let mut schema_format = ToolSchemaFormat::All;
+    let mut flow_path: Option<PathBuf> = None;
+    let mut flow_params: BTreeMap<String, String> = BTreeMap::new();
+    let mut junit_out: Option<PathBuf> = None;
+    let mut dry_run = false;
     let mut i = 1;
 
     while i < args.len() {
         let arg = args[i].as_str();
         match arg {
-            "deploy" | "stop-daemon" | "devices" | "stats" | "doctor" | "schemas"
+            "deploy" | "stop-daemon" | "devices" | "stats" | "doctor" | "schemas" | "run-flow"
                 if subcommand.is_none() =>
             {
                 subcommand = Some(arg);
@@ -310,6 +424,62 @@ fn parse_args_with_env_full(
                 cfg.trace_dir = Some(PathBuf::from(raw));
                 i += 1;
             }
+            "--otlp-endpoint" => {
+                let raw = args
+                    .get(i + 1)
+                    .ok_or_else(|| "Missing value for --otlp-endpoint".to_string())?;
+                let trimmed = raw.trim();
+                if trimmed.is_empty() {
+                    return Err("--otlp-endpoint must not be empty".to_string());
+                }
+                cfg.otlp_endpoint = Some(trimmed.to_string());
+                i += 1;
+            }
+            "--otlp-header" => {
+                let raw = args
+                    .get(i + 1)
+                    .ok_or_else(|| "Missing value for --otlp-header".to_string())?;
+                cfg.otlp_headers.push(parse_otlp_header_arg(raw)?);
+                i += 1;
+            }
+            "--otlp-service-name" => {
+                let raw = args
+                    .get(i + 1)
+                    .ok_or_else(|| "Missing value for --otlp-service-name".to_string())?;
+                let trimmed = raw.trim();
+                if trimmed.is_empty() {
+                    return Err("--otlp-service-name must not be empty".to_string());
+                }
+                cfg.otlp_service_name = Some(trimmed.to_string());
+                i += 1;
+            }
+            "--param" | "-p" => {
+                let raw = args
+                    .get(i + 1)
+                    .ok_or_else(|| "Missing value for --param (expected key=value)".to_string())?;
+                let Some((k, v)) = raw.split_once('=') else {
+                    return Err(format!("Invalid --param '{raw}' (expected key=value)"));
+                };
+                let key = k.trim();
+                if key.is_empty() {
+                    return Err("Invalid --param: key must not be empty".to_string());
+                }
+                flow_params.insert(key.to_string(), v.to_string());
+                i += 1;
+            }
+            "--junit" => {
+                let raw = args
+                    .get(i + 1)
+                    .ok_or_else(|| "Missing value for --junit".to_string())?;
+                if raw.trim().is_empty() {
+                    return Err("--junit must not be empty".to_string());
+                }
+                junit_out = Some(PathBuf::from(raw));
+                i += 1;
+            }
+            "--dry-run" => {
+                dry_run = true;
+            }
             "--relay" | "--relay-url" => {
                 let raw = args
                     .get(i + 1)
@@ -342,6 +512,13 @@ fn parse_args_with_env_full(
                 cfg.mode = CommandMode::Version;
                 return Ok(cfg);
             }
+            other
+                if subcommand == Some("run-flow")
+                    && !other.starts_with('-')
+                    && flow_path.is_none() =>
+            {
+                flow_path = Some(PathBuf::from(other));
+            }
             other => {
                 return Err(format!("Unknown argument: '{other}'"));
             }
@@ -370,6 +547,18 @@ fn parse_args_with_env_full(
             "schemas" => CommandMode::Schemas {
                 format: schema_format,
             },
+            "run-flow" => {
+                let path = flow_path.ok_or_else(|| {
+                    "Missing flow file path. Usage: droidpath-mcp run-flow <file.yaml|json> [--param k=v] [--junit <file.xml>] [--dry-run]".to_string()
+                })?;
+                CommandMode::RunFlow {
+                    flow_path: path,
+                    params: flow_params,
+                    junit_out,
+                    dry_run,
+                    serial,
+                }
+            }
             _ => unreachable!(),
         };
     }
@@ -622,6 +811,42 @@ async fn run() -> ExitCode {
             );
             return ExitCode::SUCCESS;
         }
+        CommandMode::RunFlow {
+            ref flow_path,
+            ref params,
+            dry_run: true,
+            ..
+        } => {
+            let raw = match std::fs::read_to_string(flow_path) {
+                Ok(s) => s,
+                Err(err) => {
+                    DroidPathManager::log_stderr(&format!(
+                        "Cannot read flow file '{}': {err}",
+                        flow_path.display()
+                    ));
+                    return ExitCode::from(2);
+                }
+            };
+            let spec = match parse_flow_str(&raw) {
+                Ok(s) => s,
+                Err(err) => {
+                    DroidPathManager::log_stderr(&err);
+                    return ExitCode::from(2);
+                }
+            };
+            let resolved = match resolve_flow(&spec, params, |k| std::env::var(k).ok()) {
+                Ok(r) => r,
+                Err(err) => {
+                    DroidPathManager::log_stderr(&err);
+                    return ExitCode::from(2);
+                }
+            };
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&resolved).unwrap_or_else(|_| "{}".to_string())
+            );
+            return ExitCode::SUCCESS;
+        }
         _ => {}
     }
 
@@ -817,6 +1042,92 @@ async fn run() -> ExitCode {
             ExitCode::SUCCESS
         }
 
+        CommandMode::RunFlow {
+            ref flow_path,
+            ref params,
+            ref junit_out,
+            dry_run: _,
+            ref serial,
+        } => {
+            let raw = match std::fs::read_to_string(flow_path) {
+                Ok(s) => s,
+                Err(err) => {
+                    DroidPathManager::log_stderr(&format!(
+                        "Cannot read flow file '{}': {err}",
+                        flow_path.display()
+                    ));
+                    return ExitCode::from(2);
+                }
+            };
+            let spec = match parse_flow_str(&raw) {
+                Ok(s) => s,
+                Err(err) => {
+                    DroidPathManager::log_stderr(&err);
+                    return ExitCode::from(2);
+                }
+            };
+            let resolved = match resolve_flow(&spec, params, |k| std::env::var(k).ok()) {
+                Ok(r) => r,
+                Err(err) => {
+                    DroidPathManager::log_stderr(&err);
+                    return ExitCode::from(2);
+                }
+            };
+            manager.load_persisted_graph_if_needed().await;
+            let mut core = DroidPathMcpServerCore::new(Arc::clone(&manager));
+            match open_trace(&cfg) {
+                Ok(Some(writer)) => core = core.with_trace(writer),
+                Ok(None) => {}
+                Err(err) => {
+                    DroidPathManager::log_stderr(&err);
+                    return ExitCode::FAILURE;
+                }
+            }
+            let otlp = match open_otlp(&cfg) {
+                Ok(exp) => exp,
+                Err(err) => {
+                    DroidPathManager::log_stderr(&err);
+                    return ExitCode::from(2);
+                }
+            };
+            if let Some(ref exporter) = otlp {
+                core = core.with_otlp(Arc::clone(exporter));
+            }
+            if relay_mode {
+                core = core.with_relay_mode();
+            }
+            let report = run_flow(&core, &resolved, serial.as_deref(), otlp.clone()).await;
+            if let Some(junit_path) = junit_out {
+                if let Some(parent) = junit_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let xml = render_flow_junit(&report);
+                if let Err(err) = write_report(junit_path, xml.as_bytes()) {
+                    DroidPathManager::log_stderr(&format!(
+                        "Cannot write JUnit report '{}': {err}",
+                        junit_path.display()
+                    ));
+                    return ExitCode::FAILURE;
+                }
+            }
+            if let Some(ref exporter) = otlp {
+                if let Err(err) =
+                    tokio::time::timeout(std::time::Duration::from_secs(5), exporter.flush())
+                        .await
+                        .unwrap_or_else(|_| Err("OTLP flush timed out".to_string()))
+                {
+                    DroidPathManager::log_stderr(&format!("otlp: final flush warning: {err}"));
+                }
+            }
+            let _ =
+                tokio::time::timeout(std::time::Duration::from_millis(2500), manager.stop()).await;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".to_string())
+            );
+            ExitCode::from(report.exit_code())
+        }
+
         CommandMode::Http => {
             manager.load_persisted_graph_if_needed().await;
             let mut core = DroidPathMcpServerCore::new(Arc::clone(&manager));
@@ -827,6 +1138,16 @@ async fn run() -> ExitCode {
                     DroidPathManager::log_stderr(&err);
                     return ExitCode::FAILURE;
                 }
+            }
+            let otlp = match open_otlp(&cfg) {
+                Ok(exp) => exp,
+                Err(err) => {
+                    DroidPathManager::log_stderr(&err);
+                    return ExitCode::from(2);
+                }
+            };
+            if let Some(ref exporter) = otlp {
+                core = core.with_otlp(Arc::clone(exporter));
             }
             if relay_mode {
                 core = core.with_relay_mode();
@@ -842,6 +1163,10 @@ async fn run() -> ExitCode {
             }
             wait_for_shutdown_signal().await;
             http.stop().await;
+            if let Some(ref exporter) = otlp {
+                let _ =
+                    tokio::time::timeout(std::time::Duration::from_secs(3), exporter.flush()).await;
+            }
             let _ =
                 tokio::time::timeout(std::time::Duration::from_millis(2500), manager.stop()).await;
             ExitCode::SUCCESS
@@ -857,11 +1182,26 @@ async fn run() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             }
+            let otlp = match open_otlp(&cfg) {
+                Ok(exp) => exp,
+                Err(err) => {
+                    DroidPathManager::log_stderr(&err);
+                    return ExitCode::from(2);
+                }
+            };
+            if let Some(ref exporter) = otlp {
+                core = core.with_otlp(Arc::clone(exporter));
+            }
             if relay_mode {
                 core = core.with_relay_mode();
             }
             let server_core = Arc::new(core);
-            if let Err(err) = DroidPathStdioTransport::run(server_core).await {
+            let stdio_res = DroidPathStdioTransport::run(server_core).await;
+            if let Some(ref exporter) = otlp {
+                let _ =
+                    tokio::time::timeout(std::time::Duration::from_secs(3), exporter.flush()).await;
+            }
+            if let Err(err) = stdio_res {
                 DroidPathManager::log_stderr(&format!("Stdio transport error: {err}"));
                 return ExitCode::FAILURE;
             }
@@ -1270,5 +1610,126 @@ mod tests {
         std::os::unix::fs::symlink(&victim, &default_link).unwrap();
         assert!(run_trace_view(&vec_args(&["view", t.to_str().unwrap()])).is_err());
         assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
+    }
+
+    #[test]
+    fn parses_otlp_flags_and_env_fallbacks() {
+        let cfg = parse_args_with_env(
+            &vec_args(&[
+                "droidpath-mcp",
+                "--otlp-endpoint",
+                "http://127.0.0.1:4318",
+                "--otlp-header",
+                "Authorization=Api-Token dt0c01.test",
+                "--otlp-service-name",
+                "custom-svc",
+            ]),
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(cfg.otlp_endpoint.as_deref(), Some("http://127.0.0.1:4318"));
+        assert_eq!(
+            cfg.otlp_headers,
+            vec![("Authorization".into(), "Api-Token dt0c01.test".into())]
+        );
+        assert_eq!(cfg.otlp_service_name.as_deref(), Some("custom-svc"));
+
+        let env_cfg = apply_otlp_env(
+            parse_args_with_env(&vec_args(&["droidpath-mcp"]), None, None).unwrap(),
+            None,
+            Some("https://abc.live.dynatrace.com/api/v2/otlp"),
+            Some("Authorization=Api-Token%20xyz,X-Env=ci"),
+            Some("dt-svc"),
+        );
+        assert_eq!(
+            env_cfg.otlp_endpoint.as_deref(),
+            Some("https://abc.live.dynatrace.com/api/v2/otlp")
+        );
+        assert!(env_cfg.otlp_append_v1_traces);
+        assert_eq!(
+            env_cfg.otlp_headers,
+            vec![
+                ("Authorization".into(), "Api-Token xyz".into()),
+                ("X-Env".into(), "ci".into()),
+            ]
+        );
+        assert_eq!(env_cfg.otlp_service_name.as_deref(), Some("dt-svc"));
+
+        // Per OTel spec, OTEL_EXPORTER_OTLP_TRACES_ENDPOINT is used verbatim (no /v1/traces append)
+        // and CLI --otlp-header overrides an env header with the same name case-insensitively.
+        let traces_cfg = apply_otlp_env(
+            parse_args_with_env(
+                &vec_args(&[
+                    "droidpath-mcp",
+                    "--otlp-header",
+                    "authorization=Api-Token override",
+                ]),
+                None,
+                None,
+            )
+            .unwrap(),
+            Some("https://collector.example.com/custom/traces"),
+            Some("https://ignored-base.example.com"),
+            Some("Authorization=Api-Token%20old,X-Env=ci"),
+            None,
+        );
+        assert_eq!(
+            traces_cfg.otlp_endpoint.as_deref(),
+            Some("https://collector.example.com/custom/traces")
+        );
+        assert!(!traces_cfg.otlp_append_v1_traces);
+        assert_eq!(
+            traces_cfg.otlp_headers,
+            vec![
+                ("authorization".into(), "Api-Token override".into()),
+                ("X-Env".into(), "ci".into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn parses_run_flow_subcommand_and_flags() {
+        let cfg = parse_args_with_env(
+            &vec_args(&[
+                "droidpath-mcp",
+                "run-flow",
+                "examples/flows/settings_smoke.yaml",
+                "--param",
+                "settings_page=Display",
+                "--junit",
+                "report.xml",
+                "--dry-run",
+                "--serial",
+                "emulator-5554",
+            ]),
+            None,
+            None,
+        )
+        .unwrap();
+        match cfg.mode {
+            CommandMode::RunFlow {
+                flow_path,
+                params,
+                junit_out,
+                dry_run,
+                serial,
+            } => {
+                assert_eq!(
+                    flow_path,
+                    PathBuf::from("examples/flows/settings_smoke.yaml")
+                );
+                assert_eq!(
+                    params.get("settings_page").map(String::as_str),
+                    Some("Display")
+                );
+                assert_eq!(junit_out, Some(PathBuf::from("report.xml")));
+                assert!(dry_run);
+                assert_eq!(serial.as_deref(), Some("emulator-5554"));
+            }
+            other => panic!("expected RunFlow, got {other:?}"),
+        }
+        assert!(usage_text().contains("run-flow <file.yaml|json>"));
+        assert!(usage_text().contains("--otlp-endpoint <url>"));
     }
 }

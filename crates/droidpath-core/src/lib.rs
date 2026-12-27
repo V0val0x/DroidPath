@@ -23,10 +23,13 @@ pub use manager::{
     DroidPathPersistenceCoordinator, PortForwarderHook,
 };
 pub use mcp::{
-    DroidPathHttpServer, DroidPathMcpServerCore, DroidPathStdioTransport,
-    DroidPathUITreeFallbackParser, McpContentBlock, McpJsonRpcError, McpJsonRpcRequest,
-    McpJsonRpcResponse, McpToolAnnotations, McpToolDefinition, McpToolResult, ToolSchemaExporter,
-    ToolSchemaFormat, TraceEvent, TraceWriter,
+    parse_flow_str, parse_otlp_header_arg, parse_otlp_headers_env, render_flow_junit, resolve_flow,
+    run_flow, DroidPathHttpServer, DroidPathMcpServerCore, DroidPathStdioTransport,
+    DroidPathUITreeFallbackParser, FlowExpect, FlowParamDef, FlowRunReport, FlowSpec, FlowStep,
+    McpContentBlock, McpJsonRpcError, McpJsonRpcRequest, McpJsonRpcResponse, McpToolAnnotations,
+    McpToolDefinition, McpToolResult, OtlpAttribute, OtlpConfig, OtlpExporter, OtlpSpan,
+    ResolvedFlow, StepOutcome, StepReport, ToolSchemaExporter, ToolSchemaFormat, ToolSpanRecord,
+    TraceEvent, TraceWriter,
 };
 pub use protocol::{
     is_text_field_class, DaemonCommand, NdjsonWireCodec, ShadowCompactNode, ShadowPatchMask,

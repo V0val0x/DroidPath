@@ -1,0 +1,200 @@
+name: "DroidPath Mobile Synthetic Flow"
+description: "Run deterministic Android synthetic/QA flows with JUnit XML reporting and optional OpenTelemetry OTLP trace export."
+author: "Kirill Zaitsev"
+
+branding:
+  icon: "smartphone"
+  color: "green"
+
+inputs:
+  flow:
+    description: "Path to a DroidPath YAML or JSON flow/recipe file."
+    required: true
+  params:
+    description: "Optional newline-separated key=value flow parameters (passed as --param)."
+    required: false
+    default: ""
+  junit-path:
+    description: "Output path for the PII-safe JUnit XML report."
+    required: false
+    default: "droidpath-junit.xml"
+  serial:
+    description: "Optional target ADB device/emulator serial."
+    required: false
+    default: ""
+  daemon-port:
+    description: "Shadow DOM daemon TCP forward port."
+    required: false
+    default: "27189"
+  deploy:
+    description: "Run 'droidpath-mcp deploy' before executing the flow (ignored when dry-run is true)."
+    required: false
+    default: "true"
+  dry-run:
+    description: "Validate the flow and print the resolved plan without touching a device."
+    required: false
+    default: "false"
+  otlp-endpoint:
+    description: "Optional OpenTelemetry OTLP/HTTP endpoint (e.g. Dynatrace or Jaeger)."
+    required: false
+    default: ""
+  otlp-headers:
+    description: "Optional OTLP headers in standard 'k1=v1,k2=v2' format (e.g. Authorization=Api-Token ...)."
+    required: false
+    default: ""
+  otlp-service-name:
+    description: "OpenTelemetry service.name resource attribute."
+    required: false
+    default: "droidpath-synthetic"
+  version:
+    description: "DroidPath release version to download (e.g. 'v2.7.2' or 'latest'). Ignored if binary-path is provided or droidpath-mcp is already on PATH."
+    required: false
+    default: "latest"
+  binary-path:
+    description: "Explicit path to a pre-built droidpath-mcp binary."
+    required: false
+    default: ""
+  write-summary:
+    description: "Append JUnit testsuite summary to $GITHUB_STEP_SUMMARY."
+    required: false
+    default: "true"
+
+outputs:
+  junit-path:
+    description: "Path to the generated JUnit XML report (empty on dry-run)."
+    value: ${{ steps.run.outputs.junit-path }}
+  exit-code:
+    description: "Exit code returned by droidpath-mcp run-flow (0=pass, 1=fail, 2=config error, 3=safety gate stop)."
+    value: ${{ steps.run.outputs.exit-code }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Resolve droidpath-mcp binary
+      id: resolve
+      shell: bash
+      env:
+        INPUT_BINARY_PATH: ${{ inputs.binary-path }}
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        if [[ -n "$INPUT_BINARY_PATH" ]]; then
+          if [[ ! -x "$INPUT_BINARY_PATH" ]]; then
+            echo "::error::Configured binary-path is not executable: $INPUT_BINARY_PATH"
+            exit 1
+          fi
+          echo "bin=$INPUT_BINARY_PATH" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        if command -v droidpath-mcp >/dev/null 2>&1; then
+          echo "bin=$(command -v droidpath-mcp)" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        INSTALL_HOME="${RUNNER_TEMP:-/tmp}/droidpath-home"
+        mkdir -p "$INSTALL_HOME"
+        if [[ "$INPUT_VERSION" == "latest" ]]; then
+          curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh \
+            | DROIDPATH_HOME="$INSTALL_HOME" bash
+        else
+          curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/scripts/install.sh \
+            | DROIDPATH_VERSION="$INPUT_VERSION" DROIDPATH_HOME="$INSTALL_HOME" bash
+        fi
+        BIN_PATH="${INSTALL_HOME}/bin/droidpath-mcp"
+        if [[ ! -x "$BIN_PATH" ]]; then
+          echo "::error::DroidPath installer did not produce executable binary at: $BIN_PATH"
+          exit 1
+        fi
+        echo "bin=${BIN_PATH}" >> "$GITHUB_OUTPUT"
+
+    - name: Run DroidPath synthetic flow
+      id: run
+      shell: bash
+      env:
+        DROIDPATH_BIN: ${{ steps.resolve.outputs.bin }}
+        INPUT_FLOW: ${{ inputs.flow }}
+        INPUT_PARAMS: ${{ inputs.params }}
+        INPUT_JUNIT_PATH: ${{ inputs.junit-path }}
+        INPUT_SERIAL: ${{ inputs.serial }}
+        INPUT_DAEMON_PORT: ${{ inputs.daemon-port }}
+        INPUT_DEPLOY: ${{ inputs.deploy }}
+        INPUT_DRY_RUN: ${{ inputs.dry-run }}
+        INPUT_OTLP_ENDPOINT: ${{ inputs.otlp-endpoint }}
+        INPUT_OTLP_HEADERS: ${{ inputs.otlp-headers }}
+        INPUT_OTLP_SERVICE_NAME: ${{ inputs.otlp-service-name }}
+        INPUT_WRITE_SUMMARY: ${{ inputs.write-summary }}
+      run: |
+        set -euo pipefail
+
+        if [[ -n "$INPUT_OTLP_HEADERS" ]]; then
+          echo "::add-mask::${INPUT_OTLP_HEADERS}"
+          IFS=',' read -ra _otlp_pairs <<< "$INPUT_OTLP_HEADERS"
+          for _pair in "${_otlp_pairs[@]}"; do
+            if [[ "$_pair" == *"="* ]]; then
+              _val="${_pair#*=}"
+              _val="${_val#"${_val%%[![:space:]]*}"}"
+              _val="${_val%"${_val##*[![:space:]]}"}"
+              if [[ -n "$_val" ]]; then
+                echo "::add-mask::${_val}"
+              fi
+            fi
+          done
+          export OTEL_EXPORTER_OTLP_HEADERS="$INPUT_OTLP_HEADERS"
+        fi
+        if [[ -n "$INPUT_OTLP_ENDPOINT" ]]; then
+          export OTEL_EXPORTER_OTLP_ENDPOINT="$INPUT_OTLP_ENDPOINT"
+        fi
+        if [[ -n "$INPUT_OTLP_SERVICE_NAME" ]]; then
+          export OTEL_SERVICE_NAME="$INPUT_OTLP_SERVICE_NAME"
+        fi
+
+        if [[ "$INPUT_DRY_RUN" != "true" && "$INPUT_DEPLOY" == "true" ]]; then
+          DEPLOY_ARGS=(deploy --daemon-port "$INPUT_DAEMON_PORT")
+          if [[ -n "$INPUT_SERIAL" ]]; then
+            DEPLOY_ARGS+=(--serial "$INPUT_SERIAL")
+          fi
+          "$DROIDPATH_BIN" "${DEPLOY_ARGS[@]}"
+        fi
+
+        FLOW_ARGS=(run-flow "$INPUT_FLOW" --daemon-port "$INPUT_DAEMON_PORT")
+        if [[ -n "$INPUT_SERIAL" ]]; then
+          FLOW_ARGS+=(--serial "$INPUT_SERIAL")
+        fi
+        if [[ "$INPUT_DRY_RUN" == "true" ]]; then
+          FLOW_ARGS+=(--dry-run)
+        elif [[ -n "$INPUT_JUNIT_PATH" ]]; then
+          FLOW_ARGS+=(--junit "$INPUT_JUNIT_PATH")
+        fi
+
+        if [[ -n "$INPUT_PARAMS" ]]; then
+          while IFS= read -r line; do
+            line="${line#"${line%%[![:space:]]*}"}"
+            line="${line%"${line##*[![:space:]]}"}"
+            if [[ -n "$line" && "${line:0:1}" != "#" ]]; then
+              FLOW_ARGS+=(--param "$line")
+            fi
+          done <<< "$INPUT_PARAMS"
+        fi
+
+        set +e
+        "$DROIDPATH_BIN" "${FLOW_ARGS[@]}"
+        EXIT_CODE=$?
+        set -e
+
+        echo "exit-code=${EXIT_CODE}" >> "$GITHUB_OUTPUT"
+        if [[ "$INPUT_DRY_RUN" == "true" ]]; then
+          echo "junit-path=" >> "$GITHUB_OUTPUT"
+        else
+          echo "junit-path=${INPUT_JUNIT_PATH}" >> "$GITHUB_OUTPUT"
+        fi
+
+        if [[ "$INPUT_WRITE_SUMMARY" == "true" && "$INPUT_DRY_RUN" != "true" && -f "$INPUT_JUNIT_PATH" ]]; then
+          {
+            echo "### DroidPath Synthetic Flow"
+            echo ""
+            echo "- Flow: \`${INPUT_FLOW}\`"
+            echo "- Exit code: \`${EXIT_CODE}\`"
+            grep -m 1 '<testsuite ' "$INPUT_JUNIT_PATH" || true
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+        exit "$EXIT_CODE"

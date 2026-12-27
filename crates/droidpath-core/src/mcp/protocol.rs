@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -194,6 +194,8 @@ pub struct DroidPathMcpServerCore {
     /// bridge and all serials resolve to the synthetic `relay` device id.
     pub relay_mode: bool,
     trace: Option<Arc<super::trace::TraceWriter>>,
+    otlp: Option<Arc<super::otel::OtlpExporter>>,
+    otlp_seq: AtomicU64,
     /// Consecutive "element not found" answers, for `auto_vision_fallback`.
     miss_streak: AtomicU32,
     /// When the daemon last failed to start for a direct input or wait call.
@@ -212,6 +214,8 @@ impl DroidPathMcpServerCore {
             adb_runner,
             relay_mode: false,
             trace: None,
+            otlp: None,
+            otlp_seq: AtomicU64::new(0),
             miss_streak: AtomicU32::new(0),
             stream_failed_at: tokio::sync::Mutex::new(None),
             settle: SettleConfig::default(),
@@ -227,6 +231,12 @@ impl DroidPathMcpServerCore {
     /// Records every `execute_tool` call to a redacted JSONL trace.
     pub fn with_trace(mut self, writer: Arc<super::trace::TraceWriter>) -> Self {
         self.trace = Some(writer);
+        self
+    }
+
+    /// Exports OpenTelemetry OTLP/HTTP trace spans for every `execute_tool` call.
+    pub fn with_otlp(mut self, exporter: Arc<super::otel::OtlpExporter>) -> Self {
+        self.otlp = Some(exporter);
         self
     }
 
@@ -952,11 +962,28 @@ impl DroidPathMcpServerCore {
     }
 
     pub async fn execute_tool(&self, name: &str, arguments: &Map<String, Value>) -> McpToolResult {
-        let Some(trace) = self.trace.clone() else {
+        self.execute_tool_with_parent(name, arguments, None).await
+    }
+
+    /// Executes an MCP tool call, optionally linking its OpenTelemetry span to a
+    /// parent `(trace_id, span_id)` (used by `run-flow`).
+    pub async fn execute_tool_with_parent(
+        &self,
+        name: &str,
+        arguments: &Map<String, Value>,
+        parent_ctx: Option<(&str, &str)>,
+    ) -> McpToolResult {
+        let trace = self.trace.clone();
+        let otlp = self.otlp.clone();
+        if trace.is_none() && otlp.is_none() {
             return self.execute_tool_traced_state(name, arguments).await;
+        }
+        let seq = match &trace {
+            Some(t) => t.next_seq(),
+            None => self.otlp_seq.fetch_add(1, Ordering::SeqCst) + 1,
         };
-        let seq = trace.next_seq();
         let started = std::time::Instant::now();
+        let start_unix_ns = super::otel::now_unix_nanos();
         let is_type_text = name == "android_type_text";
         let typed_chars = arguments
             .get("text")
@@ -964,8 +991,9 @@ impl DroidPathMcpServerCore {
             .map(|t| t.chars().count())
             .unwrap_or(0);
         if is_type_text {
-            if let Some(typed) = arguments.get("text").and_then(Value::as_str) {
-                trace.remember_typed(typed);
+            if let (Some(t), Some(typed)) = (&trace, arguments.get("text").and_then(Value::as_str))
+            {
+                t.remember_typed(typed);
             }
         }
         let state_before = self
@@ -973,56 +1001,79 @@ impl DroidPathMcpServerCore {
             .await
             .map(|s| super::trace::hash_hex(s.1));
         let result = self.execute_tool_traced_state(name, arguments).await;
+        let duration_ms = started.elapsed().as_millis() as u64;
+        let end_unix_ns = super::otel::now_unix_nanos();
         let state_after = self
             .state_signature()
             .await
             .map(|s| super::trace::hash_hex(s.1));
-        // After typing, the focused field holds the typed text: record no
-        // screen-derived text for that call at all.
-        let top_labels: Vec<String> = if is_type_text {
-            Vec::new()
-        } else {
-            self.top_labels(5)
-                .await
-                .iter()
-                .map(|l| ScreenLayoutHasher::redact_pii(&trace.scrub(l)))
-                .collect()
-        };
-        let result_preview = if is_type_text {
-            if result.is_error {
-                format!(
-                    "error: {}",
-                    super::trace::preview(&trace.scrub(&result.text))
-                )
-            } else if is_stop_result(&result.text) {
-                // A blocked call typed nothing; keep its stop status visible.
-                super::trace::preview(&trace.scrub(&result.text))
-            } else {
-                format!("ok: Typed {typed_chars} characters")
-            }
-        } else if name == "android_open_url" {
-            let raw_url = arguments.get("url").and_then(Value::as_str);
-            super::trace::preview(
-                &trace.scrub(&super::trace::redact_open_url_text(&result.text, raw_url)),
-            )
-        } else {
-            super::trace::preview(&trace.scrub(&result.text))
-        };
-        trace
-            .record(super::trace::TraceEvent {
-                seq,
-                ts: time::OffsetDateTime::now_utc(),
+        let status = super::trace::result_status(&result.text);
+
+        if let Some(exporter) = otlp {
+            exporter.record_tool_call(super::otel::ToolSpanRecord {
                 tool: name.to_string(),
-                arguments: trace.scrub_value(&super::trace::redact_arguments(name, arguments)),
+                seq,
+                start_time_unix_nano: start_unix_ns,
+                end_time_unix_nano: end_unix_ns,
+                duration_ms,
                 is_error: result.is_error,
-                duration_ms: started.elapsed().as_millis() as u64,
-                result_preview,
-                state_before,
-                state_after,
-                top_labels,
-                status: super::trace::result_status(&result.text),
-            })
-            .await;
+                status: status.clone(),
+                state_before: state_before.clone(),
+                state_after: state_after.clone(),
+                relay_mode: self.relay_mode,
+                parent_trace_id: parent_ctx.map(|(t, _)| t.to_string()),
+                parent_span_id: parent_ctx.map(|(_, s)| s.to_string()),
+            });
+        }
+
+        if let Some(trace) = trace {
+            // After typing, the focused field holds the typed text: record no
+            // screen-derived text for that call at all.
+            let top_labels: Vec<String> = if is_type_text {
+                Vec::new()
+            } else {
+                self.top_labels(5)
+                    .await
+                    .iter()
+                    .map(|l| ScreenLayoutHasher::redact_pii(&trace.scrub(l)))
+                    .collect()
+            };
+            let result_preview = if is_type_text {
+                if result.is_error {
+                    format!(
+                        "error: {}",
+                        super::trace::preview(&trace.scrub(&result.text))
+                    )
+                } else if is_stop_result(&result.text) {
+                    // A blocked call typed nothing; keep its stop status visible.
+                    super::trace::preview(&trace.scrub(&result.text))
+                } else {
+                    format!("ok: Typed {typed_chars} characters")
+                }
+            } else if name == "android_open_url" {
+                let raw_url = arguments.get("url").and_then(Value::as_str);
+                super::trace::preview(
+                    &trace.scrub(&super::trace::redact_open_url_text(&result.text, raw_url)),
+                )
+            } else {
+                super::trace::preview(&trace.scrub(&result.text))
+            };
+            trace
+                .record(super::trace::TraceEvent {
+                    seq,
+                    ts: time::OffsetDateTime::now_utc(),
+                    tool: name.to_string(),
+                    arguments: trace.scrub_value(&super::trace::redact_arguments(name, arguments)),
+                    is_error: result.is_error,
+                    duration_ms,
+                    result_preview,
+                    state_before,
+                    state_after,
+                    top_labels,
+                    status,
+                })
+                .await;
+        }
         result
     }
 

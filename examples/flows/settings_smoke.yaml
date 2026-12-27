@@ -1,0 +1,25 @@
+# DroidPath Mobile Synthetic Monitoring / CI QA smoke flow
+# Run locally:
+#   droidpath-mcp run-flow examples/flows/settings_smoke.yaml --junit report.xml
+# Validate without a device:
+#   droidpath-mcp run-flow examples/flows/settings_smoke.yaml --dry-run
+name: android-settings-smoke
+description: Launch Android Settings, open a target page via the A* router, and verify the page renders.
+parameters:
+  settings_page: Battery
+steps:
+  - name: Launch Android Settings
+    tool: android_launch_app
+    arguments:
+      package: com.android.settings
+  - name: Navigate to target Settings page
+    tool: android_navigate_to_node
+    arguments:
+      target: "${settings_page}"
+      auto_explore: true
+  - name: Read live Shadow DOM tree
+    tool: android_get_ui_tree
+    arguments:
+      format: compact
+    expect:
+      contains: "${settings_page}"
