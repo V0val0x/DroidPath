@@ -1,7 +1,7 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/header-dark.svg?v=281">
-  <source media="(prefers-color-scheme: light)" srcset="./assets/header-light.svg?v=281">
-  <img alt="DroidPath: Android control for AI agents through the accessibility tree, not screenshots" src="./assets/header-dark.svg?v=281" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/header-dark.svg?v=282">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/header-light.svg?v=282">
+  <img alt="DroidPath: Android control for AI agents through the accessibility tree, not screenshots" src="./assets/header-dark.svg?v=282" width="100%">
 </picture>
 
 # DroidPath
@@ -19,9 +19,9 @@
 
 **English** | [Русский](README_RU.md) | [简体中文](README_ZH.md) | [Website](https://v0val0x.github.io/DroidPath/) | [24-second demo](https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4) | [Full Guide](docs/guide.md)
 
-<a href="https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4"><img src="assets/demo-v28.gif" alt="DroidPath v2.8.0 walkthrough: Pixel 10a Shadow DOM read vs screenshot loop, deterministic run-flow with JUnit and OTLP/HTTP traces, and runtime safety gate blocking Pay" width="100%"></a>
+<a href="https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4"><img src="assets/demo-v28.gif" alt="DroidPath v2.8.0 demo on Pixel 10a: deep-scrolling 24 invoices to #4082, batching 3 form inputs in one call, blocking a prompt-injected $4,900 transfer with requires_confirmation, halting on FLAG_SECURE, and exporting OTLP/HTTP traces" width="100%"></a>
 
-<sub>24-second v2.8.0 walkthrough (click for 1080p 60 fps MP4): real Pixel 10a Shadow DOM capture, deterministic <code>run-flow</code> with JUnit &amp; OTLP/HTTP spans, and runtime safety gate blocking a payment tap.</sub>
+<sub>24-second v2.8.0 walkthrough (click for 1080p 60 fps MP4): real Pixel 10a deep scroll across 24 invoices to <code>#4082</code>, <code>android_batch_actions</code> form fill, prompt-injection attack blocked pre-dispatch (<code>requires_confirmation</code>), <code>FLAG_SECURE</code> lock, and OTLP/HTTP waterfall.</sub>
 
 ---
 

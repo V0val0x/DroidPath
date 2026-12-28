@@ -210,7 +210,7 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
     <div>
       <div class="pill"><span class="dot"></span>v2.8.0 · 17 MCP TOOLS · NATIVE OTLP/HTTP</div>
       <h1>A route planner for <span>Android agents.</span></h1>
-      <p class="lede">A screenshot-per-tap loop re-reads the screen and re-asks the model at every tap. DroidPath reads the live accessibility tree, remembers how screens connect, and plans the whole trip, so “open Night Light” can be one call instead of a loop.</p>
+      <p class="lede">A screenshot-per-tap loop re-reads the screen and re-asks the model at every tap. DroidPath reads the live accessibility tree, batches form inputs, blocks prompt-injected transfers before dispatch, and exports zero-PII OTLP/HTTP traces.</p>
       <div class="cta">
         <a class="btn" href="#install">Install v2.8.0</a>
         <a class="btn-ghost" href="https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4">24s demo</a>
@@ -254,7 +254,7 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
           <rect data-n="disp" class="on" x="48" y="1950" width="984" height="190" rx="22"/>
         </svg>
       </div>
-      <div class="call"><span class="k">call</span> android_navigate_to_node(target: "Display &gt; Night Light", auto_explore: true)<br><span class="k">route</span> Settings &gt; <b>Display</b> &gt; <em>Night Light</em></div>
+      <div class="call"><span class="k">call</span> android_navigate_to_node(target: "Transfers &gt; Invoice #4082", auto_explore: true)<br><span class="k">gate</span> Confirm Transfer $4,900 → <em>requires_confirmation</em></div>
       <figcaption>Illustration: a Settings screen as labelled nodes with bounds, and one planned route. The labels and bounds are drawn for this page, not copied from a captured dump. Hover a node to see its bounds on the screen.</figcaption>
     </figure>
   </div>
@@ -270,7 +270,7 @@ footer ul{display:flex;gap:18px;list-style:none;margin:0;padding:0;flex-wrap:wra
       <dl class="rows">
         <div><dt>Shadow DOM</dt><dd>An on-device Kotlin daemon streams the accessibility tree over loopback TCP. Agents read compact, labelled nodes with coordinates instead of screenshots or raw <code>uiautomator</code> XML.</dd></div>
         <div><dt>Spatial Graph</dt><dd>Each screen becomes a vertex, each tap or swipe an edge, saved to <code>shadow_graph.json</code>. New edges are recorded automatically while the agent explores.</dd></div>
-        <div><dt>A* router</dt><dd>Given a target like <code>Display &gt; Night Light</code>, the Rust core finds the shortest known route and executes it locally. No route yet? It falls back to live discovery.</dd></div>
+        <div><dt>A* router</dt><dd>Given a target like <code>Transfers &gt; Invoice #4082</code>, the Rust core finds the shortest known route and executes it locally. No route yet? It falls back to live discovery and blocks hazardous taps pre-dispatch.</dd></div>
         <div><dt>CI &amp; OTLP/HTTP</dt><dd>Deterministic <code>run-flow</code> YAML/JSON runner with JUnit XML reports, reusable GitHub Action (<code>action.yml</code>), and zero-PII OpenTelemetry OTLP/HTTP spans for Dynatrace, Jaeger, and Grafana Tempo.</dd></div>
       </dl>
       <figure class="log">
@@ -378,7 +378,7 @@ droidpath-mcp doctor</pre>
 <span class="c"># python</span>
 from droidpath import DroidPathClient
 with DroidPathClient() as client:
-    r = client.navigate_to_node("Night Light", auto_explore=True)
+    r = client.navigate_to_node("Invoice #4082", auto_explore=True)
     print(r.status, r.data)</pre>
       </div>
       <p class="note">Release binaries for macOS, Linux and Windows (x86_64 and ARM64) with checksums are on the <a href="https://github.com/V0val0x/DroidPath/releases">releases page</a>. Read the <a href="https://github.com/V0val0x/DroidPath/blob/main/scripts/install.sh">install script</a> before piping it to a shell.</p>

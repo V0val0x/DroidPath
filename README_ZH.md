@@ -1,7 +1,7 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/header-dark.svg?v=281">
-  <source media="(prefers-color-scheme: light)" srcset="./assets/header-light.svg?v=281">
-  <img alt="DroidPath：通过无障碍树而非截图来控制 Android 的 AI 代理工具" src="./assets/header-dark.svg?v=281" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/header-dark.svg?v=282">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/header-light.svg?v=282">
+  <img alt="DroidPath：通过无障碍树而非截图来控制 Android 的 AI 代理工具" src="./assets/header-dark.svg?v=282" width="100%">
 </picture>
 
 # DroidPath
@@ -19,9 +19,9 @@
 
 [English](README.md) | [Русский](README_RU.md) | **简体中文** | [Website](https://v0val0x.github.io/DroidPath/) | [24 秒演示](https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4) | [Full Guide](docs/guide.md)
 
-<a href="https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4"><img src="assets/demo-v28.gif" alt="DroidPath v2.8.0 演示：Pixel 10a 实时 Shadow DOM 读取、确定性 run-flow 与 OTLP/HTTP 追踪、以及运行时安全门控拦截支付点击" width="100%"></a>
+<a href="https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4"><img src="assets/demo-v28.gif" alt="DroidPath v2.8.0 Pixel 10a 实机演示：深滚动 24 条账单定位 #4082、单次 batch 填写 3 个表单、拦截提示注入 $4,900 转账（requires_confirmation）、FLAG_SECURE 自动暂停与 OTLP/HTTP 追踪" width="100%"></a>
 
-<sub>24 秒 v2.8.0 实机演示（点击查看 1080p 60 fps MP4）：Pixel 10a 实录 Shadow DOM、带 JUnit 与 OTLP/HTTP 的确定性 <code>run-flow</code>，以及运行时安全门控拦截支付操作。</sub>
+<sub>24 秒 v2.8.0 实机演示（点击查看 1080p 60 fps MP4）：Pixel 10a 深滚动 24 条账单至 <code>#4082</code>、<code>android_batch_actions</code> 批量填写、运行时拦截提示注入转账（<code>requires_confirmation</code>）、<code>FLAG_SECURE</code> 锁定与 OTLP/HTTP waterfall。</sub>
 
 ---
 

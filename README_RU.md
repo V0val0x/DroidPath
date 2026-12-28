@@ -1,7 +1,7 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/header-dark.svg?v=281">
-  <source media="(prefers-color-scheme: light)" srcset="./assets/header-light.svg?v=281">
-  <img alt="DroidPath: управление Android для ИИ-агентов через дерево доступности, а не скриншоты" src="./assets/header-dark.svg?v=281" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/header-dark.svg?v=282">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/header-light.svg?v=282">
+  <img alt="DroidPath: управление Android для ИИ-агентов через дерево доступности, а не скриншоты" src="./assets/header-dark.svg?v=282" width="100%">
 </picture>
 
 # DroidPath
@@ -19,9 +19,9 @@
 
 [English](README.md) | **Русский** | [简体中文](README_ZH.md) | [Сайт](https://v0val0x.github.io/DroidPath/) | [Демо, 24 секунды](https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4) | [Полное руководство](docs/guide_ru.md)
 
-<a href="https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4"><img src="assets/demo-v28.gif" alt="Демо DroidPath v2.8.0: чтение Shadow DOM на Pixel 10a против скриншотов, run-flow с JUnit и OTLP/HTTP, блокировка кнопки оплаты safety-гейтом" width="100%"></a>
+<a href="https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4"><img src="assets/demo-v28.gif" alt="Демо DroidPath v2.8.0 на Pixel 10a: глубокий скролл 24 инвойсов до #4082, batch-ввод 3 полей одним вызовом, блокировка prompt-injection перевода $4,900 (requires_confirmation), остановка на FLAG_SECURE и OTLP/HTTP-трейсы" width="100%"></a>
 
-<sub>24-секундное демо v2.8.0 (нажмите для 1080p 60 fps MP4): реальная запись с Pixel 10a, детерминированный <code>run-flow</code> с JUnit и OTLP/HTTP-спанами и блокировка нажатия «Оплатить» в рантайме.</sub>
+<sub>24-секундное демо v2.8.0 (нажмите для 1080p 60 fps MP4): реальная запись с Pixel 10a — глубокий скролл 24 инвойсов до <code>#4082</code>, <code>android_batch_actions</code>, блокировка prompt-injection до нажатия (<code>requires_confirmation</code>), пауза на <code>FLAG_SECURE</code> и OTLP/HTTP waterfall.</sub>
 
 ---
 
