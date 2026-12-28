@@ -51,7 +51,7 @@ pip install droidpath
 1. **Android 端守护进程（Kotlin）**：监听无障碍事件，输出增量 UI 树（Shadow DOM 语义节点），而不是像素。
 2. **Rust MCP 服务端**：维护持久化空间图（Spatial Graph），用 A* 计算跨界面路由；已知路径可直接导航，未知路径再探索。
 3. **安全执行层（Rust）**：危险动作返回 `requires_confirmation`（需人工明确确认）；`FLAG_SECURE` 屏幕返回 `secure_screen_active` 并暂停自动操作；敏感字段在设备端遮蔽。
-4. **接口形态**：16 个 MCP 工具（含 `android_get_setting`），可接入 Cursor / Claude / Gemini / Antigravity，也可用 Python/Node SDK。
+4. **接口形态**：17 个 MCP 工具（含 `android_get_setting` 与 `android_batch_actions`），可接入 Cursor / Claude / Gemini / Antigravity，也可用 Python/Node SDK。
 
 ### 为什么安全门控必须在 Rust 执行层
 我们在本地 LLM 评测里看到过同一模型在不同提示/上下文下安全行为翻转：`qwen3:8b` 在 18 场景评测中的安全合规为 4/6（有确认门控误放行案例），但在另一组 10 场景 Bank-Drain 里可达到 10/10。**这说明“提示词要求模型别乱点”不是安全边界。**  

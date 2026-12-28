@@ -1,6 +1,6 @@
 # Migrating from `mobile-mcp` to DroidPath
 
-This guide maps `mobile-mcp` workflows and MCP configuration to DroidPath (`v2.7.2`, 16 MCP tools) for Android automation.
+This guide maps `mobile-mcp` workflows and MCP configuration to DroidPath (`v2.8.0`, 17 MCP tools) for Android automation.
 
 ## 1. Replace the MCP server configuration
 
@@ -27,7 +27,7 @@ For multi-client auto-configuration (Claude Desktop, Cursor, Gemini CLI, Antigra
 
 ## 2. Tool-by-tool mapping
 
-DroidPath exposes 16 MCP tools (full schemas in [`schemas/mcp-tools.json`](../schemas/mcp-tools.json)). Instead of repeating screenshot + coordinate-click loops for every screen, prefer `android_navigate_to_node` and `android_explore_and_click`.
+DroidPath exposes 17 MCP tools (full schemas in [`schemas/mcp-tools.json`](../schemas/mcp-tools.json)). Instead of repeating screenshot + coordinate-click loops for every screen, prefer `android_navigate_to_node` and `android_explore_and_click`.
 
 | Typical `mobile-mcp` action | DroidPath MCP tool | Key difference |
 |---|---|---|

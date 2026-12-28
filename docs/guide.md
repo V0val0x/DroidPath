@@ -1,12 +1,12 @@
 # DroidPath guide
 
-Everything the [README](../README.md) leaves out: setup details, the Python SDK, the Companion app, the relay, all 15 tools, architecture and building from source.
+Everything the [README](../README.md) leaves out: setup details, the Python SDK, the Companion app, the relay, all 17 tools, architecture and building from source.
 
 **Safety in plain words.** Start in Approval Mode, where you approve each tool call in your MCP client. Move to Autopilot, where the client auto-approves ordinary calls, once you trust a flow. Both are settings of the MCP client, not a DroidPath switch. In both modes navigation, exploring, taps, long presses and sliders stop with `requires_confirmation` on payments, transfers, sends and deletes, raw coordinates included. `confirmed: true` lets the action through after a person approves it. On `FLAG_SECURE` screens those tools, plus waiting, swiping, typing and key presses, stop with `secure_screen_active`, and screenshots are blocked. Home, Back, volume and power still work there. Limits: a sideways swipe from a hazardous label (slide to pay) and ENTER, SPACE, DPAD_CENTER or `press_enter` while a Send or Pay button is on screen also stop until `confirmed: true`. The gate also reads the window around a button: "OK", "Yes" or "Remove" stops when that window asks to uninstall, delete, force stop, clear data, reset or disable, or says that data will be deleted; "Cancel" there and "OK" in other dialogs go through. Coordinates cannot be judged without a fresh accessibility tree, buttons drawn without a label cannot be recognized, and hazard words cover English and Russian only.
 
 ## What is in the box
 
-*Shadow DOM Streaming, Persistent A\* Symbolic UI Router, 15 MCP Tools & Python SDK, Anthropic Computer-Use Adapter, Self-Hostable WebSocket Relay, Standalone Companion App + On-Device JNI A\**
+*Shadow DOM Streaming, Persistent A\* Symbolic UI Router, 17 MCP Tools & Python SDK, Native OTLP/HTTP Tracing, Deterministic `run-flow` QA Runner, Anthropic Computer-Use Adapter, Self-Hostable WebSocket Relay, Standalone Companion App + On-Device JNI A\**
 
 Rust core and `droidpath-mcp` server, Kotlin on-device daemon, persistent A\* graph router, Tauri desktop HUD, Python SDK, Anthropic computer-use adapter, self-hostable relay, headless Docker-Android fleets and the Companion app.
 
@@ -24,7 +24,8 @@ A pure Vision-Language Model (VLM) loop that takes a screenshot at every tap nee
 - **Self-Correcting Agentic Feedback Loop:** When an element isn't found or a route deviates, DroidPath never returns a bare `"Error"`. It returns structured, PII-redacted telemetry (`screen_delta`, newly appeared nodes, ranked `closest_candidates`, and `suggested_next_actions`).
 - **QA Input Variation (`natural_timing`, `timing_seed`):** Off by default; varies tap position, touch duration, swipe path and typing pace to test touch targets, gesture handling and text fields. Pass the returned seed back to repeat a failing run.
 - **Vision Fallback (`auto_vision_fallback`):** Off by default; adds numbered boxes to the screenshot when fewer than 5 labelled nodes are visible or after 2 misses in a row. Never on secure screens.
-- **Official Python SDK (`droidpath`):** Stdlib-only typed client over all 15 MCP tools with portable parameterized macros (`MacroStore`), SQLite episodic/factual `AgentMemory` + `DroidPathAgent`, CDP `BrowserSession`, and `UsageGuard` entitlements.
+- **Official Python SDK (`droidpath`):** Stdlib-only typed client (16 typed tool methods plus raw `call_tool` access to all 17 MCP tools) with portable parameterized macros (`MacroStore`), SQLite episodic/factual `AgentMemory` + `DroidPathAgent`, CDP `BrowserSession`, and `UsageGuard` entitlements.
+- **Deterministic QA & Native OTLP/HTTP (`v2.8.0`):** Run versioned YAML/JSON flows (`droidpath-mcp run-flow`) with `--dry-run`, PII-safe `--junit` XML reports, reusable GitHub Action ([`action.yml`](../action.yml)), and built-in Rust OpenTelemetry OTLP/HTTP trace export ([`docs/observability-otel.md`](observability-otel.md)).
 - **Anthropic Computer-Use Adapter (`droidpath[computer-use]`):** Drop-in `computer_toolset_20260801` and `computer_20250124` backend combining live UI trees + compressed JPEGs with DroidPath safety gates.
 - **Self-Hostable WebSocket Cloud Relay (`droidpath-relay`, `--relay`):** Outbound WebSocket NAT traversal from `android-daemon --relay` to `droidpath-mcp --relay` with separate device/client tokens, zero inbound ports and no `adb forward`.
 - **Headless Docker-Android Fleets:** Scale parallel autonomous agents inside headless Linux containers with ephemeral non-colliding daemon ports (`--daemon-port 0`), `ADB_SERVER_SOCKET` routing, `sys.boot_completed` synchronization, and graceful `SIGTERM` shutdown.
@@ -89,7 +90,7 @@ droidpath-mcp schemas --format openai       # Print standardized OpenAI function
 
 ## Python SDK (`droidpath`)
 
-The official stdlib-only SDK wraps all 15 MCP tools with typed methods, portable parameterized macros, SQLite agent memory, and a Chrome DevTools browser bridge:
+The official stdlib-only SDK wraps 16 MCP tools with typed methods (plus raw `call_tool` access to all 17), portable parameterized macros, SQLite agent memory, and a Chrome DevTools browser bridge:
 
 ```bash
 pip install droidpath
@@ -231,9 +232,9 @@ See [**docs/headless-docker.md**](headless-docker.md) for fleet scaling and macO
 
 ---
 
-## Standardized Agent Tool Surface (15 Tools)
+## Standardized Agent Tool Surface (17 Tools)
 
-The 15 tools in release 2.6.0 are exposed consistently across MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`), and Anthropic (`schemas/anthropic-tools.json`):
+All 17 tools in release 2.8.0 are exposed consistently across MCP (`tools/list`), OpenAI (`schemas/openai-tools.json`), and Anthropic (`schemas/anthropic-tools.json`):
 
 | Tool | Role |
 |---|---|
@@ -252,7 +253,8 @@ The 15 tools in release 2.6.0 are exposed consistently across MCP (`tools/list`)
 | `android_long_press` | Long-presses a node by label, or raw x/y, for `duration_ms` (default 600): context menus, drag handles. |
 | `android_open_url` | Opens a web link or deep link (https, market://, geo:, tel:, mailto: or an app scheme) through a VIEW intent. `file:`, `content:`, `javascript:`, `intent:` and `data:` URLs are rejected; checkout-like URLs need confirmation. Needs `adb`. |
 | `android_get_screen_info` | Read-only screen size, density, rotation and orientation. Needs `adb`. |
-| `android_get_setting` | Reads one stored setting: `bluetooth_on`, `wifi_on`, `airplane_mode_on` or `screen_brightness`, nothing else. Changes nothing. Confirms a Wi-Fi or Bluetooth switch when the screen may be behind. Needs `adb`. Not in a release yet. |
+| `android_get_setting` | Reads one stored setting: `bluetooth_on`, `wifi_on`, `airplane_mode_on` or `screen_brightness`, nothing else. Changes nothing. Confirms a Wi-Fi or Bluetooth switch when the screen may be behind. Needs `adb`. |
+| `android_batch_actions` | Executes an ordered batch of actions in a single MCP round trip, stopping immediately on safety gates or errors. |
 
 Acting tools wait until the screen is quiet. With `include_screen: true` the result also carries the new screen in the compact format, which saves a separate read.
 

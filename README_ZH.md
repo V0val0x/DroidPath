@@ -10,8 +10,8 @@
 **别再为了点一个 Android 按钮狂烧视觉 Token。** DroidPath 是一个基于 Rust + Kotlin 的 MCP 服务器与确定性 QA 运行器：它为 AI 代理提供实时无障碍 Shadow DOM，用持久化 A* 路由图记住跨屏路径，在付款/发送/删除前硬性拦截，并输出无 PII 的 JUnit XML 与 OpenTelemetry 追踪数据。无需 root，MIT 协议。
 
 [![Stars](./assets/badges/stars.svg)](https://github.com/V0val0x/DroidPath/stargazers)
-[![GitHub Release](https://img.shields.io/github/v/release/V0val0x/DroidPath?label=release&color=blue)](https://github.com/V0val0x/DroidPath/releases)
-[![PyPI](https://img.shields.io/pypi/v/droidpath?color=brightgreen&label=PyPI)](https://pypi.org/project/droidpath/)
+[![GitHub Release](https://img.shields.io/github/v/release/V0val0x/DroidPath?label=release&labelColor=1F242D&color=2EA043)](https://github.com/V0val0x/DroidPath/releases)
+[![PyPI](https://img.shields.io/pypi/v/droidpath?label=PyPI&labelColor=0B0D0F&color=56D9E8)](https://pypi.org/project/droidpath/)
 [![CI](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml/badge.svg)](https://github.com/V0val0x/DroidPath/actions/workflows/ci.yml)
 [![MCP server score on Glama](https://glama.ai/mcp/servers/V0val0x/DroidPath/badges/score.svg)](https://glama.ai/mcp/servers/V0val0x/DroidPath)
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/v0val0x/droidpath)
