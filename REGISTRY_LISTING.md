@@ -21,14 +21,14 @@ Persistent A* UI router & Shadow DOM MCP server for autonomous Android control (
 DroidPath gives an AI agent a live, structured view of an Android screen and a persistent graph of
 how screens connect. A Kotlin daemon streams the accessibility tree; a Rust core records screens and
 taps into `shadow_graph.json` and plans multi-step routes with A*. Hazardous actions (payments,
-sends, deletes) stop at `requires_confirmation`, and `FLAG_SECURE` screens pause the agent. Sixteen
+sends, deletes) stop at `requires_confirmation`, and `FLAG_SECURE` screens pause the agent. Seventeen
 MCP tools over stdio or HTTP/SSE. Windows, Linux, macOS. MIT.
 
 ## Tags / keywords
 
 android, mcp, accessibility, ui-automation, agents, a-star, routing, adb, rust, kotlin, computer-use, python-sdk
 
-## Tools (sixteen in release v2.8.0)
+## Tools (seventeen in release v2.8.0)
 
 | Tool | One-line description |
 |---|---|
@@ -48,6 +48,7 @@ android, mcp, accessibility, ui-automation, agents, a-star, routing, adb, rust, 
 | `android_open_url` | Open a web link or deep link through a VIEW intent; unsafe schemes rejected, checkout-like URLs need confirmation. |
 | `android_get_screen_info` | Read-only screen size, density, rotation and orientation. |
 | `android_get_setting` | Read the stored Wi-Fi, Bluetooth, airplane mode or brightness setting; nothing else, read-only. |
+| `android_batch_actions` | Execute an ordered batch of actions in one round trip, stopping immediately on safety gates or errors. |
 
 ## Install snippets
 

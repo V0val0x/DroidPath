@@ -1,7 +1,7 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/header-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="./assets/header-light.svg">
-  <img alt="DroidPath: управление Android для ИИ-агентов через дерево доступности, а не скриншоты" src="./assets/header-light.svg" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/header-dark.svg?v=281">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/header-light.svg?v=281">
+  <img alt="DroidPath: управление Android для ИИ-агентов через дерево доступности, а не скриншоты" src="./assets/header-dark.svg?v=281" width="100%">
 </picture>
 
 # DroidPath
@@ -19,9 +19,9 @@
 
 [English](README.md) | **Русский** | [简体中文](README_ZH.md) | [Сайт](https://v0val0x.github.io/DroidPath/) | [Демо, 24 секунды](https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4) | [Полное руководство](docs/guide_ru.md)
 
-![DroidPath открывает Google Карты, оставляет кофейни с высоким рейтингом и строит пеший маршрут за три вызова инструментов](assets/demo-maps.gif)
+<a href="https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4"><img src="assets/demo-v28.gif" alt="Демо DroidPath v2.8.0: чтение Shadow DOM на Pixel 10a против скриншотов, run-flow с JUnit и OTLP/HTTP, блокировка кнопки оплаты safety-гейтом" width="100%"></a>
 
-<sub>Инструменты DroidPath запущены скриптом на эмуляторе Android. Ожидание загрузки вырезано.</sub>
+<sub>24-секундное демо v2.8.0 (нажмите для 1080p 60 fps MP4): реальная запись с Pixel 10a, детерминированный <code>run-flow</code> с JUnit и OTLP/HTTP-спанами и блокировка нажатия «Оплатить» в рантайме.</sub>
 
 ---
 
@@ -99,7 +99,7 @@ droidpath-mcp run-flow examples/flows/settings_smoke.yaml \
 
 ```
 ИИ-агент / CI ──► droidpath-mcp (Rust) ──► ADB loopback / Relay ──► android-daemon (Kotlin)
-                    ├─ 16 MCP-инструментов                            ├─ UiAutomation Shadow DOM
+                    ├─ 17 MCP-инструментов                            ├─ UiAutomation Shadow DOM
                     ├─ Персистентный A*-граф                          ├─ Маскирование паролей на устройстве
                     ├─ Safety-гейт и FLAG_SECURE                      └─ Инъекция касаний с типом finger
                     └─ Нативный OTLP/HTTP + JUnit
@@ -145,7 +145,7 @@ droidpath-mcp run-flow examples/flows/settings_smoke.yaml \
 
 ## Где он слабее
 
-- **Игры, карты и кастомная графика.** Если приложение не отдаёт элементы в дерево доступности Android, DroidPath их не увидит (как названия кофеен в списке выше). Для таких случаев передавайте `include_vision: true`.
+- **Игры, карты и кастомная графика.** Если приложение не отдаёт элементы в дерево доступности Android, DroidPath их не увидит (например, названия кофеен в кастомном списке Google Карт). Для таких случаев передавайте `include_vision: true`.
 - **Полное дерево не маленькое.** `android_get_ui_tree` занял в среднем `2051` токен на 14 экранах и около `2 900` токенов на насыщенном живом экране ([лог](benchmarks/logs/agentic_live_2026-12-08.json)). Для экономии используйте компактный `include_screen` и сохранённые A*-маршруты.
 - **Только Android.** Поддержки iOS нет.
 - **Полный прогон всех 116 шаблонов AndroidWorld ещё не завершён.** Первый пилот дал 0/20 из-за багов стенда — мы [опубликовали его открыто](benchmarks/androidworld/RESULTS_2026-12-08.md); пилот на 18 шаблонах выше покрывает только часть набора.
@@ -167,7 +167,7 @@ droidpath-mcp run-flow examples/flows/settings_smoke.yaml \
 | Подключаться к телефонам за NAT или в Docker-фермах | [Свой relay](docs/relay.md) и [Headless Docker](docs/headless-docker.md) |
 | Пользоваться без кода | [DroidPath для всех](docs/for-everyone.md) |
 
-Все 16 MCP-инструментов, архитектура и сборка из исходников — в [полном руководстве](docs/guide_ru.md). Сравнение с `mobile-mcp`, Droidrun, Maestro и Appium: [сравнение](docs/comparison.md).
+Все 17 MCP-инструментов, архитектура и сборка из исходников — в [полном руководстве](docs/guide_ru.md). Сравнение с `mobile-mcp`, Droidrun, Maestro и Appium: [сравнение](docs/comparison.md).
 
 ---
 

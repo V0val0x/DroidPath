@@ -3,44 +3,79 @@
 <head>
 <meta charset="utf-8">
 <title>DroidPath social card</title>
-<!-- Source for assets/social-preview.png (1280x640). Render with a headless browser at that viewport.
-     Every figure here must match README.md and carry its log path. -->
+<!-- Source for assets/social-preview.png, docs/assets/og.jpg, and assets/thumbnail.png (1280x640).
+     Render with headless Chrome at 1280x640. Every figure here matches README.md with its log path. -->
 <style>
-  @font-face{font-family:"Source Serif 4";src:url(../docs/assets/fonts/source-serif-4-latin-wght-normal.woff2) format("woff2");font-weight:200 900}
   @font-face{font-family:"JetBrains Mono";src:url(../docs/assets/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800}
-  :root{--bg:#ffffff;--ink:#111418;--ink2:#4a5058;--rule:#d9dce0;--mark:#0b6e99;
-    --serif:"Source Serif 4",Charter,Georgia,serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+  :root{
+    --bg:#0B0D0F; --panel:#12161A; --chip:#171C22; --border:#26303D; --grid:#182028;
+    --ink:#F2F5F7; --ink2:#9AA6B2; --dim:#758290; --cyan:#56D9E8; --lime:#B6F36A;
+    --sans:"Inter Tight",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
   *{box-sizing:border-box}
   html,body{margin:0;width:1280px;height:640px;overflow:hidden;background:var(--bg);color:var(--ink)}
-  .card{width:1280px;height:640px;padding:60px 72px 52px;display:grid;grid-template-columns:1fr 520px;grid-template-rows:auto 1fr auto;column-gap:64px}
-  .brand{grid-column:1/-1;display:flex;align-items:center;gap:14px;font:700 28px var(--mono);letter-spacing:-.01em}
+  .card{
+    position:relative;width:1280px;height:640px;padding:48px 64px 44px;
+    display:grid;grid-template-columns:1fr 528px;grid-template-rows:auto 1fr auto;column-gap:56px;
+    background:
+      radial-gradient(ellipse 60% 60% at 74% 34%, rgba(86,217,232,0.14), rgba(182,243,106,0.04) 58%, transparent 100%),
+      linear-gradient(to right, rgba(24,32,40,0.55) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(24,32,40,0.55) 1px, transparent 1px),
+      var(--bg);
+    background-size:100% 100%, 40px 40px, 40px 40px, 100% 100%;
+  }
+  .top{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+  .brand{display:flex;align-items:center;gap:14px;font:700 26px var(--sans);letter-spacing:-0.02em}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--chip);border:1px solid var(--border);font:600 13px var(--mono);color:var(--ink2)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--lime)}
   .left{align-self:center}
-  h1{font:620 76px/1 var(--serif);letter-spacing:-.03em;margin:0 0 26px}
-  .lede{font:400 25px/1.4 var(--serif);color:var(--ink2);margin:0;max-width:20em}
-  .ro{align-self:center;border:1px solid var(--ink);background:#fff;font:400 15px/1.2 var(--mono)}
-  .ro .h{display:flex;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--ink);font-weight:600}
-  .ro .h span:last-child{font-weight:400;color:var(--ink2)}
-  .ro ul{list-style:none;margin:0;padding:12px 12px 14px}
-  .ro li{display:flex;justify-content:space-between;padding:6px 8px;border-bottom:1px dotted var(--rule)}
-  .ro li.d2{padding-left:30px}.ro li.d1{padding-left:18px;color:var(--ink2)}.ro li.d0{color:var(--ink2)}
-  .ro li span:last-child{color:var(--ink2)}
-  .ro li.on{background:var(--mark)}.ro li.on span{color:#fff}
-  .ro .r{border-top:1px solid var(--ink);padding:12px 16px}
-  .ro .r b{background:var(--mark);color:#fff;padding:0 3px}
-  .ro .cap{border-top:1px solid var(--rule);padding:7px 16px;font-size:13px;color:var(--ink2)}
-  .foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:flex-end;font:400 15px/1.5 var(--mono);color:var(--ink2);border-top:1px solid var(--ink);padding-top:14px}
-  .foot strong{color:var(--ink);font-weight:500}
+  h1{font:700 62px/1.04 var(--sans);letter-spacing:-0.03em;margin:0 0 22px}
+  h1 span{color:var(--cyan)}
+  .lede{font:400 22px/1.45 var(--sans);color:var(--ink2);margin:0 0 26px;max-width:22em}
+  .chips{display:flex;flex-wrap:wrap;gap:10px;font:600 13px var(--mono)}
+  .chips span{padding:7px 12px;border-radius:8px;background:var(--chip);border:1px solid var(--border);color:var(--ink2)}
+  .chips span.hi{background:var(--lime);border-color:var(--lime);color:#101408}
+  .ro{align-self:center;border:1.5px solid var(--border);border-radius:14px;background:var(--panel);font:400 14.5px/1.2 var(--mono);overflow:hidden}
+  .ro .h{display:flex;justify-content:space-between;align-items:center;padding:13px 18px;border-bottom:1px solid var(--border);font-weight:600;color:var(--ink)}
+  .ro .h span:last-child{font-weight:400;color:var(--ink2);font-size:13.5px}
+  .ro ul{list-style:none;margin:0;padding:12px 14px 14px}
+  .ro li{display:flex;justify-content:space-between;padding:7px 10px;border-bottom:1px dashed #1E2630;border-radius:6px}
+  .ro li.d2{padding-left:30px;color:var(--ink)}.ro li.d1{padding-left:18px;color:var(--dim)}.ro li.d0{color:var(--dim)}
+  .ro li span:last-child{color:var(--dim)}
+  .ro li.on{background:var(--cyan);border-bottom-color:transparent}.ro li.on span{color:#081318;font-weight:700}
+  .ro .r{border-top:1px solid var(--border);padding:13px 18px;color:var(--ink2)}
+  .ro .r strong{color:var(--cyan)}
+  .ro .r em{font-style:normal;color:var(--lime);font-weight:700}
+  .ro .cap{border-top:1px solid #1E2630;padding:8px 18px;font-size:12px;color:var(--dim)}
+  .foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:flex-end;font:400 14px/1.5 var(--mono);color:var(--ink2);border-top:1px solid var(--border);padding-top:16px}
+  .foot strong{color:var(--lime);font-weight:600}
+  .foot .url{color:var(--cyan);font-weight:600}
 </style>
 </head>
 <body>
   <div class="card">
-    <div class="brand">
-      <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#111418"/><rect x="7" y="6" width="18" height="4" fill="#ffffff"/><rect x="11" y="14" width="14" height="4" fill="#3fb6e0"/><rect x="11" y="22" width="14" height="4" fill="#ffffff"/></svg>
-      DroidPath
+    <div class="top">
+      <div class="brand">
+        <svg width="36" height="36" viewBox="0 0 34 34" aria-hidden="true">
+          <rect width="34" height="34" rx="8" fill="#171C22" stroke="#26303D" stroke-width="1.25"/>
+          <rect x="7" y="7" width="20" height="4.2" rx="1.5" fill="#F2F5F7"/>
+          <rect x="12" y="14.9" width="15" height="4.2" rx="1.5" fill="#56D9E8"/>
+          <rect x="12" y="22.8" width="15" height="4.2" rx="1.5" fill="#B6F36A"/>
+        </svg>
+        DroidPath
+      </div>
+      <div class="pill"><span class="dot"></span>v2.8.0 · 17 MCP TOOLS · MIT</div>
     </div>
     <div class="left">
-      <h1>A route planner for Android agents.</h1>
-      <p class="lede">Android control for AI agents through the accessibility tree, not screenshots. 15&nbsp;MCP tools, Python SDK, MIT.</p>
+      <h1>A route planner for <span>Android agents.</span></h1>
+      <p class="lede">Live accessibility Shadow DOM, persistent A* graph, runtime safety gates, and native OTLP/HTTP tracing. No root.</p>
+      <div class="chips">
+        <span class="hi">17 MCP Tools</span>
+        <span>Rust + Kotlin</span>
+        <span>OTLP/HTTP</span>
+        <span>Python SDK</span>
+      </div>
     </div>
     <div class="ro">
       <div class="h"><span>android_get_ui_tree</span><span>com.android.settings</span></div>
@@ -52,12 +87,12 @@
         <li class="d2 on"><span>"Display"</span><span>[0,1950][1080,2160]</span></li>
         <li class="d2"><span>"About phone"</span><span>below fold</span></li>
       </ul>
-      <div class="r"><span style="color:#4a5058">route</span> Settings &gt; <b>Display</b> &gt; Night Light</div>
-      <div class="cap">Illustration, not a captured dump</div>
+      <div class="r">route Settings &gt; <strong>Display</strong> &gt; <em>Night Light</em></div>
+      <div class="cap">Illustration: labels and bounds are not from a captured dump</div>
     </div>
     <div class="foot">
-      <span><strong>android_get_ui_tree 37.68 ms</strong> steady state against 2,504.7 ms for adb uiautomator dump, same run<br>log: benchmarks/logs/agentic_live_2026-12-08.json</span>
-      <span>github.com/V0val0x/DroidPath</span>
+      <span><strong>37.68 ms</strong> steady-state tree read vs 2,504.7 ms adb uiautomator dump (same run)<br>log: benchmarks/logs/agentic_live_2026-12-08.json</span>
+      <span class="url">github.com/V0val0x/DroidPath</span>
     </div>
   </div>
 </body>

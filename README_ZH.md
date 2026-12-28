@@ -1,7 +1,7 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/header-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="./assets/header-light.svg">
-  <img alt="DroidPath：通过无障碍树而非截图来控制 Android 的 AI 代理工具" src="./assets/header-light.svg" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/header-dark.svg?v=281">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/header-light.svg?v=281">
+  <img alt="DroidPath：通过无障碍树而非截图来控制 Android 的 AI 代理工具" src="./assets/header-dark.svg?v=281" width="100%">
 </picture>
 
 # DroidPath
@@ -19,9 +19,9 @@
 
 [English](README.md) | [Русский](README_RU.md) | **简体中文** | [Website](https://v0val0x.github.io/DroidPath/) | [24 秒演示](https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4) | [Full Guide](docs/guide.md)
 
-![DroidPath 打开 Google Maps，按评分筛选咖啡店并开始步行导航，只用了三次工具调用](assets/demo-maps.gif)
+<a href="https://github.com/V0val0x/DroidPath/releases/download/v2.8.0/droidpath_v2.8_16x9_60fps.mp4"><img src="assets/demo-v28.gif" alt="DroidPath v2.8.0 演示：Pixel 10a 实时 Shadow DOM 读取、确定性 run-flow 与 OTLP/HTTP 追踪、以及运行时安全门控拦截支付点击" width="100%"></a>
 
-<sub>在 Android 模拟器上脚本化运行 DroidPath 工具。已剪去加载等待时间。</sub>
+<sub>24 秒 v2.8.0 实机演示（点击查看 1080p 60 fps MP4）：Pixel 10a 实录 Shadow DOM、带 JUnit 与 OTLP/HTTP 的确定性 <code>run-flow</code>，以及运行时安全门控拦截支付操作。</sub>
 
 ---
 
@@ -99,7 +99,7 @@ droidpath-mcp run-flow examples/flows/settings_smoke.yaml \
 
 ```
 AI 代理 / CI ──► droidpath-mcp (Rust) ──► ADB loopback / Relay ──► android-daemon (Kotlin)
-                   ├─ 16 个 MCP 工具                                  ├─ UiAutomation Shadow DOM
+                   ├─ 17 个 MCP 工具                                  ├─ UiAutomation Shadow DOM
                    ├─ 持久化 A* 路由图                                ├─ 设备端密码脱敏
                    ├─ 安全门控 & FLAG_SECURE                          └─ Finger 类型触摸注入
                    └─ 原生 OTLP/HTTP + JUnit
@@ -145,7 +145,7 @@ AI 代理 / CI ──► droidpath-mcp (Rust) ──► ADB loopback / Relay ─
 
 ## 它的局限
 
-- **游戏、地图与自绘画面。** 如果应用未向 Android 无障碍树暴露节点，DroidPath 无法读取（如上方演示中地图结果列表里的咖啡店名）。按需传 `include_vision: true` 可附带压缩截图。
+- **游戏、地图与自绘画面。** 如果应用未向 Android 无障碍树暴露节点，DroidPath 无法读取（例如自定义绘制的 Google Maps 列表中的咖啡店名）。按需传 `include_vision: true` 可附带压缩截图。
 - **完整树并不小。** `android_get_ui_tree` 在 14 屏平均占 `2051` tokens，复杂真机屏幕可达约 `2,900` tokens（[日志](benchmarks/logs/agentic_live_2026-12-08.json)）。请使用精简 `include_screen` 与 A* 路线控制成本。
 - **仅支持 Android。** 不支持 iOS。
 - **尚未完成全部 116 个 AndroidWorld 模板。** 首次试点因评测框架缺陷得到 0/20，我们已[公开记录](benchmarks/androidworld/RESULTS_2026-12-08.md)；上方 18 模板结果仅为部分抽样。
@@ -167,7 +167,7 @@ AI 代理 / CI ──► droidpath-mcp (Rust) ──► ADB loopback / Relay ─
 | 连接 NAT 后的手机或扩展无头 Docker 集群 | [自建中继](docs/relay.md) 与 [无头 Docker](docs/headless-docker.md) |
 | 零代码直接使用 | [给所有人的 DroidPath](docs/for-everyone.md) |
 
-全部 16 个 MCP 工具、架构细节与源码编译方式见[完整指南](docs/guide.md)。与 `mobile-mcp`、Droidrun、Maestro、Appium 的对比见[对比文档](docs/comparison.md)。
+全部 17 个 MCP 工具、架构细节与源码编译方式见[完整指南](docs/guide.md)。与 `mobile-mcp`、Droidrun、Maestro、Appium 的对比见[对比文档](docs/comparison.md)。
 
 ---
 

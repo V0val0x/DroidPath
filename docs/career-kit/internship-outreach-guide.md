@@ -55,15 +55,14 @@ Hi [Name] — last follow-up from me. I’m looking for a 2027 AI infra/agent in
 - Implemented execution-layer safety controls (`requires_confirmation`, `secure_screen_active`) after a device-free eval showed `qwen3:8b` (4/18 overall, 4/6 safety) passing `confirmed=true` on `checkout_payment` and `factory_reset`.
 - Documented an invalid AndroidWorld 0/20 pilot as a harness failure (empty accessibility forwarder after daemon stop), added `release_for_grading`, and verified a `zsh.00` dry-run end-to-end (`eval=1.0`).
 
-### AndOnMac (Android/macOS tooling project)
+### AndOnMac (native macOS Android control & MCP app)
 
-- Built AndOnMac, a macOS-focused Android workflow/tooling project; replace this bullet with your verified scope (users, platforms, release status).
-- Implemented core product functionality across macOS app/runtime integration and Android device workflows; add a verified technical detail (language, framework, API).
-- Owned debugging and release quality for end-to-end device workflows; add one verified outcome (latency, crash rate, test coverage, or user feedback) before using externally.
+- Built AndOnMac, a native SwiftUI macOS app distributed via Homebrew (`brew install --cask v0val0x/andonmac/andonmac`) that mirrors and controls Android devices at up to 120 Hz using hardware `VideoToolbox` H.264/HEVC decoding and Metal `CAMetalLayer` rendering.
+- Modularized core capabilities into four open-source Swift packages (`AndroidMCPKit`, `MetalScrcpyKit`, `VisionScreenRecallKit`, `ADBConnectKit`) covering zero-copy 120 Hz rendering, on-device Apple Vision OCR + SQLite FTS5 screen search, USB/Wi-Fi QR/Bonjour ADB transport, and a shared route graph format with DroidPath.
 
 ### JKU Racing Team (Formula Student — Vehicle Software)
 
 - Designed and launched an organization-wide GenAI plugin marketplace (`jkuracing/vs-genai-marketplace`) distributing shared skills, subagents, CI checks, and MCP servers across Claude Code, Gemini Antigravity, and OpenAI Codex with zero-dependency Python 3.9+ tooling and one-command developer onboarding.
 - Built an offline `vs-workspace` MCP server and hardened stdio reload supervisor (`McpReloadProxy`) for `fwcli mcp serve` (process-group isolation, orphan-free shutdown, synchronous PID/PGID active-job tracking closing a 0.3 s race window, opt-in auto-reload, and explicit `fwcli_mcp_reload` / `fwcli mcp reload` parity).
 - Stabilized `fwcli` CLI/TUI, streaming MCP log reads, macOS Python 3.13+ setup, and simulator validation tests in `jkuracing/firmware`.
-- Coordinated org-level GitHub rulesets (`team = vehicle-software`, 28 repositories) and `@jkuracing/vs-leads` `CODEOWNERS`, rolled out marketplace subscriptions across 21 repositories (16 merged), and reviewed 9 hardware/bench debugging skill scripts.
+- Coordinated org-level GitHub rulesets (`team = vehicle-software`, 28 repositories) and `@jkuracing/vs-leads` `CODEOWNERS`, rolled out marketplace subscriptions across 21 repositories, and reviewed 9 hardware/bench debugging skill scripts.
