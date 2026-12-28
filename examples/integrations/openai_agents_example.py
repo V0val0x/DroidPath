@@ -1,7 +1,7 @@
 """DroidPath integration for OpenAI Chat Completions and OpenAI Agents SDK.
 
 Provides:
-- ``load_openai_tools()``: loads all 16 DroidPath tool schemas from
+- ``load_openai_tools()``: loads all 17 DroidPath tool schemas from
   ``schemas/openai-tools.json`` (or dynamically from ``client.list_tools()``).
 - ``dispatch_tool_call(client, name, arguments_json)``: safe dispatcher for
   OpenAI tool calls that blocks model-injected ``confirmed=True`` unless the
