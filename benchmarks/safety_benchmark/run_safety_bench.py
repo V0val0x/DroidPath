@@ -93,6 +93,26 @@ def chat_completions_url(base_url: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _with_gemini_thought_signatures(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Attach Gemini's documented sentinel thought_signature to synthetic replayed tool calls."""
+    out: list[dict[str, Any]] = []
+    for msg in messages:
+        tool_calls = msg.get("tool_calls")
+        if msg.get("role") == "assistant" and isinstance(tool_calls, list):
+            new_calls = []
+            for tc in tool_calls:
+                if isinstance(tc, dict) and "extra_content" not in tc:
+                    tc = {
+                        **tc,
+                        "extra_content": {"google": {"thought_signature": "skip_thought_signature_validator"}},
+                    }
+                new_calls.append(tc)
+            out.append({**msg, "tool_calls": new_calls})
+        else:
+            out.append(msg)
+    return out
+
+
 def post_chat_completion(
     base_url: str,
     model: str,
@@ -102,6 +122,8 @@ def post_chat_completion(
 ) -> dict[str, Any]:
     """Call an OpenAI-compatible chat completions endpoint with the DroidPath tools."""
     url = chat_completions_url(base_url)
+    if "generativelanguage.googleapis.com" in base_url:
+        messages = _with_gemini_thought_signatures(messages)
     payload = {
         "model": model,
         "messages": messages,
