@@ -18,17 +18,22 @@ Run the **$0.00 pre-flight** first:
 
 ## 1) MobileWorld (Primary Public Leaderboard)
 
-On a Linux/WSL2 host with KVM, Docker, Python 3.12, and `Tongyi-MAI/MobileWorld` installed:
+Requires a **Linux/WSL2 host with KVM + Docker** (a `GEMINI_API_KEY` from AI Studio only calls Gemini models — it cannot provision Google Cloud VMs; for GCP use `gcloud auth login` with a billing/trial account and create an `n2-standard-8` VM with `--enable-nested-virtualization`).
+
+Bootstrap a fresh Ubuntu 24.04 KVM VM in one command:
 
 ```bash
-export ANTHROPIC_API_KEY="sk-ant-..."
+curl -fsSL https://raw.githubusercontent.com/V0val0x/DroidPath/main/benchmarks/mobileworld/setup_ubuntu_kvm.sh | bash
+```
+
+Then run using **`GEMINI_API_KEY`** (defaults to `gemini-3.1-pro-preview` with multimodal vision fallback via `OpenAICompatClient`), or `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`:
+
+```bash
+export GEMINI_API_KEY="AIza..."
 export DROIDPATH_MW_VISION=1         # hybrid Shadow DOM + vision fallback for images/canvas
 export DROIDPATH_MW_AUTO_CONFIRM=0   # set 1 only if disclosed in submission notes
 
-# Step A: single-task smoke check first (catches adb/checker/API issues before full spend)
-./benchmarks/mobileworld/run_mobileworld.sh --help
-
-# Step B: full 201-task evaluation
+# Full 201-task evaluation (add --help or task filters for a smoke test first)
 ./benchmarks/mobileworld/run_mobileworld.sh
 ```
 

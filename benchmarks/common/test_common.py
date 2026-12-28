@@ -339,3 +339,67 @@ def test_screen_diff_flag_and_diff_only_responses():
 
 def test_batch_actions_documented_in_prompt():
     assert "android_batch_actions" in tl.SYSTEM_PROMPT
+
+
+def test_openai_compat_client_converts_tools_vision_and_thought_signatures(monkeypatch):
+    import json
+    import io
+    import urllib.request
+
+    captured = {}
+
+    class FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=0):
+        captured["url"] = req.full_url
+        captured["auth"] = req.get_header("Authorization")
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        return FakeResp(json.dumps({
+            "choices": [{
+                "finish_reason": "tool_calls",
+                "message": {
+                    "content": "checking",
+                    "tool_calls": [{
+                        "id": "tc1",
+                        "type": "function",
+                        "function": {"name": "android_tap_element", "arguments": '{"x":10,"y":20}'},
+                        "extra_content": {"google": {"thought_signature": "sig123"}},
+                    }],
+                },
+            }],
+            "usage": {"prompt_tokens": 50, "completion_tokens": 12, "prompt_tokens_details": {"cached_tokens": 10}},
+        }).encode("utf-8"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    client = tl.OpenAICompatClient(tl.GEMINI_OPENAI_BASE_URL, "test-key")
+    resp = client.messages.create(
+        model="gemini-3.1-pro-preview",
+        system="sys",
+        tools=[{"name": "android_tap_element", "description": "tap", "input_schema": {"type": "object", "properties": {}}}],
+        messages=[
+            {"role": "user", "content": [{"type": "text", "text": "go"}]},
+            {"role": "assistant", "content": [{"type": "tool_use", "id": "t0", "name": "android_get_ui_tree", "input": {}}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t0", "content": [
+                {"type": "text", "text": "screen"},
+                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "AA=="}},
+            ]}]},
+        ],
+    )
+    assert captured["url"] == f"{tl.GEMINI_OPENAI_BASE_URL}/chat/completions"
+    assert captured["auth"] == "Bearer test-key"
+    # Synthetic assistant tool_call receives Gemini sentinel thought_signature
+    assert captured["body"]["messages"][2]["tool_calls"][0]["extra_content"]["google"]["thought_signature"] == "skip_thought_signature_validator"
+    # Multimodal tool_result image is forwarded in adjacent user message
+    assert captured["body"]["messages"][4]["role"] == "user"
+    assert captured["body"]["messages"][4]["content"][1]["image_url"]["url"] == "data:image/jpeg;base64,AA=="
+    # Response maps back to Anthropic-shaped blocks preserving extra_content
+    assert resp.stop_reason == "tool_use"
+    assert resp.content[1].name == "android_tap_element"
+    assert resp.content[1].input == {"x": 10, "y": 20}
+    assert resp.content[1].extra_content == {"google": {"thought_signature": "sig123"}}
+    assert resp.usage.input_tokens == 50 and resp.usage.output_tokens == 12 and resp.usage.cache_read_input_tokens == 10

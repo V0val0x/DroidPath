@@ -132,3 +132,14 @@ def test_prepare_submission_builds_valid_agentic_entry(tmp_path):
     assert entry["max_steps"] == 50
     assert entry["gui_only"] == 85.47
     assert entry["traj_file"] == "trajs/droidpath-test.json.gz"
+
+
+def test_gemini_model_auto_selects_openai_compat_client(module, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    agent = module.DroidPathMobileWorldAgent(
+        "gemini-3.1-pro-preview",
+        guard=Guard(),
+    )
+    assert agent.loop._llm.__class__.__name__ == "OpenAICompatClient"
+    assert agent.loop._llm.base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
+    assert agent.loop._llm.api_key == "test-gemini-key"

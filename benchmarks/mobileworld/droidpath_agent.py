@@ -27,7 +27,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "common"))
 from device_guard import DeviceGuard, find_adb  # noqa: E402
-from tool_loop import READ_ONLY_TOOLS, TASK_COMPLETE_TOOL, ToolLoop, load_tools  # noqa: E402
+from tool_loop import (  # noqa: E402
+    GEMINI_OPENAI_BASE_URL,
+    OPENAI_DEFAULT_BASE_URL,
+    READ_ONLY_TOOLS,
+    TASK_COMPLETE_TOOL,
+    OpenAICompatClient,
+    ToolLoop,
+    load_tools,
+)
 
 MAX_READS_PER_STEP = 5
 ASK_USER_TOOL = {
@@ -42,12 +50,27 @@ class DroidPathMobileWorldAgent(BaseAgent):
     def __init__(self, model_name: str, llm_base_url: str = "", api_key: str = "", env: Any = None, llm: Any = None,
                  guard: Any = None, **kwargs: Any) -> None:
         super().__init__()
-        if llm is None:
-            import anthropic
-
-            # llm_base_url is meant for OpenAI-style servers and is not used: this agent speaks the Anthropic API.
-            llm = anthropic.Anthropic()
         setting = os.environ.get
+        if llm is None:
+            provider = (setting("DROIDPATH_MW_PROVIDER") or "").strip().lower()
+            is_gemini = provider == "gemini" or model_name.lower().startswith("gemini")
+            is_openai = provider == "openai" or (llm_base_url or "").startswith(("http://", "https://"))
+            if is_gemini:
+                base = (llm_base_url if (llm_base_url or "").startswith(("http://", "https://")) else "") or GEMINI_OPENAI_BASE_URL
+                key = api_key or setting("GEMINI_API_KEY") or setting("GOOGLE_API_KEY") or ""
+                if not key:
+                    raise ValueError("GEMINI_API_KEY is required for Gemini models in DroidPathMobileWorldAgent")
+                llm = OpenAICompatClient(base_url=base, api_key=key)
+            elif is_openai:
+                base = (llm_base_url if (llm_base_url or "").startswith(("http://", "https://")) else "") or OPENAI_DEFAULT_BASE_URL
+                key = api_key or setting("OPENAI_API_KEY") or setting("OPENROUTER_API_KEY") or ""
+                if not key:
+                    raise ValueError("OPENAI_API_KEY (or api_key) is required for OpenAI-compatible endpoints")
+                llm = OpenAICompatClient(base_url=base, api_key=key)
+            else:
+                import anthropic
+
+                llm = anthropic.Anthropic()
         vision = setting("DROIDPATH_MW_VISION", "1") == "1"
         self.loop = ToolLoop(
             llm, model_name,

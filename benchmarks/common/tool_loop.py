@@ -384,3 +384,179 @@ def _as_dict(block: Any) -> dict:
     if hasattr(block, "model_dump"):
         return block.model_dump(mode="json", exclude_none=True)
     return dict(vars(block))
+
+
+GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1"
+
+
+def _anthropic_tools_to_openai(tools: Iterable[dict]) -> list[dict]:
+    out = []
+    for t in tools:
+        out.append({
+            "type": "function",
+            "function": {
+                "name": t["name"],
+                "description": t.get("description", ""),
+                "parameters": t.get("input_schema", {"type": "object", "properties": {}}),
+            },
+        })
+    return out
+
+
+def _anthropic_messages_to_openai(
+    messages: list[dict],
+    system: str = "",
+    *,
+    is_gemini: bool = False,
+) -> list[dict]:
+    out: list[dict] = []
+    if system:
+        out.append({"role": "system", "content": system})
+    for msg in messages:
+        role = msg.get("role")
+        content = msg.get("content")
+        if role == "assistant":
+            text_parts: list[str] = []
+            tool_calls: list[dict] = []
+            if isinstance(content, str):
+                text_parts.append(content)
+            elif isinstance(content, list):
+                for b in content:
+                    bt = b.get("type")
+                    if bt == "text" and b.get("text"):
+                        text_parts.append(b["text"])
+                    elif bt == "tool_use":
+                        tc: dict[str, Any] = {
+                            "id": b["id"],
+                            "type": "function",
+                            "function": {
+                                "name": b["name"],
+                                "arguments": json.dumps(b.get("input", {}), ensure_ascii=False),
+                            },
+                        }
+                        if "extra_content" in b:
+                            tc["extra_content"] = b["extra_content"]
+                        elif is_gemini:
+                            tc["extra_content"] = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+                        tool_calls.append(tc)
+            amsg: dict[str, Any] = {"role": "assistant", "content": "\n".join(text_parts) if text_parts else None}
+            if tool_calls:
+                amsg["tool_calls"] = tool_calls
+            out.append(amsg)
+        elif role == "user":
+            if isinstance(content, str):
+                out.append({"role": "user", "content": content})
+                continue
+            pending_parts: list[dict] = []
+            tool_msgs: list[dict] = []
+            image_followups: list[dict] = []
+            for b in content or []:
+                bt = b.get("type")
+                if bt == "tool_result":
+                    rc = b.get("content")
+                    if isinstance(rc, str):
+                        tool_msgs.append({"role": "tool", "tool_call_id": b["tool_use_id"], "content": rc})
+                    elif isinstance(rc, list):
+                        txt = "\n".join(p.get("text", "") for p in rc if p.get("type") == "text")
+                        tool_msgs.append({"role": "tool", "tool_call_id": b["tool_use_id"], "content": txt or "(image)"})
+                        for p in rc:
+                            if p.get("type") == "image":
+                                src = p.get("source", {})
+                                url = f"data:{src.get('media_type', 'image/png')};base64,{src.get('data', '')}"
+                                image_followups.append({"type": "image_url", "image_url": {"url": url}})
+                    else:
+                        tool_msgs.append({"role": "tool", "tool_call_id": b["tool_use_id"], "content": str(rc or "")})
+                elif bt == "text":
+                    pending_parts.append({"type": "text", "text": b.get("text", "")})
+                elif bt == "image":
+                    src = b.get("source", {})
+                    url = f"data:{src.get('media_type', 'image/png')};base64,{src.get('data', '')}"
+                    pending_parts.append({"type": "image_url", "image_url": {"url": url}})
+            out.extend(tool_msgs)
+            if image_followups:
+                out.append({"role": "user", "content": [{"type": "text", "text": "Screenshot from the previous tool call:"}] + image_followups})
+            if pending_parts:
+                out.append({"role": "user", "content": pending_parts})
+    return out
+
+
+class OpenAICompatClient:
+    """Minimal stdlib-only OpenAI-compatible client (supports Gemini AI Studio & vision)."""
+
+    def __init__(self, base_url: str, api_key: str, timeout: float = 120.0) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        self.timeout = timeout
+        self.messages = self
+
+    def create(
+        self,
+        *,
+        model: str,
+        tools: list[dict],
+        messages: list[dict],
+        system: str = "",
+        max_tokens: int = MAX_TOKENS,
+        **kwargs: Any,
+    ) -> Any:
+        import urllib.error
+        import urllib.request
+        from types import SimpleNamespace as NS
+
+        is_gemini = "generativelanguage.googleapis.com" in self.base_url
+        url = self.base_url if self.base_url.endswith("/chat/completions") else self.base_url + "/chat/completions"
+        payload: dict[str, Any] = {
+            "model": model,
+            "messages": _anthropic_messages_to_openai(messages, system=system, is_gemini=is_gemini),
+            "tools": _anthropic_tools_to_openai(tools),
+            "tool_choice": "auto",
+            "max_tokens": max_tokens,
+            "stream": False,
+        }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")
+            raise RuntimeError(f"HTTP {exc.code} from {url}: {detail[:500]}") from exc
+
+        choice = (data.get("choices") or [{}])[0]
+        msg = choice.get("message") or {}
+        finish = choice.get("finish_reason")
+        stop_reason = "max_tokens" if finish == "length" else "tool_use" if msg.get("tool_calls") else "end_turn"
+
+        blocks: list[Any] = []
+        if msg.get("content"):
+            blocks.append(NS(type="text", text=str(msg["content"])))
+        for idx, tc in enumerate(msg.get("tool_calls") or []):
+            fn = tc.get("function") or {}
+            raw_args = fn.get("arguments") or "{}"
+            try:
+                parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
+            except Exception:
+                parsed_args = {}
+            kw: dict[str, Any] = {
+                "type": "tool_use",
+                "id": tc.get("id") or f"call_{idx}",
+                "name": fn.get("name", ""),
+                "input": parsed_args,
+            }
+            if tc.get("extra_content") is not None:
+                kw["extra_content"] = tc["extra_content"]
+            blocks.append(NS(**kw))
+
+        raw_usage = data.get("usage") or {}
+        usage = NS(
+            input_tokens=int(raw_usage.get("prompt_tokens") or 0),
+            output_tokens=int(raw_usage.get("completion_tokens") or 0),
+            cache_read_input_tokens=int((raw_usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0),
+            cache_creation_input_tokens=0,
+        )
+        return NS(content=blocks, stop_reason=stop_reason, usage=usage)
