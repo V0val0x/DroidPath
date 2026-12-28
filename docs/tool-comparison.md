@@ -149,3 +149,32 @@ and its accessibility service switched on.
 - Recall is measured against `uiautomator dump`, so anything that dump misses is not scored.
 - We wrote DroidPath and this test. The scripts, the exact commands and every recorded output are in
   [`benchmarks/compare_tools`](../benchmarks/compare_tools/README.md); corrections are welcome.
+
+## v2.8.0 updates (measured 2026-12-28)
+
+Source log: [`benchmarks/compare_tools/results/2026-12-28-v280-metrics.json`](../benchmarks/compare_tools/results/2026-12-28-v280-metrics.json) (release `target/release/droidpath-mcp`, `tiktoken` `o200k_base` / `cl100k_base`).
+
+### Tool definition size (compact JSON)
+
+| Tool / toolset | Tools | Tokens (`o200k`) | Tokens (`cl100k`) | Bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Android-MCP (2026-12-23 baseline) | 14 | 1,293 | — | — |
+| **DroidPath `v2.8.0 --toolset minimal` (Anthropic)** | 7 | **1,407** | **1,355** | 6,468 |
+| **DroidPath `v2.8.0 --toolset minimal` (OpenAI)** | 7 | **1,442** | **1,397** | 6,671 |
+| DroidPath `v2.6.0` (2026-12-23 baseline) | 15 | 5,850 | — | — |
+| mobile-mcp (2026-12-23 baseline) | 36 | 6,904 | — | — |
+| DroidPath `v2.8.0 --toolset full` (Anthropic) | 17 | 7,752 | 7,559 | 36,381 |
+| DroidPath `v2.8.0 --toolset full` (OpenAI) | 17 | 7,837 | 7,661 | 36,874 |
+| agent-device (2026-12-23 baseline) | 65 | 27,190 | — | — |
+
+Switching to `--toolset minimal` cuts DroidPath's schema payload by **5.4×** vs full 17 tools (`7,837 → 1,442` OpenAI `o200k`), making it **4.8× smaller** than `mobile-mcp` and **18.9× smaller** than `agent-device`.
+
+### `screen_diff` delta mode (calculated on the 14 recorded 2026-12-23 screens)
+
+Using the `+`/`-` line-delta format on the 14 recorded `droidpath-screen` texts (calculated offline, not a live device run):
+
+- Full screen text average: **`259.9` `o200k` tokens** (`259.4` `cl100k`).
+- Unchanged screen (`screen_diff: (unchanged)`): **`7` `o200k` tokens**.
+- Single-line toggle/state change average across all 14 screens: **`42.9` `o200k` tokens** (`41.6` `cl100k`) — e.g. `calendar_month` drops from `650` to `36` tokens.
+
+`android_batch_actions` is also included in the `full` toolset to combine sequential taps/inputs into a single MCP round-trip; live end-to-end task savings will be recorded during the next paid benchmark run (see [`benchmarks/READY_TO_RUN.md`](../benchmarks/READY_TO_RUN.md)).

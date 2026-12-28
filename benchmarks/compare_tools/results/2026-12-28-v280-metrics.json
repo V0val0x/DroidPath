@@ -1,0 +1,190 @@
+{
+  "measured_at": "2026-12-28",
+  "droidpath_version": "2.8.0",
+  "binary": "target/release/droidpath-mcp",
+  "tokenizer": "tiktoken (o200k_base, cl100k_base)",
+  "schemas_compact_json": {
+    "minimal_openai": {
+      "tool_count": 7,
+      "tools": [
+        "android_navigate_to_node",
+        "android_explore_and_click",
+        "android_get_ui_tree",
+        "android_tap_element",
+        "android_type_text",
+        "android_swipe",
+        "android_keyevent"
+      ],
+      "o200k": 1442,
+      "cl100k": 1397,
+      "bytes": 6671
+    },
+    "minimal_anthropic": {
+      "tool_count": 7,
+      "tools": [
+        "android_navigate_to_node",
+        "android_explore_and_click",
+        "android_get_ui_tree",
+        "android_tap_element",
+        "android_type_text",
+        "android_swipe",
+        "android_keyevent"
+      ],
+      "o200k": 1407,
+      "cl100k": 1355,
+      "bytes": 6468
+    },
+    "full_openai": {
+      "tool_count": 17,
+      "tools": [
+        "android_navigate_to_node",
+        "android_explore_and_click",
+        "android_get_ui_tree",
+        "android_graph_stats",
+        "android_list_devices",
+        "android_tap_element",
+        "android_swipe",
+        "android_type_text",
+        "android_keyevent",
+        "android_launch_app",
+        "android_wait_for",
+        "android_set_slider",
+        "android_long_press",
+        "android_open_url",
+        "android_get_screen_info",
+        "android_get_setting",
+        "android_batch_actions"
+      ],
+      "o200k": 7837,
+      "cl100k": 7661,
+      "bytes": 36874
+    },
+    "full_anthropic": {
+      "tool_count": 17,
+      "tools": [
+        "android_navigate_to_node",
+        "android_explore_and_click",
+        "android_get_ui_tree",
+        "android_graph_stats",
+        "android_list_devices",
+        "android_tap_element",
+        "android_swipe",
+        "android_type_text",
+        "android_keyevent",
+        "android_launch_app",
+        "android_wait_for",
+        "android_set_slider",
+        "android_long_press",
+        "android_open_url",
+        "android_get_screen_info",
+        "android_get_setting",
+        "android_batch_actions"
+      ],
+      "o200k": 7752,
+      "cl100k": 7559,
+      "bytes": 36381
+    }
+  },
+  "baseline_2026_12_23_competitors_o200k": {
+    "android_mcp_14_tools": 1293,
+    "droidpath_v260_15_tools": 5850,
+    "mobile_mcp_36_tools": 6904,
+    "agent_device_65_tools": 27190
+  },
+  "screen_diff_simulation_on_2026_12_23_screens": {
+    "screen_count": 14,
+    "avg_full_screen_o200k": 259.9,
+    "avg_full_screen_cl100k": 259.4,
+    "unchanged_diff_o200k": 7,
+    "unchanged_diff_cl100k": 7,
+    "one_line_toggle_avg_diff_o200k": 42.9,
+    "one_line_toggle_avg_diff_cl100k": 41.6,
+    "note": "Exact compact JSON schema counts are measured directly from target/release/droidpath-mcp. screen_diff values are calculated using the exact + / - line-delta format on the 14 recorded 2026-12-23 screens (not a live device run).",
+    "per_screen_one_line_toggle": [
+      {
+        "screen": "app_info",
+        "full_o200k": 233,
+        "diff_o200k": 46,
+        "diff_cl100k": 44
+      },
+      {
+        "screen": "calendar_month",
+        "full_o200k": 650,
+        "diff_o200k": 36,
+        "diff_cl100k": 36
+      },
+      {
+        "screen": "chrome_page",
+        "full_o200k": 366,
+        "diff_o200k": 48,
+        "diff_cl100k": 46
+      },
+      {
+        "screen": "clock",
+        "full_o200k": 154,
+        "diff_o200k": 46,
+        "diff_cl100k": 46
+      },
+      {
+        "screen": "contact_new",
+        "full_o200k": 307,
+        "diff_o200k": 42,
+        "diff_cl100k": 40
+      },
+      {
+        "screen": "contacts_list",
+        "full_o200k": 206,
+        "diff_o200k": 40,
+        "diff_cl100k": 40
+      },
+      {
+        "screen": "dialer",
+        "full_o200k": 307,
+        "diff_o200k": 36,
+        "diff_cl100k": 36
+      },
+      {
+        "screen": "files",
+        "full_o200k": 183,
+        "diff_o200k": 36,
+        "diff_cl100k": 34
+      },
+      {
+        "screen": "internet_panel",
+        "full_o200k": 129,
+        "diff_o200k": 56,
+        "diff_cl100k": 54
+      },
+      {
+        "screen": "settings_all_apps",
+        "full_o200k": 266,
+        "diff_o200k": 46,
+        "diff_cl100k": 44
+      },
+      {
+        "screen": "settings_display",
+        "full_o200k": 237,
+        "diff_o200k": 28,
+        "diff_cl100k": 26
+      },
+      {
+        "screen": "settings_home",
+        "full_o200k": 242,
+        "diff_o200k": 58,
+        "diff_cl100k": 56
+      },
+      {
+        "screen": "settings_wifi",
+        "full_o200k": 273,
+        "diff_o200k": 44,
+        "diff_cl100k": 42
+      },
+      {
+        "screen": "uninstall_dialog",
+        "full_o200k": 85,
+        "diff_o200k": 38,
+        "diff_cl100k": 38
+      }
+    ]
+  }
+}

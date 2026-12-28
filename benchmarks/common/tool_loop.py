@@ -21,8 +21,8 @@ MAX_TOKENS = 16000
 # Not useful on a pinned emulator. device_serial is removed from every schema for the same reason.
 HIDDEN_TOOLS = frozenset({"android_list_devices", "android_graph_stats"})
 VISION_ARGS = ("include_vision", "vision_max_width", "vision_quality", "auto_vision_fallback")
-# Set by the loop itself, so every action answers with the settled screen and costs one model turn, not two.
-LOOP_ARGS = ("include_screen", "format")
+# Set by the loop itself, so every action answers with the settled screen (or diff) and costs one model turn, not two.
+LOOP_ARGS = ("include_screen", "format", "screen_diff")
 READ_ONLY_TOOLS = frozenset({"android_get_ui_tree", "android_get_screen_info", "android_get_setting", "android_wait_for", "android_screenshot"})
 WARN_STEPS = 3  # the last steps are announced; AndroidWorld ends an episode silently at its step limit
 
@@ -45,6 +45,7 @@ Acting
 - android_type_text types into the focused field: tap the field first. The text replaces what the
   field holds; append=true keeps it and adds to its end; an empty text clears the field. The result says which happened.
 - Use android_set_slider for sliders, android_long_press for context menus, android_wait_for for slow screens.
+- Use android_batch_actions to combine sequential form fills or keypad taps into one round-trip when targets are known.
 - You may send several calls in one turn when none depends on the result of another, for example the digits
   of a timer.
 - tree_hash_changed false means the action had no visible effect: do not repeat it, look for another way.
@@ -164,13 +165,18 @@ SCREEN_LINE = re.compile(r"^(-?\d+),(-?\d+) ([^\[]+)", re.M)
 
 
 def screen_of(text: str) -> str:
-    """The compact screen inside a tool result: a JSON field, or the text after `screen:`; empty when there is none."""
+    """The compact screen inside a tool result: a JSON field, or the text after `screen:`; empty when there is none.
+    Diff-only responses (`diff:` / `unchanged`) return empty so callers keep the last full screen for `moved_target`."""
     try:
         data = json.loads(text)
     except ValueError:
         head, mark, screen = text.partition("\nscreen:\n")
         return screen if mark else text if text.startswith("app: ") else ""
-    return str(data.get("screen") or data.get("nodes") or "") if isinstance(data, dict) else ""
+    if not isinstance(data, dict):
+        return ""
+    if data.get("screen_diff") is True and "screen" not in data and "nodes" not in data:
+        return ""
+    return str(data.get("screen") or data.get("nodes") or "")
 
 
 def moved_target(seen: str, now: str, x: Any, y: Any) -> Optional[str]:
@@ -211,9 +217,9 @@ class ToolLoop:
 
     def __init__(self, llm: Any, model: str, tools: list[dict], *, auto_confirm: bool = False, vision: bool = False,
                  effort: Optional[str] = None, max_tokens: int = MAX_TOKENS, one_call_per_turn: bool = False,
-                 system_extra: str = "") -> None:
+                 system_extra: str = "", screen_diff: bool = True) -> None:
         self._llm, self.model, self._tools = llm, model, tools
-        self._auto_confirm, self._vision = auto_confirm, vision
+        self._auto_confirm, self._vision, self._screen_diff = auto_confirm, vision, screen_diff
         self._gated = confirmable(tools)
         self._own = frozenset(t["name"] for t in tools if not t["name"].startswith("android_"))
         self._request = {"max_tokens": max_tokens, "cache_control": {"type": "ephemeral"},
@@ -344,6 +350,8 @@ class ToolLoop:
                 args.pop("confirmed", None)  # the gate is enforced here, not left to the prompt
         if call.name in SCREEN_TOOLS:
             args["include_screen"] = True
+            if self._screen_diff and self._now:
+                args["screen_diff"] = True
         elif call.name == "android_get_ui_tree":
             args["format"] = "compact"
         try:

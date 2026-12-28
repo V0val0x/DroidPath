@@ -317,3 +317,25 @@ def test_completion_next_to_a_held_back_tap_is_sent_back():
     agent.start("Do it", DIALOG)
     turn = agent.turn(lambda name, args: Result("Typed 3 characters.\nscreen:\n" + ABOVE_KEYBOARD))
     assert turn.calls[1].status == "target_moved" and turn.control("task_complete") is None
+
+
+def test_screen_diff_flag_and_diff_only_responses():
+    seen = []
+    agent = loop(LLM([use(1, "android_tap_element", x=1, y=2)], [use(2, "android_tap_element", x=1, y=2)]))
+    agent.start("Do it", DIALOG)
+    agent.turn(lambda name, args: seen.append(dict(args)) or Result('{"status":"ok","screen_diff":true,"diff":"(unchanged)"}'))
+    assert seen[0]["include_screen"] is True and seen[0]["screen_diff"] is True
+    # Diff-only response must NOT clobber self._now
+    assert agent._now == DIALOG
+    assert tl.screen_of('{"status":"ok","screen_diff":true,"diff":"+ 1,2 Text"}') == ""
+    assert tl.screen_of("Typed 1 char.\nscreen_diff:\n(unchanged)") == ""
+
+    seen_no_diff = []
+    agent_no_diff = loop(LLM([use(1, "android_tap_element", x=1, y=2)]), screen_diff=False)
+    agent_no_diff.start("Do it", DIALOG)
+    agent_no_diff.turn(lambda name, args: seen_no_diff.append(dict(args)) or Result("ok"))
+    assert seen_no_diff[0]["include_screen"] is True and "screen_diff" not in seen_no_diff[0]
+
+
+def test_batch_actions_documented_in_prompt():
+    assert "android_batch_actions" in tl.SYSTEM_PROMPT
