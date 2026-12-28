@@ -114,3 +114,21 @@ def test_user_reply_becomes_the_result_of_ask_user(module):
     assert agent.predict(OBS)[1].text == "Which one?"
     agent.predict({**OBS, "ask_user_response": "The blue one"})
     assert agent.loop.messages[2]["content"][0]["content"] == "The blue one"
+
+
+def test_prepare_submission_builds_valid_agentic_entry(tmp_path):
+    sys.path.insert(0, HERE)
+    import prepare_submission  # noqa: E402
+
+    entry = prepare_submission.build_entry(
+        model="DroidPath + claude-sonnet-5-5",
+        organization="DroidPath",
+        gui_only=85.47,
+        user_int=72.73,
+        mcp=65.0,
+        slug="droidpath-test",
+    )
+    assert entry["category"] == "Agentic"
+    assert entry["max_steps"] == 50
+    assert entry["gui_only"] == 85.47
+    assert entry["traj_file"] == "trajs/droidpath-test.json.gz"

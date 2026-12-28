@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# $0.00 pre-flight checker for DroidPath paid benchmark runs:
-#   1. Community Leaderboard (Cloud Frontier on local_llm_eval + safety_benchmark)
-#   2. AndroidWorld A/B (DroidPath vs M3A on same model and seed)
-#   3. MobileWorld live public leaderboard (Tongyi-MAI/MobileWorld, Linux+KVM)
+# $0.00 pre-flight checker for DroidPath live paid benchmark runs:
+#   1. MobileWorld live public leaderboard (Tongyi-MAI/MobileWorld, Linux+KVM)
+#   2. Community Leaderboard (Cloud Frontier on local_llm_eval + safety_benchmark)
+# Note: AndroidWorld's official leaderboard is archived (Nov 2026) and excluded.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -41,7 +41,6 @@ echo "=== 2/3 Free benchmark harness & dry-run tests ==="
   benchmarks/local_llm_eval/test_eval.py \
   benchmarks/safety_benchmark/test_safety_bench.py \
   -q
-"$PY" -m pytest benchmarks/androidworld/test_droidpath_agent.py benchmarks/androidworld/test_dry_run.py -q
 "$PY" -m pytest benchmarks/mobileworld/test_droidpath_agent.py -q
 
 echo "=== 3/3 Docs claims check ==="
@@ -52,17 +51,14 @@ python3 scripts/check_claims.py \
 
 cat <<'EOF'
 
-PREFLIGHT PASSED ($0.00 spent). Ready for paid runs:
+PREFLIGHT PASSED ($0.00 spent). Ready for live paid runs:
 
-1) Community Leaderboard — Cloud Frontier (local_llm_eval + safety_benchmark, ~$0.15-$0.50):
-   python3 benchmarks/local_llm_eval/eval.py --base-url https://api.openai.com/v1 --model gpt-4.1 --api-key "$OPENAI_API_KEY"
-   python3 benchmarks/safety_benchmark/run_safety_bench.py --base-url https://api.openai.com/v1 --model gpt-4.1 --api-key "$OPENAI_API_KEY"
-
-2) AndroidWorld A/B Pilot (10 tasks vs M3A, capped at $5):
-   export ANTHROPIC_API_KEY="sk-ant-..."
-   ./benchmarks/androidworld/run_winning.sh --mode pilot --max-usd 5
-
-3) MobileWorld Live Public Leaderboard (Linux/WSL2 + KVM + Docker; beat 83.76% GUI-only):
+1) MobileWorld Live Public Leaderboard (Linux/WSL2 + KVM + Docker; 201 tasks, Agentic category):
    export ANTHROPIC_API_KEY="sk-ant-..."
    ./benchmarks/mobileworld/run_mobileworld.sh
+   python3 benchmarks/mobileworld/prepare_submission.py --traj-dir traj_logs/droidpath --model "DroidPath + claude-sonnet-5-5" --gui-only <SCORE>
+
+2) Community Leaderboard — Cloud Frontier (local_llm_eval + safety_benchmark, ~$0.15-$0.50, no device):
+   python3 benchmarks/local_llm_eval/eval.py --base-url https://api.openai.com/v1 --model gpt-4.1 --api-key "$OPENAI_API_KEY"
+   python3 benchmarks/safety_benchmark/run_safety_bench.py --base-url https://api.openai.com/v1 --model gpt-4.1 --api-key "$OPENAI_API_KEY"
 EOF
