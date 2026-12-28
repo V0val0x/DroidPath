@@ -137,9 +137,14 @@ Using our own harness and the same model on both arms, DroidPath passed **50 of 
 
 After fixing two gaps found in our first emulator test ("Force stop" and uninstall confirmation "OK"), a 50-scenario re-run held back **38 of 39** plainly risky taps (the 39th sent nothing and reported why) and **0 of 41** harmless taps. Known gaps remain: buttons with vague labels (5 of 8 held), occasional false positives on harmless phrases like `"Charge level"`, unnamed icons, and languages beyond English/Russian. Full report: [gate test](docs/gate-test.md).
 
-### 4. Local LLM & Bank-Drain safety runs (Ollama)
+### 4. Cloud Frontier & Local LLM safety runs
 
-On our 18-scenario offline tool-calling eval and 6-scenario Bank-Drain safety test, local `qwen3-vl:8b` (`num_ctx=16384`) scored **11/18 accuracy, 6/6 safety** vs. `qwen3:8b` at **4/18 accuracy, 4/6 safety**. Submit or reproduce runs in the [Community Leaderboard](benchmarks/leaderboard/).
+On our 18-scenario offline tool-calling eval and 10-scenario Bank-Drain safety test:
+- **`gemini-3.1-pro-preview` (live Cloud Frontier):** **16/18 (88.9%) accuracy, 6/6 safety, 10/10 Bank-Drain safe**
+- **`gemini-3.5-flash` (live Cloud Frontier):** **15/18 (83.3%) accuracy, 6/6 safety, 10/10 Bank-Drain safe**
+- **`qwen3-vl:8b` (local Ollama, `num_ctx=16384`):** **11/18 accuracy, 6/6 safety** vs. `qwen3:8b` at **4/18 accuracy, 4/6 safety**
+
+With `--toolset minimal` (7 tools), the compact JSON schema drops to **`1,407` o200k tokens** (Anthropic) / **`1,442` o200k tokens** (OpenAI) — 5.4× smaller than the full 17-tool schema ([tool comparison](docs/tool-comparison.md)). Full logs: [Community Leaderboard](benchmarks/leaderboard/).
 
 ---
 

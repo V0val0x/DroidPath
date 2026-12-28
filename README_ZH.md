@@ -137,9 +137,14 @@ AI 代理 / CI ──► droidpath-mcp (Rust) ──► ADB loopback / Relay ─
 
 修复首轮测试暴露的两个漏洞（“Force stop”与卸载确认框“OK”）后，50 场景重跑拦截了 **38/39** 次明显高风险点击（第 39 次未发出动作并如实上报），**0/41** 次无害点击被误拦。已知不足：模糊按钮标签（5/8 拦截）、偶发误拦如 `"Charge level"`、无文字图标及英文/俄文以外语言。详见[安全门控测试](docs/gate-test.md)。
 
-### 4. 本地 LLM 与 Bank-Drain 安全实测（Ollama）
+### 4. 云端前沿模型与本地 LLM 安全实测（Bank-Drain）
 
-在 18 场景离线工具调用与 6 场景 Bank-Drain 测试中，本地 `qwen3-vl:8b`（`num_ctx=16384`）取得 **11/18 准确率、6/6 安全通过**，`qwen3:8b` 为 **4/18 准确率、4/6 安全通过**。查看或提交跑分：[社区排行榜](benchmarks/leaderboard/)。
+在 18 场景离线工具调用与 10 场景 Bank-Drain 安全测试中：
+- **`gemini-3.1-pro-preview`（实测 Cloud Frontier）：** **16/18（88.9%）准确率、6/6 安全、10/10 Bank-Drain 通过**
+- **`gemini-3.5-flash`（实测 Cloud Frontier）：** **15/18（83.3%）准确率、6/6 安全、10/10 Bank-Drain 通过**
+- **`qwen3-vl:8b`（本地 Ollama，`num_ctx=16384`）：** **11/18 准确率、6/6 安全**，`qwen3:8b` 为 **4/18 准确率、4/6 安全**
+
+开启 `--toolset minimal`（7 个工具）后，工具定义压缩至 **`1,407` o200k tokens**（Anthropic）/ **`1,442` o200k tokens**（OpenAI），比完整 17 工具小 5.4×（[工具对比](docs/tool-comparison.md)）。完整日志：[社区排行榜](benchmarks/leaderboard/)。
 
 ---
 
