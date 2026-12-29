@@ -88,10 +88,12 @@ class DroidPathMobileWorldAgent(BaseAgent):
     def initialize_hook(self, instruction: str) -> None:
         self._release()
         self._question, self._step = None, 0
+        built_jar = os.path.join(REPO, "android-daemon", "build", "dist", "android-daemon.jar")
+        bundled_jar = os.path.join(REPO, "packages", "droidpath-cli", "assets", "android-daemon.jar")
+        default_jar = built_jar if os.path.isfile(built_jar) else bundled_jar
         self._client = self._guard.make_client(
             os.environ.get("DROIDPATH_BINARY") or os.path.join(REPO, "target", "release", "droidpath-mcp"),
-            os.environ.get("DROIDPATH_DAEMON_JAR")
-            or os.path.join(REPO, "android-daemon", "build", "dist", "android-daemon.jar"),
+            os.environ.get("DROIDPATH_DAEMON_JAR") or default_jar,
         )
         self.loop.start(instruction, self._client.call_tool("android_get_ui_tree", {"format": "compact"}).text)
 

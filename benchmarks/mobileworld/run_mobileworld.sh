@@ -43,7 +43,14 @@ export DROIDPATH_MW_MAX_ROUND="$MAX_ROUND"
 export DROIDPATH_MW_VISION="${DROIDPATH_MW_VISION:-1}"
 export DROIDPATH_MW_AUTO_CONFIRM="${DROIDPATH_MW_AUTO_CONFIRM:-0}"
 export DROIDPATH_BINARY="${DROIDPATH_BINARY:-$REPO_ROOT/target/release/droidpath-mcp}"
-export DROIDPATH_DAEMON_JAR="${DROIDPATH_DAEMON_JAR:-$REPO_ROOT/android-daemon/build/dist/android-daemon.jar}"
+if [[ -z "${DROIDPATH_DAEMON_JAR:-}" ]]; then
+  if [[ -f "$REPO_ROOT/android-daemon/build/dist/android-daemon.jar" ]]; then
+    DROIDPATH_DAEMON_JAR="$REPO_ROOT/android-daemon/build/dist/android-daemon.jar"
+  else
+    DROIDPATH_DAEMON_JAR="$REPO_ROOT/packages/droidpath-cli/assets/android-daemon.jar"
+  fi
+fi
+export DROIDPATH_DAEMON_JAR
 
 echo "=== Running MobileWorld eval: model=$MODEL base=$LLM_BASE_URL max_round=$MAX_ROUND vision=$DROIDPATH_MW_VISION auto_confirm=$DROIDPATH_MW_AUTO_CONFIRM ==="
 exec mw eval \

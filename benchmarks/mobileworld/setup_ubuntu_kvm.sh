@@ -16,10 +16,16 @@ fi
 WORK_DIR="${WORK_DIR:-$HOME/droidpath-mw}"
 mkdir -p "$WORK_DIR"
 
-echo "=== 1/5 Installing system deps (Docker, Java 17, build tools) ==="
+echo "=== 1/5 Installing system deps (Java 17, build tools, Docker if missing) ==="
 sudo apt-get update -qq
-sudo apt-get install -y -qq git curl build-essential pkg-config libssl-dev openjdk-17-jdk docker.io unzip
-sudo usermod -aG docker "$USER" || true
+APT_PKGS=(git curl build-essential pkg-config libssl-dev openjdk-17-jdk unzip)
+if ! command -v docker >/dev/null; then
+  APT_PKGS+=(docker.io)
+fi
+sudo apt-get install -y -qq "${APT_PKGS[@]}"
+if getent group docker >/dev/null 2>&1; then
+  sudo usermod -aG docker "$USER" || true
+fi
 
 echo "=== 2/5 Installing Rust & uv ==="
 if ! command -v cargo >/dev/null; then
@@ -38,7 +44,9 @@ if [[ ! -d "$WORK_DIR/DroidPath" ]]; then
 fi
 cd "$WORK_DIR/DroidPath"
 cargo build --release -p droidpath-mcp
-if [[ -f android-daemon/gradlew && -n "${ANDROID_HOME:-}" ]]; then
+if [[ -f packages/droidpath-cli/assets/android-daemon.jar ]]; then
+  echo "Using bundled daemon JAR: packages/droidpath-cli/assets/android-daemon.jar (no Android SDK needed)"
+elif [[ -f android-daemon/gradlew && -n "${ANDROID_HOME:-}" ]]; then
   (cd android-daemon && ./gradlew build --no-daemon)
 else
   echo "NOTE: Set ANDROID_HOME or copy android-daemon.jar to $WORK_DIR/DroidPath/android-daemon/build/dist/android-daemon.jar"
