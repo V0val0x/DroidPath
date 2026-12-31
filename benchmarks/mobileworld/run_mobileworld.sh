@@ -13,7 +13,8 @@ LOG_ROOT="${LOG_ROOT:-traj_logs/droidpath}"
 
 if [[ -z "${MODEL:-}" ]]; then
   if [[ -n "${GEMINI_API_KEY:-}" ]]; then
-    MODEL="gemini-3.1-pro-preview"
+    # Default to Flash (~7x cheaper than gemini-3.1-pro-preview); override MODEL=gemini-3.1-pro-preview if needed.
+    MODEL="gemini-2.5-flash"
   elif [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
     MODEL="claude-sonnet-5-5"
   else
@@ -42,6 +43,8 @@ fi
 export DROIDPATH_MW_MAX_ROUND="$MAX_ROUND"
 export DROIDPATH_MW_VISION="${DROIDPATH_MW_VISION:-1}"
 export DROIDPATH_MW_AUTO_CONFIRM="${DROIDPATH_MW_AUTO_CONFIRM:-0}"
+export DROIDPATH_MW_MAX_PROMPT_TOKENS="${DROIDPATH_MW_MAX_PROMPT_TOKENS:-1500000}"
+export DROIDPATH_MW_COMPACT_HISTORY="${DROIDPATH_MW_COMPACT_HISTORY:-1}"
 export DROIDPATH_BINARY="${DROIDPATH_BINARY:-$REPO_ROOT/target/release/droidpath-mcp}"
 if [[ -z "${DROIDPATH_DAEMON_JAR:-}" ]]; then
   if [[ -f "$REPO_ROOT/android-daemon/build/dist/android-daemon.jar" ]]; then

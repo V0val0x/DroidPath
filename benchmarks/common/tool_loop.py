@@ -13,9 +13,10 @@ import dataclasses
 import json
 import os
 import re
+import time
 from typing import Any, Callable, Iterable, Optional
 
-MAX_TOOL_TEXT = 24000
+MAX_TOOL_TEXT = 12000
 MAX_TOKENS = 16000
 
 # Not useful on a pinned emulator. device_serial is removed from every schema for the same reason.
@@ -96,6 +97,9 @@ TASK_COMPLETE_TOOL = {
 PRICES = {
     "claude-opus-5-5": (4.00, 20.00, 0.20),
     "claude-sonnet-5-5": (2.00, 10.00, 0.10),
+    "gemini-3.1-pro-preview": (2.00, 12.00, 0.20),
+    "gemini-2.5-flash": (0.30, 2.50, 0.03),
+    "gemini-3.5-flash": (0.30, 2.50, 0.03),
 }
 
 
@@ -217,9 +221,13 @@ class ToolLoop:
 
     def __init__(self, llm: Any, model: str, tools: list[dict], *, auto_confirm: bool = False, vision: bool = False,
                  effort: Optional[str] = None, max_tokens: int = MAX_TOKENS, one_call_per_turn: bool = False,
-                 system_extra: str = "", screen_diff: bool = True) -> None:
+                 system_extra: str = "", screen_diff: bool = True,
+                 compact_history: bool = True, keep_recent_screens: int = 3, compact_every: int = 4) -> None:
         self._llm, self.model, self._tools = llm, model, tools
         self._auto_confirm, self._vision, self._screen_diff = auto_confirm, vision, screen_diff
+        self._compact_history = compact_history
+        self._keep_recent_screens = max(1, keep_recent_screens)
+        self._compact_every = max(1, compact_every)
         self._gated = confirmable(tools)
         self._own = frozenset(t["name"] for t in tools if not t["name"].startswith("android_"))
         self._request = {"max_tokens": max_tokens, "cache_control": {"type": "ephemeral"},
@@ -273,7 +281,39 @@ class ToolLoop:
             note += f" Only {left} step{'s' if left > 1 else ''} left after this one: finish now, or fix the state and finish."
         return [{"type": "text", "text": note}]
 
+    def _compact_old_screens(self) -> None:
+        """Compact bulky older tool_result screens (and drop old base64 screenshots) without touching assistant blocks."""
+        if not self._compact_history:
+            return
+        if self.steps_taken <= self._keep_recent_screens:
+            return
+        if self.steps_taken % self._compact_every != 0:
+            return
+        cutoff = max(0, len(self.messages) - self._keep_recent_screens * 2)
+        for msg in self.messages[:cutoff]:
+            if msg.get("role") != "user":
+                continue
+            content = msg.get("content")
+            if not isinstance(content, list):
+                continue
+            for block in content:
+                if block.get("type") != "tool_result":
+                    continue
+                rc = block.get("content")
+                if isinstance(rc, str) and len(rc) > 600:
+                    first_line = rc.splitlines()[0][:240]
+                    block["content"] = f"{first_line} ...[older screen compacted ({len(rc)} chars)]"
+                elif isinstance(rc, list):
+                    text_parts = [p.get("text", "") for p in rc if p.get("type") == "text"]
+                    has_image = any(p.get("type") == "image" for p in rc)
+                    joined = "\n".join(text_parts)
+                    if has_image or len(joined) > 600:
+                        first_line = (joined.splitlines()[0] if joined else "(older screenshot)")[:240]
+                        suffix = f" ...[older screen compacted ({len(joined)} chars" + (", image dropped" if has_image else "") + ")]"
+                        block["content"] = first_line + suffix
+
     def turn(self, call_tool: Callable[[str, dict], Any]) -> Turn:
+        self._compact_old_screens()
         request = self.messages + [{"role": "user", "content": self._next_user + self._budget_note()}]
         response = self._llm.messages.create(model=self.model, tools=self._tools, messages=request, **self._request)
         # Committed only after the request succeeded, so a retried step does not repeat the user turn.
@@ -482,12 +522,24 @@ def _anthropic_messages_to_openai(
 
 
 class OpenAICompatClient:
-    """Minimal stdlib-only OpenAI-compatible client (supports Gemini AI Studio & vision)."""
+    """Minimal stdlib-only OpenAI-compatible client (supports Gemini AI Studio, vision & 429/5xx retries)."""
 
-    def __init__(self, base_url: str, api_key: str, timeout: float = 120.0) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        timeout: float = 120.0,
+        *,
+        max_retries: int = 5,
+        retry_base_s: float = 2.0,
+        sleep_fn: Callable[[float], None] = time.sleep,
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.timeout = timeout
+        self.max_retries = max(0, max_retries)
+        self.retry_base_s = retry_base_s
+        self._sleep = sleep_fn
         self.messages = self
 
     def create(
@@ -514,18 +566,36 @@ class OpenAICompatClient:
             "max_tokens": max_tokens,
             "stream": False,
         }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", "replace")
-            raise RuntimeError(f"HTTP {exc.code} from {url}: {detail[:500]}") from exc
+        body_bytes = json.dumps(payload).encode("utf-8")
+        data: Any = None
+        for attempt in range(self.max_retries + 1):
+            req = urllib.request.Request(
+                url,
+                data=body_bytes,
+                headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", "replace")
+                retryable = exc.code in (429, 500, 502, 503, 504)
+                if retryable and attempt < self.max_retries:
+                    retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                    try:
+                        delay = float(retry_after) if retry_after is not None else self.retry_base_s * (2 ** attempt)
+                    except ValueError:
+                        delay = self.retry_base_s * (2 ** attempt)
+                    self._sleep(min(60.0, max(0.0, delay)))
+                    continue
+                raise RuntimeError(f"HTTP {exc.code} from {url}: {detail[:500]}") from exc
+            except (urllib.error.URLError, TimeoutError) as exc:
+                if attempt < self.max_retries:
+                    self._sleep(min(60.0, self.retry_base_s * (2 ** attempt)))
+                    continue
+                raise RuntimeError(f"Request error calling {url}: {exc}") from exc
 
         choice = (data.get("choices") or [{}])[0]
         msg = choice.get("message") or {}

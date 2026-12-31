@@ -143,3 +143,17 @@ def test_gemini_model_auto_selects_openai_compat_client(module, monkeypatch):
     assert agent.loop._llm.__class__.__name__ == "OpenAICompatClient"
     assert agent.loop._llm.base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
     assert agent.loop._llm.api_key == "test-gemini-key"
+
+
+def test_agent_passes_max_steps_and_enforces_token_cap(module, monkeypatch):
+    assert "contradiction" in module.SYSTEM_EXTRA.lower()
+    assert "ask_user" in module.SYSTEM_EXTRA
+    monkeypatch.setenv("DROIDPATH_MW_MAX_ROUND", "12")
+    monkeypatch.setenv("DROIDPATH_MW_MAX_PROMPT_TOKENS", "5")
+    agent = start(module, ("android_get_ui_tree", {}), ("android_get_ui_tree", {}))
+    assert agent.loop.max_steps == 12
+    # First read returns 1+3=4 tokens (<5), second read trips the cap on next iteration
+    agent._total_prompt_tokens = 10
+    _, action = agent.predict(OBS)
+    assert action.action_type == "unknown"
+    assert agent._guard.log[-1] == "stop_daemon"

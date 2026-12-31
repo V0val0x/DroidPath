@@ -403,3 +403,74 @@ def test_openai_compat_client_converts_tools_vision_and_thought_signatures(monke
     assert resp.content[1].input == {"x": 10, "y": 20}
     assert resp.content[1].extra_content == {"google": {"thought_signature": "sig123"}}
     assert resp.usage.input_tokens == 50 and resp.usage.output_tokens == 12 and resp.usage.cache_read_input_tokens == 10
+
+
+def test_history_compaction_shrinks_old_screens_and_keeps_recent():
+    big_screen = "app: com.example\n" + ("10,20 TextView 'row'\n" * 80)
+    assert len(big_screen) > 600
+
+    class FakeLLM:
+        def __init__(self):
+            self.messages = self
+            self.calls = 0
+
+        def create(self, **kw):
+            self.calls += 1
+            return NS(
+                content=[NS(type="tool_use", id=f"u{self.calls}", name="android_get_ui_tree", input={})],
+                stop_reason="tool_use",
+                usage=NS(input_tokens=10, output_tokens=2),
+            )
+
+    loop = tl.ToolLoop(
+        FakeLLM(),
+        "gemini-2.5-flash",
+        tl.load_tools(os.path.join(os.path.dirname(__file__), "..", "..", "schemas", "anthropic-tools.json")),
+        compact_history=True,
+        keep_recent_screens=2,
+        compact_every=2,
+    )
+    loop.start("read", "initial")
+
+    def call_tool(_name, _args):
+        return NS(text=big_screen, status="ok", is_error=False, blocks=())
+
+    for _ in range(6):
+        loop.turn(call_tool)
+
+    # Oldest tool_result should be compacted; newest should remain full.
+    tool_results = [
+        b["content"]
+        for m in loop.messages
+        if m["role"] == "user"
+        for b in m["content"]
+        if b.get("type") == "tool_result"
+    ]
+    assert any("older screen compacted" in str(r) for r in tool_results)
+    assert len(tool_results[-1]) == len(big_screen)
+
+
+def test_openai_compat_retries_on_429(monkeypatch):
+    import io
+    import json
+    import urllib.error
+    import urllib.request
+
+    attempts = {"n": 0}
+    sleeps = []
+
+    def fake_urlopen(req, timeout=120.0):
+        attempts["n"] += 1
+        if attempts["n"] < 3:
+            raise urllib.error.HTTPError(req.full_url, 429, "rate limit", {"Retry-After": "1"}, io.BytesIO(b"quota"))
+        return io.BytesIO(json.dumps({
+            "choices": [{"finish_reason": "stop", "message": {"content": "ok"}}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 2},
+        }).encode("utf-8"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    client = tl.OpenAICompatClient(tl.GEMINI_OPENAI_BASE_URL, "k", max_retries=4, sleep_fn=sleeps.append)
+    resp = client.messages.create(model="gemini-2.5-flash", tools=[], messages=[{"role": "user", "content": "hi"}])
+    assert attempts["n"] == 3
+    assert sleeps == [1.0, 1.0]
+    assert resp.content[0].text == "ok"

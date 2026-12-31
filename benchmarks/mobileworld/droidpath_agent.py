@@ -43,7 +43,13 @@ ASK_USER_TOOL = {
     "description": "Ask the user one question when the goal lacks information that is not on the phone.",
     "input_schema": {"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]},
 }
-SYSTEM_EXTRA = "\n- If the goal is ambiguous or lacks a detail you cannot find on the phone, call ask_user."
+SYSTEM_EXTRA = (
+    "\n- BEFORE acting, check whether the goal is missing required details (for example, a recipient email "
+    "address not in Contacts) OR contains a contradiction (for example, 'morning' and '9:45 p.m.'). If anything "
+    "is missing or contradictory, call ask_user immediately — NEVER guess or send to an incomplete name."
+    "\n- When scrolling a document or list, swipe at most 2-3 times per turn near the middle of the screen "
+    "(avoid top/bottom toolbars) and inspect the new screen before swiping again."
+)
 
 
 class DroidPathMobileWorldAgent(BaseAgent):
@@ -72,14 +78,17 @@ class DroidPathMobileWorldAgent(BaseAgent):
 
                 llm = anthropic.Anthropic()
         vision = setting("DROIDPATH_MW_VISION", "1") == "1"
+        compact_history = setting("DROIDPATH_MW_COMPACT_HISTORY", "1") == "1"
         self.loop = ToolLoop(
             llm, model_name,
             load_tools(os.path.join(REPO, "schemas", "anthropic-tools.json"), vision=vision,
                        extra=(TASK_COMPLETE_TOOL, ASK_USER_TOOL)),
             auto_confirm=setting("DROIDPATH_MW_AUTO_CONFIRM", "0") == "1", vision=vision,
             effort=setting("DROIDPATH_MW_EFFORT"), one_call_per_turn=True, system_extra=SYSTEM_EXTRA,
+            compact_history=compact_history,
         )
         self.max_steps = int(setting("DROIDPATH_MW_MAX_ROUND", "50"))
+        self.max_prompt_tokens = int(setting("DROIDPATH_MW_MAX_PROMPT_TOKENS", "1500000"))
         self._guard = guard or _guard_for(env)
         self._client: Any = None
         self._question: Any = None
@@ -95,7 +104,11 @@ class DroidPathMobileWorldAgent(BaseAgent):
             os.environ.get("DROIDPATH_BINARY") or os.path.join(REPO, "target", "release", "droidpath-mcp"),
             os.environ.get("DROIDPATH_DAEMON_JAR") or default_jar,
         )
-        self.loop.start(instruction, self._client.call_tool("android_get_ui_tree", {"format": "compact"}).text)
+        self.loop.start(
+            instruction,
+            self._client.call_tool("android_get_ui_tree", {"format": "compact"}).text,
+            max_steps=self.max_steps,
+        )
 
     def predict(self, observation: dict[str, Any]) -> tuple[str, JSONAction]:
         self._step += 1
@@ -111,6 +124,8 @@ class DroidPathMobileWorldAgent(BaseAgent):
 
     def _act(self, log: list[dict]) -> JSONAction:
         for _ in range(MAX_READS_PER_STEP):
+            if self._total_prompt_tokens >= self.max_prompt_tokens:
+                return JSONAction(action_type="unknown")
             turn = self.loop.turn(self._client.call_tool)
             self._total_prompt_tokens += turn.usage["input_tokens"] + turn.usage["cache_read_tokens"] + turn.usage["cache_write_tokens"]
             self._total_cached_tokens += turn.usage["cache_read_tokens"]

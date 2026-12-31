@@ -3782,6 +3782,7 @@ impl DroidPathMcpServerCore {
             .and_then(Value::as_str);
 
         let mut completed: Vec<Value> = Vec::with_capacity(parsed_steps.len());
+        let mut consecutive_unchanged_swipes: usize = 0;
         let total = parsed_steps.len();
 
         for (idx, (action, tool_name, step_obj)) in parsed_steps.into_iter().enumerate() {
@@ -3802,6 +3803,17 @@ impl DroidPathMcpServerCore {
                     step_args.insert("device_serial".to_string(), json!(serial));
                 }
             }
+
+            let before_shape = if action == "swipe" {
+                self.manager
+                    .bridge
+                    .dom_state
+                    .current_index()
+                    .await
+                    .map(|i| ScreenSignature::of(&i).shape)
+            } else {
+                None
+            };
 
             let step_res = match self.execute_tool_inner(tool_name, &step_args).await {
                 Ok(res) => res,
@@ -3864,12 +3876,53 @@ impl DroidPathMcpServerCore {
             let step_ok = !step_res.is_error;
             let step_result_val = serde_json::from_str::<Value>(&step_res.text)
                 .unwrap_or_else(|_| Value::String(step_res.text.clone()));
-            completed.push(json!({
+            let mut step_entry = json!({
                 "index": idx,
                 "action": action,
                 "ok": step_ok,
                 "result": step_result_val,
-            }));
+            });
+
+            let mut stop_no_effect = false;
+            if action == "swipe" {
+                let after_shape = self
+                    .manager
+                    .bridge
+                    .dom_state
+                    .current_index()
+                    .await
+                    .map(|i| ScreenSignature::of(&i).shape);
+                if let (Some(b), Some(a)) = (before_shape, after_shape) {
+                    if b == a {
+                        consecutive_unchanged_swipes += 1;
+                        step_entry["tree_hash_changed"] = json!(false);
+                        if consecutive_unchanged_swipes >= 2 {
+                            stop_no_effect = true;
+                        }
+                    } else {
+                        consecutive_unchanged_swipes = 0;
+                    }
+                } else {
+                    consecutive_unchanged_swipes = 0;
+                }
+            } else {
+                consecutive_unchanged_swipes = 0;
+            }
+            completed.push(step_entry);
+
+            if stop_no_effect {
+                return Ok(McpToolResult::text(
+                    json!({
+                        "status": "no_effect",
+                        "message": "Stopped batch early: consecutive swipes did not change the screen (swipe coordinates may be on a non-scrollable area).",
+                        "executed_count": completed.len(),
+                        "total_steps": total,
+                        "steps": completed,
+                    })
+                    .to_string(),
+                    false,
+                ));
+            }
 
             if !step_ok && stop_on_error {
                 return Ok(McpToolResult::text(
@@ -3949,20 +4002,52 @@ impl DroidPathMcpServerCore {
         result
     }
 
-    fn find_matching_compact(
+    pub(crate) fn label_matches(node_text: &str, node_desc: &str, query: &str) -> bool {
+        let q_low = query.trim().to_lowercase();
+        if q_low.is_empty() {
+            return true;
+        }
+        let t_low = node_text.to_lowercase();
+        let d_low = node_desc.to_lowercase();
+        if t_low.contains(&q_low) || d_low.contains(&q_low) {
+            return true;
+        }
+        let joined = format!("{t_low} | {d_low}");
+        if joined.contains(&q_low) {
+            return true;
+        }
+        if query.contains(" | ") {
+            let parts: Vec<String> = query
+                .split(" | ")
+                .map(|p| p.trim().to_lowercase())
+                .filter(|p| !p.is_empty())
+                .collect();
+            if !parts.is_empty() {
+                if parts.iter().all(|p| t_low.contains(p) || d_low.contains(p)) {
+                    return true;
+                }
+                let first = &parts[0];
+                if t_low.contains(first) || d_low.contains(first) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    pub(crate) fn find_matching_compact(
         nodes: &[ShadowCompactNode],
         text_q: Option<&str>,
         id_q: Option<&str>,
         desc_q: Option<&str>,
     ) -> Option<ShadowCompactNode> {
-        let t_low = text_q.map(str::to_lowercase);
         let id_low = id_q.map(str::to_lowercase);
         let d_low = desc_q.map(str::to_lowercase);
         nodes
             .iter()
             .find(|node| {
-                if let Some(ref t) = t_low {
-                    if !node.text.to_lowercase().contains(t) {
+                if let Some(t) = text_q {
+                    if !Self::label_matches(&node.text, &node.content_desc, t) {
                         return false;
                     }
                 }
@@ -4603,5 +4688,151 @@ mod slider_tests {
             .render_screen_for_client(Some("dev-B"), &index, true)
             .await;
         assert!(b2_diff, "clearing dev-A must not disturb dev-B's baseline");
+    }
+
+    #[test]
+    fn find_matching_compact_handles_desc_and_joined_pipe_labels() {
+        use super::{DroidPathMcpServerCore, ShadowCompactNode};
+
+        let mk = |text: &str, rid: &str, desc: &str| ShadowCompactNode {
+            index: 0,
+            text: text.into(),
+            resource_id: rid.into(),
+            content_desc: desc.into(),
+            class_name: "View".into(),
+            clickable: true,
+            scrollable: false,
+            bounds: "[0,0][100,100]".into(),
+            center_x: 100,
+            center_y: 200,
+            checked: false,
+            enabled: true,
+        };
+        let nodes = vec![
+            mk("", "com.google.android.deskclock:id/fab", "Add alarm"),
+            mk("9", "", "9 o'clock"),
+            mk("21_archive_20250711.zip", "", ""),
+        ];
+
+        assert!(DroidPathMcpServerCore::find_matching_compact(
+            &nodes,
+            Some("Add alarm"),
+            Some("com.google.android.deskclock:id/fab"),
+            None
+        )
+        .is_some());
+        assert_eq!(
+            DroidPathMcpServerCore::find_matching_compact(
+                &nodes,
+                Some("9 | 9 o'clock"),
+                None,
+                None
+            )
+            .unwrap()
+            .text,
+            "9"
+        );
+        assert_eq!(
+            DroidPathMcpServerCore::find_matching_compact(
+                &nodes,
+                Some("21_archive_20250711.zip | Jul 11, 1.37 kB, ZIP archive"),
+                None,
+                None
+            )
+            .unwrap()
+            .text,
+            "21_archive_20250711.zip"
+        );
+    }
+
+    #[tokio::test]
+    async fn shadow_dom_find_node_by_text_matches_desc_and_joined_pipe_label() {
+        use super::ShadowUINode;
+        use crate::protocol::{WireMessage, WireSnapshotPayload};
+
+        let state = crate::shadow_dom::ShadowDomState::new(0.0, None);
+        let nodes = vec![
+            ShadowUINode {
+                index: 0,
+                text: String::new(),
+                resource_id: "com.google.android.deskclock:id/fab".into(),
+                content_desc: "Add alarm".into(),
+                class_name: "ImageButton".into(),
+                clickable: true,
+                scrollable: false,
+                bounds: "[800,1800][950,1950]".into(),
+                center_x: 875,
+                center_y: 1875,
+                node_id: 1,
+                parent_id: None,
+                window_id: 1,
+                child_index: 0,
+                depth: 1,
+                package_name: "com.google.android.deskclock".into(),
+                editable: false,
+                focused: false,
+                checked: false,
+                enabled: true,
+                visible: true,
+            },
+            ShadowUINode {
+                index: 1,
+                text: "21_archive_20250711.zip".into(),
+                resource_id: String::new(),
+                content_desc: String::new(),
+                class_name: "TextView".into(),
+                clickable: true,
+                scrollable: false,
+                bounds: "[0,400][1000,500]".into(),
+                center_x: 500,
+                center_y: 450,
+                node_id: 2,
+                parent_id: None,
+                window_id: 1,
+                child_index: 1,
+                depth: 1,
+                package_name: "com.google.android.documentsui".into(),
+                editable: false,
+                focused: false,
+                checked: false,
+                enabled: true,
+                visible: true,
+            },
+        ];
+        state
+            .handle_message(WireMessage::Snapshot(WireSnapshotPayload {
+                seq: 1,
+                timestamp_ms: 1000,
+                reason: "initial".into(),
+                active_package: "com.google.android.deskclock".into(),
+                active_window_id: 1,
+                node_count: nodes.len(),
+                nodes,
+                secure_screen_active: None,
+            }))
+            .await;
+
+        let fab = state
+            .find_node_by_text(
+                "Add alarm",
+                crate::ShadowTreeMatchMode::ContainsCaseInsensitive,
+                true,
+            )
+            .await;
+        assert!(fab.is_some());
+        assert_eq!(
+            fab.unwrap().resource_id,
+            "com.google.android.deskclock:id/fab"
+        );
+
+        let zip = state
+            .find_node_by_text(
+                "21_archive_20250711.zip | Jul 11, 1.37 kB, ZIP archive",
+                crate::ShadowTreeMatchMode::ContainsCaseInsensitive,
+                true,
+            )
+            .await;
+        assert!(zip.is_some());
+        assert_eq!(zip.unwrap().text, "21_archive_20250711.zip");
     }
 }

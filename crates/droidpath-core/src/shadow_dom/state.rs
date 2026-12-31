@@ -561,16 +561,24 @@ impl ShadowDomState {
         let mut best_node: Option<&ShadowUINode> = None;
         let mut best_score = i32::MIN;
         for node in &index.ordered_nodes {
-            if node.text.is_empty() {
+            if node.text.is_empty() && node.content_desc.is_empty() {
                 continue;
             }
-            let node_lower = node.text.to_lowercase();
-            if !node_lower.contains(&lowered) {
+            let text_lower = node.text.to_lowercase();
+            let desc_lower = node.content_desc.to_lowercase();
+            let matched = if !text_lower.is_empty() && text_lower.contains(&lowered) {
+                Some(text_lower.as_str())
+            } else if !desc_lower.is_empty() && desc_lower.contains(&lowered) {
+                Some(desc_lower.as_str())
+            } else {
+                None
+            };
+            let Some(matched_str) = matched else {
                 continue;
-            }
-            let mut score = if node_lower == lowered {
+            };
+            let mut score = if matched_str == lowered {
                 100
-            } else if node_lower.starts_with(&lowered) {
+            } else if matched_str.starts_with(&lowered) {
                 50
             } else if Self::is_tappable(&index, node) {
                 20
@@ -582,6 +590,15 @@ impl ShadowDomState {
             if score > best_score {
                 best_score = score;
                 best_node = Some(node);
+            }
+        }
+        if best_node.is_none() && query.contains(" | ") {
+            for seg in query.split(" | ").map(str::trim).filter(|s| !s.is_empty()) {
+                if let Some(hit) =
+                    Box::pin(self.find_node_by_text(seg, mode, prefer_clickable)).await
+                {
+                    return Some(hit);
+                }
             }
         }
         best_node.cloned()
