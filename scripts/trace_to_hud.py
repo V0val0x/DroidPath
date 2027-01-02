@@ -52,13 +52,13 @@ def convert_trace_jsonl(trace_path: Path) -> dict[str, Any]:
     secure_count = 0
 
     for ev in events:
-        dur_ms = float(ev.get("duration_ms") or 0.0)
+        dur_ms = max(0.0, float(ev.get("duration_ms") or 0.0))
         ts = _parse_ts(ev.get("ts"))
         if base_ts is not None and ts is not None:
             t_rel = max(elapsed_cursor, round(ts - base_ts, 3))
         else:
             t_rel = round(elapsed_cursor, 3)
-        elapsed_cursor = round(t_rel + max(dur_ms / 1000.0, 0.0), 3)
+        elapsed_cursor = round(t_rel + dur_ms / 1000.0, 3)
 
         preview = str(ev.get("result_preview") or "")
         blocked = "requires_confirmation" in preview
@@ -235,6 +235,8 @@ def render_hud_video(video_path: Path, trace_path: Path, out_path: Path, *, fps:
             if len(buf) == fb:
                 last_left = Image.frombytes("RGB", (left_w, H), buf)
                 frames_decoded += 1
+            elif fi == 0:
+                break
             _render_hud_frame(hud_draw, fonts, events, fi / fps, right_w, H)
             frame.paste(last_left, (0, 0))
             frame.paste(hud_im, (left_w, 0))
@@ -248,8 +250,10 @@ def render_hud_video(video_path: Path, trace_path: Path, out_path: Path, *, fps:
         dec.wait()
         rc = enc.wait()
     if frames_decoded == 0:
+        out_path.unlink(missing_ok=True)
         raise RuntimeError(f"ffmpeg decoded 0 frames from {video_path}")
     if rc != 0:
+        out_path.unlink(missing_ok=True)
         raise RuntimeError(f"ffmpeg encode failed with exit code {rc}")
     return {"out": str(out_path), "frames": total_frames, "duration_s": round(duration, 2), "events": events}
 

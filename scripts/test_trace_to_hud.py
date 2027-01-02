@@ -103,3 +103,63 @@ def test_truncate_line_appends_ellipsis():
     truncated = tth._truncate_line(long_line, max_chars=58)
     assert len(truncated) <= 58
     assert truncated.endswith("...")
+    assert tth._truncate_line("abcdef", max_chars=3) == "abc"
+    assert tth._truncate_line("abcdef", max_chars=0) == ""
+
+
+def test_convert_trace_jsonl_clamps_negative_duration(tmp_path: Path):
+    trace = tmp_path / "neg.jsonl"
+    trace.write_text(
+        json.dumps({"seq": 1, "ts": "2027-01-02T01:00:00Z", "tool": "t", "duration_ms": -50}) + "\n",
+        encoding="utf-8",
+    )
+    out = tth.convert_trace_jsonl(trace)
+    assert out["calls"][0]["duration_ms"] == 0.0
+    assert out["finish_s"] == 0.0
+
+
+def test_render_hud_zero_decoded_frames_fails_fast_and_cleans_output(tmp_path: Path, monkeypatch):
+    import io
+
+    import pytest
+
+    video = tmp_path / "audio_only.mp4"
+    video.write_bytes(b"placeholder")
+    trace = tmp_path / "trace.jsonl"
+    trace.write_text(
+        json.dumps({"seq": 1, "ts": "2027-01-02T01:00:00Z", "tool": "android_get_ui_tree", "duration_ms": 10}) + "\n",
+        encoding="utf-8",
+    )
+    out_mp4 = tmp_path / "hud.mp4"
+    enc_writes: list[bytes] = []
+
+    class FakeStdin(io.BytesIO):
+        def write(self, b):
+            enc_writes.append(bytes(b))
+            return super().write(b)
+
+    class FakeProc:
+        def __init__(self, *, is_enc: bool):
+            self.stdout = io.BytesIO(b"") if not is_enc else None
+            self.stdin = FakeStdin() if is_enc else None
+            if is_enc:
+                out_mp4.write_bytes(b"partial-output")
+
+        def wait(self) -> int:
+            return 0
+
+    calls = 0
+
+    def fake_popen(cmd, **kwargs):
+        nonlocal calls
+        calls += 1
+        return FakeProc(is_enc=(calls == 2))
+
+    monkeypatch.setattr(tth, "_probe_duration_s", lambda _: 2.0)
+    monkeypatch.setattr(tth.subprocess, "Popen", fake_popen)
+
+    with pytest.raises(RuntimeError, match="ffmpeg decoded 0 frames"):
+        tth.render_hud_video(video, trace, out_mp4, fps=30)
+
+    assert enc_writes == []
+    assert not out_mp4.exists()
