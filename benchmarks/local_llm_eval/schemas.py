@@ -1241,14 +1241,17 @@ TOOLS: list[dict[str, Any]] = [{'function': {'description': 'Computes and execut
                               'required': [],
                               'type': 'object'}},
   'type': 'function'},
- {'function': {'description': 'Opens a URL or deep link (https, market://, geo:, tel:, mailto: or '
-                              "an app's custom scheme) on the first connected ADB device (or "
-                              'device_serial) through an Android VIEW intent. file:, content:, '
-                              'javascript:, intent: and data: URLs are rejected, as are URLs with '
-                              "spaces or shell metacharacters ('&' is allowed only after '?'). "
-                              'Checkout-like or otherwise hazardous URLs stop with '
-                              'requires_confirmation unless confirmed=true. It goes through adb, '
-                              'so it needs USB/Wi-Fi adb, not relay mode.',
+ {'function': {'description': 'Opens a URL, deep link (https, market://, geo:, tel:, mailto: or an '
+                              "app's custom scheme), or allowlisted Android Settings shortcut "
+                              '(`settings:<panel>` where panel is wifi, bluetooth, display, sound, '
+                              'battery, apps, app_details/<package>, location, accessibility, '
+                              'security, date, or network) on the first connected ADB device (or '
+                              'device_serial). file:, content:, javascript:, intent: and data: '
+                              'URLs are rejected, as are URLs with spaces or shell metacharacters '
+                              "('&' is allowed only after '?'). Checkout-like or otherwise "
+                              'hazardous URLs stop with requires_confirmation unless '
+                              'confirmed=true. It goes through adb, so it needs USB/Wi-Fi adb, not '
+                              'relay mode.',
                'name': 'android_open_url',
                'parameters': {'properties': {'confirmed': {'default': False,
                                                            'description': 'Set true only after the '
@@ -1297,11 +1300,12 @@ TOOLS: list[dict[str, Any]] = [{'function': {'description': 'Computes and execut
                                                                             'transition. Default: '
                                                                             'false.',
                                                              'type': 'boolean'},
-                                             'url': {'description': 'URL or deep link to open, '
-                                                                    'e.g. '
-                                                                    "'https://example.com/a?b=1' "
-                                                                    'or '
-                                                                    "'market://details?id=org.fdroid.fdroid'.",
+                                             'url': {'description': 'URL, deep link, or settings '
+                                                                    'shortcut to open, e.g. '
+                                                                    "'https://example.com/a?b=1', "
+                                                                    "'market://details?id=org.fdroid.fdroid', "
+                                                                    "'settings:wifi', or "
+                                                                    "'settings:app_details/com.android.settings'.",
                                                      'maxLength': 2048,
                                                      'type': 'string'}},
                               'required': ['url'],
