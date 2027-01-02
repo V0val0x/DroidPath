@@ -745,6 +745,35 @@ impl ScreenLayoutHasher {
         result
     }
 
+    /// Normalizes volatile feed tokens (`@handle`, `#4082`, `1.2K`, `99+`)
+    /// so dynamic social/ledger feeds do not multiply vertices in the UTG.
+    pub fn normalize_volatile_feed_tokens(text: &str) -> String {
+        let mut out = Vec::new();
+        for token in text.split_whitespace() {
+            let trimmed =
+                token.trim_matches(|c: char| matches!(c, ',' | '.' | ';' | ':' | '(' | ')'));
+            let normalized = if trimmed.starts_with('@')
+                && trimmed.len() > 1
+                && trimmed[1..]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.'))
+            {
+                "<HANDLE>"
+            } else if trimmed.starts_with('#')
+                && trimmed.len() >= 4
+                && trimmed[1..].chars().all(|c| c.is_ascii_digit())
+            {
+                "<ID>"
+            } else if is_volatile_count_token(trimmed) {
+                "<COUNT>"
+            } else {
+                token
+            };
+            out.push(normalized);
+        }
+        out.join(" ")
+    }
+
     pub fn normalize_label(raw: &str) -> String {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
@@ -875,5 +904,37 @@ impl ScreenLayoutHasher {
             mix_bytes(&mut hash, token);
         }
         hash
+    }
+}
+
+fn is_volatile_count_token(s: &str) -> bool {
+    if let Some(last) = s.chars().last() {
+        if matches!(last, 'k' | 'K' | 'm' | 'M' | '+') {
+            let body = &s[..s.len() - last.len_utf8()];
+            return !body.is_empty()
+                && body.chars().any(|c| c.is_ascii_digit())
+                && body.chars().all(|c| c.is_ascii_digit() || c == '.');
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod volatile_feed_tests {
+    use super::ScreenLayoutHasher;
+
+    #[test]
+    fn normalizes_dynamic_feed_handles_ids_and_counts() {
+        let a = ScreenLayoutHasher::normalize_volatile_feed_tokens(
+            "Posted by @alice • Invoice #4082 • 1.4K likes • 99+ replies",
+        );
+        let b = ScreenLayoutHasher::normalize_volatile_feed_tokens(
+            "Posted by @bob_dev • Invoice #9901 • 23M likes • 12+ replies",
+        );
+        assert_eq!(a, b);
+        assert_eq!(
+            a,
+            "Posted by <HANDLE> • Invoice <ID> • <COUNT> likes • <COUNT> replies"
+        );
     }
 }

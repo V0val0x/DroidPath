@@ -9,6 +9,7 @@ use crate::spatial_graph::{
 pub struct AStarCostConfiguration {
     pub min_step_cost: f64,
     pub latency_weight_per_second: f64,
+    pub reliability_weight: f64,
     pub max_steps: usize,
     pub max_node_expansions: usize,
 }
@@ -18,6 +19,7 @@ impl Default for AStarCostConfiguration {
         Self {
             min_step_cost: 1.0,
             latency_weight_per_second: 0.05,
+            reliability_weight: 0.05,
             max_steps: 12,
             max_node_expansions: 2048,
         }
@@ -34,6 +36,7 @@ impl AStarCostConfiguration {
         Self {
             min_step_cost: min_step_cost.max(0.01),
             latency_weight_per_second: latency_weight_per_second.max(0.0),
+            reliability_weight: 0.05,
             max_steps: max_steps.max(1),
             max_node_expansions: max_node_expansions.max(1),
         }
@@ -403,11 +406,13 @@ impl AStarPathfinder {
     fn edge_cost(&self, edge: &ScreenTransitionEdge) -> f64 {
         let capped_ms = edge.average_transition_ms.clamp(0.0, 10_000.0);
         let latency_term = self.configuration.latency_weight_per_second * (capped_ms / 1000.0);
-        let reliability_term = if edge.traversal_count >= 3 {
-            0.0
-        } else {
-            0.03 / (edge.traversal_count.max(1) as f64)
-        };
+        // Laplace-smoothed empirical transition probability P(s' | s, a).
+        // Adding -w * ln(P) >= 0 keeps the Jaccard heuristic admissible.
+        let successes = edge.traversal_count.max(0) as f64;
+        let failures = edge.consecutive_failures.max(0) as f64;
+        let empirical_prob = (successes + 1.0) / (successes + failures + 2.0);
+        let reliability_term =
+            -self.configuration.reliability_weight.max(0.0) * empirical_prob.ln();
         let seed_penalty = if edge.is_seed {
             0.25 * self.configuration.min_step_cost
         } else {
@@ -469,5 +474,74 @@ impl AStarPathfinder {
         }
         reversed.reverse();
         reversed
+    }
+}
+
+#[cfg(test)]
+mod probabilistic_utg_tests {
+    use super::*;
+    use crate::spatial_graph::{AttributedUIAction, SpatialGraphSnapshot};
+    use time::OffsetDateTime;
+    use uuid::Uuid;
+
+    fn vertex(hash: u64, label: &str) -> ScreenStateVertex {
+        ScreenStateVertex {
+            layout_hash: hash,
+            active_package: "com.example.app".to_string(),
+            discovery_parent_hash: None,
+            discovery_depth: 0,
+            semantic_tokens: BTreeSet::from([format!("lbl|{label}")]),
+            sample_interactive_labels: vec![label.to_string()],
+            semantic_aliases: Vec::new(),
+            visit_count: 1,
+            first_seen_at: OffsetDateTime::now_utc(),
+            last_seen_at: OffsetDateTime::now_utc(),
+            is_seed: false,
+        }
+    }
+
+    fn edge(from: u64, to: u64, sig: &str, traversals: i32, failures: i32) -> ScreenTransitionEdge {
+        ScreenTransitionEdge {
+            id: Uuid::new_v4(),
+            from_hash: from,
+            to_hash: to,
+            action: Some(AttributedUIAction::tap(sig, Some(10), Some(10))),
+            action_signature: sig.to_string(),
+            traversal_count: traversals,
+            average_transition_ms: 100.0,
+            is_spanning_tree_edge: false,
+            last_traversed_at: OffsetDateTime::now_utc(),
+            is_hazardous: false,
+            hazard_reason: None,
+            consecutive_failures: failures,
+            is_seed: false,
+        }
+    }
+
+    #[test]
+    fn prefers_high_reliability_edge_over_flaky_equal_hop_path() {
+        let graph = SpatialGraphSnapshot {
+            root_state_hash: Some(1),
+            current_state_hash: Some(1),
+            vertices: vec![
+                vertex(1, "start"),
+                vertex(2, "mid_flaky"),
+                vertex(3, "mid_solid"),
+                vertex(4, "goal"),
+            ],
+            edges: vec![
+                edge(1, 2, "tap:flaky", 2, 3),
+                edge(2, 4, "tap:finish_a", 2, 0),
+                edge(1, 3, "tap:solid", 20, 0),
+                edge(3, 4, "tap:finish_b", 20, 0),
+            ],
+            spanning_children: Default::default(),
+        };
+
+        let pf = AStarPathfinder::default();
+        let res = pf.find_shortest_path(1, 4, &graph).expect("path found");
+        assert_eq!(res.edges.len(), 2);
+        assert_eq!(res.edges[0].to_hash, 3);
+        assert_eq!(res.edges[0].action_signature, "tap:solid");
     }
 }
