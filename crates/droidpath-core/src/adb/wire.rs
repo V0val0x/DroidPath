@@ -387,7 +387,10 @@ impl AdbWireClient {
         send_wire_packet(&mut stream, &service).await?;
         expect_okay(&mut stream).await?;
         let mut out = Vec::new();
-        stream.read_to_end(&mut out).await.map_err(AdbWireError::Io)?;
+        stream
+            .read_to_end(&mut out)
+            .await
+            .map_err(AdbWireError::Io)?;
         Ok(out)
     }
 
@@ -404,7 +407,9 @@ impl AdbWireClient {
         if !meta.is_file() {
             return Err(AdbWireError::UnsupportedCommand);
         }
-        let file_bytes = tokio::fs::read(local_path).await.map_err(AdbWireError::Io)?;
+        let file_bytes = tokio::fs::read(local_path)
+            .await
+            .map_err(AdbWireError::Io)?;
         let mode = file_mode(&meta);
         let mtime = meta
             .modified()
@@ -484,7 +489,10 @@ impl AdbWireClient {
         let mut done_pkt = [0u8; 8];
         done_pkt[0..4].copy_from_slice(b"DONE");
         done_pkt[4..8].copy_from_slice(&mtime.to_le_bytes());
-        stream.write_all(&done_pkt).await.map_err(AdbWireError::Io)?;
+        stream
+            .write_all(&done_pkt)
+            .await
+            .map_err(AdbWireError::Io)?;
 
         let mut resp_hdr = [0u8; 8];
         stream
@@ -501,7 +509,10 @@ impl AdbWireClient {
         if resp_id == b"FAIL" {
             let mut msg = vec![0u8; resp_len.min(64 * 1024)];
             if !msg.is_empty() {
-                stream.read_exact(&mut msg).await.map_err(AdbWireError::Io)?;
+                stream
+                    .read_exact(&mut msg)
+                    .await
+                    .map_err(AdbWireError::Io)?;
             }
             let _ = stream.write_all(b"QUIT\0\0\0\0").await;
             return Err(AdbWireError::DeviceFail(
@@ -931,7 +942,11 @@ mod tests {
             .await
             .unwrap();
         client
-            .execute_args(&["-s", "SER1", "forward", "--remove", "tcp:27189"], None, 2.0)
+            .execute_args(
+                &["-s", "SER1", "forward", "--remove", "tcp:27189"],
+                None,
+                2.0,
+            )
             .await
             .unwrap();
         server.await.unwrap();
@@ -942,10 +957,8 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
 
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "droidpath-wire-push-{}",
-            std::process::id()
-        ));
+        let tmp_dir =
+            std::env::temp_dir().join(format!("droidpath-wire-push-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&tmp_dir);
         let local_file = tmp_dir.join("payload.bin");
         let expected_payload = vec![0xABu8; SYNC_MAX_CHUNK_BYTES + 123];
@@ -978,11 +991,9 @@ mod tests {
             let send_len = u32::from_le_bytes(hdr[4..8].try_into().unwrap()) as usize;
             let mut send_spec = vec![0u8; send_len];
             sock.read_exact(&mut send_spec).await.unwrap();
-            assert!(
-                String::from_utf8(send_spec)
-                    .unwrap()
-                    .starts_with("/data/local/tmp/payload.bin,")
-            );
+            assert!(String::from_utf8(send_spec)
+                .unwrap()
+                .starts_with("/data/local/tmp/payload.bin,"));
 
             // DATA chunks until DONE
             let mut received = Vec::new();
@@ -1035,11 +1046,15 @@ mod tests {
         drop(listener);
 
         let client = AdbWireClient::with_socket_addr(closed_addr);
+        // Windows loopback TCP retries ~2s before returning ConnectionRefused.
         let err = client
-            .execute_args(&["devices", "-l"], None, 1.0)
+            .execute_args(&["devices", "-l"], None, 5.0)
             .await
             .unwrap_err();
-        assert!(err.should_fallback_to_cli(), "expected fallback, got {err:?}");
+        assert!(
+            err.should_fallback_to_cli(),
+            "expected fallback, got {err:?}"
+        );
     }
 
     #[tokio::test]
@@ -1068,10 +1083,8 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
 
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "droidpath-wire-stat-fail-{}",
-            std::process::id()
-        ));
+        let tmp_dir =
+            std::env::temp_dir().join(format!("droidpath-wire-stat-fail-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&tmp_dir);
         let local_file = tmp_dir.join("small.txt");
         std::fs::write(&local_file, b"hello").unwrap();
@@ -1196,7 +1209,10 @@ mod tests {
             let (mut s3, _) = listener.accept().await.unwrap();
             assert_eq!(read_wire_req(&mut s3).await, "host:transport:SER1");
             s3.write_all(b"OKAY").await.unwrap();
-            assert_eq!(read_wire_req(&mut s3).await, "reverse:killforward:tcp:41234");
+            assert_eq!(
+                read_wire_req(&mut s3).await,
+                "reverse:killforward:tcp:41234"
+            );
             s3.write_all(b"OKAY").await.unwrap();
             s3.write_all(b"OKAY").await.unwrap();
         });
@@ -1217,7 +1233,11 @@ mod tests {
             .contains("tcp:41234 tcp:17394"));
 
         client
-            .execute_args(&["-s", "SER1", "reverse", "--remove", "tcp:41234"], None, 2.0)
+            .execute_args(
+                &["-s", "SER1", "reverse", "--remove", "tcp:41234"],
+                None,
+                2.0,
+            )
             .await
             .unwrap();
 

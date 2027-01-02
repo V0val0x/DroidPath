@@ -71,7 +71,10 @@ impl ActionabilityReport {
     }
 
     pub fn blocker_descriptions(&self) -> Vec<String> {
-        self.blockers.iter().map(ActionabilityBlocker::describe).collect()
+        self.blockers
+            .iter()
+            .map(ActionabilityBlocker::describe)
+            .collect()
     }
 }
 
@@ -185,11 +188,7 @@ fn find_occluder<'a>(
     None
 }
 
-fn is_ancestor_or_descendant(
-    index: &ShadowTreeIndex,
-    a: &ShadowUINode,
-    b: &ShadowUINode,
-) -> bool {
+fn is_ancestor_or_descendant(index: &ShadowTreeIndex, a: &ShadowUINode, b: &ShadowUINode) -> bool {
     has_ancestor(index, a, b.node_id) || has_ancestor(index, b, a.node_id)
 }
 
@@ -258,7 +257,13 @@ mod tests {
     fn passes_for_attached_visible_enabled_stable_unobstructed_node() {
         let btn = mk_node(1, None, 10, 1, "[100,200][300,280]", true);
         let child = mk_node(2, Some(1), 10, 2, "[120,210][280,270]", false);
-        let prev = ShadowTreeIndex::new(1, 100, "com.example.app", 10, vec![btn.clone(), child.clone()]);
+        let prev = ShadowTreeIndex::new(
+            1,
+            100,
+            "com.example.app",
+            10,
+            vec![btn.clone(), child.clone()],
+        );
         let curr = ShadowTreeIndex::new(2, 200, "com.example.app", 10, vec![btn, child]);
 
         let report = check_node_actionability(&curr, Some(&prev), 1);

@@ -603,7 +603,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn wait_until_actionable_confirms_stability_on_quiet_stream_and_rejects_continuous_motion() {
+    async fn wait_until_actionable_confirms_stability_on_quiet_stream_and_rejects_continuous_motion(
+    ) {
         use crate::protocol::{WireMessage, WireSnapshotPayload};
         use std::sync::Arc;
 

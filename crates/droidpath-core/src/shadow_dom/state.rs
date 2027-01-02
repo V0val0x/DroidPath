@@ -251,7 +251,8 @@ impl ShadowDomState {
                                 next_by_id.into_values().collect(),
                             ));
                             let has_nodes = !next_index.ordered_nodes.is_empty();
-                            inner.previous_index = inner.current_index.replace(Arc::clone(&next_index));
+                            inner.previous_index =
+                                inner.current_index.replace(Arc::clone(&next_index));
                             inner.note_change(&next_index, now);
                             inner.has_session_snapshot = true;
 

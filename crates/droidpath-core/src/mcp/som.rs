@@ -244,7 +244,8 @@ pub fn detect_visual_marks(
             r_grid[idx] = r;
             g_grid[idx] = g;
             b_grid[idx] = b;
-            y_grid[idx] = ((77 * i32::from(r) + 150 * i32::from(g) + 29 * i32::from(b)) >> 8) as i16;
+            y_grid[idx] =
+                ((77 * i32::from(r) + 150 * i32::from(g) + 29 * i32::from(b)) >> 8) as i16;
         }
     }
 
@@ -434,7 +435,10 @@ pub fn detect_visual_marks(
             continue;
         }
 
-        if existing_marks.iter().any(|m| rect_iou(m.rect, dev_rect) > 0.40) {
+        if existing_marks
+            .iter()
+            .any(|m| rect_iou(m.rect, dev_rect) > 0.40)
+        {
             continue;
         }
 
@@ -677,7 +681,11 @@ mod tests {
         let existing = clickable_marks(&[node("Play", "[160,320][920,520]", true)]);
         let visual = detect_visual_marks(&img, &existing, 1080);
         // The top button overlaps the existing accessibility mark, so only the bottom one is added.
-        assert_eq!(visual.len(), 1, "expected 1 non-overlapping mark: {visual:?}");
+        assert_eq!(
+            visual.len(),
+            1,
+            "expected 1 non-overlapping mark: {visual:?}"
+        );
         assert_eq!(visual[0].mark, 2);
         assert!((visual[0].center_y - 1380).abs() <= 40);
     }
