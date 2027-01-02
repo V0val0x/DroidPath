@@ -339,8 +339,8 @@ impl ShadowDomState {
                 }
             }
 
-            WireMessage::VisionFrame(_) => {
-                // Vision frames are correlated directly by DaemonTcpClient::request_vision_frame.
+            WireMessage::VisionFrame(_) | WireMessage::FindNodeResult(_) => {
+                // Vision frames and targeted find_node results are correlated directly by DaemonTcpClient.
             }
         }
     }

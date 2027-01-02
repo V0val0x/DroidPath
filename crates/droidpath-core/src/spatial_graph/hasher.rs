@@ -572,6 +572,9 @@ impl ScreenLayoutHasher {
                     | "<WEIGHT>"
                     | "<CARD>"
                     | "<OTP>"
+                    | "<HANDLE>"
+                    | "<ID>"
+                    | "<COUNT>"
             )
         {
             return token.to_string();
@@ -780,13 +783,14 @@ impl ScreenLayoutHasher {
             return String::new();
         }
         let redacted = Self::redact_pii(trimmed);
+        let feed_normalized = Self::normalize_volatile_feed_tokens(&redacted);
 
-        let mut collapsed = String::with_capacity(redacted.len().min(256));
+        let mut collapsed = String::with_capacity(feed_normalized.len().min(256));
         let mut scalar_count = 0usize;
         let mut in_digits = false;
         let mut last_was_space = false;
 
-        for ch in redacted.chars() {
+        for ch in feed_normalized.chars() {
             if ch.is_ascii_digit() {
                 if !in_digits {
                     collapsed.push('#');

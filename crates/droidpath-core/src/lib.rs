@@ -13,7 +13,10 @@ pub mod spatial_graph;
 pub mod timestamp;
 pub mod transport;
 
-pub use adb::{DroidPathActionExecutor, DroidPathAdbError, DroidPathAdbRunner, DroidPathDevice};
+pub use adb::{
+    parse_settings_shortcut, DroidPathActionExecutor, DroidPathAdbError, DroidPathAdbRunner,
+    DroidPathDevice, SettingsPanel, SettingsShortcut,
+};
 pub use bridge::{
     DaemonRecoveryHook, ExploreCandidate, ExploreOptions, ExploreOutcome, RouteExecuteOptions,
     ShadowGraphBridge, ShadowNavigationOutcome,
@@ -34,9 +37,9 @@ pub use mcp::{
 pub use protocol::{
     is_text_field_class, DaemonCommand, NdjsonWireCodec, ShadowCompactNode, ShadowPatchMask,
     ShadowTreeMatchMode, ShadowUINode, WireCodec, WireCodecError, WireDiffPayload,
-    WireErrorPayload, WireHeartbeatPayload, WireHelloPayload, WireInputResultPayload, WireMessage,
-    WireNodePatch, WirePongPayload, WireSecureScreenPayload, WireSnapshotPayload,
-    WireVisionFramePayload,
+    WireErrorPayload, WireFindNodeResultPayload, WireHeartbeatPayload, WireHelloPayload,
+    WireInputResultPayload, WireMessage, WireNodePatch, WirePongPayload, WireSecureScreenPayload,
+    WireSnapshotPayload, WireVisionFramePayload,
 };
 pub use router::{
     AStarCostConfiguration, AStarPathfinder, AStarSearchResult, DismissCandidate,

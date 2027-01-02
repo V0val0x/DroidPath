@@ -125,6 +125,11 @@ class DaemonTcpServer(
         session.enqueue(OutboundFrame(bytes, isDiff = false))
     }
 
+    fun sendFindNodeResult(session: ClientSession, result: WireFindNodeResult) {
+        val bytes = encode { encoder.encodeFindNodeResult(result, it) }
+        session.enqueue(OutboundFrame(bytes, isDiff = false))
+    }
+
     fun broadcastSecureScreen(secure: WireSecureScreen, excludeSession: ClientSession? = null) {
         if (sessions.isEmpty()) return
         val bytes = encode { encoder.encodeSecureScreen(secure, it) }

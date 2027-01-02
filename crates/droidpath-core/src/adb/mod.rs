@@ -625,6 +625,41 @@ impl DroidPathActionExecutor {
             .await
     }
 
+    /// Open an allowlisted Android Settings panel directly via `am start -a <ACTION>`
+    /// without traversing the launcher or Settings UI hierarchy.
+    pub async fn open_settings_panel(
+        &self,
+        serial: &str,
+        panel: SettingsPanel,
+        package: Option<&str>,
+    ) -> Result<String, DroidPathAdbError> {
+        let action = panel.intent_action();
+        if panel == SettingsPanel::AppDetails {
+            let pkg = package.map(str::trim).unwrap_or("");
+            if !DroidPathAdbRunner::validate_package_name(pkg) {
+                return Err(DroidPathAdbError::CommandFailed {
+                    exit_code: 2,
+                    stderr: format!(
+                        "settings:app_details requires a valid Android package name, got '{pkg}'"
+                    ),
+                });
+            }
+            let data = format!("package:{pkg}");
+            self.adb_runner
+                .execute(
+                    &[
+                        "-s", serial, "shell", "am", "start", "-a", action, "-d", &data,
+                    ],
+                    8.0,
+                )
+                .await
+        } else {
+            self.adb_runner
+                .execute(&["-s", serial, "shell", "am", "start", "-a", action], 8.0)
+                .await
+        }
+    }
+
     /// Run `adb -s <serial> shell <args...>` with a short timeout and return
     /// its stdout. Used for read-only queries such as `wm size`.
     pub async fn shell_query(
@@ -987,6 +1022,191 @@ impl MacroActionExecutor for DroidPathActionExecutor {
         }
         Ok(())
     }
+}
+
+/// Allowlisted Android Settings panels reachable in 1 intent hop without
+/// walking the Settings UI hierarchy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SettingsPanel {
+    Wifi,
+    Bluetooth,
+    Display,
+    Sound,
+    Battery,
+    Apps,
+    AppDetails,
+    Location,
+    Accessibility,
+    Security,
+    Date,
+    Network,
+}
+
+impl SettingsPanel {
+    pub const ALL_NAMES: &'static [&'static str] = &[
+        "wifi",
+        "bluetooth",
+        "display",
+        "sound",
+        "battery",
+        "apps",
+        "app_details",
+        "location",
+        "accessibility",
+        "security",
+        "date",
+        "network",
+    ];
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "wifi" | "wi-fi" | "wi_fi" => Some(Self::Wifi),
+            "bluetooth" | "bt" => Some(Self::Bluetooth),
+            "display" | "screen" => Some(Self::Display),
+            "sound" | "audio" | "volume" => Some(Self::Sound),
+            "battery" | "power" => Some(Self::Battery),
+            "apps" | "applications" => Some(Self::Apps),
+            "app_details" | "app-details" | "appdetails" => Some(Self::AppDetails),
+            "location" | "gps" => Some(Self::Location),
+            "accessibility" | "a11y" => Some(Self::Accessibility),
+            "security" | "privacy" => Some(Self::Security),
+            "date" | "date_time" | "datetime" | "time" => Some(Self::Date),
+            "network" | "wireless" | "internet" => Some(Self::Network),
+            _ => None,
+        }
+    }
+
+    pub fn canonical_name(self) -> &'static str {
+        match self {
+            Self::Wifi => "wifi",
+            Self::Bluetooth => "bluetooth",
+            Self::Display => "display",
+            Self::Sound => "sound",
+            Self::Battery => "battery",
+            Self::Apps => "apps",
+            Self::AppDetails => "app_details",
+            Self::Location => "location",
+            Self::Accessibility => "accessibility",
+            Self::Security => "security",
+            Self::Date => "date",
+            Self::Network => "network",
+        }
+    }
+
+    pub fn intent_action(self) -> &'static str {
+        match self {
+            Self::Wifi => "android.settings.WIFI_SETTINGS",
+            Self::Bluetooth => "android.settings.BLUETOOTH_SETTINGS",
+            Self::Display => "android.settings.DISPLAY_SETTINGS",
+            Self::Sound => "android.settings.SOUND_SETTINGS",
+            Self::Battery => "android.intent.action.POWER_USAGE_SUMMARY",
+            Self::Apps => "android.settings.APPLICATION_SETTINGS",
+            Self::AppDetails => "android.settings.APPLICATION_DETAILS_SETTINGS",
+            Self::Location => "android.settings.LOCATION_SOURCE_SETTINGS",
+            Self::Accessibility => "android.settings.ACCESSIBILITY_SETTINGS",
+            Self::Security => "android.settings.SECURITY_SETTINGS",
+            Self::Date => "android.settings.DATE_SETTINGS",
+            Self::Network => "android.settings.WIRELESS_SETTINGS",
+        }
+    }
+}
+
+/// Parsed typed shortcut from a `settings:<panel>` URI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SettingsShortcut {
+    pub panel: SettingsPanel,
+    pub package: Option<String>,
+}
+
+/// Parses a `settings:<panel>` shortcut URI (e.g. `settings:wifi`,
+/// `settings:app_details/com.example.app`, or
+/// `settings:app_details?package=com.example.app`).
+///
+/// Returns `None` if `raw` does not use the `settings:` scheme so normal URLs
+/// continue through `validate_open_url`.
+pub fn parse_settings_shortcut(raw: &str) -> Option<Result<SettingsShortcut, String>> {
+    let trimmed = raw.trim();
+    let lower_prefix = trimmed.get(..9)?.to_ascii_lowercase();
+    if lower_prefix != "settings:" {
+        return None;
+    }
+    let rest = trimmed[9..].trim_start_matches('/');
+    if rest.is_empty() {
+        return Some(Err(format!(
+            "Missing settings panel name. Allowed panels: {}.",
+            SettingsPanel::ALL_NAMES.join(", ")
+        )));
+    }
+    if rest.chars().any(|c| {
+        c.is_whitespace()
+            || c.is_control()
+            || matches!(
+                c,
+                '\'' | '"' | '`' | '$' | ';' | '|' | '<' | '>' | '\\' | '&'
+            )
+    }) {
+        return Some(Err(
+            "Settings shortcut contains forbidden characters.".to_string()
+        ));
+    }
+
+    let (panel_part, package_part) = if let Some((p, q)) = rest.split_once('?') {
+        let pkg = q
+            .strip_prefix("package=")
+            .or_else(|| q.strip_prefix("pkg="))
+            .map(str::trim);
+        match pkg {
+            Some(v) if !v.is_empty() => (p, Some(v)),
+            _ => {
+                return Some(Err(
+                    "Invalid settings query; expected '?package=<android.package>'.".to_string(),
+                ));
+            }
+        }
+    } else if let Some((p, tail)) = rest.split_once('/') {
+        let pkg = tail.trim();
+        (p, (!pkg.is_empty()).then_some(pkg))
+    } else {
+        (rest, None)
+    };
+
+    let Some(panel) = SettingsPanel::parse(panel_part) else {
+        return Some(Err(format!(
+            "Unknown settings panel '{panel_part}'. Allowed panels: {}.",
+            SettingsPanel::ALL_NAMES.join(", ")
+        )));
+    };
+
+    if panel == SettingsPanel::AppDetails {
+        let Some(pkg) = package_part else {
+            return Some(Err(
+                "settings:app_details requires a package name, e.g. 'settings:app_details/com.example.app'."
+                    .to_string(),
+            ));
+        };
+        if !DroidPathAdbRunner::validate_package_name(pkg) {
+            return Some(Err(format!(
+                "Invalid Android package name '{pkg}' for settings:app_details."
+            )));
+        }
+        return Some(Ok(SettingsShortcut {
+            panel,
+            package: Some(pkg.to_string()),
+        }));
+    }
+
+    if package_part.is_some() {
+        return Some(Err(format!(
+            "Settings panel '{}' does not accept a package parameter.",
+            panel.canonical_name()
+        )));
+    }
+
+    Some(Ok(SettingsShortcut {
+        panel,
+        package: None,
+    }))
 }
 
 /// Default loopback port served by `DroidPathAccessibilityService` standalone mode.

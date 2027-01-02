@@ -11,7 +11,8 @@ class BufferedFrame(
     val width: Int,
     val height: Int,
     val quality: Int,
-    val jpegBytes: ByteArray
+    val jpegBytes: ByteArray,
+    val requestedMaxWidth: Int = width
 ) {
     internal fun zero() {
         Arrays.fill(jpegBytes, 0.toByte())

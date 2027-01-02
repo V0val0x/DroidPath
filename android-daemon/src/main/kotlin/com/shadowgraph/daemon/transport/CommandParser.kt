@@ -1,5 +1,6 @@
 package com.shadowgraph.daemon.transport
 
+import com.shadowgraph.daemon.graph.NodeFinder
 import com.shadowgraph.daemon.input.InputInjector
 import com.shadowgraph.daemon.vision.VisionCapturer
 import kotlin.math.roundToInt
@@ -59,6 +60,7 @@ object CommandParser {
             "keyevent" -> parseKeyevent(line, fields)
             "type_text" -> parseTypeText(line, fields)
             "capture_vision" -> parseCaptureVision(line, fields)
+            "find_node" -> parseFindNode(line, fields)
             else -> InboundCommand.Unknown(line, "unknown_cmd:$cmd")
         }
     }
@@ -206,6 +208,54 @@ object CommandParser {
             id = id,
             maxWidth = maxWidth,
             quality = quality
+        )
+    }
+
+    private fun parseFindNode(line: String, fields: Map<String, Any?>): InboundCommand {
+        val id = parseOptionalId(fields)
+            ?: return InboundCommand.Unknown(line, "invalid_id", cmd = "find_node")
+        val replyId = if (fields.containsKey("id") && fields["id"] != null) id else null
+
+        val rawText = fields["text"]
+        val text = when (rawText) {
+            null -> null
+            is String -> rawText.trim().takeIf { it.isNotEmpty() }
+            else -> return InboundCommand.Unknown(line, "invalid_text", id = replyId, cmd = "find_node")
+        }
+        if (text != null && text.length > NodeFinder.MAX_QUERY_LENGTH) {
+            return InboundCommand.Unknown(line, "text_too_long", id = replyId, cmd = "find_node")
+        }
+
+        val rawViewId = fields["view_id"]
+        val viewId = when (rawViewId) {
+            null -> null
+            is String -> rawViewId.trim().takeIf { it.isNotEmpty() }
+            else -> return InboundCommand.Unknown(line, "invalid_view_id", id = replyId, cmd = "find_node")
+        }
+        if (viewId != null && viewId.length > NodeFinder.MAX_QUERY_LENGTH) {
+            return InboundCommand.Unknown(line, "view_id_too_long", id = replyId, cmd = "find_node")
+        }
+
+        if (text == null && viewId == null) {
+            return InboundCommand.Unknown(line, "missing_text_or_view_id", id = replyId, cmd = "find_node")
+        }
+
+        val maxResults = if (!fields.containsKey("max_results") || fields["max_results"] == null) {
+            NodeFinder.DEFAULT_MAX_RESULTS
+        } else {
+            val raw = fields["max_results"] as? Long
+                ?: return InboundCommand.Unknown(line, "invalid_max_results", id = replyId, cmd = "find_node")
+            if (raw < 1L || raw > NodeFinder.MAX_RESULTS_LIMIT.toLong()) {
+                return InboundCommand.Unknown(line, "max_results_out_of_range", id = replyId, cmd = "find_node")
+            }
+            raw.toInt()
+        }
+
+        return InboundCommand.FindNode(
+            id = id,
+            text = text,
+            viewId = viewId,
+            maxResults = maxResults
         )
     }
 

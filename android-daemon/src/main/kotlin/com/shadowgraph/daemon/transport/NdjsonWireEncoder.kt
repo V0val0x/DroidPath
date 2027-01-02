@@ -211,6 +211,30 @@ class NdjsonWireEncoder : WireEncoder {
         out.appendAscii("}\n")
     }
 
+    override fun encodeFindNodeResult(result: WireFindNodeResult, out: ByteArrayBuffer) {
+        out.reset()
+        out.appendAscii("{\"type\":\"find_node_result\",\"id\":")
+        out.appendLong(result.id)
+        out.appendAscii(",\"ok\":")
+        out.appendBoolean(result.ok)
+        out.appendAscii(",\"nodes\":[")
+        val nodes = result.nodes
+        for (i in 0 until nodes.size) {
+            if (i > 0) out.appendByte(','.code)
+            appendFullNode(nodes[i], out)
+        }
+        out.appendByte(']'.code)
+        if (result.error != null) {
+            out.appendAscii(",\"error\":")
+            out.appendJsonString(result.error)
+        }
+        out.appendAscii(",\"elapsed_ms\":")
+        out.appendLong(result.elapsedMs)
+        out.appendAscii(",\"ts_ms\":")
+        out.appendLong(result.timestampMs)
+        out.appendAscii("}\n")
+    }
+
     private fun appendFullNode(node: ShadowNode, out: ByteArrayBuffer) {
         out.appendAscii("{\"index\":")
         out.appendInt(node.index)

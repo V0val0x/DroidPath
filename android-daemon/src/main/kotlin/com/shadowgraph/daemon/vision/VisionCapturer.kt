@@ -108,6 +108,11 @@ object VisionCapturer {
         return values.toIntArray()
     }
 
+    fun matchesRequestedParameters(frame: BufferedFrame, maxWidth: Int, quality: Int): Boolean {
+        return frame.quality == clampQuality(quality) &&
+            frame.requestedMaxWidth == clampMaxWidth(maxWidth)
+    }
+
     fun capture(
         uia: UiAutomation?,
         isSecureScreenActive: Boolean,
@@ -126,7 +131,7 @@ object VisionCapturer {
 
         val nowMs = SystemClock.uptimeMillis()
         val cached = ringBuffer?.latestFresh(nowMs, maxFrameAgeMs, isSecureScreenActive)
-        if (cached != null) {
+        if (cached != null && matchesRequestedParameters(cached, clampedMaxWidth, clampedQuality)) {
             val b64 = Base64.getEncoder().encodeToString(cached.jpegBytes)
             return VisionCaptureResult(
                 ok = true,
@@ -156,6 +161,7 @@ object VisionCapturer {
             rawBitmap = uia.takeScreenshot()
             if (rawBitmap == null) {
                 // Android SurfaceFlinger returns null when a FLAG_SECURE surface is active or display is off.
+                ringBuffer?.purge()
                 return VisionCaptureResult(
                     ok = false,
                     quality = clampedQuality,
@@ -180,6 +186,7 @@ object VisionCapturer {
             }
 
             if (isUniformlyBlackPixels(samplePixels(rawBitmap))) {
+                ringBuffer?.purge()
                 return VisionCaptureResult(
                     ok = false,
                     quality = clampedQuality,
@@ -217,7 +224,8 @@ object VisionCapturer {
                     width = encodeBitmap.width,
                     height = encodeBitmap.height,
                     quality = clampedQuality,
-                    jpegBytes = jpegBytes.copyOf()
+                    jpegBytes = jpegBytes.copyOf(),
+                    requestedMaxWidth = clampedMaxWidth
                 ),
                 isSecureScreenActive = false
             )

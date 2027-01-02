@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-use crate::adb::{DroidPathAdbRunner, TypedText};
+use crate::adb::{parse_settings_shortcut, DroidPathAdbRunner, TypedText};
 use crate::bridge::{ExploreOutcome, ShadowNavigationOutcome};
 use crate::input::NaturalTiming;
 use crate::manager::DroidPathManager;
@@ -14,8 +14,9 @@ use crate::router::steady::{wait_for_steady_target, Placed, Steady, STILL_MOVING
 use crate::router::{MacroActionExecutor, PathDeviationError};
 use crate::shadow_dom::{BoundsRect, ShadowTreeIndex};
 use crate::spatial_graph::{
-    AgenticFeedback, AgenticFeedbackBuilder, AttributedUIAction, HazardCategory,
-    HazardousActionAssessment, HazardousActionClassifier, ScreenContext, ScreenLayoutHasher,
+    assess_compact_with_capability, AgenticFeedback, AgenticFeedbackBuilder, AttributedUIAction,
+    CapabilityPolicy, HazardCategory, HazardousActionAssessment, HazardousActionClassifier,
+    ScreenContext, ScreenLayoutHasher,
 };
 
 use super::screen_info::{parse_rotation, parse_wm_density, parse_wm_size, ScreenInfo};
@@ -1148,14 +1149,14 @@ impl DroidPathMcpServerCore {
             },
             McpToolDefinition {
                 name: "android_open_url",
-                description: "Opens a URL or deep link (https, market://, geo:, tel:, mailto: or an app's custom scheme) on the first connected ADB device (or device_serial) through an Android VIEW intent. file:, content:, javascript:, intent: and data: URLs are rejected, as are URLs with spaces or shell metacharacters ('&' is allowed only after '?'). Checkout-like or otherwise hazardous URLs stop with requires_confirmation unless confirmed=true. It goes through adb, so it needs USB/Wi-Fi adb, not relay mode.",
+                description: "Opens a URL, deep link (https, market://, geo:, tel:, mailto: or an app's custom scheme), or allowlisted Android Settings shortcut (`settings:<panel>` where panel is wifi, bluetooth, display, sound, battery, apps, app_details/<package>, location, accessibility, security, date, or network) on the first connected ADB device (or device_serial). file:, content:, javascript:, intent: and data: URLs are rejected, as are URLs with spaces or shell metacharacters ('&' is allowed only after '?'). Checkout-like or otherwise hazardous URLs stop with requires_confirmation unless confirmed=true. It goes through adb, so it needs USB/Wi-Fi adb, not relay mode.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
                         "url": {
                             "type": "string",
                             "maxLength": 2048,
-                            "description": "URL or deep link to open, e.g. 'https://example.com/a?b=1' or 'market://details?id=org.fdroid.fdroid'."
+                            "description": "URL, deep link, or settings shortcut to open, e.g. 'https://example.com/a?b=1', 'market://details?id=org.fdroid.fdroid', 'settings:wifi', or 'settings:app_details/com.android.settings'."
                         },
                         "include_screen": screen_prop,
                         "screen_diff": screen_diff_prop,
@@ -1982,17 +1983,26 @@ impl DroidPathMcpServerCore {
             .chain(Self::unmarked_nodes_at(&index, hit, x, y))
             .find_map(|node| {
                 let screen = ScreenContext::around(&index, node);
-                Self::hazard_stop_node(action, node, nodes, &screen, confirmed)
+                Self::hazard_stop_node(
+                    action,
+                    node,
+                    nodes,
+                    &index.active_package,
+                    &screen,
+                    confirmed,
+                )
             })
     }
 
     /// Checks the label a person would read on `node`, and its description too:
     /// an icon font shows a symbol as text and says "Delete" in the description.
     /// `screen` is the window around it: "OK" may confirm an uninstall.
+    /// Also runs the CaMeL structural capability and prompt-injection taint gate.
     fn hazard_stop_node(
         action: &str,
         node: &ShadowCompactNode,
         nodes: &[ShadowCompactNode],
+        active_package: &str,
         screen: &ScreenContext,
         confirmed: bool,
     ) -> Option<McpToolResult> {
@@ -2004,6 +2014,16 @@ impl DroidPathMcpServerCore {
                     &[&label, &node.text, &node.content_desc],
                     &node.resource_id,
                     screen,
+                );
+                Self::confirmation_stop(&hazard, &format!("{action} {label}"), confirmed)
+            })
+            .or_else(|| {
+                let hazard = assess_compact_with_capability(
+                    node,
+                    active_package,
+                    nodes,
+                    &CapabilityPolicy::default(),
+                    confirmed,
                 );
                 Self::confirmation_stop(&hazard, &format!("{action} {label}"), confirmed)
             })
@@ -2865,13 +2885,19 @@ impl DroidPathMcpServerCore {
                 // A match by id or a bare row has no label of its own.
                 // Judge it by the tree it was found in.
                 let index = self.manager.bridge.dom_state.current_index().await;
-                let (nodes, screen) = match (&fallback_nodes, &index) {
-                    (Some(nodes), _) => (&nodes[..], ScreenContext::from_compact(nodes)),
-                    (None, Some(i)) => (&i.compact_nodes[..], ScreenContext::around(i, &m)),
-                    (None, None) => (&[][..], ScreenContext::from_compact(&[])),
+                let (nodes, active_package, screen) = match (&fallback_nodes, &index) {
+                    (Some(nodes), _) => (&nodes[..], "", ScreenContext::from_compact(nodes)),
+                    (None, Some(i)) => (
+                        &i.compact_nodes[..],
+                        i.active_package.as_str(),
+                        ScreenContext::around(i, &m),
+                    ),
+                    (None, None) => (&[][..], "", ScreenContext::from_compact(&[])),
                 };
                 let confirmed = get_bool("confirmed").unwrap_or(false);
-                if let Some(stop) = Self::hazard_stop_node("tap", &m, nodes, &screen, confirmed) {
+                if let Some(stop) =
+                    Self::hazard_stop_node("tap", &m, nodes, active_package, &screen, confirmed)
+                {
                     return Ok(stop);
                 }
 
@@ -2977,6 +3003,7 @@ impl DroidPathMcpServerCore {
                             true,
                         ));
                     };
+                    let confirmed = get_bool("confirmed").unwrap_or(false);
                     let mut hazard = HazardousActionClassifier::assess_node(&node);
                     if !hazard.is_hazardous {
                         if let Some(index) = self.manager.bridge.dom_state.current_index().await {
@@ -2985,13 +3012,21 @@ impl DroidPathMcpServerCore {
                                 &node.resource_id,
                                 &ScreenContext::from_index(&index, Some(node.window_id)),
                             );
+                            if !hazard.is_hazardous {
+                                let compact = node.to_compact_node();
+                                hazard = assess_compact_with_capability(
+                                    &compact,
+                                    &index.active_package,
+                                    &index.compact_nodes,
+                                    &CapabilityPolicy::default(),
+                                    confirmed,
+                                );
+                            }
                         }
                     }
-                    if let Some(stop) = Self::confirmation_stop(
-                        &hazard,
-                        &format!("long_press {label}"),
-                        get_bool("confirmed").unwrap_or(false),
-                    ) {
+                    if let Some(stop) =
+                        Self::confirmation_stop(&hazard, &format!("long_press {label}"), confirmed)
+                    {
                         return Ok(stop);
                     }
                     (node.center_x, node.center_y)
@@ -3030,7 +3065,33 @@ impl DroidPathMcpServerCore {
                         true,
                     ));
                 }
-                let url = match validate_open_url(get_str("url").unwrap_or("")) {
+                let raw_url = get_str("url").unwrap_or("");
+                if let Some(shortcut_res) = parse_settings_shortcut(raw_url) {
+                    let shortcut = match shortcut_res {
+                        Ok(s) => s,
+                        Err(reason) => return Ok(McpToolResult::text(reason, true)),
+                    };
+                    let serial = self.resolve_serial(get_serial()).await?;
+                    let am_output = self
+                        .manager
+                        .action_executor()
+                        .open_settings_panel(&serial, shortcut.panel, shortcut.package.as_deref())
+                        .await
+                        .map_err(|e| e.to_string())?;
+                    let failed = am_output.contains("Error:");
+                    return Ok(McpToolResult::text(
+                        json!({
+                            "status": if failed { "error" } else { "started" },
+                            "settings_panel": shortcut.panel.canonical_name(),
+                            "intent_action": shortcut.panel.intent_action(),
+                            "package": shortcut.package,
+                            "am_output": am_output.trim(),
+                        })
+                        .to_string(),
+                        failed,
+                    ));
+                }
+                let url = match validate_open_url(raw_url) {
                     Ok(u) => u,
                     Err(reason) => return Ok(McpToolResult::text(reason, true)),
                 };

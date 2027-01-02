@@ -10,9 +10,9 @@ use crate::mcp::settle::wait_until_actionable;
 use crate::protocol::{ShadowUINode, WireSecureScreenPayload};
 use crate::shadow_dom::{BoundsRect, ShadowDOMUpdate, ShadowDomState, ShadowTreeIndex};
 use crate::spatial_graph::{
-    AttributedUIAction, HazardCategory, HazardousActionClassifier, ScreenContext,
-    ScreenLayoutHasher, ScreenSemanticFingerprint, ScreenStateVertex, ScreenTransitionEdge,
-    SeedGraphCatalog, SpatialGraphEngine, UIActionKind,
+    assess_compact_with_capability, AttributedUIAction, CapabilityPolicy, HazardCategory,
+    HazardousActionClassifier, ScreenContext, ScreenLayoutHasher, ScreenSemanticFingerprint,
+    ScreenStateVertex, ScreenTransitionEdge, SeedGraphCatalog, SpatialGraphEngine, UIActionKind,
 };
 
 use super::executor::{
@@ -374,6 +374,18 @@ impl MacroExecutionEngine {
                         ),
                         &screen,
                     );
+                    if !live_assessment.is_hazardous {
+                        if let Some(ref matched) = matched_node {
+                            let compact = matched.to_compact_node();
+                            live_assessment = assess_compact_with_capability(
+                                &compact,
+                                &index.active_package,
+                                &index.compact_nodes,
+                                &CapabilityPolicy::default(),
+                                self.configuration.allow_hazardous_actions,
+                            );
+                        }
+                    }
                 }
             }
             let edge_assessment = HazardousActionClassifier::assess_route_step(

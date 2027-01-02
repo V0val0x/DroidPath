@@ -10,7 +10,10 @@ use tokio::sync::{Mutex, RwLock};
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
-use crate::adb::{DroidPathActionExecutor, DroidPathAdbRunner};
+use crate::adb::{
+    is_uiautomation_exclusivity_error, probe_companion_endpoint, DroidPathActionExecutor,
+    DroidPathAdbError, DroidPathAdbRunner, COMPANION_STANDALONE_DEFAULT_PORT,
+};
 use crate::bridge::{
     ExploreOptions, ExploreOutcome, RouteExecuteOptions, ShadowGraphBridge, ShadowNavigationOutcome,
 };
@@ -299,6 +302,7 @@ pub struct DroidPathManager {
     lifecycle_gate: Mutex<()>,
     state: Mutex<ManagerState>,
     active_serial: Arc<RwLock<Option<String>>>,
+    remote_daemon_port: Arc<RwLock<Option<u16>>>,
     explicit_daemon_jar_path: Option<PathBuf>,
     adb_runner: DroidPathAdbRunner,
     port_forwarder: Option<PortForwarderHook>,
@@ -352,6 +356,7 @@ impl DroidPathManager {
             lifecycle_gate: Mutex::new(()),
             state: Mutex::new(ManagerState { has_started: false }),
             active_serial: Arc::new(RwLock::new(None)),
+            remote_daemon_port: Arc::new(RwLock::new(None)),
             explicit_daemon_jar_path: daemon_jar_path,
             adb_runner,
             port_forwarder,
@@ -680,15 +685,17 @@ impl DroidPathManager {
             forwarder(target_serial, port).await;
             return;
         }
-        let spec = format!("tcp:{port}");
+        let remote_port = self.remote_daemon_port.read().await.unwrap_or(port);
+        let local_spec = format!("tcp:{port}");
+        let remote_spec = format!("tcp:{remote_port}");
         let args: Vec<&str> = if let Some(ref s) = target_serial {
             if !s.is_empty() {
-                vec!["-s", s.as_str(), "forward", &spec, &spec]
+                vec!["-s", s.as_str(), "forward", &local_spec, &remote_spec]
             } else {
-                vec!["forward", &spec, &spec]
+                vec!["forward", &local_spec, &remote_spec]
             }
         } else {
-            vec!["forward", &spec, &spec]
+            vec!["forward", &local_spec, &remote_spec]
         };
         let _ = self.adb_runner.execute(&args, 1.5).await;
     }
@@ -807,6 +814,38 @@ impl DroidPathManager {
         candidates.into_iter().find(|p| p.is_file())
     }
 
+    /// Attempts to fall back to the standalone `DroidPathAccessibilityService`
+    /// companion server when `app_process` fails with a `UiAutomation`
+    /// single-slot conflict (e.g., exit 137 or OEM accessibility lock).
+    pub async fn try_companion_fallback(
+        &self,
+        serial: &str,
+        local_port: u16,
+        companion_remote_port: u16,
+        stderr: &str,
+        exit_code: Option<i32>,
+    ) -> bool {
+        if !is_uiautomation_exclusivity_error(stderr, exit_code) {
+            return false;
+        }
+        if let Some(ref forwarder) = self.port_forwarder {
+            forwarder(Some(serial.to_string()), local_port).await;
+        } else {
+            let local_spec = format!("tcp:{local_port}");
+            let remote_spec = format!("tcp:{companion_remote_port}");
+            let _ = self
+                .adb_runner
+                .execute(&["-s", serial, "forward", &local_spec, &remote_spec], 1.5)
+                .await;
+        }
+        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], local_port));
+        let ok = probe_companion_endpoint(addr, Duration::from_secs(2)).await;
+        if ok {
+            *self.remote_daemon_port.write().await = Some(companion_remote_port);
+        }
+        ok
+    }
+
     pub async fn deploy_and_launch_daemon(
         &self,
         serial: &str,
@@ -922,10 +961,41 @@ impl DroidPathManager {
                (nohup {daemon_cmd} </dev/null >'{remote_log}' 2>&1 &) </dev/null >/dev/null 2>&1; \
              fi"
         );
-        self.adb_runner
+        if let Err(err) = self
+            .adb_runner
             .execute(&["-s", serial, "shell", &launch_cmd], 4.0)
             .await
-            .map_err(|e| format!("Failed to launch android-daemon: {e}"))?;
+        {
+            let (stderr_text, exit_code) = match &err {
+                DroidPathAdbError::CommandFailed { exit_code, stderr } => {
+                    (stderr.as_str(), Some(*exit_code))
+                }
+                _ => ("", None),
+            };
+            if self
+                .try_companion_fallback(
+                    serial,
+                    port,
+                    COMPANION_STANDALONE_DEFAULT_PORT,
+                    stderr_text,
+                    exit_code,
+                )
+                .await
+            {
+                Self::log_stderr(&format!(
+                    "UiAutomation conflict on {serial}; switched to companion AccessibilityService fallback on port {port}."
+                ));
+                return Ok(DaemonDeployReport {
+                    serial: serial.to_string(),
+                    port,
+                    jar_path: None,
+                    sha256: None,
+                    pushed: false,
+                    ready: true,
+                });
+            }
+            return Err(format!("Failed to launch android-daemon: {err}"));
+        }
 
         // UiAutomation connect with retries can take several seconds on a cold
         // emulator (measured ~5.5 s with --connect-retries=8), so the old 4 s
@@ -942,6 +1012,7 @@ impl DroidPathManager {
                 .await
                 .unwrap_or_default();
             if out.contains("READY") {
+                *self.remote_daemon_port.write().await = None;
                 self.forward_daemon_port(port, Some(serial)).await;
                 return Ok(DaemonDeployReport {
                     serial: serial.to_string(),
@@ -966,7 +1037,34 @@ impl DroidPathManager {
                     )
                     .await
                     .unwrap_or_default();
-                return Err(format!("android-daemon failed to start: {err_log}"));
+                if self
+                    .try_companion_fallback(
+                        serial,
+                        port,
+                        COMPANION_STANDALONE_DEFAULT_PORT,
+                        &err_log,
+                        None,
+                    )
+                    .await
+                {
+                    Self::log_stderr(&format!(
+                        "UiAutomation conflict on {serial}; switched to companion AccessibilityService fallback on port {port}."
+                    ));
+                    return Ok(DaemonDeployReport {
+                        serial: serial.to_string(),
+                        port,
+                        jar_path: None,
+                        sha256: None,
+                        pushed: false,
+                        ready: true,
+                    });
+                }
+                let hint = if is_uiautomation_exclusivity_error(&err_log, None) {
+                    " (UiAutomation single-slot conflict detected; enable DroidPath Companion AccessibilityService on-device for automatic fallback.)"
+                } else {
+                    ""
+                };
+                return Err(format!("android-daemon failed to start: {err_log}{hint}"));
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
@@ -984,6 +1082,28 @@ impl DroidPathManager {
             )
             .await
             .unwrap_or_default();
+        if self
+            .try_companion_fallback(
+                serial,
+                port,
+                COMPANION_STANDALONE_DEFAULT_PORT,
+                &tail_log,
+                None,
+            )
+            .await
+        {
+            Self::log_stderr(&format!(
+                "UiAutomation conflict on {serial}; switched to companion AccessibilityService fallback on port {port}."
+            ));
+            return Ok(DaemonDeployReport {
+                serial: serial.to_string(),
+                port,
+                jar_path: None,
+                sha256: None,
+                pushed: false,
+                ready: true,
+            });
+        }
         let suffix = if tail_log.trim().is_empty() {
             String::new()
         } else {

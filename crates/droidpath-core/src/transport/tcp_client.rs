@@ -14,8 +14,8 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use crate::protocol::{
-    DaemonCommand, NdjsonWireCodec, WireCodec, WireInputResultPayload, WireMessage,
-    WireVisionFramePayload,
+    DaemonCommand, NdjsonWireCodec, WireCodec, WireFindNodeResultPayload, WireInputResultPayload,
+    WireMessage, WireVisionFramePayload,
 };
 
 use super::endpoint::{
@@ -39,6 +39,7 @@ struct ClientInner {
 
 type InputWaiter = oneshot::Sender<Result<WireInputResultPayload, DaemonClientError>>;
 type VisionWaiter = oneshot::Sender<Result<WireVisionFramePayload, DaemonClientError>>;
+type FindNodeWaiter = oneshot::Sender<Result<WireFindNodeResultPayload, DaemonClientError>>;
 
 /// Persistent cross-platform Tokio TCP client for `android-daemon` (`127.0.0.1:27189`).
 /// Preserves strict TCP chunk framing order, detects silent dead connections via heartbeat
@@ -53,6 +54,7 @@ pub struct DaemonTcpClient {
     next_input_id: AtomicU64,
     pending_inputs: Arc<std::sync::Mutex<HashMap<u64, InputWaiter>>>,
     pending_vision: Arc<std::sync::Mutex<HashMap<u64, VisionWaiter>>>,
+    pending_find_node: Arc<std::sync::Mutex<HashMap<u64, FindNodeWaiter>>>,
 }
 
 impl DaemonTcpClient {
@@ -82,6 +84,7 @@ impl DaemonTcpClient {
             next_input_id: AtomicU64::new(1),
             pending_inputs: Arc::new(std::sync::Mutex::new(HashMap::new())),
             pending_vision: Arc::new(std::sync::Mutex::new(HashMap::new())),
+            pending_find_node: Arc::new(std::sync::Mutex::new(HashMap::new())),
         }
     }
 
@@ -249,6 +252,13 @@ impl DaemonTcpClient {
         matches!(
             &*self.state_watch.read().await,
             DaemonConnectionState::Connected { hello: Some(h) } if h.supports_hybrid_vision()
+        )
+    }
+
+    pub async fn supports_find_node(&self) -> bool {
+        matches!(
+            &*self.state_watch.read().await,
+            DaemonConnectionState::Connected { hello: Some(h) } if h.supports_find_node()
         )
     }
 
@@ -463,6 +473,63 @@ impl DaemonTcpClient {
         }
     }
 
+    /// Queries the on-device daemon directly using native
+    /// `AccessibilityNodeInfo.findAccessibilityNodeInfosByText` /
+    /// `findAccessibilityNodeInfosByViewId` without walking or streaming the full tree.
+    pub async fn find_node(
+        &self,
+        text: Option<&str>,
+        view_id: Option<&str>,
+        max_results: Option<u32>,
+        timeout: Duration,
+    ) -> Result<WireFindNodeResultPayload, DaemonClientError> {
+        if !self.supports_find_node().await {
+            let state = self.state_watch.read().await.clone();
+            return Err(match state {
+                DaemonConnectionState::Stopped => DaemonClientError::Stopped,
+                DaemonConnectionState::Connected { .. } => DaemonClientError::NotSupported,
+                _ => DaemonClientError::NotConnected,
+            });
+        }
+
+        struct PendingFindNodeGuard<'a> {
+            pending: &'a std::sync::Mutex<HashMap<u64, FindNodeWaiter>>,
+            id: u64,
+        }
+        impl Drop for PendingFindNodeGuard<'_> {
+            fn drop(&mut self) {
+                if let Ok(mut guard) = self.pending.lock() {
+                    guard.remove(&self.id);
+                }
+            }
+        }
+
+        let id = self.next_input_id.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = oneshot::channel();
+        if let Ok(mut guard) = self.pending_find_node.lock() {
+            guard.insert(id, tx);
+        }
+        let _cleanup_guard = PendingFindNodeGuard {
+            pending: &self.pending_find_node,
+            id,
+        };
+
+        self.send(DaemonCommand::FindNode {
+            id,
+            text: text.map(ToString::to_string),
+            view_id: view_id.map(ToString::to_string),
+            max_results,
+        })
+        .await?;
+
+        match tokio::time::timeout(timeout, rx).await {
+            Ok(Ok(Ok(result))) => Ok(result),
+            Ok(Ok(Err(err))) => Err(err),
+            Ok(Err(_)) => Err(DaemonClientError::NotConnected),
+            Err(_) => Err(DaemonClientError::InputTimeout),
+        }
+    }
+
     async fn send_input_and_await(
         &self,
         id: u64,
@@ -545,6 +612,13 @@ impl DaemonTcpClient {
             Err(poisoned) => poisoned.into_inner().drain().map(|(_, tx)| tx).collect(),
         };
         for tx in vision_waiters {
+            let _ = tx.send(Err(clone_err(&err)));
+        }
+        let find_node_waiters: Vec<FindNodeWaiter> = match self.pending_find_node.lock() {
+            Ok(mut guard) => guard.drain().map(|(_, tx)| tx).collect(),
+            Err(poisoned) => poisoned.into_inner().drain().map(|(_, tx)| tx).collect(),
+        };
+        for tx in find_node_waiters {
             let _ = tx.send(Err(clone_err(&err)));
         }
     }
@@ -757,6 +831,16 @@ impl DaemonTcpClient {
                             .and_then(|mut g| g.remove(&frame.id));
                         if let Some(tx) = waiter {
                             let _ = tx.send(Ok(frame.clone()));
+                        }
+                    }
+                    WireMessage::FindNodeResult(res) => {
+                        let waiter = self
+                            .pending_find_node
+                            .lock()
+                            .ok()
+                            .and_then(|mut g| g.remove(&res.id));
+                        if let Some(tx) = waiter {
+                            let _ = tx.send(Ok(res.clone()));
                         }
                     }
                     _ => {}

@@ -21,9 +21,10 @@ use crate::router::{
 };
 use crate::shadow_dom::{ShadowDOMUpdate, ShadowDomState, ShadowTreeIndex};
 use crate::spatial_graph::{
-    AttributedUIAction, HazardCategory, HazardousActionClassifier, ScreenContext,
-    ScreenLayoutHasher, ScreenSemanticFingerprint, ScreenStateVertex, ScreenTransitionEdge,
-    SeedGraphCatalog, SpatialGraphEngine, SpatialGraphSnapshot, UIActionKind,
+    assess_compact_with_capability, AttributedUIAction, CapabilityPolicy, HazardCategory,
+    HazardousActionClassifier, ScreenContext, ScreenLayoutHasher, ScreenSemanticFingerprint,
+    ScreenStateVertex, ScreenTransitionEdge, SeedGraphCatalog, SpatialGraphEngine,
+    SpatialGraphSnapshot, UIActionKind,
 };
 use crate::transport::{
     BeforeReconnectHook, DaemonConnectionState, DaemonEndpointConfiguration, DaemonTcpClient,
@@ -2523,6 +2524,18 @@ impl ShadowGraphBridge {
                 &ScreenContext::from_index(&live_index, raw_node.as_ref().map(|n| n.window_id)),
             );
         }
+        if !hazard.is_hazardous {
+            if let Some(ref raw) = raw_node {
+                let compact = raw.to_compact_node();
+                hazard = assess_compact_with_capability(
+                    &compact,
+                    &live_index.active_package,
+                    &live_index.compact_nodes,
+                    &CapabilityPolicy::default(),
+                    opts.confirmed,
+                );
+            }
+        }
         if hazard.is_hazardous && !opts.confirmed {
             let current_hash = self.hasher.fingerprint(&live_index).layout_hash;
             let req = HazardousConfirmationRequest {
@@ -2644,6 +2657,18 @@ impl ShadowGraphBridge {
                                     raw_node.as_ref().map(|n| n.window_id),
                                 ),
                             );
+                        }
+                        if !post_hazard.is_hazardous {
+                            if let Some(ref raw) = raw_node {
+                                let compact = raw.to_compact_node();
+                                post_hazard = assess_compact_with_capability(
+                                    &compact,
+                                    &live_index.active_package,
+                                    &live_index.compact_nodes,
+                                    &CapabilityPolicy::default(),
+                                    opts.confirmed,
+                                );
+                            }
                         }
                         if post_hazard.is_hazardous {
                             let current_hash = self.hasher.fingerprint(&live_index).layout_hash;

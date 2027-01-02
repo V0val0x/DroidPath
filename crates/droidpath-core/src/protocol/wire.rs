@@ -53,6 +53,10 @@ impl WireHelloPayload {
     pub fn supports_hybrid_vision(&self) -> bool {
         self.capabilities.iter().any(|c| c == "hybrid_vision")
     }
+
+    pub fn supports_find_node(&self) -> bool {
+        self.capabilities.iter().any(|c| c == "find_node")
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -242,6 +246,20 @@ pub struct WireVisionFramePayload {
     pub timestamp_ms: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WireFindNodeResultPayload {
+    pub id: u64,
+    pub ok: bool,
+    #[serde(default)]
+    pub nodes: Vec<ShadowUINode>,
+    #[serde(default)]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub elapsed_ms: i64,
+    #[serde(rename = "ts_ms", default)]
+    pub timestamp_ms: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WireMessage {
     Hello(WireHelloPayload),
@@ -253,6 +271,7 @@ pub enum WireMessage {
     SecureScreen(WireSecureScreenPayload),
     InputResult(WireInputResultPayload),
     VisionFrame(WireVisionFramePayload),
+    FindNodeResult(WireFindNodeResultPayload),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -304,5 +323,11 @@ pub enum DaemonCommand {
         id: u64,
         max_width: i32,
         quality: i32,
+    },
+    FindNode {
+        id: u64,
+        text: Option<String>,
+        view_id: Option<String>,
+        max_results: Option<u32>,
     },
 }

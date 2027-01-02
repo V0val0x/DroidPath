@@ -17,4 +17,5 @@ interface WireEncoder {
     fun encodeSecureScreen(secure: WireSecureScreen, out: ByteArrayBuffer)
     fun encodeInputResult(result: WireInputResult, out: ByteArrayBuffer)
     fun encodeVisionFrame(frame: WireVisionFrame, out: ByteArrayBuffer)
+    fun encodeFindNodeResult(result: WireFindNodeResult, out: ByteArrayBuffer)
 }

@@ -9,6 +9,7 @@ import com.shadowgraph.daemon.accessibility.SettlePass
 import com.shadowgraph.daemon.accessibility.UiAutomationHost
 import com.shadowgraph.daemon.compat.HiddenApiCompat
 import com.shadowgraph.daemon.config.DaemonConfig
+import com.shadowgraph.daemon.graph.NodeFinder
 import com.shadowgraph.daemon.graph.ShadowTreeCollector
 import com.shadowgraph.daemon.graph.SnapshotRecovery
 import com.shadowgraph.daemon.graph.ShadowTreeDiffer
@@ -21,11 +22,13 @@ import com.shadowgraph.daemon.transport.DaemonTcpServer
 import com.shadowgraph.daemon.transport.InboundCommand
 import com.shadowgraph.daemon.transport.NdjsonWireEncoder
 import com.shadowgraph.daemon.transport.WireError
+import com.shadowgraph.daemon.transport.WireFindNodeResult
 import com.shadowgraph.daemon.transport.WireHello
 import com.shadowgraph.daemon.transport.WireInputResult
 import com.shadowgraph.daemon.transport.WirePong
 import com.shadowgraph.daemon.transport.WireSecureScreen
 import com.shadowgraph.daemon.transport.WireVisionFrame
+import com.shadowgraph.daemon.vision.FrameRingBuffer
 import com.shadowgraph.daemon.vision.VisionCapturer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
@@ -74,6 +77,7 @@ object DaemonMain {
         val collector = ShadowTreeCollector(config)
         val differ = ShadowTreeDiffer()
         val encoder = NdjsonWireEncoder()
+        val visionRingBuffer = FrameRingBuffer()
         val seqCounter = AtomicLong(0L)
 
         // Worker-thread confined writes, lock-free reads for immediate client hello/snapshot & heartbeats
@@ -87,6 +91,9 @@ object DaemonMain {
         var relayBridge: RelayBridge? = null
 
         fun emitSecureScreenTransition(active: Boolean, reason: String, snapshot: ShadowTreeSnapshot) {
+            if (active) {
+                visionRingBuffer.purge()
+            }
             val code = if (active) "SECURE_SCREEN_ACTIVE" else "SECURE_SCREEN_CLEARED"
             secureScreenReason.set(if (active) reason else null)
             server.broadcastSecureScreen(
@@ -102,6 +109,7 @@ object DaemonMain {
 
         fun shutdown(reason: String) {
             if (!shuttingDown.compareAndSet(false, true)) return
+            visionRingBuffer.purge()
             if (config.verbose) {
                 System.err.println("[ShadowGraph] Shutting down ($reason)...")
             }
@@ -149,6 +157,17 @@ object DaemonMain {
                         timestampMs = nowMs
                     )
                 )
+            } else if (cmdName == "find_node") {
+                server.sendFindNodeResult(
+                    session,
+                    WireFindNodeResult(
+                        id = id,
+                        ok = false,
+                        error = errorCode,
+                        elapsedMs = 0L,
+                        timestampMs = nowMs
+                    )
+                )
             } else {
                 server.sendInputResult(
                     session,
@@ -179,6 +198,7 @@ object DaemonMain {
         fun evaluateSecureScreenState(snapshot: ShadowTreeSnapshot) {
             if (shuttingDown.get()) return
             if (snapshot.secureScreenActive) {
+                visionRingBuffer.purge()
                 val reason = snapshot.secureScreenReason ?: "empty_accessibility_tree"
                 if (reason == "biometric_prompt") {
                     pendingSecureCheck.getAndSet(null)?.cancel(false)
@@ -263,11 +283,13 @@ object DaemonMain {
                     currentSnapshot.set(next)
                     when (res) {
                         is TreeDiffResult.FullSnapshot -> {
+                            visionRingBuffer.purge()
                             // Tree switched for everyone; broadcast full snapshot to other clients
                             server.broadcastSnapshot(next, res.reason, excludeSession = targetSession)
                             server.sendSnapshot(targetSession, next, reasonOverride ?: res.reason)
                         }
                         is TreeDiffResult.IncrementalDiff -> {
+                            visionRingBuffer.purge()
                             // Broadcast diff to existing clients, send full snapshot to requesting client
                             server.broadcastDiff(res, eventType, eventPackage, excludeSession = targetSession)
                             server.sendSnapshot(targetSession, next, reasonOverride ?: "requested")
@@ -286,10 +308,12 @@ object DaemonMain {
                         // Suppress empty no-op diff
                     }
                     is TreeDiffResult.FullSnapshot -> {
+                        visionRingBuffer.purge()
                         currentSnapshot.set(next)
                         server.broadcastSnapshot(next, reasonOverride ?: diffResult.reason)
                     }
                     is TreeDiffResult.IncrementalDiff -> {
+                        visionRingBuffer.purge()
                         currentSnapshot.set(next)
                         server.broadcastDiff(diffResult, eventType, eventPackage)
                     }
@@ -313,7 +337,7 @@ object DaemonMain {
                         sdkInt = Build.VERSION.SDK_INT,
                         deviceModel = Build.MODEL ?: "Android",
                         daemonPid = Process.myPid().toLong(),
-                        capabilities = listOf("input", "hybrid_vision", "curved_swipe", "append_text"),
+                        capabilities = listOf("input", "hybrid_vision", "curved_swipe", "append_text", "find_node"),
                         daemonVersion = DaemonVersion.VERSION
                     )
                     server.sendHello(session, hello)
@@ -517,7 +541,8 @@ object DaemonMain {
                                     uia = host.uiAutomation,
                                     isSecureScreenActive = isSecure,
                                     maxWidth = command.maxWidth,
-                                    quality = command.quality
+                                    quality = command.quality,
+                                    ringBuffer = visionRingBuffer
                                 )
                                 server.sendVisionFrame(
                                     session,
@@ -538,12 +563,47 @@ object DaemonMain {
                                 )
                             }
                         }
+                        is InboundCommand.FindNode -> {
+                            submitInput(session, command.id, "find_node") {
+                                val isSecure = secureScreenActive.get() ||
+                                    (currentSnapshot.get()?.secureScreenActive == true)
+                                val res = NodeFinder.find(
+                                    uia = host.uiAutomation,
+                                    isSecureScreenActive = isSecure,
+                                    text = command.text,
+                                    viewId = command.viewId,
+                                    maxResults = command.maxResults
+                                )
+                                server.sendFindNodeResult(
+                                    session,
+                                    WireFindNodeResult(
+                                        id = command.id,
+                                        ok = res.ok,
+                                        nodes = res.nodes,
+                                        error = res.error,
+                                        elapsedMs = res.elapsedMs,
+                                        timestampMs = System.currentTimeMillis()
+                                    )
+                                )
+                            }
+                        }
                         is InboundCommand.Unknown -> {
                             val nowMs = System.currentTimeMillis()
                             if (command.id != null && command.cmd == "capture_vision") {
                                 server.sendVisionFrame(
                                     session,
                                     WireVisionFrame(
+                                        id = command.id,
+                                        ok = false,
+                                        error = command.reason,
+                                        elapsedMs = 0L,
+                                        timestampMs = nowMs
+                                    )
+                                )
+                            } else if (command.id != null && command.cmd == "find_node") {
+                                server.sendFindNodeResult(
+                                    session,
+                                    WireFindNodeResult(
                                         id = command.id,
                                         ok = false,
                                         error = command.reason,

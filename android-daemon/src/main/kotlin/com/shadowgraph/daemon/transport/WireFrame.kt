@@ -1,5 +1,6 @@
 package com.shadowgraph.daemon.transport
 
+import com.shadowgraph.daemon.graph.ShadowNode
 import com.shadowgraph.daemon.graph.ShadowTreeSnapshot
 import com.shadowgraph.daemon.graph.TreeDiffResult
 
@@ -76,6 +77,15 @@ data class WireVisionFrame(
     val timestampMs: Long = 0L
 )
 
+data class WireFindNodeResult(
+    val id: Long,
+    val ok: Boolean,
+    val nodes: List<ShadowNode> = emptyList(),
+    val error: String? = null,
+    val elapsedMs: Long = 0L,
+    val timestampMs: Long = 0L
+)
+
 sealed class InboundCommand {
     data object Snapshot : InboundCommand()
     data object Ping : InboundCommand()
@@ -104,6 +114,12 @@ sealed class InboundCommand {
         val id: Long,
         val maxWidth: Int,
         val quality: Int
+    ) : InboundCommand()
+    data class FindNode(
+        val id: Long,
+        val text: String?,
+        val viewId: String?,
+        val maxResults: Int = 20
     ) : InboundCommand()
     data class Unknown(
         val raw: String,

@@ -2,9 +2,9 @@ use serde::Deserialize;
 use thiserror::Error;
 
 use super::wire::{
-    DaemonCommand, WireDiffPayload, WireErrorPayload, WireHeartbeatPayload, WireHelloPayload,
-    WireInputResultPayload, WireMessage, WirePongPayload, WireSecureScreenPayload,
-    WireSnapshotPayload, WireVisionFramePayload,
+    DaemonCommand, WireDiffPayload, WireErrorPayload, WireFindNodeResultPayload,
+    WireHeartbeatPayload, WireHelloPayload, WireInputResultPayload, WireMessage, WirePongPayload,
+    WireSecureScreenPayload, WireSnapshotPayload, WireVisionFramePayload,
 };
 
 #[derive(Debug, Error)]
@@ -32,6 +32,8 @@ pub struct NdjsonWireCodec;
 
 /// Matches `CommandParser.MAX_TEXT_LENGTH` in the Android daemon.
 const MAX_TYPE_TEXT_CHARS: usize = 1_000;
+/// Matches `NodeFinder.MAX_QUERY_LENGTH` in the Android daemon.
+const MAX_FIND_NODE_QUERY_CHARS: usize = 256;
 
 #[derive(Deserialize)]
 struct TypeHeader<'a> {
@@ -53,6 +55,7 @@ impl NdjsonWireCodec {
     const PREFIX_SECURE_SCREEN: &'static [u8] = br#"{"type":"secure_screen""#;
     const PREFIX_INPUT_RESULT: &'static [u8] = br#"{"type":"input_result""#;
     const PREFIX_VISION_FRAME: &'static [u8] = br#"{"type":"vision_frame""#;
+    const PREFIX_FIND_NODE_RESULT: &'static [u8] = br#"{"type":"find_node_result""#;
 
     pub fn new() -> Self {
         Self
@@ -100,6 +103,9 @@ impl NdjsonWireCodec {
         if Self::matches_prefix(data, Self::PREFIX_VISION_FRAME) {
             return Some("vision_frame");
         }
+        if Self::matches_prefix(data, Self::PREFIX_FIND_NODE_RESULT) {
+            return Some("find_node_result");
+        }
         None
     }
 
@@ -131,6 +137,9 @@ impl NdjsonWireCodec {
             >(data)?)),
             "vision_frame" => Ok(WireMessage::VisionFrame(serde_json::from_slice::<
                 WireVisionFramePayload,
+            >(data)?)),
+            "find_node_result" => Ok(WireMessage::FindNodeResult(serde_json::from_slice::<
+                WireFindNodeResultPayload,
             >(data)?)),
             other => Err(WireCodecError::UnknownMessageType(other.to_string())),
         }
@@ -275,6 +284,53 @@ impl WireCodec for NdjsonWireCodec {
                     "{{\"cmd\":\"capture_vision\",\"id\":{id},\"max_width\":{w},\"quality\":{q}}}\n"
                 )
                 .into_bytes())
+            }
+            DaemonCommand::FindNode {
+                id,
+                text,
+                view_id,
+                max_results,
+            } => {
+                let norm_text = text.as_deref().map(str::trim).filter(|s| !s.is_empty());
+                let norm_view_id = view_id.as_deref().map(str::trim).filter(|s| !s.is_empty());
+                if norm_text.is_none() && norm_view_id.is_none() {
+                    return Err(WireCodecError::InvalidInputParameter(
+                        "find_node requires non-empty text or view_id".to_string(),
+                    ));
+                }
+                if let Some(t) = norm_text {
+                    if t.chars().count() > MAX_FIND_NODE_QUERY_CHARS {
+                        return Err(WireCodecError::InvalidInputParameter(format!(
+                            "find_node text longer than {MAX_FIND_NODE_QUERY_CHARS} chars"
+                        )));
+                    }
+                }
+                if let Some(v) = norm_view_id {
+                    if v.chars().count() > MAX_FIND_NODE_QUERY_CHARS {
+                        return Err(WireCodecError::InvalidInputParameter(format!(
+                            "find_node view_id longer than {MAX_FIND_NODE_QUERY_CHARS} chars"
+                        )));
+                    }
+                }
+                let mut out = format!("{{\"cmd\":\"find_node\",\"id\":{id}");
+                if let Some(t) = norm_text {
+                    let quoted = serde_json::to_string(t)
+                        .map_err(|e| WireCodecError::InvalidInputParameter(e.to_string()))?;
+                    out.push_str(",\"text\":");
+                    out.push_str(&quoted);
+                }
+                if let Some(v) = norm_view_id {
+                    let quoted = serde_json::to_string(v)
+                        .map_err(|e| WireCodecError::InvalidInputParameter(e.to_string()))?;
+                    out.push_str(",\"view_id\":");
+                    out.push_str(&quoted);
+                }
+                if let Some(limit) = max_results {
+                    let clamped = limit.clamp(1, 100);
+                    out.push_str(&format!(",\"max_results\":{clamped}"));
+                }
+                out.push_str("}\n");
+                Ok(out.into_bytes())
             }
         }
     }
