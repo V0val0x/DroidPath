@@ -25,6 +25,9 @@ class ShadowTreeCollector(private val config: DaemonConfig) {
     private val rectScratch = Rect()
     private val stackScratch = ArrayList<StackEntry>(128)
     private val seenIdsScratch = HashSet<Long>(256)
+    @Volatile
+    var prefetchFallbackCount: Long = 0L
+        private set
 
     private val getSourceNodeIdMethod: Method? = try {
         AccessibilityNodeInfo::class.java.getDeclaredMethod("getSourceNodeId").apply {
@@ -76,12 +79,28 @@ class ShadowTreeCollector(private val config: DaemonConfig) {
                         (if (isFocused) 2 else 0) +
                         (if (isApp) 1 else 0)
 
-                    val root = window.root
+                    var windowPrefetchMode = initialPrefetchMode(Build.VERSION.SDK_INT)
+                    val root = fetchWithPrefetchFallback(
+                        mode = windowPrefetchMode,
+                        onModeChange = { nextMode, reason ->
+                            windowPrefetchMode = nextMode
+                            prefetchFallbackCount++
+                            if (config.verbose) {
+                                System.err.println(
+                                    "[ShadowGraph] Binder prefetch downgrade -> $nextMode on window id=$winId ($reason)"
+                                )
+                            }
+                        },
+                        dfsPrefetched = { window.getRoot(PREFETCH_STRATEGY_DFS) },
+                        noPrefetch = { window.getRoot(PREFETCH_STRATEGY_NONE) },
+                        legacy = { window.root }
+                    )
                     if (config.verbose) {
                         System.err.println(
                             "[ShadowGraph] window id=$winId type=${window.type} " +
                                 "active=$isActive focused=$isFocused layer=${window.layer} " +
-                                "root=${root != null} pkg=${root?.packageName}"
+                                "root=${root != null} pkg=${root?.packageName} " +
+                                "prefetchMode=$windowPrefetchMode"
                         )
                     }
                     if (root != null) {
@@ -105,6 +124,7 @@ class ShadowTreeCollector(private val config: DaemonConfig) {
                         traverseWindowRoot(
                             root = root,
                             windowId = winId,
+                            initialPrefetchMode = windowPrefetchMode,
                             nodes = nodes,
                             nodesById = nodesById
                         )
@@ -131,6 +151,7 @@ class ShadowTreeCollector(private val config: DaemonConfig) {
                 traverseWindowRoot(
                     root = root,
                     windowId = bestAnyWindowId,
+                    initialPrefetchMode = initialPrefetchMode(Build.VERSION.SDK_INT),
                     nodes = nodes,
                     nodesById = nodesById
                 )
@@ -201,9 +222,11 @@ class ShadowTreeCollector(private val config: DaemonConfig) {
     private fun traverseWindowRoot(
         root: AccessibilityNodeInfo,
         windowId: Int,
+        initialPrefetchMode: PrefetchMode,
         nodes: ArrayList<ShadowNode>,
         nodesById: LinkedHashMap<Long, ShadowNode>
     ) {
+        var prefetchMode = initialPrefetchMode
         stackScratch.clear()
         stackScratch.add(
             StackEntry(
@@ -314,11 +337,21 @@ class ShadowTreeCollector(private val config: DaemonConfig) {
                     val childCount = node.childCount
                     // Push children in reverse order so child 0 is popped first (standard DFS order)
                     for (cIdx in childCount - 1 downTo 0) {
-                        val child = try {
-                            node.getChild(cIdx)
-                        } catch (_: Throwable) {
-                            null
-                        }
+                        val child = fetchWithPrefetchFallback(
+                            mode = prefetchMode,
+                            onModeChange = { nextMode, reason ->
+                                prefetchMode = nextMode
+                                prefetchFallbackCount++
+                                if (config.verbose) {
+                                    System.err.println(
+                                        "[ShadowGraph] Binder child prefetch downgrade -> $nextMode at depth=${entry.depth} ($reason)"
+                                    )
+                                }
+                            },
+                            dfsPrefetched = { node.getChild(cIdx, PREFETCH_STRATEGY_DFS) },
+                            noPrefetch = { node.getChild(cIdx, PREFETCH_STRATEGY_NONE) },
+                            legacy = { node.getChild(cIdx) }
+                        )
                         if (child != null) {
                             stackScratch.add(
                                 StackEntry(
@@ -404,10 +437,119 @@ class ShadowTreeCollector(private val config: DaemonConfig) {
         }
     }
 
+    internal enum class PrefetchMode {
+        /** API 33+: `getRoot(FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST)` / `getChild(idx, ...)`. */
+        DFS_PREFETCH,
+        /** API 33+ after `TransactionTooLargeException`: `getRoot(0)` / `getChild(idx, 0)` (zero descendant prefetch). */
+        NO_PREFETCH,
+        /** API < 33 or missing overload: `window.root` / `node.getChild(idx)`. */
+        LEGACY
+    }
+
     companion object {
         private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
         private const val MAX_NODES_SAFETY_CAP = 4096
         private const val FNV_PRIME = 1099511628211L
+
+        /** Android 13 (API 33) minimum SDK for `getRoot(int)` / `getChild(int, int)` prefetching. */
+        internal const val MIN_PREFETCH_SDK_INT = 33
+
+        /**
+         * Matches `AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST` (0x08),
+         * aligned with our iterative DFS traversal in [traverseWindowRoot].
+         */
+        internal const val PREFETCH_STRATEGY_DFS =
+            AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST
+
+        /**
+         * Disables Binder descendant prefetching (`0`) on API 33+ so `TransactionTooLargeException`
+         * recovery actually fetches a single node instead of re-triggering AOSP's default
+         * `FLAG_PREFETCH_DESCENDANTS_HYBRID` inside the 0-arg `getRoot()` / 1-arg `getChild(idx)`.
+         */
+        internal const val PREFETCH_STRATEGY_NONE = 0
+
+        internal fun shouldUseBinderPrefetch(sdkInt: Int): Boolean = sdkInt >= MIN_PREFETCH_SDK_INT
+
+        internal fun initialPrefetchMode(sdkInt: Int): PrefetchMode =
+            if (shouldUseBinderPrefetch(sdkInt)) PrefetchMode.DFS_PREFETCH else PrefetchMode.LEGACY
+
+        internal fun isTransactionTooLarge(t: Throwable): Boolean {
+            var cur: Throwable? = t
+            var depth = 0
+            while (cur != null && depth < 12) {
+                val name = cur.javaClass.name
+                if (name == "android.os.TransactionTooLargeException" ||
+                    cur.javaClass.simpleName == "TransactionTooLargeException"
+                ) {
+                    return true
+                }
+                cur = cur.cause
+                depth++
+            }
+            return false
+        }
+
+        internal inline fun <T> fetchWithPrefetchFallback(
+            mode: PrefetchMode,
+            onModeChange: (PrefetchMode, String) -> Unit,
+            dfsPrefetched: () -> T?,
+            noPrefetch: () -> T?,
+            legacy: () -> T?
+        ): T? {
+            return when (mode) {
+                PrefetchMode.LEGACY -> try {
+                    legacy()
+                } catch (_: Throwable) {
+                    null
+                }
+                PrefetchMode.NO_PREFETCH -> try {
+                    noPrefetch()
+                } catch (t: Throwable) {
+                    if (t is NoSuchMethodError || t is UnsupportedOperationException) {
+                        onModeChange(PrefetchMode.LEGACY, t.javaClass.simpleName)
+                        try {
+                            legacy()
+                        } catch (_: Throwable) {
+                            null
+                        }
+                    } else {
+                        null
+                    }
+                }
+                PrefetchMode.DFS_PREFETCH -> try {
+                    dfsPrefetched()
+                } catch (t: Throwable) {
+                    when {
+                        isTransactionTooLarge(t) -> {
+                            onModeChange(PrefetchMode.NO_PREFETCH, t.javaClass.simpleName)
+                            try {
+                                noPrefetch()
+                            } catch (t2: Throwable) {
+                                if (t2 is NoSuchMethodError || t2 is UnsupportedOperationException) {
+                                    onModeChange(PrefetchMode.LEGACY, t2.javaClass.simpleName)
+                                    try {
+                                        legacy()
+                                    } catch (_: Throwable) {
+                                        null
+                                    }
+                                } else {
+                                    null
+                                }
+                            }
+                        }
+                        t is NoSuchMethodError || t is UnsupportedOperationException -> {
+                            onModeChange(PrefetchMode.LEGACY, t.javaClass.simpleName)
+                            try {
+                                legacy()
+                            } catch (_: Throwable) {
+                                null
+                            }
+                        }
+                        else -> null
+                    }
+                }
+            }
+        }
 
         private val SENSITIVE_RESOURCE_ID_MARKERS = arrayOf(
             "password",

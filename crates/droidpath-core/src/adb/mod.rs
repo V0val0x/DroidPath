@@ -1,3 +1,8 @@
+pub mod wire;
+
+pub use wire::{AdbServerTarget, AdbWireClient, AdbWireError};
+
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -48,11 +53,16 @@ pub enum DroidPathAdbError {
     Io(#[from] std::io::Error),
 }
 
-/// Cross-platform zero-dependency ADB subprocess runner (Windows, macOS, Linux)
-/// with strict serial/package validation, safe POSIX quoting for Android shell, and timeout termination.
+/// Cross-platform zero-dependency ADB runner (Windows, macOS, Linux).
+///
+/// Communicates directly with the ADB server over the native TCP wire protocol
+/// (`127.0.0.1:5037`) when available, falling back gracefully to the `adb`
+/// subprocess if the server is not running yet, an explicit binary path was
+/// pinned, or a command requires the CLI.
 #[derive(Debug, Clone)]
 pub struct DroidPathAdbRunner {
     cached_adb_path: Arc<Mutex<Option<PathBuf>>>,
+    wire_client: Option<AdbWireClient>,
     disabled: Arc<AtomicBool>,
 }
 
@@ -64,8 +74,24 @@ impl Default for DroidPathAdbRunner {
 
 impl DroidPathAdbRunner {
     pub fn new(adb_path: Option<PathBuf>) -> Self {
+        let wire_client = if adb_path.is_none() {
+            Some(AdbWireClient::new())
+        } else {
+            None
+        };
         Self {
             cached_adb_path: Arc::new(Mutex::new(adb_path)),
+            wire_client,
+            disabled: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// Creates a runner pinned to a specific ADB TCP wire server address,
+    /// with optional CLI binary fallback when the wire server is unavailable.
+    pub fn with_wire_server(addr: SocketAddr, fallback_adb_path: Option<PathBuf>) -> Self {
+        Self {
+            cached_adb_path: Arc::new(Mutex::new(fallback_adb_path)),
+            wire_client: Some(AdbWireClient::with_socket_addr(addr)),
             disabled: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -235,6 +261,27 @@ impl DroidPathAdbRunner {
                 std::io::ErrorKind::Unsupported,
                 "local adb dispatch is disabled in relay mode",
             )));
+        }
+        if let Some(ref wire) = self.wire_client {
+            let env_adb_pinned = !wire.has_explicit_target()
+                && std::env::var("DROIDPATH_ADB_PATH")
+                    .ok()
+                    .is_some_and(|v| !v.trim().is_empty());
+            if !env_adb_pinned {
+                let env_socket = Self::configured_server_socket();
+                match wire
+                    .execute_args(arguments, env_socket.as_deref(), timeout_secs)
+                    .await
+                {
+                    Ok(bytes) => return Ok(bytes),
+                    Err(err) if !err.should_fallback_to_cli() => {
+                        return Err(err.into_adb_error());
+                    }
+                    Err(_) => {
+                        // ADB server unavailable or command not supported on wire; fall back to CLI.
+                    }
+                }
+            }
         }
         let adb_path = self.adb_binary_path().await?;
         let mut cmd = Command::new(&adb_path);
@@ -945,6 +992,8 @@ impl MacroActionExecutor for DroidPathActionExecutor {
 #[cfg(test)]
 mod relay_disabled_tests {
     use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
 
     #[tokio::test]
     async fn disabled_adb_rejects_before_spawning_a_process() {
@@ -952,5 +1001,53 @@ mod relay_disabled_tests {
         adb.set_disabled(true);
         let err = adb.execute(&["devices"], 1.0).await.unwrap_err();
         assert!(err.to_string().contains("relay mode"));
+    }
+
+    #[tokio::test]
+    async fn runner_uses_native_wire_client_without_adb_binary() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = tokio::spawn(async move {
+            let (mut sock, _) = listener.accept().await.unwrap();
+            let mut len_buf = [0u8; 4];
+            sock.read_exact(&mut len_buf).await.unwrap();
+            let len = usize::from_str_radix(std::str::from_utf8(&len_buf).unwrap(), 16).unwrap();
+            let mut req = vec![0u8; len];
+            sock.read_exact(&mut req).await.unwrap();
+            assert_eq!(req, b"host:devices-l");
+            let body = b"SER12345               device model:Pixel_9\n";
+            sock.write_all(b"OKAY").await.unwrap();
+            sock.write_all(format!("{:04x}", body.len()).as_bytes())
+                .await
+                .unwrap();
+            sock.write_all(body).await.unwrap();
+        });
+
+        // Point fallback path to a nonexistent binary to prove zero subprocess spawn.
+        let runner = DroidPathAdbRunner::with_wire_server(
+            addr,
+            Some(PathBuf::from("/nonexistent/adb-binary")),
+        );
+        let devices = runner.list_devices().await.unwrap();
+        assert_eq!(devices.len(), 1);
+        assert_eq!(devices[0].serial, "SER12345");
+        assert_eq!(devices[0].model, "Pixel 9");
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn runner_falls_back_to_cli_when_wire_server_unavailable() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let closed_addr = listener.local_addr().unwrap();
+        drop(listener);
+
+        let runner = DroidPathAdbRunner::with_wire_server(
+            closed_addr,
+            Some(PathBuf::from("/nonexistent/adb-binary")),
+        );
+        // Should attempt CLI fallback; since /nonexistent/adb-binary isn't executable,
+        // it resolves PATH or returns BinaryNotFound rather than panicking.
+        let _ = runner.execute(&["version"], 1.0).await;
     }
 }
