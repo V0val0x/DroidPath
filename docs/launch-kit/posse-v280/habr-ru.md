@@ -1,8 +1,19 @@
+<!-- Настройки публикации на Хабре:
+- Заголовок (≤120 симв.): Управляем Android-телефоном из Python за 37.68 мс без скриншотов и root (и ловим атаки prompt injection)
+- Обложка: assets/social-preview.png (1280×640)
+- Хабы (макс. 5): Python, Разработка под Android, Искусственный интеллект, Информационная безопасность, Open source
+- Теги (макс. 10): python, android, rust, kotlin, mcp, ai-agents, accessibility, prompt-injection, open-source, automation
+- Сложность: Средний
+- Формат: Туториал
+-->
+
 # Управляем Android-телефоном из Python за 37.68 мс без скриншотов и root (и ловим атаки prompt injection)
 
 Большинство Android-агентов работают по циклу «скриншот PNG → vision-модель → угаданные координаты → клик». На каждом шаге заново пересылаются сотни килобайт картинки, а `adb uiautomator dump` занимает `2504.7 ms` на одном и том же живом экране (лог: `benchmarks/logs/agentic_live_2026-12-08.json`).
 
 В **DroidPath v2.8.0** мы читаем дерево доступности (Shadow DOM) напрямую через Kotlin-демон и Rust-ядро: **`37.68 ms`** на Pixel 10a (`docs/benchmarks.md`).
+
+<cut text="Читать разбор, бенчмарки и PoC атаки">
 
 ## Минимальный код на Python
 

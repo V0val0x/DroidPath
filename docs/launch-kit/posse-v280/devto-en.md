@@ -1,4 +1,11 @@
-# Controlling Android from Python in 37.68 ms Without Screenshots or Root (Plus Runtime Prompt-Injection Gates)
+---
+title: "Controlling Android from Python in 37.68 ms Without Screenshots or Root"
+published: false
+description: "How DroidPath reads Android's live accessibility tree in 37.68 ms via Rust + Kotlin and enforces runtime prompt-injection gates."
+tags: android, python, rust, ai
+cover_image: https://raw.githubusercontent.com/V0val0x/DroidPath/main/assets/social-preview.png
+canonical_url: https://github.com/V0val0x/DroidPath
+---
 
 Canonical source & logs: https://github.com/V0val0x/DroidPath
 

@@ -1,4 +1,17 @@
+<!-- Publishing Settings (Reddit / IT Portal):
+- Post type: Video post (upload 45–60s HUD/Phone MP4 directly to Reddit)
+- Put the technical breakdown + GitHub link in the Top Comment below to avoid AutoMod link filtering
+- Target subreddits & flairs:
+  - r/LocalLLaMA -> Resources / Discussion
+  - r/androiddev -> Open Source
+  - r/rust -> Show & Tell
+  - r/SideProject -> Showcase
+- Compliance: no URL shorteners, MIT license + self-authored harness disclosure, honest caveats included
+-->
+
 Title: I hooked a real Pixel 10a to a live Rust telemetry HUD and tried an indirect prompt injection to drain a mock $4,900 invoice
+
+--- Top Comment ---
 
 I got tired of screenshot-loop phone agents guessing pixel coordinates and blindly tapping dangerous buttons, so I built **DroidPath** (MIT, Rust + Kotlin, no root).
 
@@ -10,6 +23,8 @@ In this 45s demo:
 Offline PoC + HUD renderer (no API key required):
 - `python3 examples/demos/bank_drain_duel.py --out-trace /tmp/duel.jsonl`
 - `python3 scripts/trace_to_hud.py render-hud --video phone.mp4 --trace /tmp/duel.jsonl --out hud.mp4`
+
+Caveats: Android only (no iOS); custom canvases/games without accessibility nodes need `include_vision: true`. Self-authored harness — inspect the raw JSON logs in `benchmarks/` before citing.
 
 Source & verified logs (`gemini-3.1-pro-preview`: 16/18 accuracy, 6/6 safety):
 https://github.com/V0val0x/DroidPath
