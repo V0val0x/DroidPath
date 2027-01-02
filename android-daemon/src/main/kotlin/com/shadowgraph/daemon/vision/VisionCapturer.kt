@@ -112,12 +112,33 @@ object VisionCapturer {
         uia: UiAutomation?,
         isSecureScreenActive: Boolean,
         maxWidth: Int = DEFAULT_MAX_WIDTH,
-        quality: Int = DEFAULT_QUALITY
+        quality: Int = DEFAULT_QUALITY,
+        ringBuffer: FrameRingBuffer? = null,
+        maxFrameAgeMs: Long = FrameRingBuffer.DEFAULT_MAX_AGE_MS
     ): VisionCaptureResult {
         val clampedMaxWidth = clampMaxWidth(maxWidth)
         val clampedQuality = clampQuality(quality)
 
+        if (isSecureScreenActive) {
+            ringBuffer?.purge()
+        }
         checkSecurityGuard(isSecureScreenActive, clampedQuality)?.let { return it }
+
+        val nowMs = SystemClock.uptimeMillis()
+        val cached = ringBuffer?.latestFresh(nowMs, maxFrameAgeMs, isSecureScreenActive)
+        if (cached != null) {
+            val b64 = Base64.getEncoder().encodeToString(cached.jpegBytes)
+            return VisionCaptureResult(
+                ok = true,
+                mimeType = "image/jpeg",
+                width = cached.width,
+                height = cached.height,
+                quality = cached.quality,
+                byteLength = cached.jpegBytes.size,
+                dataBase64 = b64,
+                elapsedMs = max(0L, SystemClock.uptimeMillis() - nowMs)
+            )
+        }
 
         if (uia == null) {
             return VisionCaptureResult(
@@ -188,6 +209,18 @@ object VisionCapturer {
             }
 
             val jpegBytes = baos.toByteArray()
+            val capturedAtMs = SystemClock.uptimeMillis()
+            ringBuffer?.push(
+                BufferedFrame(
+                    seq = capturedAtMs,
+                    capturedAtMs = capturedAtMs,
+                    width = encodeBitmap.width,
+                    height = encodeBitmap.height,
+                    quality = clampedQuality,
+                    jpegBytes = jpegBytes.copyOf()
+                ),
+                isSecureScreenActive = false
+            )
             val b64 = Base64.getEncoder().encodeToString(jpegBytes)
             VisionCaptureResult(
                 ok = true,

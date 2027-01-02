@@ -989,11 +989,82 @@ impl MacroActionExecutor for DroidPathActionExecutor {
     }
 }
 
+/// Default loopback port served by `DroidPathAccessibilityService` standalone mode.
+pub const COMPANION_STANDALONE_DEFAULT_PORT: u16 = 27289;
+
+/// Returns true when a daemon startup failure looks like a `UiAutomation`
+/// single-slot conflict (exit 137) or OEM accessibility registration lock.
+pub fn is_uiautomation_exclusivity_error(stderr: &str, exit_code: Option<i32>) -> bool {
+    if exit_code == Some(137) {
+        return true;
+    }
+    let lower = stderr.to_lowercase();
+    lower.contains("uiautomation already registered")
+        || lower.contains("uiautomationservice")
+        || lower.contains("already connected")
+        || (lower.contains("securityexception") && lower.contains("accessibility"))
+        || lower.contains("killed")
+}
+
+/// Probes a companion `StandaloneServer` endpoint and confirms it responds with
+/// a valid NDJSON `hello` frame advertising `daemon_version: "companion"`.
+pub async fn probe_companion_endpoint(addr: std::net::SocketAddr, timeout: Duration) -> bool {
+    use tokio::io::AsyncBufReadExt;
+    let Ok(Ok(stream)) = tokio::time::timeout(timeout, tokio::net::TcpStream::connect(addr)).await
+    else {
+        return false;
+    };
+    let mut lines = tokio::io::BufReader::new(stream).lines();
+    let Ok(Ok(Some(first_line))) = tokio::time::timeout(timeout, lines.next_line()).await else {
+        return false;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&first_line) else {
+        return false;
+    };
+    value.get("type").and_then(serde_json::Value::as_str) == Some("hello")
+        && value
+            .get("daemon_version")
+            .and_then(serde_json::Value::as_str)
+            == Some("companion")
+}
+
 #[cfg(test)]
 mod relay_disabled_tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
+
+    #[test]
+    fn detects_uiautomation_exclusivity_conflicts() {
+        assert!(is_uiautomation_exclusivity_error("", Some(137)));
+        assert!(is_uiautomation_exclusivity_error(
+            "java.lang.IllegalStateException: UiAutomation already registered",
+            Some(1)
+        ));
+        assert!(is_uiautomation_exclusivity_error(
+            "SecurityException: accessibility denied by OEM policy",
+            Some(255)
+        ));
+        assert!(!is_uiautomation_exclusivity_error(
+            "file not found",
+            Some(1)
+        ));
+    }
+
+    #[tokio::test]
+    async fn probes_companion_standalone_hello_frame() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut sock, _) = listener.accept().await.unwrap();
+            let hello = r#"{"type":"hello","protocol_version":1,"format":"ndjson/1","sdk_int":35,"device_model":"Pixel","daemon_version":"companion"}"#;
+            sock.write_all(hello.as_bytes()).await.unwrap();
+            sock.write_all(b"\n").await.unwrap();
+            sock.flush().await.unwrap();
+        });
+        assert!(probe_companion_endpoint(addr, Duration::from_secs(2)).await);
+        server.await.unwrap();
+    }
 
     #[tokio::test]
     async fn disabled_adb_rejects_before_spawning_a_process() {
