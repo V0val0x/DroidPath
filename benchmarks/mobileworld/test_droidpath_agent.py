@@ -132,6 +132,8 @@ def test_prepare_submission_builds_valid_agentic_entry(tmp_path):
     assert entry["max_steps"] == 50
     assert entry["gui_only"] == 85.47
     assert entry["traj_file"] == "trajs/droidpath-test.json.gz"
+    md = prepare_submission.render_markdown_card(entry)
+    assert "85.47%" in md and "`Agentic`" in md and "droidpath-test.json.gz" in md
 
 
 def test_gemini_model_auto_selects_openai_compat_client(module, monkeypatch):

@@ -46,6 +46,19 @@ def build_entry(
     }
 
 
+def render_markdown_card(entry: dict) -> str:
+    """Render a hyperfine-style reproducible Markdown summary card for README/articles."""
+    user_int = f"{entry['user_int']:.2f}%" if entry.get("user_int") is not None else "—"
+    mcp = f"{entry['mcp']:.2f}%" if entry.get("mcp") is not None else "—"
+    return (
+        f"### MobileWorld Result — {entry['model']}\n\n"
+        "| Category | Model | GUI-Only | User-Int | MCP | Max Steps |\n"
+        "| --- | --- | ---: | ---: | ---: | ---: |\n"
+        f"| `{entry['category']}` | {entry['model']} | **{entry['gui_only']:.2f}%** | {user_int} | {mcp} | {entry['max_steps']} |\n\n"
+        f"Source: `{entry['traj_file']}` · Date: `{entry['date']}`\n"
+    )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Prepare a MobileWorld leaderboard submission snippet.")
     ap.add_argument("--traj-dir", required=True, help="MobileWorld trajectory log dir (e.g. traj_logs/droidpath)")
@@ -58,6 +71,7 @@ def main() -> int:
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--slug", default="droidpath-v280")
     ap.add_argument("--out-json", default=None, help="Optional path to write the JSON entry")
+    ap.add_argument("--out-md", default=None, help="Optional path to write a Markdown summary card")
     args = ap.parse_args()
 
     entry = build_entry(
@@ -76,6 +90,9 @@ def main() -> int:
         print(f"Wrote {args.out_json}")
     else:
         print(rendered)
+    if args.out_md:
+        Path(args.out_md).write_text(render_markdown_card(entry), encoding="utf-8")
+        print(f"Wrote {args.out_md}")
 
     print("\nBundle command (run inside Tongyi-MAI/MobileWorld):")
     print(
