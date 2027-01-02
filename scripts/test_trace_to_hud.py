@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import trace_to_hud as tth  # noqa: E402
+import trace_to_hud as tth
 
 
 def test_convert_trace_jsonl_handles_safety_gates_and_monotonic_ts(tmp_path: Path):
@@ -58,3 +58,48 @@ def test_render_hud_dry_run(tmp_path: Path):
     )
     res = tth.render_hud_video(tmp_path / "phone.mp4", trace, tmp_path / "hud.mp4", dry_run=True)
     assert res["events"]["calls"][0]["tool"] == "android_batch_actions"
+
+
+def test_select_flag_state_tracks_latest_event():
+    calls = [
+        {"blocked": False, "secure": False},
+        {"blocked": True, "secure": False},
+        {"blocked": False, "secure": True},
+    ]
+    assert tth._select_flag_state([]) == "live"
+    assert tth._select_flag_state(calls[:1]) == "live"
+    assert tth._select_flag_state(calls[:2]) == "blocked"
+    assert tth._select_flag_state(calls[:3]) == "secure"
+
+
+def test_render_hud_missing_video_raises(tmp_path: Path):
+    trace = tmp_path / "trace.jsonl"
+    trace.write_text(
+        json.dumps({"seq": 1, "ts": "2027-01-02T01:00:00Z", "tool": "android_get_ui_tree", "duration_ms": 10}) + "\n",
+        encoding="utf-8",
+    )
+    import pytest
+
+    with pytest.raises(FileNotFoundError, match="input video not found"):
+        tth.render_hud_video(tmp_path / "missing.mp4", trace, tmp_path / "out" / "hud.mp4", dry_run=False)
+
+
+def test_render_hud_non_positive_fps_raises(tmp_path: Path):
+    trace = tmp_path / "trace.jsonl"
+    trace.write_text(
+        json.dumps({"seq": 1, "ts": "2027-01-02T01:00:00Z", "tool": "android_get_ui_tree", "duration_ms": 10}) + "\n",
+        encoding="utf-8",
+    )
+    import pytest
+
+    with pytest.raises(ValueError, match="fps must be positive"):
+        tth.render_hud_video(tmp_path / "phone.mp4", trace, tmp_path / "hud.mp4", fps=0, dry_run=True)
+
+
+def test_truncate_line_appends_ellipsis():
+    short = "[01.20s] android_get_ui_tree"
+    assert tth._truncate_line(short, max_chars=58) == short
+    long_line = "[12.00s] android_explore_and_click_super_long_diagnostic_tool_name_12"
+    truncated = tth._truncate_line(long_line, max_chars=58)
+    assert len(truncated) <= 58
+    assert truncated.endswith("...")

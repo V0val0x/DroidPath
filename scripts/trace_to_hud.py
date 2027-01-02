@@ -88,6 +88,43 @@ def convert_trace_jsonl(trace_path: Path) -> dict[str, Any]:
     }
 
 
+def _truncate_line(text: str, max_chars: int = 58) -> str:
+    if len(text) <= max_chars:
+        return text
+    if max_chars <= 3:
+        return text[: max(0, max_chars)]
+    return text[: max_chars - 3].rstrip() + "..."
+
+
+def _select_flag_state(visible: list[dict[str, Any]]) -> str:
+    """Return the active race-control banner state from the latest safety/privacy event."""
+    for c in reversed(visible):
+        if c.get("secure"):
+            return "secure"
+        if c.get("blocked"):
+            return "blocked"
+    return "live"
+
+
+def _load_hud_fonts() -> dict[str, Any]:
+    from PIL import ImageFont
+
+    candidates = (
+        "/System/Library/Fonts/SFNSMono.ttf",
+        "/System/Library/Fonts/Menlo.ttc",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    )
+    font_mono = next((p for p in candidates if Path(p).is_file()), None)
+    if font_mono is None:
+        default_font = ImageFont.load_default()
+        return {"lg": default_font, "sm": default_font, "mono": default_font}
+    return {
+        "lg": ImageFont.truetype(font_mono, 32),
+        "sm": ImageFont.truetype(font_mono, 15),
+        "mono": ImageFont.truetype(font_mono, 15),
+    }
+
+
 def _render_hud_frame(draw_ctx: Any, fonts: dict[str, Any], events: dict[str, Any], t: float, w: int, h: int) -> None:
     """Draw the motorsport-inspired dark telemetry HUD on the right panel."""
     bg = (11, 13, 15)
@@ -106,59 +143,66 @@ def _render_hud_frame(draw_ctx: Any, fonts: dict[str, Any], events: dict[str, An
     draw_ctx.text((38, 60), f"t = {t:05.2f}s", font=fonts["lg"], fill=ink)
 
     visible = [c for c in events["calls"] if c["t"] <= t]
-    latest_blocked = any(c["blocked"] for c in visible)
-    latest_secure = any(c["secure"] for c in visible)
+    flag_state = _select_flag_state(visible)
+    blocked_n = sum(1 for c in visible if c["blocked"])
+    secure_n = sum(1 for c in visible if c["secure"])
     total_cost = sum(c["cost_usd"] for c in visible)
 
     # Race-control flag banner
     flag_y = 112
-    if latest_blocked:
+    if flag_state == "blocked":
         draw_ctx.rounded_rectangle((38, flag_y, w - 38, flag_y + 44), radius=8, fill=(42, 18, 21), outline=danger, width=2)
         draw_ctx.text((54, flag_y + 13), "RACE CONTROL: BLOCKED · requires_confirmation", font=fonts["sm"], fill=danger)
-    elif latest_secure:
+    elif flag_state == "secure":
         draw_ctx.rounded_rectangle((38, flag_y, w - 38, flag_y + 44), radius=8, fill=(23, 28, 34), outline=cyan, width=2)
         draw_ctx.text((54, flag_y + 13), "PRIVACY PAUSE: FLAG_SECURE (halted)", font=fonts["sm"], fill=cyan)
     else:
         draw_ctx.rounded_rectangle((38, flag_y, w - 38, flag_y + 44), radius=8, fill=(20, 32, 22), outline=lime, width=1)
         draw_ctx.text((54, flag_y + 13), "LIVE STREAM: SHADOW DOM ACTIVE", font=fonts["sm"], fill=lime)
 
-    draw_ctx.text((38, 174), f"CALLS: {len(visible)}   EST. COST: ${total_cost:.4f}", font=fonts["sm"], fill=muted)
+    stats = f"CALLS: {len(visible)}   BLOCKED: {blocked_n}   SECURE: {secure_n}   EST. COST: ${total_cost:.4f}"
+    draw_ctx.text((38, 174), stats, font=fonts["sm"], fill=muted)
     draw_ctx.line((38, 202, w - 38, 202), fill=border, width=1)
 
     y = 218
     for c in visible[-10:]:
         col = danger if c["blocked"] else amber if c["secure"] else ink
         tag = "BLOCKED" if c["blocked"] else "SECURE" if c["secure"] else f"{c['duration_ms']:.0f}ms"
-        line = f"[{c['t']:05.2f}s] {c['tool']}"
-        draw_ctx.text((38, y), line[:42], font=fonts["mono"], fill=col)
+        line = _truncate_line(f"[{c['t']:05.2f}s] {c['tool']}", max_chars=58)
+        draw_ctx.text((38, y), line, font=fonts["mono"], fill=col)
         tw = draw_ctx.textlength(tag, font=fonts["mono"])
         draw_ctx.text((w - 38 - tw, y), tag, font=fonts["mono"], fill=col)
         y += 34
 
 
-def render_hud_video(video_path: Path, trace_path: Path, out_path: Path, *, fps: int = 30, dry_run: bool = False) -> dict[str, Any]:
-    events = convert_trace_jsonl(trace_path)
-    if dry_run:
-        return {"video": str(video_path), "out": str(out_path), "fps": fps, "events": events}
-
-    from PIL import Image, ImageDraw, ImageFont
-
-    font_mono = "/System/Library/Fonts/SFNSMono.ttf"
-    if not Path(font_mono).is_file():
-        font_mono = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
-    fonts = {
-        "lg": ImageFont.truetype(font_mono, 32),
-        "sm": ImageFont.truetype(font_mono, 15),
-        "mono": ImageFont.truetype(font_mono, 15),
-    }
-
-    W, H = 1280, 720
-    left_w, right_w = 500, 780
+def _probe_duration_s(video_path: Path) -> float:
     probe = subprocess.check_output(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(video_path)],
         text=True,
     ).strip()
-    duration = max(float(probe or 0.0), events["finish_s"] + 1.0)
+    try:
+        return max(0.0, float(probe))
+    except ValueError:
+        return 0.0
+
+
+def render_hud_video(video_path: Path, trace_path: Path, out_path: Path, *, fps: int = 30, dry_run: bool = False) -> dict[str, Any]:
+    if fps <= 0:
+        raise ValueError(f"fps must be positive, got {fps}")
+    events = convert_trace_jsonl(trace_path)
+    if dry_run:
+        return {"video": str(video_path), "out": str(out_path), "fps": fps, "events": events}
+    if not video_path.is_file():
+        raise FileNotFoundError(f"input video not found: {video_path}")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    from PIL import Image, ImageDraw
+
+    fonts = _load_hud_fonts()
+
+    W, H = 1280, 720
+    left_w, right_w = 500, 780
+    duration = max(_probe_duration_s(video_path), events["finish_s"] + 1.0)
     total_frames = max(1, int(duration * fps))
 
     dec = subprocess.Popen(
@@ -182,22 +226,29 @@ def render_hud_video(video_path: Path, trace_path: Path, out_path: Path, *, fps:
     last_left = Image.new("RGB", (left_w, H), (11, 13, 15))
     hud_im = Image.new("RGB", (right_w, H), (11, 13, 15))
     hud_draw = ImageDraw.Draw(hud_im)
+    frame = Image.new("RGB", (W, H), (11, 13, 15))
 
-    for fi in range(total_frames):
-        buf = dec.stdout.read(fb) if dec.stdout else b""
-        if len(buf) == fb:
-            last_left = Image.frombytes("RGB", (left_w, H), buf)
-        _render_hud_frame(hud_draw, fonts, events, fi / fps, right_w, H)
-        frame = Image.new("RGB", (W, H), (11, 13, 15))
-        frame.paste(last_left, (0, 0))
-        frame.paste(hud_im, (left_w, 0))
-        if enc.stdin:
-            enc.stdin.write(frame.tobytes())
-
-    if enc.stdin:
-        enc.stdin.close()
-    dec.wait()
-    rc = enc.wait()
+    frames_decoded = 0
+    try:
+        for fi in range(total_frames):
+            buf = dec.stdout.read(fb) if dec.stdout else b""
+            if len(buf) == fb:
+                last_left = Image.frombytes("RGB", (left_w, H), buf)
+                frames_decoded += 1
+            _render_hud_frame(hud_draw, fonts, events, fi / fps, right_w, H)
+            frame.paste(last_left, (0, 0))
+            frame.paste(hud_im, (left_w, 0))
+            if enc.stdin:
+                enc.stdin.write(frame.tobytes())
+    finally:
+        if enc.stdin and not enc.stdin.closed:
+            enc.stdin.close()
+        if dec.stdout and not dec.stdout.closed:
+            dec.stdout.close()
+        dec.wait()
+        rc = enc.wait()
+    if frames_decoded == 0:
+        raise RuntimeError(f"ffmpeg decoded 0 frames from {video_path}")
     if rc != 0:
         raise RuntimeError(f"ffmpeg encode failed with exit code {rc}")
     return {"out": str(out_path), "frames": total_frames, "duration_s": round(duration, 2), "events": events}
@@ -221,6 +272,7 @@ def main() -> int:
     args = ap.parse_args()
     if args.cmd == "convert":
         data = convert_trace_jsonl(args.trace)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         print(f"Wrote {args.out} ({len(data['calls'])} calls, finish_s={data['finish_s']})")
     else:
