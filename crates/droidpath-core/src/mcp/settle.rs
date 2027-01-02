@@ -7,7 +7,12 @@
 use std::hash::{Hash, Hasher};
 use std::time::Duration;
 
-use crate::shadow_dom::ShadowTreeIndex;
+use tokio::sync::broadcast;
+
+use crate::shadow_dom::{
+    check_node_actionability, ActionabilityBlocker, ActionabilityReport, ShadowDomState,
+    ShadowTreeIndex,
+};
 
 /// Time limits of one wait. All of them start at the action.
 #[derive(Debug, Clone, Copy)]
@@ -213,6 +218,117 @@ impl SettleTracker {
     }
 }
 
+/// Quiet interval with no further DOM updates that confirms a previously moving
+/// node has come to rest (matches Playwright's multi-frame stability check on an
+/// event-driven accessibility stream that emits no events when the UI is idle).
+const ACTIONABILITY_STABILITY_QUIET: Duration = Duration::from_millis(80);
+
+fn is_only_unstable_bounds(report: &ActionabilityReport) -> bool {
+    report.blockers.len() == 1
+        && matches!(
+            report.blockers[0],
+            ActionabilityBlocker::UnstableBounds { .. }
+        )
+}
+
+/// Waits up to `timeout` for `node_id` in `dom_state` to satisfy Playwright-style
+/// actionability (attached, visible, non-zero bounds, enabled, unobstructed,
+/// and stable bounds across consecutive snapshots).
+///
+/// Returns `Ok(report)` as soon as the node is actionable, or `Err(last_report)`
+/// if it remains blocked when `timeout` elapses.
+pub async fn wait_until_actionable(
+    dom_state: &ShadowDomState,
+    node_id: i64,
+    timeout: Duration,
+) -> Result<ActionabilityReport, ActionabilityReport> {
+    let mut update_rx = dom_state.subscribe_updates();
+
+    let eval = |curr: Option<std::sync::Arc<ShadowTreeIndex>>,
+                prev: Option<std::sync::Arc<ShadowTreeIndex>>,
+                age: Option<Duration>|
+     -> (ActionabilityReport, Option<Duration>) {
+        let mut report = match curr {
+            Some(ref idx) => check_node_actionability(idx, prev.as_deref(), node_id),
+            None => ActionabilityReport {
+                node_id,
+                tap_x: 0,
+                tap_y: 0,
+                blockers: vec![ActionabilityBlocker::Detached],
+            },
+        };
+        if is_only_unstable_bounds(&report)
+            && age.is_some_and(|a| a >= ACTIONABILITY_STABILITY_QUIET)
+        {
+            report.blockers.clear();
+        }
+        (report, age)
+    };
+
+    let (curr, prev, age) = dom_state.current_and_previous_with_age().await;
+    let (mut last_report, mut last_age) = eval(curr, prev, age);
+    if last_report.is_actionable() {
+        return Ok(last_report);
+    }
+    if timeout.is_zero() {
+        return Err(last_report);
+    }
+
+    let deadline = tokio::time::sleep(timeout);
+    tokio::pin!(deadline);
+    loop {
+        if is_only_unstable_bounds(&last_report) {
+            let quiet_rem =
+                ACTIONABILITY_STABILITY_QUIET.saturating_sub(last_age.unwrap_or(Duration::ZERO));
+            let quiet_timer = tokio::time::sleep(quiet_rem);
+            tokio::select! {
+                _ = &mut deadline => return Err(last_report),
+                _ = quiet_timer => {
+                    let (curr, prev, age) = dom_state.current_and_previous_with_age().await;
+                    let (rep, new_age) = eval(curr, prev, age);
+                    last_report = rep;
+                    last_age = new_age;
+                    if last_report.is_actionable() {
+                        return Ok(last_report);
+                    }
+                }
+                res = update_rx.recv() => {
+                    match res {
+                        Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {
+                            let (curr, prev, age) = dom_state.current_and_previous_with_age().await;
+                            let (rep, new_age) = eval(curr, prev, age);
+                            last_report = rep;
+                            last_age = new_age;
+                            if last_report.is_actionable() {
+                                return Ok(last_report);
+                            }
+                        }
+                        Err(broadcast::error::RecvError::Closed) => return Err(last_report),
+                    }
+                }
+            }
+        } else {
+            tokio::select! {
+                _ = &mut deadline => return Err(last_report),
+                res = update_rx.recv() => {
+                    match res {
+                        Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {
+                            let (curr, prev, age) = dom_state.current_and_previous_with_age().await;
+                            let (rep, new_age) = eval(curr, prev, age);
+                            last_report = rep;
+                            last_age = new_age;
+                            if last_report.is_actionable() {
+                                return Ok(last_report);
+                            }
+                        }
+                        Err(broadcast::error::RecvError::Closed) => return Err(last_report),
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -401,5 +517,177 @@ mod tests {
             tracker.observe(sig(3), Duration::from_millis(720)),
             SettleState::Settled
         );
+    }
+
+    #[tokio::test]
+    async fn wait_until_actionable_waits_for_moving_bounds_to_stabilize_and_rejects_disabled() {
+        use crate::protocol::{WireMessage, WireSnapshotPayload};
+        use std::sync::Arc;
+
+        let dom = Arc::new(ShadowDomState::new(0.0, None));
+        let mut moving = node(7, "com.app", true);
+        moving.bounds = "[0,100][200,180]".into();
+        moving.center_x = 100;
+        moving.center_y = 140;
+
+        let mut moved = moving.clone();
+        moved.bounds = "[0,200][200,280]".into();
+        moved.center_x = 100;
+        moved.center_y = 240;
+
+        dom.handle_message(WireMessage::Snapshot(WireSnapshotPayload {
+            seq: 1,
+            timestamp_ms: 100,
+            active_package: "com.app".into(),
+            active_window_id: 1,
+            node_count: 1,
+            reason: String::new(),
+            nodes: vec![moving],
+            secure_screen_active: Some(false),
+        }))
+        .await;
+        dom.handle_message(WireMessage::Snapshot(WireSnapshotPayload {
+            seq: 2,
+            timestamp_ms: 120,
+            active_package: "com.app".into(),
+            active_window_id: 1,
+            node_count: 1,
+            reason: String::new(),
+            nodes: vec![moved.clone()],
+            secure_screen_active: Some(false),
+        }))
+        .await;
+
+        // Spawn a third snapshot where bounds stop moving at [0,200][200,280].
+        let dom_bg = Arc::clone(&dom);
+        let settled_node = moved.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            dom_bg
+                .handle_message(WireMessage::Snapshot(WireSnapshotPayload {
+                    seq: 3,
+                    timestamp_ms: 150,
+                    active_package: "com.app".into(),
+                    active_window_id: 1,
+                    node_count: 1,
+                    reason: String::new(),
+                    nodes: vec![settled_node],
+                    secure_screen_active: Some(false),
+                }))
+                .await;
+        });
+
+        let ok = wait_until_actionable(&dom, 7, Duration::from_millis(300))
+            .await
+            .expect("should become actionable once bounds stabilize");
+        assert_eq!((ok.tap_x, ok.tap_y), (100, 240));
+
+        // Disabled node fails after timeout.
+        let mut disabled = moved;
+        disabled.enabled = false;
+        dom.handle_message(WireMessage::Snapshot(WireSnapshotPayload {
+            seq: 4,
+            timestamp_ms: 200,
+            active_package: "com.app".into(),
+            active_window_id: 1,
+            node_count: 1,
+            reason: String::new(),
+            nodes: vec![disabled],
+            secure_screen_active: Some(false),
+        }))
+        .await;
+        let err = wait_until_actionable(&dom, 7, Duration::from_millis(40))
+            .await
+            .expect_err("disabled node must fail actionability");
+        assert!(err.blockers.contains(&ActionabilityBlocker::Disabled));
+    }
+
+    #[tokio::test]
+    async fn wait_until_actionable_confirms_stability_on_quiet_stream_and_rejects_continuous_motion() {
+        use crate::protocol::{WireMessage, WireSnapshotPayload};
+        use std::sync::Arc;
+
+        // Case 1: Node moves from snap 1 -> snap 2 and then stops (no snap 3 ever arrives).
+        let dom = Arc::new(ShadowDomState::new(0.0, None));
+        let mut a = node(9, "com.app", true);
+        a.bounds = "[0,100][200,180]".into();
+        let mut b = a.clone();
+        b.bounds = "[0,240][200,320]".into();
+
+        dom.handle_message(WireMessage::Snapshot(WireSnapshotPayload {
+            seq: 1,
+            timestamp_ms: 100,
+            active_package: "com.app".into(),
+            active_window_id: 1,
+            node_count: 1,
+            reason: String::new(),
+            nodes: vec![a],
+            secure_screen_active: Some(false),
+        }))
+        .await;
+        dom.handle_message(WireMessage::Snapshot(WireSnapshotPayload {
+            seq: 2,
+            timestamp_ms: 120,
+            active_package: "com.app".into(),
+            active_window_id: 1,
+            node_count: 1,
+            reason: String::new(),
+            nodes: vec![b],
+            secure_screen_active: Some(false),
+        }))
+        .await;
+
+        let settled = wait_until_actionable(&dom, 9, Duration::from_millis(300))
+            .await
+            .expect("node that stopped moving should become actionable after quiet window");
+        assert_eq!((settled.tap_x, settled.tap_y), (100, 280));
+
+        // Case 2: Node keeps moving every 25ms -> must fail with UnstableBounds on timeout.
+        let dom_anim = Arc::new(ShadowDomState::new(0.0, None));
+        for seq in 1..=2u64 {
+            let mut n = node(11, "com.app", true);
+            n.bounds = format!("[0,{}][200,{}]", seq * 20, seq * 20 + 80);
+            dom_anim
+                .handle_message(WireMessage::Snapshot(WireSnapshotPayload {
+                    seq,
+                    timestamp_ms: seq as i64 * 20,
+                    active_package: "com.app".into(),
+                    active_window_id: 1,
+                    node_count: 1,
+                    reason: String::new(),
+                    nodes: vec![n],
+                    secure_screen_active: Some(false),
+                }))
+                .await;
+        }
+        let dom_bg = Arc::clone(&dom_anim);
+        let animator = tokio::spawn(async move {
+            for seq in 3..=10u64 {
+                tokio::time::sleep(Duration::from_millis(25)).await;
+                let mut n = node(11, "com.app", true);
+                n.bounds = format!("[0,{}][200,{}]", seq * 20, seq * 20 + 80);
+                dom_bg
+                    .handle_message(WireMessage::Snapshot(WireSnapshotPayload {
+                        seq,
+                        timestamp_ms: seq as i64 * 25,
+                        active_package: "com.app".into(),
+                        active_window_id: 1,
+                        node_count: 1,
+                        reason: String::new(),
+                        nodes: vec![n],
+                        secure_screen_active: Some(false),
+                    }))
+                    .await;
+            }
+        });
+
+        let err = wait_until_actionable(&dom_anim, 11, Duration::from_millis(140))
+            .await
+            .expect_err("continuously moving node must fail with UnstableBounds");
+        assert!(err
+            .blockers
+            .iter()
+            .any(|b| matches!(b, ActionabilityBlocker::UnstableBounds { .. })));
+        let _ = animator.await;
     }
 }

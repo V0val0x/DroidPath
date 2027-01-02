@@ -26,6 +26,7 @@ pub struct SnapshotMetadata {
 
 struct DomInner {
     current_index: Option<Arc<ShadowTreeIndex>>,
+    previous_index: Option<Arc<ShadowTreeIndex>>,
     last_hello: Option<WireHelloPayload>,
     last_heartbeat: Option<WireHeartbeatPayload>,
     last_error: Option<WireErrorPayload>,
@@ -71,6 +72,7 @@ impl ShadowDomState {
         Self {
             inner: RwLock::new(DomInner {
                 current_index: None,
+                previous_index: None,
                 last_hello: None,
                 last_heartbeat: None,
                 last_error: None,
@@ -130,7 +132,7 @@ impl ShadowDomState {
                     inner.last_received_at = Some(now);
                     inner.is_disconnected = false;
                     inner.has_session_snapshot = true;
-                    inner.current_index = Some(Arc::clone(&index));
+                    inner.previous_index = inner.current_index.replace(Arc::clone(&index));
                     inner.note_change(&index, now);
 
                     if let Some(explicit_secure) = snap.secure_screen_active {
@@ -249,7 +251,7 @@ impl ShadowDomState {
                                 next_by_id.into_values().collect(),
                             ));
                             let has_nodes = !next_index.ordered_nodes.is_empty();
-                            inner.current_index = Some(Arc::clone(&next_index));
+                            inner.previous_index = inner.current_index.replace(Arc::clone(&next_index));
                             inner.note_change(&next_index, now);
                             inner.has_session_snapshot = true;
 
@@ -375,6 +377,28 @@ impl ShadowDomState {
 
     pub async fn current_index(&self) -> Option<Arc<ShadowTreeIndex>> {
         self.inner.read().await.current_index.clone()
+    }
+
+    pub async fn current_and_previous_index(
+        &self,
+    ) -> (Option<Arc<ShadowTreeIndex>>, Option<Arc<ShadowTreeIndex>>) {
+        let inner = self.inner.read().await;
+        (inner.current_index.clone(), inner.previous_index.clone())
+    }
+
+    pub async fn current_and_previous_with_age(
+        &self,
+    ) -> (
+        Option<Arc<ShadowTreeIndex>>,
+        Option<Arc<ShadowTreeIndex>>,
+        Option<Duration>,
+    ) {
+        let inner = self.inner.read().await;
+        (
+            inner.current_index.clone(),
+            inner.previous_index.clone(),
+            inner.last_received_at.map(|t| t.elapsed()),
+        )
     }
 
     pub async fn last_hello(&self) -> Option<WireHelloPayload> {

@@ -65,6 +65,12 @@ pub enum PathDeviationError {
         active_package: String,
         timeout_seconds: u64,
     },
+    #[error("Target for '{action_signature}' at step {step_index} failed actionability checks: {reasons}.", reasons = blockers.join(", "))]
+    ActionNotActionable {
+        step_index: usize,
+        action_signature: String,
+        blockers: Vec<String>,
+    },
 }
 
 fn format_opt_hash(h: Option<u64>) -> String {
@@ -102,6 +108,7 @@ pub struct MacroExecutionConfiguration {
     pub enable_forward_skip_recovery: bool,
     pub enable_overlay_swipe_dismiss: bool,
     pub enable_smart_scroll_to_selector: bool,
+    pub enable_actionability_checks: bool,
     pub record_edge_failures_on_timeout: bool,
     pub secure_handoff_timeout_secs: f64,
 }
@@ -116,6 +123,7 @@ impl Default for MacroExecutionConfiguration {
             enable_forward_skip_recovery: true,
             enable_overlay_swipe_dismiss: true,
             enable_smart_scroll_to_selector: true,
+            enable_actionability_checks: true,
             record_edge_failures_on_timeout: true,
             secure_handoff_timeout_secs: 60.0,
         }

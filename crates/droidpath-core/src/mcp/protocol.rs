@@ -1741,11 +1741,18 @@ impl DroidPathMcpServerCore {
         let device_width = self
             .device_width(serial, nodes, frame.width > frame.height)
             .await;
-        // Decoding and encoding a JPEG is CPU work: keep it off the async threads.
+        let enable_visual_grounding = reason == "sparse_tree" || marks.is_empty();
+        // Decoding, visual grounding, and re-encoding a JPEG is CPU work: keep it off the async threads.
         let drawn = {
             let (data, marks) = (data.clone(), marks.clone());
             tokio::task::spawn_blocking(move || {
-                som::annotate_jpeg(&data, &marks, device_width, quality)
+                som::annotate_jpeg_with_grounding(
+                    &data,
+                    &marks,
+                    device_width,
+                    quality,
+                    enable_visual_grounding,
+                )
             })
             .await
             .unwrap_or_else(|e| Err(e.to_string()))
@@ -1758,8 +1765,11 @@ impl DroidPathMcpServerCore {
             "height": frame.height,
         });
         let image = match drawn {
-            Ok(image) => {
-                payload["vision"]["marks"] = json!(marks);
+            Ok((image, combined_marks, visual_marks_added)) => {
+                payload["vision"]["marks"] = json!(combined_marks);
+                if visual_marks_added > 0 {
+                    payload["vision"]["visual_grounding_marks"] = json!(visual_marks_added);
+                }
                 image
             }
             // An unmarked frame is still better than none.
@@ -4532,6 +4542,16 @@ impl DroidPathMcpServerCore {
                 obj.insert("reason".to_string(), json!(reason));
                 obj.insert("active_package".to_string(), json!(active_package));
                 obj.insert("timeout_seconds".to_string(), json!(timeout_seconds));
+            }
+            PathDeviationError::ActionNotActionable {
+                step_index,
+                action_signature,
+                blockers,
+            } => {
+                obj.insert("error_type".to_string(), json!("action_not_actionable"));
+                obj.insert("step_index".to_string(), json!(step_index));
+                obj.insert("action_signature".to_string(), json!(action_signature));
+                obj.insert("blockers".to_string(), json!(blockers));
             }
         }
         McpToolResult::text(Value::Object(obj).to_string(), true)

@@ -125,12 +125,40 @@ pub fn annotate_jpeg(
     device_width: i32,
     quality: i32,
 ) -> Result<String, String> {
+    let (encoded, _, _) =
+        annotate_jpeg_with_grounding(data_base64, marks, device_width, quality, false)?;
+    Ok(encoded)
+}
+
+/// Decodes `data_base64`, optionally supplements `existing_marks` with pixel-based
+/// visual UI region marks (for `sparse_tree` Canvas/Flutter/WebView/game screens),
+/// draws all numbered Set-of-Mark boxes, and re-encodes as base64 JPEG.
+///
+/// Returns `(annotated_jpeg_base64, combined_marks, visual_marks_added)`.
+pub fn annotate_jpeg_with_grounding(
+    data_base64: &str,
+    existing_marks: &[Mark],
+    device_width: i32,
+    quality: i32,
+    enable_visual_grounding: bool,
+) -> Result<(String, Vec<Mark>, usize), String> {
     let bytes = STANDARD.decode(data_base64).map_err(|e| e.to_string())?;
     let mut img = image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg)
         .map_err(|e| e.to_string())?
         .to_rgb8();
+
+    let mut combined = existing_marks.to_vec();
+    let visual_added = if enable_visual_grounding && combined.len() < MAX_MARKS {
+        let visual = detect_visual_marks(&img, &combined, device_width);
+        let added = visual.len();
+        combined.extend(visual);
+        added
+    } else {
+        0
+    };
+
     let scale = f64::from(img.width()) / f64::from(device_width.max(1));
-    for m in marks {
+    for m in &combined {
         let color = Rgb(PALETTE[(m.mark - 1) % PALETTE.len()]);
         let px = |v: i32| (f64::from(v) * scale).round() as i32;
         let (x1, y1) = (px(m.rect.min_x), px(m.rect.min_y));
@@ -147,7 +175,345 @@ pub fn annotate_jpeg(
     JpegEncoder::new_with_quality(&mut out, quality.clamp(10, 85) as u8)
         .encode_image(&img)
         .map_err(|e| e.to_string())?;
-    Ok(STANDARD.encode(out.into_inner()))
+    Ok((STANDARD.encode(out.into_inner()), combined, visual_added))
+}
+
+#[derive(Debug, Clone)]
+struct VisualCandidate {
+    rect: BoundsRect,
+    score: f64,
+}
+
+/// Pure-Rust pixel-based UI region detector for `sparse_tree` screens where
+/// accessibility nodes are absent or incomplete (Canvas, Flutter, WebView, games).
+///
+/// Uses gradient + chromatic contrast detection, separable morphological closing,
+/// connected-component bounding boxes, and NMS deduplication against `existing_marks`.
+pub fn detect_visual_marks(
+    img: &RgbImage,
+    existing_marks: &[Mark],
+    device_width: i32,
+) -> Vec<Mark> {
+    let remaining_budget = MAX_MARKS.saturating_sub(existing_marks.len());
+    if remaining_budget == 0 {
+        return Vec::new();
+    }
+    let (w, h) = (img.width(), img.height());
+    if w < 16 || h < 16 {
+        return Vec::new();
+    }
+
+    let step = (w.max(h) / 240).max(1);
+    let gw = (w / step) as usize;
+    let gh = (h / step) as usize;
+    if gw < 4 || gh < 4 {
+        return Vec::new();
+    }
+
+    let total = gw * gh;
+    let mut r_grid = vec![0i16; total];
+    let mut g_grid = vec![0i16; total];
+    let mut b_grid = vec![0i16; total];
+    let mut y_grid = vec![0i16; total];
+
+    // Box-average each `step x step` cell to suppress high-frequency wallpaper/photo
+    // aliasing while preserving sharp UI icon, button, and text boundaries.
+    for gy in 0..gh {
+        let py0 = gy as u32 * step;
+        let py1 = (py0 + step).min(h);
+        for gx in 0..gw {
+            let px0 = gx as u32 * step;
+            let px1 = (px0 + step).min(w);
+            let mut sr: u32 = 0;
+            let mut sg: u32 = 0;
+            let mut sb: u32 = 0;
+            let mut count: u32 = 0;
+            for py in py0..py1 {
+                for px in px0..px1 {
+                    let p = img.get_pixel(px, py).0;
+                    sr += u32::from(p[0]);
+                    sg += u32::from(p[1]);
+                    sb += u32::from(p[2]);
+                    count += 1;
+                }
+            }
+            let r = (sr / count.max(1)) as i16;
+            let g = (sg / count.max(1)) as i16;
+            let b = (sb / count.max(1)) as i16;
+            let idx = gy * gw + gx;
+            r_grid[idx] = r;
+            g_grid[idx] = g;
+            b_grid[idx] = b;
+            y_grid[idx] = ((77 * i32::from(r) + 150 * i32::from(g) + 29 * i32::from(b)) >> 8) as i16;
+        }
+    }
+
+    let mut grad = vec![0u16; total];
+    let mut grad_sum: u64 = 0;
+    let mut hist = [0u32; 512];
+    for gy in 0..gh {
+        let ny = (gy + 1).min(gh - 1);
+        for gx in 0..gw {
+            let nx = (gx + 1).min(gw - 1);
+            let idx = gy * gw + gx;
+            let r_idx = gy * gw + nx;
+            let b_idx = ny * gw + gx;
+
+            let dy = (y_grid[idx] - y_grid[r_idx]).unsigned_abs()
+                + (y_grid[idx] - y_grid[b_idx]).unsigned_abs();
+            let dc_r = (r_grid[idx] - r_grid[r_idx])
+                .unsigned_abs()
+                .max((g_grid[idx] - g_grid[r_idx]).unsigned_abs())
+                .max((b_grid[idx] - b_grid[r_idx]).unsigned_abs());
+            let dc_b = (r_grid[idx] - r_grid[b_idx])
+                .unsigned_abs()
+                .max((g_grid[idx] - g_grid[b_idx]).unsigned_abs())
+                .max((b_grid[idx] - b_grid[b_idx]).unsigned_abs());
+            let val = dy.max(dc_r + dc_b);
+            grad[idx] = val;
+            grad_sum += u64::from(val);
+            hist[(val as usize).min(hist.len() - 1)] += 1;
+        }
+    }
+
+    let mean_grad = grad_sum as f64 / total as f64;
+    // Cap edge density at ~8% of the grid so textured/photo wallpapers cannot flood
+    // the edge map and merge all UI elements into a single discarded mega-component.
+    let max_edge_cells = ((total as f64) * 0.08).round().max(1.0) as u32;
+    let mut acc: u32 = 0;
+    let mut density_thresh: u16 = 22;
+    for bin in (0..hist.len()).rev() {
+        acc += hist[bin];
+        if acc >= max_edge_cells {
+            density_thresh = (bin as u16).saturating_add(1);
+            break;
+        }
+    }
+    let threshold = ((mean_grad * 2.2).round() as u16)
+        .max(density_thresh)
+        .clamp(22, 220);
+    let raw_edges: Vec<bool> = grad.iter().map(|&g| g >= threshold).collect();
+
+    // Separable morphological dilation fuses letters/strokes within a button or icon.
+    // On busy/textured screens, skip vertical dilation so wallpaper texture cannot
+    // bridge stacked rows of icons into a single giant box.
+    let busy_screen = mean_grad > 14.0;
+    let rx = if busy_screen {
+        1
+    } else {
+        (gw / 60).clamp(1, 3)
+    };
+    let ry = if busy_screen {
+        0
+    } else {
+        (gh / 120).clamp(1, 2)
+    };
+
+    let mut horiz = vec![false; total];
+    for gy in 0..gh {
+        let row = gy * gw;
+        for gx in 0..gw {
+            if raw_edges[row + gx] {
+                let start = gx.saturating_sub(rx);
+                let end = (gx + rx).min(gw - 1);
+                for x in start..=end {
+                    horiz[row + x] = true;
+                }
+            }
+        }
+    }
+
+    let mut dilated = vec![false; total];
+    for gy in 0..gh {
+        let start_y = gy.saturating_sub(ry);
+        let end_y = (gy + ry).min(gh - 1);
+        for gx in 0..gw {
+            if horiz[gy * gw + gx] {
+                for y in start_y..=end_y {
+                    dilated[y * gw + gx] = true;
+                }
+            }
+        }
+    }
+
+    let scale = f64::from(w) / f64::from(device_width.max(1));
+    let min_box_w = ((w as i32) / 28).max(8);
+    let min_box_h = ((h as i32) / 48).max(8);
+    let img_area = i64::from(w) * i64::from(h);
+
+    let mut visited = vec![false; total];
+    let mut queue = std::collections::VecDeque::with_capacity(256);
+    let mut candidates: Vec<VisualCandidate> = Vec::new();
+
+    for start_idx in 0..total {
+        if !dilated[start_idx] || visited[start_idx] {
+            continue;
+        }
+        visited[start_idx] = true;
+        queue.clear();
+        queue.push_back(start_idx);
+
+        let mut raw_min_gx = gw;
+        let mut raw_min_gy = gh;
+        let mut raw_max_gx = 0usize;
+        let mut raw_max_gy = 0usize;
+        let mut raw_edge_count = 0usize;
+        let mut edge_strength_sum: u64 = 0;
+
+        while let Some(curr) = queue.pop_front() {
+            let cy = curr / gw;
+            let cx = curr % gw;
+            if raw_edges[curr] {
+                raw_min_gx = raw_min_gx.min(cx);
+                raw_min_gy = raw_min_gy.min(cy);
+                raw_max_gx = raw_max_gx.max(cx);
+                raw_max_gy = raw_max_gy.max(cy);
+                raw_edge_count += 1;
+                edge_strength_sum += u64::from(grad[curr]);
+            }
+
+            if cx > 0 {
+                let n = curr - 1;
+                if dilated[n] && !visited[n] {
+                    visited[n] = true;
+                    queue.push_back(n);
+                }
+            }
+            if cx + 1 < gw {
+                let n = curr + 1;
+                if dilated[n] && !visited[n] {
+                    visited[n] = true;
+                    queue.push_back(n);
+                }
+            }
+            if cy > 0 {
+                let n = curr - gw;
+                if dilated[n] && !visited[n] {
+                    visited[n] = true;
+                    queue.push_back(n);
+                }
+            }
+            if cy + 1 < gh {
+                let n = curr + gw;
+                if dilated[n] && !visited[n] {
+                    visited[n] = true;
+                    queue.push_back(n);
+                }
+            }
+        }
+
+        if raw_edge_count < 4 {
+            continue;
+        }
+
+        let x1 = (raw_min_gx as u32 * step) as i32;
+        let y1 = (raw_min_gy as u32 * step) as i32;
+        let x2 = (((raw_max_gx + 1) as u32 * step).min(w)) as i32;
+        let y2 = (((raw_max_gy + 1) as u32 * step).min(h)) as i32;
+
+        let bw = x2 - x1;
+        let bh = y2 - y1;
+        if bw < min_box_w || bh < min_box_h {
+            continue;
+        }
+        let area = i64::from(bw) * i64::from(bh);
+        if area * 100 > img_area * 65 {
+            continue;
+        }
+        if bw > bh * 16 || bh > bw * 16 {
+            continue;
+        }
+
+        let dev_rect = BoundsRect {
+            min_x: (f64::from(x1) / scale).round() as i32,
+            min_y: (f64::from(y1) / scale).round() as i32,
+            max_x: (f64::from(x2) / scale).round() as i32,
+            max_y: (f64::from(y2) / scale).round() as i32,
+        };
+        if dev_rect.max_x <= dev_rect.min_x || dev_rect.max_y <= dev_rect.min_y {
+            continue;
+        }
+
+        if existing_marks.iter().any(|m| rect_iou(m.rect, dev_rect) > 0.40) {
+            continue;
+        }
+
+        let mean_edge = edge_strength_sum as f64 / raw_edge_count as f64;
+        let score = mean_edge * (area as f64).ln().max(1.0);
+        candidates.push(VisualCandidate {
+            rect: dev_rect,
+            score,
+        });
+    }
+
+    // Score-ordered NMS to suppress duplicate overlapping boxes.
+    candidates.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut kept: Vec<BoundsRect> = Vec::new();
+    for cand in candidates {
+        let suppressed = kept.iter().any(|&other| {
+            rect_iou(other, cand.rect) > 0.45 || near_duplicate_containment(other, cand.rect)
+        });
+        if !suppressed {
+            kept.push(cand.rect);
+            if kept.len() >= remaining_budget {
+                break;
+            }
+        }
+    }
+
+    // Reading order: top-to-bottom (bucketed rows), then left-to-right.
+    let row_bucket = (device_width.max(1) / 24).max(16);
+    kept.sort_by_key(|r| (r.min_y / row_bucket, r.min_x, r.min_y));
+
+    let start_num = existing_marks.len() + 1;
+    kept.into_iter()
+        .enumerate()
+        .map(|(i, rect)| Mark {
+            mark: start_num + i,
+            label: "visual_region".to_string(),
+            center_x: (rect.min_x + rect.max_x) / 2,
+            center_y: (rect.min_y + rect.max_y) / 2,
+            rect,
+        })
+        .collect()
+}
+
+fn rect_iou(a: BoundsRect, b: BoundsRect) -> f64 {
+    let ix1 = a.min_x.max(b.min_x);
+    let iy1 = a.min_y.max(b.min_y);
+    let ix2 = a.max_x.min(b.max_x);
+    let iy2 = a.max_y.min(b.max_y);
+    if ix2 <= ix1 || iy2 <= iy1 {
+        return 0.0;
+    }
+    let inter = i64::from(ix2 - ix1) * i64::from(iy2 - iy1);
+    let union = a.area() + b.area() - inter;
+    if union <= 0 {
+        0.0
+    } else {
+        inter as f64 / union as f64
+    }
+}
+
+fn near_duplicate_containment(a: BoundsRect, b: BoundsRect) -> bool {
+    let ix1 = a.min_x.max(b.min_x);
+    let iy1 = a.min_y.max(b.min_y);
+    let ix2 = a.max_x.min(b.max_x);
+    let iy2 = a.max_y.min(b.max_y);
+    if ix2 <= ix1 || iy2 <= iy1 {
+        return false;
+    }
+    let inter = i64::from(ix2 - ix1) * i64::from(iy2 - iy1);
+    let min_area = a.area().min(b.area());
+    let max_area = a.area().max(b.area());
+    if min_area <= 0 {
+        return false;
+    }
+    (inter as f64 / min_area as f64) > 0.85 && (max_area as f64 / min_area as f64) < 1.6
 }
 
 /// Fills an inclusive rectangle, ignoring everything outside the image.
@@ -260,5 +626,116 @@ mod tests {
     fn annotate_rejects_garbage() {
         assert!(annotate_jpeg("not base64!", &[], 1080, 50).is_err());
         assert!(annotate_jpeg(&STANDARD.encode("nope"), &[], 1080, 50).is_err());
+    }
+
+    #[test]
+    fn visual_grounding_detects_buttons_on_sparse_canvas_screenshot() {
+        // Synthetic Flutter/Canvas-style screen (270x480 JPEG representing 1080x1920 device)
+        // with two distinct solid buttons on a light background and zero accessibility nodes.
+        let mut img = RgbImage::from_pixel(270, 480, Rgb([245, 245, 245]));
+        // Top CTA button: image [40..230, 80..130] -> device [160..920, 320..520]
+        fill(&mut img, 40, 80, 230, 130, Rgb([30, 100, 220]));
+        // Bottom action button: image [60..210, 320..370] -> device [240..840, 1280..1480]
+        fill(&mut img, 60, 320, 210, 370, Rgb([20, 160, 90]));
+
+        let mut raw_jpeg = Cursor::new(Vec::new());
+        JpegEncoder::new_with_quality(&mut raw_jpeg, 85)
+            .encode_image(&img)
+            .unwrap();
+        let b64 = STANDARD.encode(raw_jpeg.into_inner());
+
+        let (annotated, marks, visual_added) =
+            annotate_jpeg_with_grounding(&b64, &[], 1080, 85, true).unwrap();
+        assert_eq!(visual_added, 2, "expected 2 visual buttons, got {marks:?}");
+        assert_eq!(marks.len(), 2);
+        assert_eq!(marks[0].mark, 1);
+        assert_eq!(marks[0].label, "visual_region");
+        assert!(
+            (marks[0].center_x - 540).abs() <= 40 && (marks[0].center_y - 420).abs() <= 40,
+            "first button center off: {:?}",
+            marks[0]
+        );
+        assert_eq!(marks[1].mark, 2);
+        assert!(
+            (marks[1].center_x - 540).abs() <= 40 && (marks[1].center_y - 1380).abs() <= 40,
+            "second button center off: {:?}",
+            marks[1]
+        );
+
+        let decoded = image::load_from_memory(&STANDARD.decode(annotated).unwrap())
+            .unwrap()
+            .to_rgb8();
+        assert_eq!((decoded.width(), decoded.height()), (270, 480));
+    }
+
+    #[test]
+    fn visual_grounding_deduplicates_against_existing_accessibility_marks() {
+        let mut img = RgbImage::from_pixel(270, 480, Rgb([250, 250, 250]));
+        fill(&mut img, 40, 80, 230, 130, Rgb([30, 100, 220]));
+        fill(&mut img, 60, 320, 210, 370, Rgb([20, 160, 90]));
+
+        let existing = clickable_marks(&[node("Play", "[160,320][920,520]", true)]);
+        let visual = detect_visual_marks(&img, &existing, 1080);
+        // The top button overlaps the existing accessibility mark, so only the bottom one is added.
+        assert_eq!(visual.len(), 1, "expected 1 non-overlapping mark: {visual:?}");
+        assert_eq!(visual[0].mark, 2);
+        assert!((visual[0].center_y - 1380).abs() <= 40);
+    }
+
+    #[test]
+    fn visual_grounding_returns_empty_on_blank_uniform_screen() {
+        let blank = RgbImage::from_pixel(270, 480, Rgb([255, 255, 255]));
+        assert!(detect_visual_marks(&blank, &[], 1080).is_empty());
+    }
+
+    #[test]
+    fn visual_grounding_preserves_edge_aligned_buttons_without_clipping() {
+        let mut img = RgbImage::from_pixel(270, 480, Rgb([245, 245, 245]));
+        // Edge-aligned bottom-left button touching x=0 and y=479 -> device [0..400, 1680..1920].
+        fill(&mut img, 0, 420, 100, 479, Rgb([40, 120, 200]));
+        let marks = detect_visual_marks(&img, &[], 1080);
+        assert_eq!(marks.len(), 1, "expected 1 edge-aligned mark: {marks:?}");
+        assert!(
+            marks[0].rect.min_x <= 8,
+            "left edge should not be clipped inward: {:?}",
+            marks[0].rect
+        );
+        assert!(
+            marks[0].rect.max_y >= 1880,
+            "bottom edge should not be clipped inward: {:?}",
+            marks[0].rect
+        );
+    }
+
+    #[test]
+    fn visual_grounding_handles_textured_wallpaper_background() {
+        // High-frequency textured wallpaper background (simulating real launcher photo/fabric
+        // wallpaper) with two distinct high-contrast solid UI buttons.
+        let mut img = RgbImage::new(270, 480);
+        for y in 0..480u32 {
+            for x in 0..270u32 {
+                let wave = (((x + y) % 4) as u8) * 18;
+                img.put_pixel(x, y, Rgb([90 + wave, 100 + wave, 120 + wave]));
+            }
+        }
+        // Two crisp UI buttons on top of the textured background.
+        fill(&mut img, 40, 100, 220, 150, Rgb([20, 25, 35]));
+        fill(&mut img, 40, 320, 220, 370, Rgb([245, 245, 245]));
+
+        let marks = detect_visual_marks(&img, &[], 1080);
+        assert!(
+            marks.len() >= 2,
+            "textured background should not collapse buttons into a discarded mega-blob: {marks:?}"
+        );
+        let hits_top = marks
+            .iter()
+            .any(|m| (m.center_x - 520).abs() <= 120 && (m.center_y - 500).abs() <= 120);
+        let hits_bottom = marks
+            .iter()
+            .any(|m| (m.center_x - 520).abs() <= 120 && (m.center_y - 1380).abs() <= 120);
+        assert!(
+            hits_top && hits_bottom,
+            "expected marks covering both buttons on textured wallpaper, got {marks:?}"
+        );
     }
 }

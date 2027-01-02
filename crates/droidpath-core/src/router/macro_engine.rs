@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use time::OffsetDateTime;
 use tokio::sync::broadcast;
 
+use crate::mcp::settle::wait_until_actionable;
 use crate::protocol::{ShadowUINode, WireSecureScreenPayload};
 use crate::shadow_dom::{BoundsRect, ShadowDOMUpdate, ShadowDomState, ShadowTreeIndex};
 use crate::spatial_graph::{
@@ -450,6 +451,33 @@ impl MacroExecutionEngine {
                 resolved_action = updated_act;
                 if updated_node.is_some() {
                     matched_node = updated_node;
+                }
+            }
+
+            // Playwright-style actionability check before dispatching a tap:
+            // attached, visible, non-zero bounds, enabled, unobstructed, and stable bounds.
+            if self.configuration.enable_actionability_checks
+                && resolved_action.kind == UIActionKind::Tap
+            {
+                if let Some(ref target_node) = matched_node {
+                    let wait_budget = Duration::from_millis(
+                        (self.configuration.step_timeout_ms / 4).clamp(50, 400),
+                    );
+                    match wait_until_actionable(&self.dom_state, target_node.node_id, wait_budget)
+                        .await
+                    {
+                        Ok(report) => {
+                            resolved_action.x = Some(report.tap_x);
+                            resolved_action.y = Some(report.tap_y);
+                        }
+                        Err(report) => {
+                            return Err(PathDeviationError::ActionNotActionable {
+                                step_index,
+                                action_signature: resolved_action.signature(),
+                                blockers: report.blocker_descriptions(),
+                            });
+                        }
+                    }
                 }
             }
 

@@ -831,6 +831,7 @@ impl ShadowGraphBridge {
                     enable_forward_skip_recovery: opts.enable_auto_recovery,
                     enable_overlay_swipe_dismiss: opts.enable_auto_recovery,
                     enable_smart_scroll_to_selector: opts.enable_auto_recovery,
+                    enable_actionability_checks: true,
                     record_edge_failures_on_timeout: false,
                     secure_handoff_timeout_secs: opts.secure_handoff_timeout_secs,
                 },
