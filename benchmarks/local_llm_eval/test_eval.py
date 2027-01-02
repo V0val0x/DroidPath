@@ -47,6 +47,7 @@ EXPECTED_TOOL_NAMES = {
     "android_get_screen_info",
     "android_get_setting",
     "android_batch_actions",
+    "android_run_skill",
 }
 
 
@@ -160,7 +161,7 @@ def test_dataset_masks_secrets(dataset):
 
 def test_tools_match_openai_export_verbatim():
     exported = json.loads(OPENAI_TOOLS_PATH.read_text(encoding="utf-8"))
-    assert len(schemas.TOOLS) == 17
+    assert len(schemas.TOOLS) == 18
     assert json.loads(json.dumps(schemas.TOOLS)) == exported
     names = {tool["function"]["name"] for tool in schemas.TOOLS}
     assert names == EXPECTED_TOOL_NAMES

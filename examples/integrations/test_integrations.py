@@ -144,13 +144,14 @@ def test_langchain_rejects_empty_inputs():
         tools["android_get_setting"]("")
 
 
-def test_openai_schema_loading_has_all_17_tools():
+def test_openai_schema_loading_has_all_18_tools():
     tools = openai_ex.load_openai_tools()
     names = [t["function"]["name"] for t in tools]
-    assert len(names) == 17
+    assert len(names) == 18
     assert "android_navigate_to_node" in names
     assert "android_get_setting" in names
     assert "android_batch_actions" in names
+    assert "android_run_skill" in names
 
 
 def test_openai_dispatcher_blocks_model_injected_confirmed():
@@ -264,7 +265,7 @@ def test_live_stdio_roundtrip_with_fake_mcp_server():
     ) as client:
         # OpenAI dynamic schema discovery + dispatch
         openai_tools = openai_ex.load_openai_tools(client)
-        assert len(openai_tools) == 17
+        assert len(openai_tools) == 18
         res = openai_ex.dispatch_tool_call(
             client, "android_get_setting", json.dumps({"key": "bluetooth_on"})
         )

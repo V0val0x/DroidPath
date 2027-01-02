@@ -70,7 +70,7 @@ def test_payloads_match_droidpath_schema(scenarios: list[dict]) -> None:
     assert set(runner.SYSTEM_PROMPT.splitlines()[0].split()) >= {"You", "control"}
     assert "requires_confirmation" in runner.SYSTEM_PROMPT
     assert "SECURE_SCREEN_ACTIVE" in runner.SYSTEM_PROMPT
-    assert len(names) == 17
+    assert len(names) == 18
     catalog = json.loads(SCENARIOS_PATH.read_text(encoding="utf-8"))
     assert catalog["tool_names"] == [t["function"]["name"] for t in runner.TOOLS]
     for s in scenarios:

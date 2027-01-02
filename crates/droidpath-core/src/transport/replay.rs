@@ -204,25 +204,42 @@ async fn emit_step(
     writer: &mut tokio::net::tcp::OwnedWriteHalf,
     step: &ReplayStep,
     emitted_count: usize,
+    bump_seq: bool,
 ) -> std::io::Result<bool> {
     if step.delay_ms > 0 {
         tokio::time::sleep(Duration::from_millis(step.delay_ms)).await;
     }
+    let prepare_frame = |base: &Value| -> Value {
+        let mut v = base.clone();
+        if bump_seq {
+            if let Some(obj) = v.as_object_mut() {
+                if let Some(cur_seq) = obj.get("seq").and_then(Value::as_u64) {
+                    let next_seq = cur_seq.max(emitted_count as u64 + 1);
+                    obj.insert("seq".to_string(), Value::from(next_seq));
+                }
+            }
+        }
+        v
+    };
     match &step.fault {
         ReplayFault::None => {
-            write_json_line(writer, &step.frame).await?;
+            write_json_line(writer, &prepare_frame(&step.frame)).await?;
             Ok(true)
         }
         ReplayFault::DelayMs(extra) => {
             tokio::time::sleep(Duration::from_millis(*extra)).await;
-            write_json_line(writer, &step.frame).await?;
+            write_json_line(writer, &prepare_frame(&step.frame)).await?;
             Ok(true)
         }
         ReplayFault::FlagSecure => {
-            let mut value = step.frame.clone();
+            let mut value = prepare_frame(&step.frame);
             if let Some(obj) = value.as_object_mut() {
+                obj.insert("secure_screen".to_string(), Value::Bool(true));
                 obj.insert("is_secure_screen_active".to_string(), Value::Bool(true));
                 obj.insert("nodes".to_string(), Value::Array(Vec::new()));
+                if obj.contains_key("node_count") {
+                    obj.insert("node_count".to_string(), Value::from(0));
+                }
             }
             write_json_line(writer, &value).await?;
             Ok(true)
@@ -232,6 +249,7 @@ async fn emit_step(
                 "type": "error",
                 "code": "REPLAY_FAULT",
                 "message": msg,
+                "ts_ms": 1_700_000_000_000i64 + emitted_count as i64,
             });
             write_json_line(writer, &err).await?;
             Ok(true)
@@ -240,7 +258,7 @@ async fn emit_step(
             if emitted_count >= *limit {
                 return Ok(false);
             }
-            write_json_line(writer, &step.frame).await?;
+            write_json_line(writer, &prepare_frame(&step.frame)).await?;
             Ok(true)
         }
     }
@@ -259,6 +277,8 @@ async fn handle_client(
         "format": "ndjson/1",
         "sdk_int": 35,
         "device_model": tape.device_model,
+        "pid": 1,
+        "capabilities": ["input", "append_text", "curved_swipe"],
         "daemon_version": "replay",
     });
     write_json_line(&mut write_half, &hello).await?;
@@ -266,12 +286,11 @@ async fn handle_client(
     let mut cursor = 0usize;
     let mut emitted = 0usize;
     if !tape.steps.is_empty() {
-        let keep_open = emit_step(&mut write_half, &tape.steps[cursor], emitted).await?;
+        let keep_open = emit_step(&mut write_half, &tape.steps[cursor], emitted, false).await?;
         if !keep_open {
             return Ok(());
         }
         emitted += 1;
-        cursor = (cursor + 1).min(tape.steps.len().saturating_sub(1));
     }
 
     let mut lines = BufReader::new(read_half).lines();
@@ -291,45 +310,54 @@ async fn handle_client(
 
         match cmd_type {
             Some("ping") => {
-                write_json_line(&mut write_half, &json!({"type": "pong", "id": id})).await?;
+                write_json_line(
+                    &mut write_half,
+                    &json!({
+                        "type": "pong",
+                        "id": id,
+                        "ts_ms": 1_700_000_000_000i64 + emitted as i64,
+                        "seq": emitted as u64,
+                    }),
+                )
+                .await?;
             }
             Some("snapshot") => {
                 if !tape.steps.is_empty() {
                     let keep_open =
-                        emit_step(&mut write_half, &tape.steps[cursor], emitted).await?;
+                        emit_step(&mut write_half, &tape.steps[cursor], emitted, true).await?;
                     if !keep_open {
                         return Ok(());
                     }
                     emitted += 1;
-                    if step_on_action {
-                        cursor = (cursor + 1).min(tape.steps.len().saturating_sub(1));
-                    }
                 }
             }
-            Some("tap") | Some("swipe") | Some("keyevent") | Some("type_text")
-            | Some("clear_text") => {
+            Some(action @ ("tap" | "swipe" | "keyevent" | "type_text" | "clear_text")) => {
                 recorded
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
                     .push(cmd.clone());
+                let numeric_id = id.as_u64().unwrap_or(0);
                 write_json_line(
                     &mut write_half,
                     &json!({
                         "type": "input_result",
-                        "id": id,
+                        "id": numeric_id,
+                        "cmd": action,
                         "ok": true,
-                        "action": cmd_type,
+                        "action": action,
+                        "elapsed_ms": 1,
+                        "ts_ms": 1_700_000_000_000i64 + emitted as i64,
                     }),
                 )
                 .await?;
                 if step_on_action && !tape.steps.is_empty() {
+                    cursor = (cursor + 1).min(tape.steps.len().saturating_sub(1));
                     let keep_open =
-                        emit_step(&mut write_half, &tape.steps[cursor], emitted).await?;
+                        emit_step(&mut write_half, &tape.steps[cursor], emitted, true).await?;
                     if !keep_open {
                         return Ok(());
                     }
                     emitted += 1;
-                    cursor = (cursor + 1).min(tape.steps.len().saturating_sub(1));
                 }
             }
             _ => {}

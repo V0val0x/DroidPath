@@ -12,7 +12,7 @@ use crate::manager::DroidPathManager;
 use crate::protocol::{is_text_field_class, ShadowCompactNode, ShadowUINode};
 use crate::router::steady::{wait_for_steady_target, Placed, Steady, STILL_MOVING};
 use crate::router::{MacroActionExecutor, PathDeviationError};
-use crate::shadow_dom::{BoundsRect, ShadowTreeIndex};
+use crate::shadow_dom::{check_node_actionability, BoundsRect, ShadowTreeIndex};
 use crate::spatial_graph::{
     assess_compact_with_capability, AgenticFeedback, AgenticFeedbackBuilder, AttributedUIAction,
     CapabilityPolicy, HazardCategory, HazardousActionAssessment, HazardousActionClassifier,
@@ -1257,6 +1257,22 @@ impl DroidPathMcpServerCore {
                                         "default": 0,
                                         "description": "Optional pause in milliseconds after this step before the next step (0-3000)."
                                     },
+                                    "expect_text": {
+                                        "type": "string",
+                                        "description": "Optional post-step text assertion: after this step executes, waits up to expect_timeout_ms for a visible UI node whose text or content_desc contains this substring (case-insensitive). If unmet, marks the step failed and halts remaining steps when stop_on_error is true."
+                                    },
+                                    "expect_timeout_ms": {
+                                        "type": "integer",
+                                        "minimum": 50,
+                                        "maximum": 10000,
+                                        "default": 1500,
+                                        "description": "Timeout in milliseconds to wait for expect_text after this step (50-10000). Default: 1500."
+                                    },
+                                    "verify_actionable": {
+                                        "type": "boolean",
+                                        "default": true,
+                                        "description": "When true (default), verifies that a tap target in the live Shadow DOM is visible and enabled before dispatching input; halts if the target is disabled or hidden."
+                                    },
                                     "confirmed": {
                                         "type": "boolean",
                                         "default": false,
@@ -1271,14 +1287,48 @@ impl DroidPathMcpServerCore {
                             "default": true,
                             "description": "Stop on the first failing step (default: true). Safety stops (requires_confirmation, secure_screen_active) always halt immediately regardless of this flag."
                         },
-                        "include_screen": screen_prop,
-                        "screen_diff": screen_diff_prop,
-                        "device_serial": serial_prop
+                        "include_screen": screen_prop.clone(),
+                        "screen_diff": screen_diff_prop.clone(),
+                        "device_serial": serial_prop.clone()
                     },
                     "required": ["steps"]
                 }),
                 annotations: McpToolAnnotations {
                     title: "Execute Batch Android Actions",
+                    read_only_hint: false,
+                    destructive_hint: true,
+                    idempotent_hint: false,
+                    open_world_hint: true,
+                },
+            },
+            McpToolDefinition {
+                name: "android_run_skill",
+                description: "Executes a named parameterized skill from the DroidPath SkillLibrary by substituting typed {{slot}} placeholders with params and running each compiled step sequentially through the full safety pipeline (CaMeL capability gate, hazard confirmation, and FLAG_SECURE pause). Use when android_get_ui_tree suggests a matching skill or when replaying a learned multi-step workflow with new parameters. Never accepts a skill-wide confirmed override: hazardous steps always halt immediately with requires_confirmation.",
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "description": "Name of the parameterized skill registered in the SkillLibrary."
+                        },
+                        "params": {
+                            "type": "object",
+                            "additionalProperties": { "type": "string" },
+                            "description": "Key-value map of slot substitutions for {{slot_name}} placeholders declared by the skill."
+                        },
+                        "stop_on_error": {
+                            "type": "boolean",
+                            "default": true,
+                            "description": "Stop on the first failing step (default: true). Safety stops (requires_confirmation, secure_screen_active) always halt immediately regardless of this flag."
+                        },
+                        "include_screen": screen_prop,
+                        "screen_diff": screen_diff_prop,
+                        "device_serial": serial_prop
+                    },
+                    "required": ["name"]
+                }),
+                annotations: McpToolAnnotations {
+                    title: "Run Parameterized Android Skill",
                     read_only_hint: false,
                     destructive_hint: true,
                     idempotent_hint: false,
@@ -1340,6 +1390,16 @@ impl DroidPathMcpServerCore {
                         if let Some(typed) = step.get("text").and_then(Value::as_str) {
                             t.remember_typed(typed);
                         }
+                    }
+                }
+            }
+        } else if name == "android_run_skill" {
+            if let (Some(t), Some(params)) =
+                (&trace, arguments.get("params").and_then(Value::as_object))
+            {
+                for val in params.values() {
+                    if let Some(s) = val.as_str() {
+                        t.remember_typed(s);
                     }
                 }
             }
@@ -1470,7 +1530,9 @@ impl DroidPathMcpServerCore {
         let wants_screen = (include_screen || screen_diff)
             && name != "android_get_ui_tree"
             && Self::takes_include_screen(name);
-        let before = if tracked || (name == "android_batch_actions" && wants_screen) {
+        let before = if tracked
+            || (matches!(name, "android_batch_actions" | "android_run_skill") && wants_screen)
+        {
             self.screen_signature().await
         } else {
             None
@@ -1617,6 +1679,7 @@ impl DroidPathMcpServerCore {
                 | "android_navigate_to_node"
                 | "android_wait_for"
                 | "android_batch_actions"
+                | "android_run_skill"
         )
     }
 
@@ -2440,6 +2503,16 @@ impl DroidPathMcpServerCore {
                     }
                 };
 
+                let skill_hints = if !secure {
+                    if let Some(ref index) = self.manager.bridge.dom_state.current_index().await {
+                        self.compute_skill_hints(index).await
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+
                 let format_arg = get_str("format");
                 let wants_diff =
                     get_bool("screen_diff").unwrap_or(false) || format_arg == Some("diff");
@@ -2469,6 +2542,12 @@ impl DroidPathMcpServerCore {
                     }
                     if state["secure_screen"] == true {
                         text.insert_str(0, SECURE_SCREEN_NOTE);
+                    }
+                    if let Some((_, _, ref compact_hint)) = skill_hints {
+                        if !text.ends_with('\n') && !text.is_empty() {
+                            text.push('\n');
+                        }
+                        text.push_str(compact_hint);
                     }
                     return Ok(McpToolResult::text(text, false));
                 }
@@ -2507,7 +2586,7 @@ impl DroidPathMcpServerCore {
                 if !include_vision {
                     // Only the cached path can be stale; the XML fallback is
                     // read from the live screen. Keep the array shape for fresh
-                    // trees and mark the rare timeout explicitly.
+                    // trees unless a skill/route hint matches the current screen.
                     let s = if from_cache && !got_new && !secure {
                         let age_ms = self
                             .manager
@@ -2517,7 +2596,19 @@ impl DroidPathMcpServerCore {
                             .await
                             .map(|meta| meta.age_ms)
                             .unwrap_or(0);
-                        json!({"stale": true, "age_ms": age_ms, "nodes": nodes}).to_string()
+                        let mut obj = json!({"stale": true, "age_ms": age_ms, "nodes": nodes});
+                        if let Some((suggested_skill, suggested_route, _)) = skill_hints {
+                            obj["suggested_skill"] = suggested_skill;
+                            obj["suggested_route"] = suggested_route;
+                        }
+                        obj.to_string()
+                    } else if let Some((suggested_skill, suggested_route, _)) = skill_hints {
+                        json!({
+                            "nodes": nodes,
+                            "suggested_skill": suggested_skill,
+                            "suggested_route": suggested_route,
+                        })
+                        .to_string()
                     } else {
                         serde_json::to_string(&nodes).map_err(|e| e.to_string())?
                     };
@@ -3749,6 +3840,8 @@ impl DroidPathMcpServerCore {
 
             "android_batch_actions" => Box::pin(self.execute_batch_actions(arguments)).await,
 
+            "android_run_skill" => Box::pin(self.execute_run_skill(arguments)).await,
+
             other => Ok(McpToolResult::text(
                 format!("Unknown tool '{other}'."),
                 true,
@@ -3863,7 +3956,13 @@ impl DroidPathMcpServerCore {
             for (k, v) in step_obj {
                 if matches!(
                     k.as_str(),
-                    "action" | "delay_ms" | "include_screen" | "screen_diff"
+                    "action"
+                        | "delay_ms"
+                        | "include_screen"
+                        | "screen_diff"
+                        | "expect_text"
+                        | "expect_timeout_ms"
+                        | "verify_actionable"
                 ) {
                     continue;
                 }
@@ -3872,6 +3971,37 @@ impl DroidPathMcpServerCore {
             if !step_args.contains_key("device_serial") && !step_args.contains_key("serial") {
                 if let Some(serial) = shared_serial {
                     step_args.insert("device_serial".to_string(), json!(serial));
+                }
+            }
+
+            let verify_actionable = step_obj
+                .get("verify_actionable")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            if action == "tap" && verify_actionable {
+                if let Err(reason) = self.verify_tap_actionability(step_obj).await {
+                    completed.push(json!({
+                        "index": idx,
+                        "action": action,
+                        "ok": false,
+                        "actionable": false,
+                        "error": reason,
+                    }));
+                    if stop_on_error {
+                        return Ok(McpToolResult::text(
+                            json!({
+                                "status": "not_actionable",
+                                "failed_step_index": idx,
+                                "reason": reason,
+                                "executed_count": completed.len(),
+                                "total_steps": total,
+                                "steps": completed,
+                            })
+                            .to_string(),
+                            true,
+                        ));
+                    }
+                    continue;
                 }
             }
 
@@ -3944,7 +4074,7 @@ impl DroidPathMcpServerCore {
                 }
             }
 
-            let step_ok = !step_res.is_error;
+            let mut step_ok = !step_res.is_error;
             let step_result_val = serde_json::from_str::<Value>(&step_res.text)
                 .unwrap_or_else(|_| Value::String(step_res.text.clone()));
             let mut step_entry = json!({
@@ -3953,6 +4083,30 @@ impl DroidPathMcpServerCore {
                 "ok": step_ok,
                 "result": step_result_val,
             });
+
+            let mut expect_failed: Option<String> = None;
+            if step_ok {
+                if let Some(expected_text) = step_obj
+                    .get("expect_text")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    let timeout_ms = step_obj
+                        .get("expect_timeout_ms")
+                        .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|n| n.max(0) as u64)))
+                        .unwrap_or(1500)
+                        .clamp(50, 10_000);
+                    let matched = self.wait_for_expected_text(expected_text, timeout_ms).await;
+                    step_entry["expect_text"] = json!(expected_text);
+                    step_entry["expect_text_matched"] = json!(matched);
+                    if !matched {
+                        step_ok = false;
+                        step_entry["ok"] = json!(false);
+                        expect_failed = Some(expected_text.to_string());
+                    }
+                }
+            }
 
             let mut stop_no_effect = false;
             if action == "swipe" {
@@ -3996,6 +4150,20 @@ impl DroidPathMcpServerCore {
             }
 
             if !step_ok && stop_on_error {
+                if let Some(expected) = expect_failed {
+                    return Ok(McpToolResult::text(
+                        json!({
+                            "status": "expectation_failed",
+                            "failed_step_index": idx,
+                            "expected_text": expected,
+                            "executed_count": completed.len(),
+                            "total_steps": total,
+                            "steps": completed,
+                        })
+                        .to_string(),
+                        true,
+                    ));
+                }
                 return Ok(McpToolResult::text(
                     json!({
                         "status": "partial_error",
@@ -4027,6 +4195,408 @@ impl DroidPathMcpServerCore {
         Ok(McpToolResult::text(
             json!({
                 "status": if any_error { "completed_with_errors" } else { "completed" },
+                "executed_count": completed.len(),
+                "total_steps": total,
+                "steps": completed,
+            })
+            .to_string(),
+            any_error,
+        ))
+    }
+
+    async fn compute_skill_hints(&self, index: &ShadowTreeIndex) -> Option<(Value, Value, String)> {
+        let layout_hash = ScreenLayoutHasher::default().fingerprint(index).layout_hash;
+        let hash_hex = format!("0x{layout_hash:016x}");
+        let active_pkg = if index.active_package.is_empty() {
+            None
+        } else {
+            Some(index.active_package.as_str())
+        };
+        let skills = self
+            .manager
+            .suggested_skills_for_state(&hash_hex, active_pkg)
+            .await;
+        let top = skills.first()?;
+        let slot_names: Vec<&str> = top.slots.iter().map(|s| s.name.as_str()).collect();
+        let suggested_skill = json!({
+            "name": top.name,
+            "description": top.description,
+            "slots": top.slots,
+            "success_count": top.success_count,
+            "preconditions": top.preconditions,
+            "postconditions": top.postconditions,
+        });
+        let route_steps: Vec<Value> = top
+            .steps
+            .iter()
+            .map(|step| {
+                json!({
+                    "tool": step.tool,
+                    "arguments_template": step.arguments_template,
+                })
+            })
+            .collect();
+        let suggested_route = json!({
+            "skill": top.name,
+            "from_layout_hash": hash_hex,
+            "to_layout_hash": top.postconditions,
+            "step_count": top.steps.len(),
+            "steps": route_steps,
+        });
+        let compact_hint = format!(
+            "# suggested_skill: {} slots=[{}] steps={}\n",
+            top.name,
+            slot_names.join(", "),
+            top.steps.len()
+        );
+        Some((suggested_skill, suggested_route, compact_hint))
+    }
+
+    async fn verify_tap_actionability(&self, step_obj: &Map<String, Value>) -> Result<(), String> {
+        if self
+            .manager
+            .bridge
+            .dom_state
+            .is_secure_screen_active()
+            .await
+        {
+            // Defer to execute_tool_inner so the mandatory FLAG_SECURE privacy pause triggers first.
+            return Ok(());
+        }
+        let Some(index) = self.manager.bridge.dom_state.current_index().await else {
+            return Ok(());
+        };
+        let text_sel = step_obj
+            .get("text")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let rid_sel = step_obj
+            .get("resource_id")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let desc_sel = step_obj
+            .get("content_desc")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+
+        if text_sel.is_some() || rid_sel.is_some() || desc_sel.is_some() {
+            let matched: Vec<&ShadowUINode> = index
+                .ordered_nodes
+                .iter()
+                .filter(|node| {
+                    let text_ok = text_sel.is_none_or(|t| {
+                        node.text.eq_ignore_ascii_case(t)
+                            || node.text.to_lowercase().contains(&t.to_lowercase())
+                    });
+                    let rid_ok = rid_sel.is_none_or(|r| {
+                        node.resource_id == r
+                            || node.resource_id.ends_with(&format!(":id/{r}"))
+                            || node.resource_id.ends_with(&format!("/{r}"))
+                    });
+                    let desc_ok = desc_sel.is_none_or(|d| {
+                        node.content_desc.eq_ignore_ascii_case(d)
+                            || node.content_desc.to_lowercase().contains(&d.to_lowercase())
+                    });
+                    text_ok && rid_ok && desc_ok
+                })
+                .collect();
+            if !matched.is_empty() {
+                let mut reports = Vec::with_capacity(matched.len());
+                for node in &matched {
+                    let report = check_node_actionability(&index, None, node.node_id);
+                    if report.is_actionable() {
+                        return Ok(());
+                    }
+                    reports.push((node, report));
+                }
+                let (first, report) = &reports[0];
+                let label = if !first.text.is_empty() {
+                    &first.text
+                } else if !first.content_desc.is_empty() {
+                    &first.content_desc
+                } else {
+                    &first.resource_id
+                };
+                return Err(format!(
+                    "target element '{}' is not actionable: [{}]",
+                    label,
+                    report.blocker_descriptions().join(", ")
+                ));
+            }
+            return Ok(());
+        }
+
+        if let (Some(x), Some(y)) = (
+            step_obj.get("x").and_then(Value::as_i64),
+            step_obj.get("y").and_then(Value::as_i64),
+        ) {
+            let (xi, yi) = (x as i32, y as i32);
+            let containing: Vec<(&ShadowUINode, i64)> = index
+                .ordered_nodes
+                .iter()
+                .filter_map(|node| {
+                    let rect = ShadowTreeIndex::parse_bounds_rect(&node.bounds)?;
+                    if rect.area() > 0 && rect.contains(xi, yi) {
+                        Some((node, rect.area()))
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            let innermost = containing
+                .iter()
+                .filter(|(node, _)| node.visible)
+                .min_by_key(|(_, area)| *area)
+                .or_else(|| containing.iter().min_by_key(|(_, area)| *area))
+                .map(|(node, _)| *node);
+
+            if let Some(node) = innermost {
+                let report = check_node_actionability(&index, None, node.node_id);
+                if !report.is_actionable() {
+                    return Err(format!(
+                        "element at ({xi},{yi}) is not actionable: [{}]",
+                        report.blocker_descriptions().join(", ")
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    async fn wait_for_expected_text(&self, expected: &str, timeout_ms: u64) -> bool {
+        let needle = expected.to_lowercase();
+        let index_contains = |index: &ShadowTreeIndex| -> bool {
+            index.ordered_nodes.iter().any(|n| {
+                n.visible
+                    && (n.text.to_lowercase().contains(&needle)
+                        || n.content_desc.to_lowercase().contains(&needle))
+            })
+        };
+
+        if let Some(index) = self.manager.bridge.dom_state.current_index().await {
+            if index_contains(&index) {
+                return true;
+            }
+        }
+
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
+        loop {
+            let now = tokio::time::Instant::now();
+            if now >= deadline {
+                return false;
+            }
+            let remaining = (deadline - now).as_secs_f64();
+            let seq = self
+                .manager
+                .bridge
+                .dom_state
+                .snapshot_seq()
+                .await
+                .unwrap_or(0);
+            match self
+                .manager
+                .bridge
+                .dom_state
+                .wait_for_snapshot_after(seq, remaining.min(0.25))
+                .await
+            {
+                Some(index) => {
+                    if index_contains(&index) {
+                        return true;
+                    }
+                }
+                None => {
+                    if let Some(index) = self.manager.bridge.dom_state.current_index().await {
+                        if index_contains(&index) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    async fn execute_run_skill(
+        &self,
+        arguments: &Map<String, Value>,
+    ) -> Result<McpToolResult, String> {
+        let name = arguments
+            .get("name")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| "android_run_skill requires a non-empty string 'name'".to_string())?;
+
+        let Some(skill) = self.manager.find_skill(name).await else {
+            let available: Vec<String> = self
+                .manager
+                .list_skills()
+                .await
+                .into_iter()
+                .map(|s| s.name)
+                .collect();
+            return Err(format!(
+                "unknown skill '{name}' (available: [{}])",
+                available.join(", ")
+            ));
+        };
+
+        let mut params: HashMap<String, String> = HashMap::new();
+        if let Some(raw_params) = arguments.get("params") {
+            let obj = raw_params
+                .as_object()
+                .ok_or_else(|| "android_run_skill 'params' must be a JSON object".to_string())?;
+            for (k, v) in obj {
+                let val_str = match v {
+                    Value::String(s) => s.clone(),
+                    Value::Number(n) => n.to_string(),
+                    Value::Bool(b) => b.to_string(),
+                    _ => {
+                        return Err(format!(
+                            "android_run_skill param '{k}' must be a string, number, or boolean"
+                        ));
+                    }
+                };
+                params.insert(k.clone(), val_str);
+            }
+        }
+
+        let instantiated_steps = skill.instantiate(&params)?;
+        let stop_on_error = arguments
+            .get("stop_on_error")
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
+        let shared_serial = arguments
+            .get("device_serial")
+            .or_else(|| arguments.get("serial"))
+            .and_then(Value::as_str);
+
+        let total = instantiated_steps.len();
+        let mut completed: Vec<Value> = Vec::with_capacity(total);
+
+        for (idx, step) in instantiated_steps.into_iter().enumerate() {
+            if step.tool == "android_run_skill" {
+                return Err(format!(
+                    "skill '{name}' step[{idx}] cannot recursively invoke android_run_skill"
+                ));
+            }
+            let mut step_args = step
+                .arguments_template
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            step_args.remove("include_screen");
+            step_args.remove("screen_diff");
+            // Never allow persisted skill templates to auto-confirm hazardous steps.
+            step_args.remove("confirmed");
+            if step.tool == "android_batch_actions" {
+                if let Some(nested_steps) = step_args.get_mut("steps").and_then(Value::as_array_mut)
+                {
+                    for nested in nested_steps {
+                        if let Some(obj) = nested.as_object_mut() {
+                            obj.remove("confirmed");
+                        }
+                    }
+                }
+            }
+            if !step_args.contains_key("device_serial") && !step_args.contains_key("serial") {
+                if let Some(serial) = shared_serial {
+                    step_args.insert("device_serial".to_string(), json!(serial));
+                }
+            }
+
+            let step_res = match Box::pin(self.execute_tool_inner(&step.tool, &step_args)).await {
+                Ok(res) => res,
+                Err(err) => {
+                    McpToolResult::text(format!("Step {idx} ({}) error: {err}", step.tool), true)
+                }
+            };
+
+            if let Ok(payload) = serde_json::from_str::<Value>(&step_res.text) {
+                match payload.get("status").and_then(Value::as_str) {
+                    Some("requires_confirmation") => {
+                        let mut out = json!({
+                            "status": "requires_confirmation",
+                            "is_hazardous": true,
+                            "skill": name,
+                            "blocked_step_index": idx,
+                            "blocked_step_tool": step.tool,
+                            "completed_steps": completed,
+                            "executed_count": completed.len(),
+                            "remaining_steps": total - idx,
+                        });
+                        for key in [
+                            "blocked_action",
+                            "hazard_reason",
+                            "hazard_category",
+                            "message",
+                        ] {
+                            if let Some(val) = payload.get(key) {
+                                out[key] = val.clone();
+                            }
+                        }
+                        return Ok(McpToolResult::text(out.to_string(), false));
+                    }
+                    Some("secure_screen_active") => {
+                        self.clear_screen_baseline(shared_serial).await;
+                        let mut out = json!({
+                            "status": "secure_screen_active",
+                            "code": "SECURE_SCREEN_ACTIVE",
+                            "skill": name,
+                            "blocked_step_index": idx,
+                            "blocked_step_tool": step.tool,
+                            "completed_steps": completed,
+                            "executed_count": completed.len(),
+                            "remaining_steps": total - idx,
+                        });
+                        if let Some(msg) = payload.get("message") {
+                            out["message"] = msg.clone();
+                        }
+                        return Ok(McpToolResult::text(out.to_string(), false));
+                    }
+                    _ => {}
+                }
+            }
+
+            let step_ok = !step_res.is_error;
+            let step_result_val = serde_json::from_str::<Value>(&step_res.text)
+                .unwrap_or_else(|_| Value::String(step_res.text.clone()));
+            completed.push(json!({
+                "index": idx,
+                "tool": step.tool,
+                "ok": step_ok,
+                "result": step_result_val,
+            }));
+
+            if !step_ok && stop_on_error {
+                return Ok(McpToolResult::text(
+                    json!({
+                        "status": "partial_error",
+                        "skill": name,
+                        "failed_step_index": idx,
+                        "executed_count": completed.len(),
+                        "total_steps": total,
+                        "steps": completed,
+                    })
+                    .to_string(),
+                    true,
+                ));
+            }
+        }
+
+        let any_error = completed
+            .iter()
+            .any(|s| s.get("ok").and_then(Value::as_bool) == Some(false));
+        if !any_error {
+            self.manager.record_skill_success(name).await;
+        }
+        Ok(McpToolResult::text(
+            json!({
+                "status": if any_error { "completed_with_errors" } else { "completed" },
+                "skill": name,
                 "executed_count": completed.len(),
                 "total_steps": total,
                 "steps": completed,

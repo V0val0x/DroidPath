@@ -21,7 +21,8 @@ use crate::protocol::{ShadowCompactNode, ShadowTreeMatchMode, ShadowUINode};
 use crate::router::{MacroActionExecutor, PathDeviationError};
 use crate::shadow_dom::ShadowDOMUpdate;
 use crate::spatial_graph::{
-    AttributedUIAction, ScreenLayoutHasher, SeedGraphCatalog, SpatialGraphEngine,
+    AttributedUIAction, ParameterizedSkill, ScreenLayoutHasher, SeedGraphCatalog, SkillLibrary,
+    SpatialGraphEngine,
 };
 use crate::transport::{DaemonConnectionState, DaemonEndpointConfiguration};
 
@@ -298,6 +299,8 @@ struct ManagerState {
 /// and self-healing daemon recovery.
 pub struct DroidPathManager {
     pub bridge: Arc<ShadowGraphBridge>,
+    pub skill_library: Arc<RwLock<SkillLibrary>>,
+    skill_library_path: PathBuf,
     persistence: Arc<DroidPathPersistenceCoordinator>,
     lifecycle_gate: Mutex<()>,
     state: Mutex<ManagerState>,
@@ -347,8 +350,19 @@ impl DroidPathManager {
             ScreenLayoutHasher::default(),
             0.72,
         ));
+        let skill_library_path =
+            if storage_path.file_name().and_then(|n| n.to_str()) == Some("shadow_graph.json") {
+                storage_path.with_file_name("skills.json")
+            } else {
+                storage_path.with_extension("skills.json")
+            };
+        let skill_library = Arc::new(RwLock::new(SkillLibrary::load_or_default(
+            &skill_library_path,
+        )));
         let manager = Arc::new(Self {
             bridge: Arc::clone(&bridge),
+            skill_library,
+            skill_library_path,
             persistence: Arc::new(DroidPathPersistenceCoordinator::new_with_seed(
                 storage_path,
                 seed_default_graph,
@@ -380,6 +394,46 @@ impl DroidPathManager {
 
     pub fn adb_runner(&self) -> &DroidPathAdbRunner {
         &self.adb_runner
+    }
+
+    pub fn skill_library_path(&self) -> &Path {
+        &self.skill_library_path
+    }
+
+    pub async fn register_skill(&self, skill: ParameterizedSkill) -> Result<(), String> {
+        let mut guard = self.skill_library.write().await;
+        guard.upsert(skill);
+        guard.save(&self.skill_library_path)
+    }
+
+    pub async fn find_skill(&self, name: &str) -> Option<ParameterizedSkill> {
+        let guard = self.skill_library.read().await;
+        guard.find_by_name(name).cloned()
+    }
+
+    pub async fn list_skills(&self) -> Vec<ParameterizedSkill> {
+        let guard = self.skill_library.read().await;
+        guard.skills.clone()
+    }
+
+    pub async fn record_skill_success(&self, name: &str) {
+        let mut guard = self.skill_library.write().await;
+        if guard.record_success(name) {
+            let _ = guard.save(&self.skill_library_path);
+        }
+    }
+
+    pub async fn suggested_skills_for_state(
+        &self,
+        layout_hash_hex: &str,
+        active_package: Option<&str>,
+    ) -> Vec<ParameterizedSkill> {
+        let guard = self.skill_library.read().await;
+        guard
+            .skills_for_start_state(layout_hash_hex, active_package)
+            .into_iter()
+            .cloned()
+            .collect()
     }
 
     pub fn action_executor(&self) -> Arc<DroidPathActionExecutor> {

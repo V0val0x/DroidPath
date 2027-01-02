@@ -275,15 +275,25 @@ pub fn redact_open_url_text(text: &str, raw_url: Option<&str>) -> String {
         .into_owned()
 }
 
-/// Redacts tool arguments: `android_type_text.text` and `android_batch_actions`
-/// `type_text` step `text` values become `"***"`, `android_open_url.url` goes
-/// through [`redact_url`], and all other string values (recursively) go through
-/// `redact_pii`.
+/// Redacts tool arguments: `android_type_text.text`, `android_batch_actions`
+/// `type_text` step `text`, and `android_run_skill.params` values become `"***"`,
+/// `android_open_url.url` goes through [`redact_url`], and all other string
+/// values (recursively) go through `redact_pii`.
 pub fn redact_arguments(tool: &str, args: &Map<String, Value>) -> Value {
     let mut out = Map::new();
     for (k, v) in args {
         if tool == "android_type_text" && k == "text" {
             out.insert(k.clone(), Value::String("***".to_string()));
+        } else if tool == "android_run_skill" && k == "params" {
+            if let Some(params) = v.as_object() {
+                let mut redacted = Map::new();
+                for pk in params.keys() {
+                    redacted.insert(pk.clone(), Value::String("***".to_string()));
+                }
+                out.insert(k.clone(), Value::Object(redacted));
+            } else {
+                out.insert(k.clone(), redact_value(v));
+            }
         } else if tool == "android_batch_actions" && k == "steps" {
             if let Some(steps) = v.as_array() {
                 let redacted_steps: Vec<Value> = steps

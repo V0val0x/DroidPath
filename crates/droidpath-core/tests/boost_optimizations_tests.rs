@@ -275,7 +275,7 @@ async fn screen_diff_returns_full_first_then_delta_and_falls_back_on_app_change(
 async fn minimal_toolset_exposes_seven_core_tools_and_cuts_schema_size() {
     let full = DroidPathMcpServerCore::tool_definitions_for(ToolsetProfile::Full);
     let minimal = DroidPathMcpServerCore::tool_definitions_for(ToolsetProfile::Minimal);
-    assert_eq!(full.len(), 17);
+    assert_eq!(full.len(), 18);
     assert_eq!(minimal.len(), 7);
 
     let minimal_names: Vec<&str> = minimal.iter().map(|t| t.name).collect();

@@ -23,6 +23,8 @@ fancy-regex = "0.14"
 flate2 = "1"
 futures-util = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
+num-bigint = "0.5"
+nusb = { version = "0.2", features = ["tokio"] }
 quick-xml = "0.42"
 rand = "0.10"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

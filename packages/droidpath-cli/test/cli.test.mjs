@@ -405,8 +405,8 @@ test("supports Gemini CLI, Antigravity, LM Studio, Ollama/OpenWebUI/Local AI con
   const expFn = toolsJson.tools.find((t) => t.function.name === "android_explore_and_click");
   assert.ok(navFn?.function.parameters.properties.auto_explore);
   assert.ok(expFn?.function.parameters.properties.target);
-  assert.equal(buildOpenAIToolSchemas().length, 17);
-  assert.equal(toolsJson.tools.length, 17, "local-model export must list all 17 tools");
+  assert.equal(buildOpenAIToolSchemas().length, 18);
+  assert.equal(toolsJson.tools.length, 18, "local-model export must list all 18 tools");
   assert.match(buildCompactLocalSystemPrompt(), /android_navigate_to_node/);
   assert.match(buildCompactLocalSystemPrompt(), /requires_confirmation/);
   assert.match(buildCompactLocalSystemPrompt(), /secure_screen_active/);
@@ -497,7 +497,7 @@ test("CLI rules command, --format exports, and init --no-rules flag work cleanly
   const schemas = JSON.parse(lines.join("\n"));
   assert.ok(Array.isArray(schemas));
   assert.ok(schemas.some((t) => t.function.name === "android_explore_and_click"));
-  assert.equal(schemas.length, 17, "rules --format openai must list all 17 tools");
+  assert.equal(schemas.length, 18, "rules --format openai must list all 18 tools");
 
   // 3. `droidpath rules --format prompt`, `local`, and `system-prompt` print compact local system prompt
   for (const fmt of ["prompt", "local", "system-prompt"]) {
@@ -1273,17 +1273,17 @@ test("CLI schemas command exports OpenAI, Anthropic, MCP, and bundled JSON schem
       assert.equal(code, 0);
       const parsed = JSON.parse(lines.join("\n"));
       if (fmt === "openai") {
-        assert.equal(parsed.length, 17);
+        assert.equal(parsed.length, 18);
         assert.equal(parsed[0].type, "function");
       } else if (fmt === "anthropic") {
-        assert.equal(parsed.length, 17);
+        assert.equal(parsed.length, 18);
         assert.ok(parsed[0].input_schema);
       } else if (fmt === "mcp") {
-        assert.equal(parsed.tools.length, 17);
+        assert.equal(parsed.tools.length, 18);
       } else {
-        assert.equal(parsed.tool_count, 17);
-        assert.equal(parsed.openai.length, 17);
-        assert.equal(parsed.anthropic.length, 17);
+        assert.equal(parsed.tool_count, 18);
+        assert.equal(parsed.openai.length, 18);
+        assert.equal(parsed.anthropic.length, 18);
       }
     }
 
@@ -1294,7 +1294,7 @@ test("CLI schemas command exports OpenAI, Anthropic, MCP, and bundled JSON schem
     });
     assert.equal(code, 0);
     const written = JSON.parse(readFileSync(outFile, "utf8"));
-    assert.equal(written.length, 17);
+    assert.equal(written.length, 18);
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

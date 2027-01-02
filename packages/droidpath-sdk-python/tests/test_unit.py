@@ -49,7 +49,7 @@ def test_initialize_metadata(fake_client: DroidPathClient) -> None:
 
 def test_list_tools_returns_all_sixteen(fake_client: DroidPathClient) -> None:
     tools = fake_client.list_tools()
-    assert len(tools) == 17
+    assert len(tools) == 18
     assert {tool.name for tool in tools} == {
         "android_navigate_to_node",
         "android_explore_and_click",
@@ -68,6 +68,7 @@ def test_list_tools_returns_all_sixteen(fake_client: DroidPathClient) -> None:
         "android_get_screen_info",
         "android_get_setting",
         "android_batch_actions",
+        "android_run_skill",
     }
     assert all(tool.input_schema["type"] == "object" for tool in tools)
 
@@ -208,7 +209,7 @@ def test_initialize_method_not_found_is_tolerated() -> None:
     )
     try:
         assert client.server_info is None
-        assert len(client.list_tools()) == 17
+        assert len(client.list_tools()) == 18
     finally:
         client.close()
 

@@ -781,6 +781,17 @@
                   "minimum": 50,
                   "type": "integer"
                 },
+                "expect_text": {
+                  "description": "Optional post-step text assertion: after this step executes, waits up to expect_timeout_ms for a visible UI node whose text or content_desc contains this substring (case-insensitive). If unmet, marks the step failed and halts remaining steps when stop_on_error is true.",
+                  "type": "string"
+                },
+                "expect_timeout_ms": {
+                  "default": 1500,
+                  "description": "Timeout in milliseconds to wait for expect_text after this step (50-10000). Default: 1500.",
+                  "maximum": 10000,
+                  "minimum": 50,
+                  "type": "integer"
+                },
                 "keycode": {
                   "type": "string"
                 },
@@ -793,6 +804,11 @@
                 },
                 "text": {
                   "type": "string"
+                },
+                "verify_actionable": {
+                  "default": true,
+                  "description": "When true (default), verifies that a tap target in the live Shadow DOM is visible and enabled before dispatching input; halts if the target is disabled or hidden.",
+                  "type": "boolean"
                 },
                 "x": {
                   "minimum": 0,
@@ -836,6 +852,51 @@
         },
         "required": [
           "steps"
+        ],
+        "type": "object"
+      }
+    },
+    "type": "function"
+  },
+  {
+    "function": {
+      "description": "Executes a named parameterized skill from the DroidPath SkillLibrary by substituting typed {{slot}} placeholders with params and running each compiled step sequentially through the full safety pipeline (CaMeL capability gate, hazard confirmation, and FLAG_SECURE pause). Use when android_get_ui_tree suggests a matching skill or when replaying a learned multi-step workflow with new parameters. Never accepts a skill-wide confirmed override: hazardous steps always halt immediately with requires_confirmation.",
+      "name": "android_run_skill",
+      "parameters": {
+        "properties": {
+          "device_serial": {
+            "description": "Optional ADB device serial from android_list_devices. Defaults to the first connected Android device.",
+            "type": "string"
+          },
+          "include_screen": {
+            "default": false,
+            "description": "When true, waits until the screen is quiet and returns it in `screen`, one line per element: x,y Class \"label\" #resource_id [flags]. Saves a separate android_get_ui_tree call. Default: false.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Name of the parameterized skill registered in the SkillLibrary.",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Key-value map of slot substitutions for {{slot_name}} placeholders declared by the skill.",
+            "type": "object"
+          },
+          "screen_diff": {
+            "default": false,
+            "description": "When true, implies include_screen and returns only a compact line diff (+ added, - removed, ~ changed) against the previous screen sent to the client when the foreground app is unchanged; falls back cleanly to the full compact screen on first read, app change, or full-page transition. Default: false.",
+            "type": "boolean"
+          },
+          "stop_on_error": {
+            "default": true,
+            "description": "Stop on the first failing step (default: true). Safety stops (requires_confirmation, secure_screen_active) always halt immediately regardless of this flag.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       }

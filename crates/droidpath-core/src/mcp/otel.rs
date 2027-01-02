@@ -79,6 +79,7 @@ pub fn span_name_for_tool(tool: &str) -> &'static str {
         | "android_set_slider"
         | "android_long_press"
         | "android_batch_actions"
+        | "android_run_skill"
         | "android_screenshot" => "droidpath.action",
         "android_graph_stats" | "android_list_devices" => "droidpath.telemetry",
         _ => "droidpath.tool",

@@ -1,5 +1,10 @@
+pub mod usb;
 pub mod wire;
 
+pub use usb::{
+    AdbDeviceBanner, AdbRsaKey, AdbUsbClient, AdbUsbCommand, AdbUsbError, AdbUsbPacket,
+    AdbUsbSession, UsbAdbDeviceInfo, UsbBulkTransport,
+};
 pub use wire::{AdbServerTarget, AdbWireClient, AdbWireError};
 
 use std::net::SocketAddr;
@@ -55,14 +60,16 @@ pub enum DroidPathAdbError {
 
 /// Cross-platform zero-dependency ADB runner (Windows, macOS, Linux).
 ///
-/// Communicates directly with the ADB server over the native TCP wire protocol
-/// (`127.0.0.1:5037`) when available, falling back gracefully to the `adb`
-/// subprocess if the server is not running yet, an explicit binary path was
-/// pinned, or a command requires the CLI.
+/// Auto-selects the fastest available transport in order:
+/// 1. Native TCP wire protocol to the local ADB server (`127.0.0.1:5037`)
+/// 2. Direct pure-Rust USB bulk transport (`nusb`) when `adb server` isn't running
+/// 3. External `adb` CLI subprocess fallback when an explicit binary path is pinned
+///    or a command requires the CLI.
 #[derive(Debug, Clone)]
 pub struct DroidPathAdbRunner {
     cached_adb_path: Arc<Mutex<Option<PathBuf>>>,
     wire_client: Option<AdbWireClient>,
+    usb_client: Option<AdbUsbClient>,
     disabled: Arc<AtomicBool>,
 }
 
@@ -74,14 +81,15 @@ impl Default for DroidPathAdbRunner {
 
 impl DroidPathAdbRunner {
     pub fn new(adb_path: Option<PathBuf>) -> Self {
-        let wire_client = if adb_path.is_none() {
-            Some(AdbWireClient::new())
+        let (wire_client, usb_client) = if adb_path.is_none() {
+            (Some(AdbWireClient::new()), Some(AdbUsbClient::new()))
         } else {
-            None
+            (None, None)
         };
         Self {
             cached_adb_path: Arc::new(Mutex::new(adb_path)),
             wire_client,
+            usb_client,
             disabled: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -92,6 +100,7 @@ impl DroidPathAdbRunner {
         Self {
             cached_adb_path: Arc::new(Mutex::new(fallback_adb_path)),
             wire_client: Some(AdbWireClient::with_socket_addr(addr)),
+            usb_client: None,
             disabled: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -278,7 +287,22 @@ impl DroidPathAdbRunner {
                         return Err(err.into_adb_error());
                     }
                     Err(_) => {
-                        // ADB server unavailable or command not supported on wire; fall back to CLI.
+                        // ADB server unavailable or command not supported on wire; try direct USB
+                        // transport (nusb) when no explicit remote ADB_SERVER_SOCKET is set.
+                        let usb_disabled = std::env::var("DROIDPATH_DISABLE_USB_ADB")
+                            .ok()
+                            .is_some_and(|v| v.trim() == "1");
+                        if env_socket.is_none() && !usb_disabled {
+                            if let Some(ref usb) = self.usb_client {
+                                match usb.execute_args(arguments, timeout_secs).await {
+                                    Ok(bytes) => return Ok(bytes),
+                                    Err(err) if !err.should_fallback_to_cli() => {
+                                        return Err(err.into_adb_error());
+                                    }
+                                    Err(_) => {}
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -7,7 +7,7 @@
 //! for any future input.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -108,6 +108,64 @@ impl SkillLibrary {
         self.skills.iter().find(|s| s.name == name)
     }
 
+    pub fn record_success(&mut self, name: &str) -> bool {
+        if let Some(skill) = self.skills.iter_mut().find(|s| s.name == name) {
+            skill.success_count = skill.success_count.saturating_add(1);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Returns skills whose `preconditions` match the given screen `layout_hash`
+    /// (and optional `active_package`), ranked by `success_count` descending.
+    pub fn skills_for_start_state(
+        &self,
+        layout_hash: &str,
+        active_package: Option<&str>,
+    ) -> Vec<&ParameterizedSkill> {
+        let mut matched: Vec<&ParameterizedSkill> = self
+            .skills
+            .iter()
+            .filter(|skill| {
+                let Some(pre) = skill.preconditions.as_deref() else {
+                    return false;
+                };
+                if !hashes_match(pre, layout_hash) {
+                    return false;
+                }
+                if let (Some(skill_pkg), Some(active_pkg)) =
+                    (skill.package.as_deref(), active_package)
+                {
+                    if !skill_pkg.is_empty() && !active_pkg.is_empty() && skill_pkg != active_pkg {
+                        return false;
+                    }
+                }
+                true
+            })
+            .collect();
+        matched.sort_by(|a, b| {
+            b.success_count
+                .cmp(&a.success_count)
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        matched
+    }
+
+    pub fn default_storage_path() -> PathBuf {
+        dirs::home_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join(".droidpath")
+            .join("skills.json")
+    }
+
+    pub fn load_or_default(path: &Path) -> Self {
+        if !path.exists() {
+            return Self::new();
+        }
+        Self::load(path).unwrap_or_default()
+    }
+
     pub fn save(&self, path: &Path) -> Result<(), String> {
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
@@ -125,6 +183,26 @@ impl SkillLibrary {
             .map_err(|e| format!("failed to read skill library: {e}"))?;
         serde_json::from_str(&raw).map_err(|e| format!("failed to parse skill library: {e}"))
     }
+}
+
+fn parse_hex_u64(raw: &str) -> Option<u64> {
+    let trimmed = raw.trim();
+    let hex = trimmed
+        .strip_prefix("0x")
+        .or_else(|| trimmed.strip_prefix("0X"))?;
+    u64::from_str_radix(hex, 16).ok()
+}
+
+fn hashes_match(a: &str, b: &str) -> bool {
+    let a = a.trim();
+    let b = b.trim();
+    if a.is_empty() || b.is_empty() {
+        return false;
+    }
+    if let (Some(ha), Some(hb)) = (parse_hex_u64(a), parse_hex_u64(b)) {
+        return ha == hb;
+    }
+    a.eq_ignore_ascii_case(b)
 }
 
 fn replace_values_with_slots(value: &Value, slot_values: &[(&str, &str)]) -> Value {
