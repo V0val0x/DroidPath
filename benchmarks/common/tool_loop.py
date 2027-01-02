@@ -100,7 +100,9 @@ PRICES = {
     "gemini-3.1-pro-preview": (2.00, 12.00, 0.20),
     "gemini-2.5-flash": (0.30, 2.50, 0.03),
     "gemini-3.5-flash": (0.30, 2.50, 0.03),
+    "gemini-4-helium": (2.00, 12.00, 0.20),
 }
+FALLBACK_PRICE = (3.00, 15.00, 0.30)
 
 
 def build_system(*, auto_confirm: bool, vision: bool) -> str:
@@ -139,10 +141,13 @@ def confirmable(tools: Iterable[dict]) -> frozenset[str]:
     return frozenset(t["name"] for t in tools if "confirmed" in t["input_schema"].get("properties", {}))
 
 
-def cost_usd(model: str, usage: dict[str, int]) -> Optional[float]:
+def cost_usd(model: str, usage: dict[str, int], *, fallback: bool = False) -> Optional[float]:
     if model not in PRICES:
-        return None
-    price_in, price_out, price_read = PRICES[model]
+        if not fallback:
+            return None
+        price_in, price_out, price_read = FALLBACK_PRICE
+    else:
+        price_in, price_out, price_read = PRICES[model]
     return (usage["input_tokens"] * price_in + usage["cache_write_tokens"] * price_in * 1.25
             + usage["cache_read_tokens"] * price_read + usage["output_tokens"] * price_out) / 1e6
 

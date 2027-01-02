@@ -34,6 +34,7 @@ from tool_loop import (  # noqa: E402
     TASK_COMPLETE_TOOL,
     OpenAICompatClient,
     ToolLoop,
+    cost_usd,
     load_tools,
 )
 
@@ -89,6 +90,10 @@ class DroidPathMobileWorldAgent(BaseAgent):
         )
         self.max_steps = int(setting("DROIDPATH_MW_MAX_ROUND", "50"))
         self.max_prompt_tokens = int(setting("DROIDPATH_MW_MAX_PROMPT_TOKENS", "1500000"))
+        self.max_usd = float(setting("DROIDPATH_MW_MAX_USD", "2.0"))
+        self.max_errors = int(setting("DROIDPATH_MW_MAX_ERRORS", "3"))
+        self._spent_usd = 0.0
+        self._consecutive_errors = 0
         self._guard = guard or _guard_for(env)
         self._client: Any = None
         self._question: Any = None
@@ -124,13 +129,27 @@ class DroidPathMobileWorldAgent(BaseAgent):
 
     def _act(self, log: list[dict]) -> JSONAction:
         for _ in range(MAX_READS_PER_STEP):
+            if self.max_usd > 0 and self._spent_usd >= self.max_usd:
+                log.append({"stop_reason": "budget_exceeded", "spent_usd": round(self._spent_usd, 6), "max_usd": self.max_usd})
+                return JSONAction(action_type="unknown")
+            if self.max_errors > 0 and self._consecutive_errors >= self.max_errors:
+                log.append({"stop_reason": "circuit_breaker_open", "consecutive_errors": self._consecutive_errors, "max_errors": self.max_errors})
+                return JSONAction(action_type="unknown")
             if self._total_prompt_tokens >= self.max_prompt_tokens:
                 return JSONAction(action_type="unknown")
-            turn = self.loop.turn(self._client.call_tool)
+            try:
+                turn = self.loop.turn(self._client.call_tool)
+            except Exception as exc:
+                self._consecutive_errors += 1
+                log.append({"stop_reason": "api_error", "error": str(exc)[:500], "consecutive_errors": self._consecutive_errors})
+                return JSONAction(action_type="unknown")
+            self._consecutive_errors = 0
+            turn_cost = cost_usd(self.loop.model, turn.usage, fallback=True) or 0.0
+            self._spent_usd += turn_cost
             self._total_prompt_tokens += turn.usage["input_tokens"] + turn.usage["cache_read_tokens"] + turn.usage["cache_write_tokens"]
             self._total_cached_tokens += turn.usage["cache_read_tokens"]
             self._total_completion_tokens += turn.usage["output_tokens"]
-            log.append({"text": turn.text, "stop_reason": turn.stop_reason, "calls": [
+            log.append({"text": turn.text, "stop_reason": turn.stop_reason, "turn_cost_usd": round(turn_cost, 6), "spent_usd": round(self._spent_usd, 6), "calls": [
                 {"tool": c.name, "args": c.args, "status": c.status, "result": c.text[:2000]} for c in turn.calls]})
             if turn.stop_reason in ("refusal", "max_tokens") or self.loop.stalled:
                 return JSONAction(action_type="unknown")

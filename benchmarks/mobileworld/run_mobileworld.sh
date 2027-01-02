@@ -45,6 +45,8 @@ export DROIDPATH_MW_VISION="${DROIDPATH_MW_VISION:-1}"
 export DROIDPATH_MW_AUTO_CONFIRM="${DROIDPATH_MW_AUTO_CONFIRM:-0}"
 export DROIDPATH_MW_MAX_PROMPT_TOKENS="${DROIDPATH_MW_MAX_PROMPT_TOKENS:-1500000}"
 export DROIDPATH_MW_COMPACT_HISTORY="${DROIDPATH_MW_COMPACT_HISTORY:-1}"
+export DROIDPATH_MW_MAX_USD="${DROIDPATH_MW_MAX_USD:-2.0}"
+export DROIDPATH_MW_MAX_ERRORS="${DROIDPATH_MW_MAX_ERRORS:-3}"
 export DROIDPATH_BINARY="${DROIDPATH_BINARY:-$REPO_ROOT/target/release/droidpath-mcp}"
 if [[ -z "${DROIDPATH_DAEMON_JAR:-}" ]]; then
   if [[ -f "$REPO_ROOT/android-daemon/build/dist/android-daemon.jar" ]]; then
@@ -55,7 +57,7 @@ if [[ -z "${DROIDPATH_DAEMON_JAR:-}" ]]; then
 fi
 export DROIDPATH_DAEMON_JAR
 
-echo "=== Running MobileWorld eval: model=$MODEL base=$LLM_BASE_URL max_round=$MAX_ROUND vision=$DROIDPATH_MW_VISION auto_confirm=$DROIDPATH_MW_AUTO_CONFIRM ==="
+echo "=== Running MobileWorld eval: model=$MODEL base=$LLM_BASE_URL max_round=$MAX_ROUND max_usd=$DROIDPATH_MW_MAX_USD max_errors=$DROIDPATH_MW_MAX_ERRORS vision=$DROIDPATH_MW_VISION auto_confirm=$DROIDPATH_MW_AUTO_CONFIRM ==="
 exec mw eval \
   --agent_type "$AGENT_PY" \
   --model_name "$MODEL" \

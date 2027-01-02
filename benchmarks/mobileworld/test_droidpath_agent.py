@@ -145,6 +145,60 @@ def test_gemini_model_auto_selects_openai_compat_client(module, monkeypatch):
     assert agent.loop._llm.api_key == "test-gemini-key"
 
 
+def test_budget_cap_blocks_llm_calls_once_reached(module, monkeypatch):
+    monkeypatch.setenv("DROIDPATH_MW_MAX_USD", "0.0001")
+    calls = []
+
+    class CostlyLLM:
+        def __init__(self):
+            self.messages = self
+
+        def create(self, **kw):
+            calls.append(1)
+            return NS(
+                content=[NS(type="tool_use", id="t1", name="android_launch_app", input={"package": "p"})],
+                stop_reason="tool_use",
+                usage=NS(input_tokens=1000, output_tokens=50, cache_read_input_tokens=0, cache_creation_input_tokens=0),
+            )
+
+    agent = module.DroidPathMobileWorldAgent("gemini-3.1-pro-preview", llm=CostlyLLM(), guard=Guard())
+    agent.initialize_hook("Do it")
+    # Turn 1 executes and exceeds $0.0001 (1000 in + 50 out on Pro = $0.0026)
+    _, a1 = agent.predict(OBS)
+    assert a1.action_type == "wait" and len(calls) == 1 and agent._spent_usd > 0.0001
+    # Turn 2 must NOT call LLM again
+    log2, a2 = agent.predict(OBS)
+    assert a2.action_type == "unknown" and len(calls) == 1
+    assert json.loads(log2)[0]["stop_reason"] == "budget_exceeded"
+    assert agent._guard.log[-1] == "stop_daemon"
+
+
+def test_circuit_breaker_stops_after_consecutive_errors(module, monkeypatch):
+    monkeypatch.setenv("DROIDPATH_MW_MAX_ERRORS", "2")
+    attempts = []
+
+    class FailingLLM:
+        def __init__(self):
+            self.messages = self
+
+        def create(self, **kw):
+            attempts.append(1)
+            raise RuntimeError("API timeout")
+
+    agent = module.DroidPathMobileWorldAgent("gemini-3.5-flash", llm=FailingLLM(), guard=Guard())
+    agent.initialize_hook("Do task 1")
+    agent.predict(OBS)
+    agent.initialize_hook("Do task 2")
+    agent.predict(OBS)
+    assert len(attempts) == 2 and agent._consecutive_errors == 2
+    # 3rd step must trip circuit breaker without calling LLM
+    agent.initialize_hook("Do next task")
+    log3, a3 = agent.predict(OBS)
+    assert a3.action_type == "unknown" and len(attempts) == 2
+    assert json.loads(log3)[0]["stop_reason"] == "circuit_breaker_open"
+    assert agent._guard.log[-1] == "stop_daemon"
+
+
 def test_agent_passes_max_steps_and_enforces_token_cap(module, monkeypatch):
     assert "contradiction" in module.SYSTEM_EXTRA.lower()
     assert "ask_user" in module.SYSTEM_EXTRA
